@@ -21,9 +21,12 @@ in
     }:
     {
       image = "${name}.img";
-      mountPoint = mountPoint;
-      size = size;
-      inherit user group;
+      inherit
+        mountPoint
+        size
+        user
+        group
+        ;
     };
 
   # ── mkStorageShare ──────────────────────────────────────

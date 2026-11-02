@@ -6,6 +6,16 @@ let
   serviceData = import ../data/services { inherit lib pkgs; };
   storageData = import ../data/storage { inherit lib pkgs; };
   services = import ../lib/services.nix { inherit lib pkgs; };
+  network = import ../lib/network.nix { inherit lib pkgs; };
+  storage = import ../lib/storage.nix { inherit lib pkgs; };
+  identity = import ../lib/identity.nix { inherit lib pkgs; };
+  docs = import ../lib/docs { inherit lib pkgs; };
+  generatedDocs = docs.generate.generate {
+    hosts.fixture = {
+      description = "Fixture host";
+      hardware.info = "Fixture hardware";
+    };
+  };
   reconciliation = import ../lib/reconciliation.nix { inherit lib pkgs; };
   databases = services.mkPostgresDatabases [
     {
@@ -53,6 +63,50 @@ assert
     }
   ];
 assert reconciler.systemd.services.reconcile-fixture.serviceConfig.Restart == "on-failure";
+assert
+  network.mkDNSZone {
+    domain = "fixture.test";
+    hosts = [ "fixture.test,192.0.2.1" ];
+  } == {
+    domain = "fixture.test";
+    expand-hosts = true;
+    local = "/fixture.test/";
+    host-record = [ "fixture.test,192.0.2.1" ];
+  };
+assert
+  storage.mkStorageVolume {
+    name = "fixture";
+    mountPoint = "/data";
+    size = 1024;
+    user = "fixture";
+    group = "fixture";
+  } == {
+    image = "fixture.img";
+    mountPoint = "/data";
+    size = 1024;
+    user = "fixture";
+    group = "fixture";
+  };
+assert
+  identity.mkKeycloakRealm {
+    realmName = "fixture";
+    clients = [ "fixture-client" ];
+    groups = [ "fixture-group" ];
+    roles = [ "fixture-role" ];
+  } == {
+    realm = "fixture";
+    enabled = true;
+    sslRequired = "external";
+    clients = [ "fixture-client" ];
+    groups = [ "fixture-group" ];
+    roles = [ "fixture-role" ];
+  };
+assert generatedDocs.docs.fixture.id == "fixture";
+assert generatedDocs.docs.fixture.description == "Fixture host";
+assert generatedDocs.frontend.fixture.hardware.info == "Fixture hardware";
+assert
+  docs.jsonRender.renderDocument generatedDocs.docs.fixture
+  == builtins.removeAttrs generatedDocs.docs.fixture [ "_type" ];
 assert lib.all (p: p.tests.unit.drvPath == fleet.tests.drvPath) [
   fleet.api
   fleet.agent
@@ -65,10 +119,12 @@ pkgs.runCommand "repository-tooling"
       pkgs.nixfmt
       pkgs.nix
       pkgs.shellcheck
+      pkgs.statix
       formatting.formatter
     ];
   }
   ''
+    statix check --config ${../statix.toml} ${self}
     shellcheck ${../scripts/format-nix.sh}
     shellcheck ${../scripts/new-host.sh}
 

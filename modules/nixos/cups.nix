@@ -98,12 +98,14 @@ in
   config = lib.mkIf cfg.enable {
     services.printing = {
       enable = true;
-      listenAddresses = cfg.listenAddresses;
-      browsing = cfg.browsing;
-      defaultShared = cfg.defaultShared;
-      allowFrom = cfg.allowFrom;
-      drivers = cfg.drivers;
-      extraConf = cfg.extraConf;
+      inherit (cfg)
+        listenAddresses
+        browsing
+        defaultShared
+        allowFrom
+        drivers
+        extraConf
+        ;
     };
 
     hardware.printers = {
@@ -111,11 +113,13 @@ in
         lib.optionalString (builtins.any (p: p.isDefault) cfg.printers)
           (builtins.head (builtins.filter (p: p.isDefault) cfg.printers)).name;
       ensurePrinters = lib.map (p: {
-        name = p.name;
-        location = p.location;
-        deviceUri = p.deviceUri;
-        model = p.model;
-        ppdOptions = p.ppdOptions;
+        inherit (p)
+          name
+          location
+          deviceUri
+          model
+          ppdOptions
+          ;
       }) cfg.printers;
     };
 

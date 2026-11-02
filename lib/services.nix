@@ -27,12 +27,10 @@ rec {
     spec:
     checked dbSpec spec
     // {
-      passwordSecret = spec.passwordSecret;
+      inherit (spec) passwordSecret;
       ensureDatabases = [
         {
-          name = spec.name;
-          owner = spec.owner;
-          port = spec.port;
+          inherit (spec) name owner port;
         }
       ];
       ensureUsers = [
@@ -101,7 +99,7 @@ rec {
         basicAuth = null;
         locations."/".proxyPass = s.upstream;
         locations."/".proxyWebsockets = true;
-        extraConfig = s.extraConfig;
+        inherit (s) extraConfig;
       };
       security.acme.certs.${s.host} = lib.mkIf s.tls {
         acceptTerms = true;
@@ -133,12 +131,14 @@ rec {
       s = checked oidcClientSpec spec;
     in
     {
-      name = s.name;
-      clientId = s.clientId;
-      clientSecretSecret = s.clientSecretSecret;
-      redirectUri = s.redirectUri;
-      scopes = s.scopes;
-      issuer = s.issuer;
+      inherit (s)
+        name
+        clientId
+        clientSecretSecret
+        redirectUri
+        scopes
+        issuer
+        ;
     };
 
   # ── mkBackupPolicy ──────────────────────────────────────
@@ -153,7 +153,7 @@ rec {
     {
       services.restic.backups.${name} = {
         enable = true;
-        paths = paths;
+        inherit paths;
         repository = "/data/backups/${name}";
         passwordFile = "/run/secrets/backup/${name}";
         machineId = "mireo";
@@ -168,7 +168,7 @@ rec {
   # Generates node_exporter configuration.
   mkPrometheusExporter = enable: {
     services.prometheus = {
-      enable = enable;
+      inherit enable;
       port = 9100;
       scrapeConfigs = [ ];
     };

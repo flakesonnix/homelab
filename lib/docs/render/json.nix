@@ -8,26 +8,30 @@ let
   renderEntity =
     entity:
     {
-      type = entity.type;
-      id = entity.id;
-      title = entity.title;
-      description = entity.description;
-      tags = entity.tags;
-      metadata = entity.metadata;
+      inherit (entity)
+        type
+        id
+        title
+        description
+        tags
+        metadata
+        ;
       relations = entity.relations or { };
     }
-    // lib.optionalAttrs (entity ? hardware) { hardware = entity.hardware; };
+    // lib.optionalAttrs (entity ? hardware) { inherit (entity) hardware; };
   # Include domain-specific fields if present
   # Use hasAttr to avoid leaking nulls.
 
   # Document → JSON (for search index, etc.)
   renderDocument = doc: {
-    title = doc.title;
-    description = doc.description;
-    id = doc.id;
-    type = doc.type;
-    metadata = doc.metadata;
-    blocks = doc.blocks;
+    inherit (doc)
+      title
+      description
+      id
+      type
+      metadata
+      blocks
+      ;
   };
 
   # Collection of entities → JSON map
@@ -39,7 +43,7 @@ let
     let
       nodes = map (e: {
         id = "${e.type}:${e.id}";
-        type = e.type;
+        inherit (e) type;
         label = e.title;
       }) (lib.attrValues entities);
       edges = lib.concatLists (

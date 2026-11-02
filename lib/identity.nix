@@ -110,9 +110,7 @@ in
       realm = realmName;
       enabled = true;
       sslRequired = "external";
-      clients = clients;
-      groups = groups;
-      roles = roles;
+      inherit clients groups roles;
     };
 
   # ── keycloak-reconcile service generator ────────────────

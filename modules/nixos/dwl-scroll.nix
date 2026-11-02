@@ -14,15 +14,15 @@ let
   # complete raw C header instead of using the Nix settings interface.
   settingsPackage = pkgs.callPackage ../../pkgs/dwl-scroll {
     # The package resolves null commands to absolute executable store paths.
-    settings = cfg.settings;
+    inherit (cfg) settings;
   };
   bar = import ../../pkgs/dwl-scroll/bar.nix {
     inherit pkgs;
-    settings = cfg.settings;
+    inherit (cfg) settings;
   };
   tray = import ../../pkgs/dwl-scroll/tray.nix {
     inherit pkgs;
-    settings = cfg.settings;
+    inherit (cfg) settings;
     timezone = config.time.timeZone;
   };
   status = pkgs.writeShellScript "dwl-scroll-status" ''
@@ -94,7 +94,7 @@ in
     # static `pkgs/dwl-scroll/config.h`; the render function validates values and
     # produces the complete C header.
     settings = lib.mkOption {
-      type = lib.types.submodule { options = dwlScrollSettings.options; };
+      type = lib.types.submodule { inherit (dwlScrollSettings) options; };
       default = { };
       description = ''
         Settings that drive the dwl-scroll compositor.

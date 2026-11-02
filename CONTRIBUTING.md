@@ -26,9 +26,13 @@ same tool. `.editorconfig` supplies the basic whitespace conventions.
 nix develop
 just fmt
 just fmt-check
+just lint
 just check-light
 nix build .#checks.x86_64-linux.formatting .#checks.x86_64-linux.repository
 ```
+
+The repository check also runs `statix` with `statix.toml`, so CI enforces lint
+alongside the formatter and scaffolding regressions.
 
 Formatting only visits tracked Nix source below the current directory. It skips
 symlinks and generated `hardware-configuration.nix` files, and does not traverse

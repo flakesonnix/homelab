@@ -28,7 +28,7 @@ in
       ...
     }:
     {
-      domain = domain;
+      inherit domain;
       expand-hosts = true;
       local = "/${domain}/";
       host-record = hosts;
@@ -53,8 +53,7 @@ in
         };
         dns = {
           bindHosts = [ "0.0.0.0:53" ];
-          upstream = upstream;
-          blocklists = blocklists;
+          inherit upstream blocklists;
         };
       };
     };
@@ -67,15 +66,17 @@ in
       s = checked deviceSpec spec;
     in
     {
-      name = s.name;
-      site = s.site;
-      role = s.role;
-      manufacturer = s.manufacturer;
-      model = s.model;
-      interfaces = s.interfaces;
-      addresses = s.addresses;
-      tags = s.tags;
-      snmpCommunity = s.snmpCommunity;
+      inherit (s)
+        name
+        site
+        role
+        manufacturer
+        model
+        interfaces
+        addresses
+        tags
+        snmpCommunity
+        ;
     };
 
   # ── mkNetworkSite ───────────────────────────────────────
@@ -86,11 +87,13 @@ in
       s = checked siteSpec spec;
     in
     {
-      name = s.name;
-      vlan = s.vlan;
-      gateway = s.gateway;
-      prefix = s.prefix;
-      dns = s.dns;
+      inherit (s)
+        name
+        vlan
+        gateway
+        prefix
+        dns
+        ;
     };
 
   # ── mkNetboxReconciler ──────────────────────────────────

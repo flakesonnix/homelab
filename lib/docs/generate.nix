@@ -100,9 +100,7 @@ let
   hostToDocument =
     host:
     ast.mkDocument {
-      title = host.title;
-      description = host.description;
-      id = host.id;
+      inherit (host) title description id;
       type = "host";
       blocks = [
         (ast.mkSection {
@@ -194,9 +192,7 @@ let
       };
       validation = validate.validateAll entities;
       # Documents: one per host + index
-      hostDocs = lib.mapAttrs (name: host: hostToDocument host) (
-        lib.filterAttrs (n: v: v.type == "host") entities
-      );
+      hostDocs = lib.mapAttrs (_: hostToDocument) (lib.filterAttrs (n: v: v.type == "host") entities);
       indexDoc = ast.mkDocument {
         title = "Hosts";
         description = "All hosts in the fleet";

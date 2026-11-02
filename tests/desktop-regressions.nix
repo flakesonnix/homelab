@@ -18,7 +18,7 @@ let
   checkPlasma =
     niri:
     let
-      config =
+      inherit
         (self.nixosConfigurations.p53.extendModules {
           modules = [
             ({ lib, ... }: {
@@ -27,7 +27,9 @@ let
               programs.niri.enable = lib.mkForce niri;
             })
           ];
-        }).config;
+        })
+        config
+        ;
       session = if niri then "niri" else "plasma";
     in
     lib.assertMsg (

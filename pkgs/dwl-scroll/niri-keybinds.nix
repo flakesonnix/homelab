@@ -195,9 +195,9 @@ in
     lib.concatMap (key: [
       (super key "scrollfocus${d.axis}" { i = d.step; })
       (ctrl key "scrollmove${d.axis}" { i = d.step; })
-      (shift key "focusmon" { direction = d.direction; })
+      (shift key "focusmon" { inherit (d) direction; })
       # dwl moves the focused window, not the entire column, across outputs.
-      (ctrlShift key "tagmon" { direction = d.direction; })
+      (ctrlShift key "tagmon" { inherit (d) direction; })
     ]) d.keys
   ) directions
   ++ lib.concatMap (n: [

@@ -41,7 +41,7 @@
 let
   cfg = config.services.epg-refresh;
 
-  nodejs = pkgs.nodejs;
+  inherit (pkgs) nodejs;
   channelsFile = ./epg-refresh/channels.xml;
 
   refreshScript = pkgs.writeShellScript "epg-refresh-run" ''

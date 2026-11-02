@@ -46,8 +46,8 @@ let
           dnsType
           group
           tags
+          port
           ;
-        port = m.port;
       }) cfg.monitors
     )
   );

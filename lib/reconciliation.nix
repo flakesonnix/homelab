@@ -41,9 +41,7 @@ rec {
     {
       systemd.services."reconcile-${name}" = {
         description = "Reconcile ${name} state (idempotent)";
-        after = after;
-        requires = requires;
-        wantedBy = wantedBy;
+        inherit after requires wantedBy;
         serviceConfig = {
           Type = "oneshot";
           RemainAfterExit = true;
@@ -53,8 +51,7 @@ rec {
           TimeoutStartSec = 300;
         }
         // serviceConfig;
-        environment = environment;
-        path = path;
+        inherit environment path;
       };
     };
 

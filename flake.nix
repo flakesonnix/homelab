@@ -308,7 +308,7 @@
             nixfleetPkgs = import ./nixfleet/default.nix { inherit pkgs; };
           in
           {
-            formatter = formatting.formatter;
+            inherit (formatting) formatter;
 
             devShells.default = pkgs.mkShell {
               packages = with pkgs; [
