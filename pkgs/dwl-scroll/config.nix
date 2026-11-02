@@ -235,7 +235,7 @@ rec {
       tapButtonMap = "lrm";
     };
     commands = {
-      terminal = null; # argv list; falls back to the alacritty store path
+      terminal = null; # argv list; falls back to the native Wayland st store path
       launcher = null; # argv list; falls back to the fuzzel store path
       locker = null; # argv list; falls back to the swaylock store path
     };
@@ -1222,7 +1222,7 @@ rec {
             terminal = mkOption {
               type = nullOr (nonEmptyListOf str);
               default = null;
-              description = "Terminal argv; null falls back to the alacritty store path.";
+              description = "Terminal argv; null falls back to the native Wayland st store path.";
             };
             launcher = mkOption {
               type = nullOr (nonEmptyListOf str);

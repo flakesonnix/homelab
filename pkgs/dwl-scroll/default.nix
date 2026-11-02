@@ -2,7 +2,7 @@
   lib,
   dwl,
   replaceVars,
-  alacritty,
+  callPackage,
   fuzzel,
   swaylock,
   cairo,
@@ -23,6 +23,7 @@
   configH ? null,
   enableXWayland ? true,
   settings ? null,
+  terminal ? callPackage ../st-wayland { },
 }:
 assert lib.assertMsg (
   dwl.version == "0.9"
@@ -37,7 +38,7 @@ let
       let
         cmds = settings.commands or { };
         filledCommands = {
-          terminal = if (cmds.terminal or null) != null then cmds.terminal else [ (lib.getExe alacritty) ];
+          terminal = if (cmds.terminal or null) != null then cmds.terminal else [ (lib.getExe terminal) ];
           launcher = if (cmds.launcher or null) != null then cmds.launcher else [ (lib.getExe fuzzel) ];
           locker = if (cmds.locker or null) != null then cmds.locker else [ (lib.getExe swaylock) ];
         };
@@ -52,7 +53,7 @@ let
       (cfg.render effectiveSettings)
     else
       replaceVars ./config.h {
-        terminal = lib.getExe alacritty;
+        terminal = lib.getExe terminal;
         launcher = lib.getExe fuzzel;
         locker = lib.getExe swaylock;
       };

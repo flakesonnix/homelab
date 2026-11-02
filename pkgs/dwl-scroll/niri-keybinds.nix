@@ -1,6 +1,9 @@
 # p53's Niri shortcuts, with Alt replaced by Super. Only supported dwl actions
 # are bound; this does not add Niri's overview/dynamic workspace/layout features.
-{ pkgs }:
+{
+  pkgs,
+  terminal ? pkgs.callPackage ../st-wayland { },
+}:
 let
   inherit (pkgs) lib;
   bind = mods: key: action: arg: {
@@ -93,7 +96,7 @@ in
     logo = true;
   };
   commands = {
-    terminal = [ (lib.getExe pkgs.alacritty) ];
+    terminal = if terminal == null then null else [ (lib.getExe terminal) ];
     launcher = [ (lib.getExe pkgs.fuzzel) ];
     locker = [ (lib.getExe pkgs.swaylock) ];
   };

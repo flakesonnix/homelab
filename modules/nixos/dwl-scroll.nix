@@ -15,6 +15,7 @@ let
   settingsPackage = pkgs.callPackage ../../pkgs/dwl-scroll {
     # The package resolves null commands to absolute executable store paths.
     inherit (cfg) settings;
+    terminal = cfg.terminalPackage;
   };
   bar = import ../../pkgs/dwl-scroll/bar.nix {
     inherit pkgs;
@@ -117,6 +118,12 @@ in
       default = "";
       description = "Shell commands before dwl starts, for session-local environment variables.";
     };
+    terminalPackage = lib.mkOption {
+      type = lib.types.package;
+      default = pkgs.callPackage ../../pkgs/st-wayland { };
+      defaultText = lib.literalExpression "pkgs.callPackage ../../pkgs/st-wayland { }";
+      description = "Terminal installed for dwl-scroll and used when commands.terminal is null.";
+    };
     startupCommands = lib.mkOption {
       type = lib.types.lines;
       default = "";
@@ -135,6 +142,7 @@ in
     # change the host's default session. Vanilla dwl can coexist with this.
     environment.systemPackages = [
       cfg.package
+      cfg.terminalPackage
       pkgs.dwlb
       pkgs.networkmanagerapplet
     ];

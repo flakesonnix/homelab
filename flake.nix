@@ -291,6 +291,11 @@
             dwlScroll = pkgs.callPackage ./pkgs/dwl-scroll { };
             dwlScrollChecks = {
               dwl-scroll = dwlScroll;
+              st-wayland = self.nixosConfigurations.p53.config.lucy.dwlScroll.terminalPackage;
+              st-wayland-headless = import ./tests/st-wayland.nix {
+                inherit pkgs;
+                terminal = self.nixosConfigurations.p53.config.lucy.dwlScroll.terminalPackage;
+              };
               dwl-scroll-no-xwayland = dwlScroll.override { enableXWayland = false; };
               dwl-scroll-module = import ./tests/dwl-scroll.nix { inherit pkgs self; };
               dwl-scroll-headless = import ./tests/dwl-scroll-headless.nix {
@@ -350,6 +355,7 @@
               nixfleet-manifest = pkgs.writeText "manifest.json" self.nixfleetArtifacts.manifestJson;
               nixfleet-ui = pkgs.writeText "ui.json" self.nixfleetArtifacts.uiJson;
               dwl-scroll = dwlScroll;
+              st-wayland = self.nixosConfigurations.p53.config.lucy.dwlScroll.terminalPackage;
               lucy-ca = pkgs.callPackage ./pkgs/lucy-ca { };
               pxe-desktop-boot = import ./hosts/pxe-desktop/boot.nix { inherit pkgs nixpkgs; };
             };

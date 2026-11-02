@@ -105,6 +105,22 @@ assert
   enabled.systemd.user.services.dwl-scroll-nm-applet.serviceConfig.ExecStart
   == "${lib.getExe pkgs.networkmanagerapplet} --indicator";
 assert lib.elem pkgs.dwlb enabled.environment.systemPackages;
+assert lib.elem enabled.lucy.dwlScroll.terminalPackage enabled.environment.systemPackages;
+assert lib.all
+  (
+    name:
+    enabled.lucy.dwlScroll.terminalPackage.appearance.${name}
+    == enabled.home-manager.users.lucy.programs.alacritty.settings.${name}
+  )
+  [
+    "font"
+    "window"
+    "colors"
+    "scrolling"
+    "cursor"
+  ];
+assert enabled.lucy.dwlScroll.settings.commands.terminal == null;
+assert custom.lucy.dwlScroll.settings.commands.terminal == null;
 assert lib.hasInfix "--mode fill --image /home/lucy/Pictures/wallpaper.webp &"
   enabled.lucy.dwlScroll.startupCommands;
 assert lib.any (provides "dwl") both.services.displayManager.sessionPackages;

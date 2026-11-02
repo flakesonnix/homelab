@@ -22,7 +22,12 @@
 
   # Match the supported Niri shortcuts, but use Super instead of Alt in dwl.
   lucy.dwlScroll.settings =
-    lib.recursiveUpdate (import ../../../pkgs/dwl-scroll/niri-keybinds.nix { inherit pkgs; })
+    lib.recursiveUpdate
+      (import ../../../pkgs/dwl-scroll/niri-keybinds.nix {
+        inherit pkgs;
+        # Let the module use the host's themed terminal package.
+        terminal = null;
+      })
       {
         discordRpc = {
           enable = true;

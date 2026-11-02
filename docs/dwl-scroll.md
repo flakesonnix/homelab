@@ -175,7 +175,7 @@ This overrides the standalone package's older bindings listed below.
 
 | Binding | Action |
 |---|---|
-| Super+Return / D | Alacritty / built-in application launcher |
+| Super+Return / D | st (native Wayland) / built-in application launcher |
 | Super+Ctrl+Escape | Lock with swaylock |
 | Super+Shift+A | Audio controls (pwvucontrol) |
 | Super+arrows or H/J/K/L | Focus column / window |
@@ -242,6 +242,32 @@ lucy.dwlScroll.settings = {
 Use `lib.mkForce` on `keybinds` to replace p53's preset rather than append to
 it. `logo` is dwl's name for Super. Rebuild to apply changes; there is no runtime
 keybinding reload.
+
+### Terminal: native Wayland st
+
+dwl-scroll defaults to `st`, built from the pinned
+[`k6k6/st-wayland`](https://github.com/k6k6/st-wayland) port of st 0.9.3.
+Upstream suckless st remains X11-only; this package uses Wayland directly
+(`xdg-shell` and shared-memory rendering), including clipboard, text input and
+HiDPI support. No XWayland is needed. The NixOS module installs `st` and its
+`st-256color` terminfo, without replacing `pkgs.st` or changing other sessions.
+On p53, its appearance follows the resolved Alacritty/Stylix settings: Iosevka
+13, matching colors, 16px padding, 90% opacity, a blinking beam cursor and
+10,000 lines of scrollback. Background blur is not available in dwl.
+Copy/paste uses **Ctrl+Shift+C/V**; scrollback uses **Shift+PageUp/PageDown** or
+the mouse wheel. **Ctrl+click** opens URLs, and **Ctrl+Shift+plus/minus/0**
+zooms/resets the font. Ctrl+B/F remain available to the shell.
+
+```bash
+nix build .#st-wayland
+./result/bin/st
+nix build .#checks.x86_64-linux.st-wayland-headless
+```
+
+Override `lucy.dwlScroll.settings.commands.terminal` with an argv list to use a
+different terminal. Rebuild and start a new dwl session to apply the shortcut.
+`lucy.dwlScroll.terminalPackage` selects the installed terminal and its default
+command; p53 passes Alacritty's settings to the st package at build time.
 
 ### Built-in application launcher
 
@@ -338,8 +364,8 @@ focus/lock/unlock/exit lifecycle and native ASan/UBSan protocol tests.
 ### Standalone/default package bindings
 
 `pkgs/dwl-scroll/config.h` is the full default header. The package substitutes
-absolute paths for alacritty, fuzzel and swaylock. A custom `configH` is passed
-unchanged, so replace those command strings yourself rather than keeping the
+absolute paths for native Wayland st, fuzzel and swaylock. A custom `configH`
+is passed unchanged, so replace those command strings yourself rather than keeping the
 `@terminal@`, `@launcher@` and `@locker@` template placeholders.
 
 Defaults: 55% column width; 12px column gaps; 8px row gaps; 12px outer padding;
@@ -364,7 +390,7 @@ when binding Shift+H. Navigation stops at edges rather than wrapping.
 | Super+Shift+K / J | Move window up/down inside column |
 | Super+Ctrl+H / L | Pan viewport without changing keyboard focus |
 | Super+Ctrl+Shift+H / L | Move window into adjacent column |
-| Super+Return | Launch alacritty |
+| Super+Return | Launch st (native Wayland) |
 | Super+Ctrl+Return | Merge visible rows into right column |
 | Super+Ctrl+Shift+Return | Merge visible rows into left column |
 | Super+I | Toggle new-right/current-column insertion |

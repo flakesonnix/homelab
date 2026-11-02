@@ -34,7 +34,7 @@ type: guide
 
 SwayFX (also the retained Niri layout): `Alt+Enter` alacritty · `Alt+D` fuzzel · `Alt+Shift+A` pwvucontrol · `Alt+Ctrl+Esc` swaylock · `Alt+Shift+S` screenshot.
 
-dwl-scroll: `Super+Enter` alacritty · `Super+D` built-in launcher · `Super+W` close · `Super+F` maximize column · `Super+Shift+F` fullscreen · `Super+Ctrl+Esc` manual lock. No idle locker is configured in dwl-scroll. Full keymap: `docs/dwl-scroll.md`.
+dwl-scroll: `Super+Enter` st (native Wayland) · `Super+D` built-in launcher · `Super+W` close · `Super+F` maximize column · `Super+Shift+F` fullscreen · `Super+Ctrl+Esc` manual lock. No idle locker is configured in dwl-scroll. Full keymap: `docs/dwl-scroll.md`.
 
 ## NixFleet endpoints (mireo :8443)
 

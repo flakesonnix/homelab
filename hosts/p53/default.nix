@@ -1,4 +1,5 @@
 {
+  config,
   nixos-hardware,
   pkgs,
   ...
@@ -25,6 +26,10 @@
       '';
     })
   ];
+
+  lucy.dwlScroll.terminalPackage = pkgs.callPackage ../../pkgs/st-wayland {
+    settings = config.home-manager.users.lucy.programs.alacritty.settings;
+  };
 
   # NixOS generates shared module indexes; v4l2loopback's own depmod collides.
   boot.kernelPackages = pkgs.linuxPackages.extend (

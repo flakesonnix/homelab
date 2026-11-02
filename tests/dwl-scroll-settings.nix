@@ -7,7 +7,7 @@ let
   inherit (renderer) defaults;
   filled = defaults // {
     commands = {
-      terminal = [ pkgs.alacritty ];
+      terminal = [ (lib.getExe (pkgs.callPackage ../pkgs/st-wayland { })) ];
       launcher = [ pkgs.fuzzel ];
       locker = [ pkgs.swaylock ];
     };
@@ -65,6 +65,9 @@ let
 in
 assert lib.all (key: lib.hasInfix "{ 0, XKB_KEY_${key}, spawn," defaultRendered) mediaKeys;
 assert niri.modkey == { logo = true; };
+assert niri.commands.terminal == filled.commands.terminal;
+assert lib.hasInfix (builtins.unsafeDiscardStringContext "\"${lib.head niri.commands.terminal}\"")
+  rendered;
 assert lib.length signatures == lib.length (lib.unique signatures);
 assert hasBind [ "logo" ] "Return" "spawn";
 assert hasBind [ "logo" ] "d" "showlauncher";
