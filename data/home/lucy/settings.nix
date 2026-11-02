@@ -11,6 +11,7 @@ let
     (osConfig.programs.sway.enable or false) && lib.getName osConfig.programs.sway.package == "swayfx";
   swayPackage = osConfig.programs.sway.package;
   lockCommand = "${lib.getExe pkgs.swaylock} -f";
+  terminal = lib.getExe osConfig.lucy.dwlScroll.terminalPackage;
   # Screenshots mirror the Niri layout: files under ~/Pictures/Screenshots.
   shotArea = pkgs.writeShellScriptBin "sway-shot-area" ''
     set -eu
@@ -99,7 +100,7 @@ in
       # Alt matches the Niri layout, including Home Manager default binds.
       modifier = "Mod1";
       floating.modifier = "Mod1";
-      terminal = lib.getExe pkgs.alacritty;
+      inherit terminal;
       menu = lib.getExe pkgs.fuzzel;
       window.titlebar = false;
       gaps = {
@@ -116,7 +117,7 @@ in
       keybindings = lib.mkOptionDefault (
         lib.mergeAttrsList [
           {
-            "Mod1+Return" = "exec ${lib.getExe pkgs.alacritty}";
+            "Mod1+Return" = "exec ${terminal}";
             "Mod1+d" = "exec ${lib.getExe pkgs.fuzzel}";
             "Mod1+Ctrl+Escape" = "exec ${lockCommand}";
             "Mod1+Shift+a" = "exec ${lib.getExe pkgs.pwvucontrol}";

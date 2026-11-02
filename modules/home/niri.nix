@@ -152,8 +152,8 @@ let
     ${mkBuiltinBind (keys.altShift symbols.keys.slash) "show-hotkey-overlay"}
 
     ${mkBindWithAttrs (keys.alt symbols.keys.enter) {
-      hotkey-overlay-title = "Open a Terminal: alacritty";
-    } (actions.spawn [ "${lib.getExe pkgs.alacritty}" ])}
+      hotkey-overlay-title = "Open a Terminal: st";
+    } (actions.spawn [ config.home.sessionVariables.TERMINAL ])}
     ${mkBindWithAttrs (keys.alt "D") { hotkey-overlay-title = "Run an Application: fuzzel"; } (
       actions.spawn [ "${lib.getExe pkgs.fuzzel}" ]
     )}

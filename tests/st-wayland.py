@@ -73,7 +73,8 @@ def run(compositor, observer):
                         return value
                     time.sleep(0.05)
                 inputs = (root / "input").read_bytes() if (root / "input").exists() else b""
-                raise AssertionError(f"timed out: {description}\ninput={inputs!r}\n{log_path.read_text()}")
+                raise AssertionError(f"timed out: {description}\nstate={state()!r}\n"
+                                     f"input={inputs!r}\n{log_path.read_text()}")
 
             def command(*args):
                 return subprocess.check_output(args, env=env, timeout=10)
@@ -140,6 +141,27 @@ def run(compositor, observer):
                 key("V", "ctrl", "shift")
                 until(lambda: has_input("Wayland clipboard é".encode()), "Wayland clipboard paste")
 
+                def zoomed_in():
+                    current = state()
+                    # Hinting can keep cell width unchanged for a one-pixel
+                    # zoom step; either grid dimension may shrink first.
+                    return (current["columns"] < initial["columns"]
+                            or current["rows"] < initial["rows"])
+
+                def zoom_reset():
+                    current = state()
+                    return (current["columns"], current["rows"]) == (initial["columns"], initial["rows"])
+
+                key("+", "ctrl", "shift")
+                until(zoomed_in, "Ctrl+Shift++ zoom in")
+                key("0", "ctrl", "shift")
+                until(zoom_reset, "Ctrl+Shift+0 zoom reset")
+                # US keyboards produce '+' from Shift+=; cover this binding too.
+                key("=", "ctrl", "shift")
+                until(zoomed_in, "Ctrl+Shift+= zoom in")
+                key("_", "ctrl", "shift")
+                until(zoom_reset, "Ctrl+Shift+- zoom out")
+
                 key("f", "logo", "shift")
                 until(lambda: state()["columns"] > initial["columns"], "fullscreen PTY resize")
                 key("f", "logo", "shift")
@@ -151,7 +173,7 @@ def run(compositor, observer):
                 until(lambda: [line for line in status_path.read_text().splitlines()
                                if line.startswith("HEADLESS-1 title ")][-1]
                       == "HEADLESS-1 title ", "close st")
-                print("st-wayland: shortcut, rendering, UTF-8, clipboard, resize and HiDPI passed")
+                print("st-wayland: shortcut, rendering, UTF-8, clipboard, zoom, resize and HiDPI passed")
             finally:
                 process.terminate()
                 try:

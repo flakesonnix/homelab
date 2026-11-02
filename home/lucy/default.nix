@@ -24,6 +24,7 @@ in
     ./editor.nix
     ./programs/packages.nix
     ./programs/alacritty
+    ./programs/terminal.nix
     ./programs/fuzzel.nix
     ./programs/htop.nix
     ./programs/btop.nix

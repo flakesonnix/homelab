@@ -1394,6 +1394,7 @@ in
     pixiecore = mireoCfg.services.pixiecore;
   };
   desktop-regressions = import ./desktop-regressions.nix { inherit pkgs lib self; };
+  default-terminal = import ./default-terminal.nix { inherit pkgs lib self; };
   config-deprecations = import ./config-deprecations.nix { inherit pkgs lib self; };
   lucy-ca = import ./lucy-ca.nix { inherit pkgs lib self; };
   fxsync-proxy = import ./fxsync-proxy.nix { inherit pkgs lib self; };

@@ -30,6 +30,10 @@
   lucy.dwlScroll.terminalPackage = pkgs.callPackage ../../pkgs/st-wayland {
     settings = config.home-manager.users.lucy.programs.alacritty.settings;
   };
+  environment.systemPackages = [
+    config.lucy.dwlScroll.terminalPackage
+    pkgs.xdg-terminal-exec
+  ];
 
   # NixOS generates shared module indexes; v4l2loopback's own depmod collides.
   boot.kernelPackages = pkgs.linuxPackages.extend (

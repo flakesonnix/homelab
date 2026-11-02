@@ -456,7 +456,7 @@ Generates a full `~/.config/niri/config.kdl` using frameworkLib KDL renderers an
 - **Lock screen:** swaylock-effects with Stylix colors, blur, clock
 - **wlogout:** lock, logout, sleep, reboot, shutdown
 - **Keybindings:**
-  - `Alt+Enter` → alacritty
+  - `Alt+Enter` → st (native Wayland)
   - `Alt+D` → fuzzel
   - `Alt+Ctrl+Escape` → lock
   - `Alt+O` → toggle overview
@@ -488,7 +488,7 @@ Notable behaviors:
 - mpris: click → play/pause, middle-click → notify-send with album art, right-click → fuzzel player picker, scroll → prev/next
 - custom/notifications: polls makoctl every 3s, click → dismiss all, right-click → toggle mako mode
 - custom/power: click → wlogout
-- cpu/memory: click → alacritty + btop
+- cpu/memory: click → the default terminal (st) + btop
 
 ---
 

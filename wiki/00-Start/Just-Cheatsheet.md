@@ -32,7 +32,7 @@ type: guide
 
 ## Session keys (p53, [[20-Modules/Home-Modules|Home modules]])
 
-SwayFX (also the retained Niri layout): `Alt+Enter` alacritty · `Alt+D` fuzzel · `Alt+Shift+A` pwvucontrol · `Alt+Ctrl+Esc` swaylock · `Alt+Shift+S` screenshot.
+SwayFX (also the retained Niri layout): `Alt+Enter` st · `Alt+D` fuzzel · `Alt+Shift+A` pwvucontrol · `Alt+Ctrl+Esc` swaylock · `Alt+Shift+S` screenshot.
 
 dwl-scroll: `Super+Enter` st (native Wayland) · `Super+D` built-in launcher · `Super+W` close · `Super+F` maximize column · `Super+Shift+F` fullscreen · `Super+Ctrl+Esc` manual lock. No idle locker is configured in dwl-scroll. Full keymap: `docs/dwl-scroll.md`.
 

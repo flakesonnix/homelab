@@ -308,7 +308,7 @@ in
             :halign "start"
             :hexpand true
             (button :class "launch-btn" :onclick "fuzzel" "󰍉")
-            (button :class "launch-btn" :onclick "alacritty" "")
+            (button :class "launch-btn" :onclick "${config.home.sessionVariables.TERMINAL}" "")
             (button :class "launch-btn" :onclick "firefox" "󰈹")
             (box :class "cluster row"
               (label :class "metric" :text "")

@@ -275,13 +275,13 @@ let
     cpu = {
       format = "  {usage}%";
       tooltip = false;
-      on-click = "alacritty -e btop";
+      on-click = "${config.home.sessionVariables.TERMINAL} -e btop";
     };
 
     memory = {
       format = "󰍛  {}%";
       tooltip = false;
-      on-click = "alacritty -e btop";
+      on-click = "${config.home.sessionVariables.TERMINAL} -e btop";
     };
 
     "custom/notifications" = {

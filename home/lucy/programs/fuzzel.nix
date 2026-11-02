@@ -14,7 +14,7 @@ in
     programs.fuzzel = {
       settings = lib.mkForce {
         main = {
-          terminal = "alacritty";
+          terminal = "${config.home.sessionVariables.TERMINAL} -e";
           layer = "overlay";
           font = "Iosevka:size=13";
           icon-theme = "Papirus-Dark";

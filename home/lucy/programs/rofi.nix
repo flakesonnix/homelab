@@ -20,7 +20,7 @@ in
         icon-theme: "Papirus-Dark";
         drun-icon-theme: "Papirus-Dark";
         font: "Iosevka 12";
-        terminal: "alacritty";
+        terminal: ${builtins.toJSON config.home.sessionVariables.TERMINAL};
         location: 0;
         yoffset: 0;
         xoffset: 0;

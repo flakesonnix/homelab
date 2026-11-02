@@ -189,6 +189,11 @@ stdenv.mkDerivation {
     substituteInPlace st.desktop \
       --replace-fail 'Name=st' 'Name=st (Wayland)' \
       --replace-fail 'implementation for X' 'implementation for Wayland'
+    cat >> st.desktop <<'EOF'
+    X-TerminalArgExec=-e
+    X-TerminalArgTitle=-t
+    X-TerminalArgAppId=-c
+    EOF
   '';
 
   # Never use the source's -march=native: store outputs must be reproducible.
@@ -225,6 +230,10 @@ stdenv.mkDerivation {
     echo "$terminfo" > "$out/nix-support/propagated-user-env-packages"
   '';
   installFlags = [ "PREFIX=$(out)" ];
+  postInstall = ''
+    substituteInPlace "$out/share/applications/st.desktop" \
+      --replace-fail 'Exec=st' "Exec=$out/bin/st"
+  '';
 
   passthru = { inherit appearance; };
 

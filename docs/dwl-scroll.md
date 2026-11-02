@@ -250,7 +250,9 @@ dwl-scroll defaults to `st`, built from the pinned
 Upstream suckless st remains X11-only; this package uses Wayland directly
 (`xdg-shell` and shared-memory rendering), including clipboard, text input and
 HiDPI support. No XWayland is needed. The NixOS module installs `st` and its
-`st-256color` terminfo, without replacing `pkgs.st` or changing other sessions.
+`st-256color` terminfo, without replacing `pkgs.st`. On p53, st is also the
+desktop-wide default through `TERMINAL`, `xdg-terminal-exec`, GNOME's terminal
+preference and the Sway/Niri/launcher shortcuts. Alacritty remains available.
 On p53, its appearance follows the resolved Alacritty/Stylix settings: Iosevka
 13, matching colors, 16px padding, 90% opacity, a blinking beam cursor and
 10,000 lines of scrollback. Background blur is not available in dwl.
