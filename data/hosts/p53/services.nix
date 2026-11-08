@@ -19,6 +19,9 @@
     apiTokenFile = "/run/secrets/jellyfin/epg-api-token";
   };
 
+  # System runtime for the existing Home Manager Flatpak/Flathub configuration.
+  services.flatpak.enable = true;
+
   hq.audio.streamTo = "";
 
   # Scraped by the grafana microvm on mireo (10.8.0.2)

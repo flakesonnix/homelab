@@ -286,6 +286,7 @@
               }
               // {
                 formatting = formatting.check self;
+                flatpak = import ./tests/flatpak.nix { inherit pkgs self; };
                 repository = import ./tests/repository.nix { inherit pkgs self; };
               };
             dwlScroll = pkgs.callPackage ./pkgs/dwl-scroll { };
