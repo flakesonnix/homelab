@@ -1425,12 +1425,25 @@ in
       lib.elem "network-online.target" unit.after
       && lib.elem "sys-devices-virtual-net-br0.device" unit.bindsTo;
     assert lib.hasInfix "--dhcp-no-bind" unit.serviceConfig.ExecStart;
+    assert builtins.length cfg.extraArguments == 1;
+    assert lib.hasSuffix "/undionly.kpxe" cfg.initrd;
+    assert lib.head cfg.extraArguments == "${builtins.dirOf cfg.initrd}/snp.efi";
     pkgs.runCommand "netboot-xyz-check" { } ''
       grep -Fx '#!ipxe' ${lib.escapeShellArg cfg.kernel}
       grep -Fx 'set ipxe_version ''${version}' ${lib.escapeShellArg cfg.kernel}
       grep -Fx 'set version 3.0.3' ${lib.escapeShellArg cfg.kernel}
       grep -Fx 'set dns6:hex 00' ${lib.escapeShellArg cfg.kernel}
-      grep -Fx 'chain --autofree https://boot.netboot.xyz/3.0.3/menu.ipxe || chain --autofree http://boot.netboot.xyz/3.0.3/menu.ipxe' ${lib.escapeShellArg cfg.kernel}
+      grep -Fx 'iseq ''${platform} efi && set netboot_loader initrd1 || set netboot_loader initrd0' ${lib.escapeShellArg cfg.kernel}
+      grep -Fx 'chain --autofree ''${netboot_loader}' ${lib.escapeShellArg cfg.kernel}
+      test -s ${lib.escapeShellArg cfg.initrd}
+      test -s ${lib.escapeShellArg (lib.head cfg.extraArguments)}
+      grep -aq 'imgverify' ${lib.escapeShellArg (lib.head cfg.extraArguments)}
+      grep -aq 'md5sum' ${lib.escapeShellArg (lib.head cfg.extraArguments)}
+      # The embedded loader has neither imgverify nor netboot.xyz's CA.
+      # It also lacks HTTPS: only chain the locally built full loaders.
+      ! grep -E '^[[:space:]]*chain .*https?://|^[[:space:]]*chain .*menu[.]ipxe' ${lib.escapeShellArg cfg.kernel}
+      grep -Fx 'set dns6:hex 00' ${lib.escapeShellArg "${builtins.dirOf cfg.initrd}/menu.ipxe"}
+      grep -Fx 'chain --autofree https://boot.netboot.xyz/3.0.3/menu.ipxe' ${lib.escapeShellArg "${builtins.dirOf cfg.initrd}/menu.ipxe"}
       touch "$out"
     '';
   swayfx-session =

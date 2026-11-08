@@ -71,6 +71,8 @@ pkgs.testers.runNixOSTest {
           enable
           mode
           kernel
+          initrd
+          extraArguments
           dhcpNoBind
           port
           statusPort
@@ -168,6 +170,11 @@ pkgs.testers.runNixOSTest {
             "-o /tmp/pixiecore-bootstrap.ipxe"
         )
         machine.succeed("cmp /tmp/pixiecore-bootstrap.ipxe '${pixiecore.kernel}'")
+        for index, source in enumerate(["${pixiecore.initrd}", "${builtins.head pixiecore.extraArguments}"]):
+            machine.succeed(
+                f"curl -fsS 'http://192.168.1.1:${toString pixiecore.port}/_/file?name=initrd-{index}&type=initrd&mac=52:54:00:12:34:56' "
+                f"-o /tmp/pixiecore-loader-{index} && cmp /tmp/pixiecore-loader-{index} '{source}'"
+            )
         for firmware in [0, 2]:
             machine.succeed(
                 f"atftp --get --local-file /tmp/pixiecore-{firmware} "

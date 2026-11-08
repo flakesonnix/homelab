@@ -367,10 +367,56 @@
   services.pixiecore =
     let
       netbootVersion = "3.0.3";
+      ipxeCA = pkgs.fetchurl {
+        url = "https://ca.ipxe.org/ca.crt";
+        hash = "sha256-DXVHxibSR53rA0Vf/EflY4VbuVZdjT00irctHun4fJY=";
+      };
+      # The signed menu includes its public root CA. Pin that input and
+      # extract the first (self-signed) certificate, not the signing leaf.
+      netbootSignature = pkgs.fetchurl {
+        url = "https://boot.netboot.xyz/${netbootVersion}/sigs/linux.ipxe.sig";
+        hash = "sha256-1fklGAOeMsMOEcWB8bYmTG/3pM43crIfmyi0FTzgGcU=";
+      };
+      netbootCA = pkgs.runCommand "netboot-xyz-ca.pem" { nativeBuildInputs = [ pkgs.openssl ]; } ''
+        openssl pkcs7 -inform DER -in ${netbootSignature} -print_certs |
+          openssl x509 -out "$out"
+      '';
+      netbootMenu = pkgs.writeText "netboot-xyz-menu.ipxe" ''
+        #!ipxe
+        dhcp || exit
+        set ipxe_version ''${version}
+        set version ${netbootVersion}
+        # Override inherited DHCPv6/RDNSS after this loader's own DHCP.
+        set dns6:hex 00
+        chain --autofree https://boot.netboot.xyz/${netbootVersion}/menu.ipxe
+      '';
+      netbootIpxe =
+        (pkgs.ipxe.override {
+          embedScript = netbootMenu;
+          additionalOptions = [
+            "DIGEST_CMD"
+            "NTP_CMD"
+          ];
+          enableDefaultPlatformTargets = false;
+          additionalTargets = {
+            "bin/undionly.kpxe" = null;
+            "bin-x86_64-efi/snp.efi" = null;
+          };
+          firmwareBinary = "snp.efi";
+        }).overrideAttrs
+          (old: {
+            makeFlags = old.makeFlags ++ [ "TRUST=${ipxeCA},${netbootCA}" ];
+            postInstall = (old.postInstall or "") + ''
+              cp ${netbootMenu} "$out/menu.ipxe"
+            '';
+          });
     in
     {
       enable = true;
-      # quick xyz hardcodes a BIOS-only .lkrn; a script works with UEFI too.
+      # quick xyz hardcodes a BIOS-only .lkrn; select a full iPXE loader
+      # for each firmware instead. Pixiecore's embedded iPXE lacks imgverify
+      # and netboot.xyz's signing CA, so chaining menu.ipxe directly breaks
+      # every installer while signature checks are enabled.
       mode = "boot";
       kernel = toString (
         pkgs.writeText "pixiecore-netboot.xyz.ipxe" ''
@@ -381,9 +427,17 @@
           # iPXE 2.0 inherits DHCPv6/RDNSS after clear. This root override has
           # zero complete IPv6 DNS addresses, so it keeps the DHCPv4 DNS list.
           set dns6:hex 00
-          chain --autofree https://boot.netboot.xyz/${netbootVersion}/menu.ipxe || chain --autofree http://boot.netboot.xyz/${netbootVersion}/menu.ipxe
+          iseq ''${platform} efi && set netboot_loader initrd1 || set netboot_loader initrd0
+          chain --autofree ''${netboot_loader}
         ''
       );
+      # Pixiecore exposes these as named iPXE images (initrd0/initrd1).
+      # Its first-stage loader lacks HTTPS too: build complete loaders
+      # with Nix, then serve them locally via Pixiecore.
+      initrd = "${netbootIpxe}/undionly.kpxe";
+      # Reuse the parent loader's SNP; native drivers cannot reclaim a NIC
+      # that the first iPXE instance still owns during EFI chainloading.
+      extraArguments = [ "${netbootIpxe}/snp.efi" ];
       dhcpNoBind = true;
       listen = "10.8.0.1";
       # Caddy owns port 80. br0 is already trusted; do not expose WAN.
