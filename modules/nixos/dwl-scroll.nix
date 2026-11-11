@@ -26,6 +26,10 @@ let
     inherit (cfg) settings;
     timezone = config.time.timeZone;
   };
+  visualizer = import ../../pkgs/dwl-scroll/visualizer.nix {
+    inherit pkgs;
+    inherit (cfg) settings;
+  };
   status = pkgs.writeShellScript "dwl-scroll-status" ''
     exec ${lib.getExe pkgs.python3} ${../../pkgs/dwl-scroll/status.py} \
       --dwlb ${lib.getExe pkgs.dwlb} \
@@ -129,6 +133,7 @@ in
       default = "";
       description = "Shell commands after WAYLAND_DISPLAY is available. Background long-running commands.";
     };
+    visualizer.enable = lib.mkEnableOption "a transparent PipeWire audio spectrum above the wallpaper";
   };
 
   config = lib.mkIf cfg.enable {
@@ -145,7 +150,8 @@ in
       cfg.terminalPackage
       pkgs.dwlb
       pkgs.networkmanagerapplet
-    ];
+    ]
+    ++ lib.optional cfg.visualizer.enable visualizer;
     fonts.packages = [
       pkgs.iosevka
       pkgs.nerd-fonts.symbols-only
@@ -196,6 +202,18 @@ in
         Restart = "on-failure";
       };
     };
+    systemd.user.services.dwl-scroll-visualizer = lib.mkIf cfg.visualizer.enable (
+      sessionService
+      // {
+        description = "Wallpaper audio visualizer for dwl-scroll";
+        after = sessionService.after ++ [ "pipewire.service" ];
+        serviceConfig = {
+          ExecStart = lib.getExe visualizer;
+          Restart = "on-failure";
+          RestartSec = 3;
+        };
+      }
+    );
     systemd.user.services.dwl-scroll-nm-applet = lib.mkIf config.networking.networkmanager.enable (
       sessionService
       // {

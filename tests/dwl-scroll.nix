@@ -11,6 +11,10 @@ let
       modules = [ { system.stateVersion = "26.05"; } ] ++ modules;
     }).config;
   disabled = eval [ ../modules/nixos/dwl-scroll.nix ];
+  withoutVisualizer = eval [
+    ../modules/nixos/dwl-scroll.nix
+    { lucy.dwlScroll.enable = true; }
+  ];
   both = eval [
     ../modules/nixos/dwl-scroll.nix
     {
@@ -65,6 +69,10 @@ assert !disabled.lucy.dwlScroll.enable;
 assert disabled.services.displayManager.sessionPackages == [ ];
 assert !(disabled.systemd.user.services ? dwl-scroll-status);
 assert !(disabled.systemd.user.services ? dwl-scroll-tray);
+assert !(disabled.systemd.user.services ? dwl-scroll-visualizer);
+assert !(withoutVisualizer.systemd.user.services ? dwl-scroll-visualizer);
+assert !(p53.systemd.user.services ? dwl-scroll-visualizer);
+assert !(mireo.systemd.user.services ? dwl-scroll-visualizer);
 assert !p53.lucy.dwlScroll.enable && !mireo.lucy.dwlScroll.enable;
 assert !lib.any (provides "dwl-scroll") p53.services.displayManager.sessionPackages;
 assert !lib.any (provides "dwl-scroll") mireo.services.displayManager.sessionPackages;
@@ -100,12 +108,18 @@ assert lib.all
     "dwl-scroll-status"
     "dwl-scroll-tray"
     "dwl-scroll-nm-applet"
+    "dwl-scroll-visualizer"
   ];
 assert
   enabled.systemd.user.services.dwl-scroll-nm-applet.serviceConfig.ExecStart
   == "${lib.getExe pkgs.networkmanagerapplet} --indicator";
 assert lib.elem pkgs.dwlb enabled.environment.systemPackages;
 assert lib.elem enabled.lucy.dwlScroll.terminalPackage enabled.environment.systemPackages;
+assert enabled.lucy.dwlScroll.visualizer.enable;
+assert lib.elem "pipewire.service" enabled.systemd.user.services.dwl-scroll-visualizer.after;
+assert lib.any (
+  p: (p.pname or p.name) == "dwl-scroll-visualizer"
+) enabled.environment.systemPackages;
 assert lib.all
   (
     name:
@@ -172,6 +186,7 @@ pkgs.runCommand "dwl-scroll-module-check" { } ''
   test -x ${enabled.systemd.user.services.dwl-scroll-tray.serviceConfig.ExecStart}
   ${pkgs.bash}/bin/bash -n ${enabled.systemd.user.services.dwl-scroll-status.serviceConfig.ExecStart}
   ${pkgs.bash}/bin/bash -n ${enabled.systemd.user.services.dwl-scroll-tray.serviceConfig.ExecStart}
+  ${pkgs.bash}/bin/bash -n ${enabled.systemd.user.services.dwl-scroll-visualizer.serviceConfig.ExecStart}
   tray_config=$(sed -n 's/.* --config \([^ ]*\) --style .*/\1/p' ${enabled.systemd.user.services.dwl-scroll-tray.serviceConfig.ExecStart})
   grep -Fq '"position":"top"' "$tray_config"
   grep -Fq '"exclusive":false' "$tray_config"

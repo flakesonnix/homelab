@@ -78,6 +78,26 @@ connection, leaving other desktop sessions unchanged. The image is read at
 runtime and is not copied into Git or the Nix store. Its configuration lives
 in `data/hosts/p53/settings.nix`.
 
+### Wallpaper audio visualizer
+
+p53 enables `lucy.dwlScroll.visualizer.enable`. Kwybars renders a transparent
+64-band CAVA spectrum at the bottom of every monitor, above `swaybg` but below
+application windows, without reserving desktop space or taking keyboard focus.
+The gradient follows dwl's focus/urgent colors. Audio comes from the default
+PipeWire output monitor, not the microphone. After silence, the overlay fades
+out and stops; the wallpaper remains visible.
+
+`dwl-scroll-visualizer.service` starts/stops with `dwl-scroll-session.target`;
+other desktops and headless hosts are unaffected. The option defaults to false
+outside p53. Rebuild and log back into dwl-scroll to activate it.
+
+```sh
+systemctl --user restart dwl-scroll-visualizer.service
+systemctl --user stop dwl-scroll-visualizer.service
+journalctl --user -u dwl-scroll-visualizer.service -b
+nix build .#checks.x86_64-linux.dwl-scroll-visualizer
+```
+
 ### dwlb status bar
 
 The NixOS session uses the pinned `pkgs.dwlb` package in `-no-ipc` mode with

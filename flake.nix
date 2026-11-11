@@ -299,6 +299,7 @@
               };
               dwl-scroll-no-xwayland = dwlScroll.override { enableXWayland = false; };
               dwl-scroll-module = import ./tests/dwl-scroll.nix { inherit pkgs self; };
+              dwl-scroll-visualizer = import ./tests/dwl-scroll-visualizer.nix { inherit pkgs; };
               dwl-scroll-headless = import ./tests/dwl-scroll-headless.nix {
                 inherit pkgs;
                 package = dwlScroll;

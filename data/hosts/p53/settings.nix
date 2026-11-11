@@ -40,6 +40,7 @@
   lucy.dwlScroll.startupCommands = ''
     ${lib.getExe pkgs.swaybg} --mode fill --image /home/lucy/Pictures/wallpaper.webp &
   '';
+  lucy.dwlScroll.visualizer.enable = true;
 
   programs.sway = {
     package = pkgs.swayfx;
