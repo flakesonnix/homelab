@@ -53,6 +53,8 @@ let
   };
 in
 (pkgs.writeShellScriptBin "dwl-scroll-visualizer" ''
+  # The cava backend spawns `cava` from PATH.
+  export PATH=${lib.makeBinPath [ pkgs.cava ]}:$PATH
   export GDK_BACKEND=wayland
   exec ${lib.getExe' pkgs.kwybars "kwybars-daemon"} --config ${configFile}
 '').overrideAttrs
