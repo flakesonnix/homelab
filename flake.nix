@@ -99,7 +99,7 @@
   # - nixfleetArtifacts (nixfleet): flake.nixfleetArtifacts for manifest/ui generation
   # Warnings about "unknown flake output" for these are expected and can be ignored;
   # they are not standard outputs like `packages` or `checks` but are required by
-  # their respective tools. See docs/data-model.md and nixfleet/docs/architecture.md.
+  # their respective tools. See docs/data-model.tex and nixfleet/docs/architecture.md.
   outputs =
     inputs@{
       self,

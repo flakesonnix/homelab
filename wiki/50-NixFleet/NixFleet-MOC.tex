@@ -1,0 +1,22 @@
+
+\chapter{NixFleet overview (M1, Sep 2026)}\label{wiki--50-NixFleet-NixFleet-MOC}\label{wiki--50-NixFleet-NixFleet-MOC-nixfleet-overview-m1-sep-2026}
+
+\hyperref[wiki--Home]{\textleftarrow{} Home} · Source \passthrough{\lstinline!nixfleet/docs/architecture.md!}, \href{../docs/main.pdf}{\texttt{docs/data-model}}, \passthrough{\lstinline!modules/nixos/nixfleet.nix!}.
+
+\begin{quote}
+\textbf{Nix first:} everything declarative \textrightarrow{} Nix artifact, runtime \textrightarrow{} Go, presentation \textrightarrow{} React. Go/\hspace{0pt}React never invent structure.
+\end{quote}
+
+\begin{itemize}
+\tightlist
+\item
+  API + agent run on \hyperref[wiki--10-Hosts-mireo]{mireo} \passthrough{\lstinline!:8443!}, frontend widgets \passthrough{\lstinline!HostOverview!}+\passthrough{\lstinline!VMTable!}+\passthrough{\lstinline!SystemdFailed!}, pages \passthrough{\lstinline!/vms!} \passthrough{\lstinline!/network!} (dark dense monospace).
+\item
+  Manifest/\hspace{0pt}UI: pure Nix \textrightarrow{} \passthrough{\lstinline!nixfleet/artifacts/\{manifest,ui\}.json!} \textrightarrow{} committed by CI \textrightarrow{} API serves them verbatim (\passthrough{\lstinline!GET /api/v1/meta!}).
+\item
+  No WebSocket/\hspace{0pt}auth/\hspace{0pt}SQLite yet --- observability first. M1-full: agent WS protocol + full multi-host support.
+\end{itemize}
+
+Next: \hyperref[wiki--50-NixFleet-Manifest-API]{Manifest \& API} --- endpoints, types, options, roadmap.
+CLI: \passthrough{\lstinline!nix run .\#nixfleet!} (\passthrough{\lstinline!status!}, \passthrough{\lstinline!health!}), \passthrough{\lstinline!nix run .\#nixfleet-manifest!}.
+

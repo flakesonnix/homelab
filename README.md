@@ -8,7 +8,7 @@ It started as some dotfiles and somehow turned into a small framework for managi
 
 * ❄️ NixOS + Home Manager
 * 🖥️ `p53` — my desktop/laptop (hostname retained, currently a ThinkPad P50)
-* 🏠 `mireo` — my home server/router with 18 configured microVMs; eight more specs are disabled
+* 🏠 `mireo` — my home server/router with 17 configured microVMs; nine more specs are disabled
 * 📦 roles, bundles and presets for composing hosts
 * 🔐 sops-nix / age for secrets
 * 🌐 networking, NFS, PXE, microVMs (via microvm.nix)
@@ -22,7 +22,7 @@ The framework stuff lives mostly under `lib/` and `data/`.
 
 The `p53` configuration currently runs on a ThinkPad P50 with Intel graphics and a Quadro M1000M using the legacy 580 NVIDIA driver for PRIME offload.
 
-GNOME/GDM with SwayFX, EWM and [dwl-scroll](docs/dwl-scroll.md) sessions, Iosevka fonts, gaming and Sunshine streaming. Niri and Plasma modules remain available but are disabled. GDM remembers the selected session; the configuration does not force a default.
+GNOME/GDM with SwayFX, EWM and [dwl-scroll](docs/dwl-scroll.tex) sessions, Iosevka fonts, gaming and Sunshine streaming. Plasma is enabled as an additional GDM session; the Niri module remains available but disabled. GDM remembers the selected session; the configuration does not force a default.
 
 ### mireo
 
@@ -45,12 +45,14 @@ just pxe-boot               # build optional custom Xfce installer, not default 
 
 ## Documentation
 
-* [Hosts, networking and Firefox Sync enrollment](docs/hosts.md)
-* [NixOS and Home Manager modules](docs/modules.md)
-* [dwl-scroll configuration, shortcuts and verification](docs/dwl-scroll.md)
-* [Roles, bundles, presets and package registries](docs/data-model.md)
-* [Secrets](docs/secrets.md), [printing](docs/printing.md), [gaming](docs/gaming-p53.md) and [NFS clients](docs/nfs-ubuntu-client.md)
-* [Obsidian wiki](wiki/README.md) — navigation and operational summaries
+Documentation lives in two LaTeX books, built as PDFs with `just docs-pdf` / `just wiki-pdf` (pdfLaTeX via latexmk):
+
+* [Hosts, networking and Firefox Sync enrollment](docs/hosts.tex)
+* [NixOS and Home Manager modules](docs/modules.tex)
+* [dwl-scroll configuration, shortcuts and verification](docs/dwl-scroll.tex)
+* [Roles, bundles, presets and package registries](docs/data-model.tex)
+* [Secrets](docs/secrets.tex), [printing](docs/printing.tex), [gaming](docs/gaming-p53.tex) and [NFS clients](docs/nfs-ubuntu-client.tex)
+* [Wiki book](wiki/main.tex) — conceptual chapters and operational summaries
 * [Experimental NixBSD bootstrap](nixbsd/README.md) — isolated subflake, not a Linux deploy target
 * [Contributing and repository conventions](CONTRIBUTING.md) — layout, RFC-based formatting and checks
 
@@ -83,8 +85,8 @@ nixfleet/
 └── ...
 
 pkgs/                       # dwl-scroll, lucy-ca
-docs/                       # detailed guides
-wiki/                       # Obsidian vault
+docs/                       # detailed guides (LaTeX book)
+wiki/                       # conceptual wiki (LaTeX book)
 nixbsd/                     # independent experimental flake
 ```
 

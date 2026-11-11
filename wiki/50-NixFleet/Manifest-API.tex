@@ -1,0 +1,49 @@
+
+\chapter{Manifest \& API (M1)}\label{wiki--50-NixFleet-Manifest-API}\label{wiki--50-NixFleet-Manifest-API-manifest--api-m1}
+
+\hyperref[wiki--50-NixFleet-NixFleet-MOC]{\textleftarrow{} NixFleet}
+
+\section{Pipeline}\label{wiki--50-NixFleet-Manifest-API-pipeline}
+
+\passthrough{\lstinline!flake.nix!} \textrightarrow{} \passthrough{\lstinline!nixfleetArtifacts=import ./nixfleet/manifest.nix \{lib,pkgs,configurations=without live,deployNodes\}!} \textrightarrow{} \passthrough{\lstinline!packages.nixfleet-manifest/ui!} (\passthrough{\lstinline!writeText!}) \textrightarrow{} committed to \passthrough{\lstinline!nixfleet/artifacts/!} (CI on master only) \textrightarrow{} \passthrough{\lstinline!nixfleet-api --manifest ... --ui ... [--web ...]!} serves them.
+
+Fixes in 7a05039: \passthrough{\lstinline!hasVms!} via \passthrough{\lstinline!attrNames vmCatalog!} (was always false), \passthrough{\lstinline!hostRoles!} via \passthrough{\lstinline!hasAttr "roles.nix"!} (was invalid \passthrough{\lstinline!? roles.nix!}) \textrightarrow{} p53 now shows \passthrough{\lstinline![desktop dev gaming]!}, \passthrough{\lstinline!/vms!} nav appears. mireo \passthrough{\lstinline!roles:[]!} is intentional (server, configured directly in settings.nix).
+
+\section{manifest.json (v1)}\label{wiki--50-NixFleet-Manifest-API-manifestjson-v1}
+
+\begin{itemize}
+\tightlist
+\item
+  \passthrough{\lstinline!hosts.<name>!}: \passthrough{\lstinline!hostname, roles, bundles, presets, moduleFlags, packageTags, packages\{tag->[pkg]\}!}
+\item
+  \passthrough{\lstinline!vms.<vm>!}: \passthrough{\lstinline!host=mireo, ip, mem, vcpu, autostart, tcpPorts, udpPorts, volumes[]!} (from \passthrough{\lstinline!microvm.vms!}, \passthrough{\lstinline!20-lan!} address, \passthrough{\lstinline!microvm.\{mem,vcpu,volumes\}!})
+\item
+  \passthrough{\lstinline!deployNodes\{hostname,sshUser\}!}, \passthrough{\lstinline!proxy!}, \passthrough{\lstinline!plugins!} (when enabled), \passthrough{\lstinline!catalog!} (roles/\hspace{0pt}bundles/\hspace{0pt}presets + registries)
+\end{itemize}
+
+\section{ui.json}\label{wiki--50-NixFleet-Manifest-API-uijson}
+
+\passthrough{\lstinline!navigation!} (Dashboard, Hosts, Journal, Terminal, Deploy, VMs when hasVms, NixOS, Git, GitHub, Monitoring, Network, Settings + \passthrough{\lstinline!lucy.nixfleet.ui!} extras), \passthrough{\lstinline!dashboard.widgets!} (one host-summary per host), \passthrough{\lstinline!featureFlags!} (terminal/\hspace{0pt}files/\hspace{0pt}containers/\hspace{0pt}tailscale/\hspace{0pt}proxy), \passthrough{\lstinline!rbac!} (default \passthrough{\lstinline!admin * *!}).
+
+\section{API (typed Go, no shell strings)}\label{wiki--50-NixFleet-Manifest-API-api-typed-go-no-shell-strings}
+
+\begin{lstlisting}
+GET /api/v1/hosts
+GET /api/v1/hosts/:host/health      -> healthy|degraded|critical|unknown + failedUnits
+GET /api/v1/hosts/:host/resources   -> /proc (cpu/ram/swap/load/disk/procs)
+GET /api/v1/hosts/:host/network     -> ip -j addr/link
+GET /api/v1/hosts/:host/vms         -> configured+runtime (systemctl is-active microvm@<name>)
+GET /api/v1/hosts/:host/systemd/failed -> systemctl --failed
+\end{lstlisting}
+
+\passthrough{\lstinline!404!} for unknown host/\hspace{0pt}VM, \passthrough{\lstinline!503!} for non-local host (M1 is mireo-only). Frontend: \passthrough{\lstinline!HostOverview!}, \passthrough{\lstinline!VMTable!} (Name\textbar IP\textbar State\textbar vCPU\textbar RAM\textbar Health\textbar Ports), \passthrough{\lstinline!SystemdFailed!}.
+
+\section{\texorpdfstring{Module \texttt{lucy.nixfleet.*}}{Module lucy.nixfleet.*}}\label{wiki--50-NixFleet-Manifest-API-module-lucynixfleet}
+
+\passthrough{\lstinline!enable!}, \passthrough{\lstinline!role=api|agent|cli!} (used for apiHost/\hspace{0pt}plugins, but services are \textbf{package-gated}: \passthrough{\lstinline!api.package!}\textrightarrow{}api service, \passthrough{\lstinline!agent.package!}\textrightarrow{}agent service), \passthrough{\lstinline!api\{package,port=8443,artifactsDir,webDir=null for now,proxy\}!}, \passthrough{\lstinline!agent\{package,endpoint=wss://nixfleet.lan:8443/api/v1/ws,tokenFile,plugins=[systemd journal metrics],filesRoots,terminalUser=lucy\}!}, \passthrough{\lstinline!ui\{navigation,dashboardWidgets,pages\}!}, \passthrough{\lstinline!rbac!}.
+Services: \passthrough{\lstinline!nixfleet-api!} (DynamicUser, StateDir), \passthrough{\lstinline!nixfleet-agent!} (30s heartbeat). Firewall: br0 allows 8443.
+
+\section{Roadmap}\label{wiki--50-NixFleet-Manifest-API-roadmap}
+
+M0 scaffolding · **M1 mireo control plane ** · M1-full WS/\hspace{0pt}auth/\hspace{0pt}SQLite+meta · M2 systemd/\hspace{0pt}terminal/\hspace{0pt}files · M3 deploy/\hspace{0pt}rollback/\hspace{0pt}GC/\hspace{0pt}git · M4 microvm/\hspace{0pt}podman/\hspace{0pt}network/\hspace{0pt}proxy · M5 tailscale/\hspace{0pt}RBAC/\hspace{0pt}2FA/\hspace{0pt}hardening. Open questions: repo checkout location, serial console, manifest CI cadence, node\_exporter gap, dashboard granularity.
+

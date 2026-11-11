@@ -20,7 +20,7 @@
 
   # --- sops-nix service secrets ---
   # Prerequisite: age key deployed at /etc/sops/age/keys.txt BEFORE first
-  # activation with this enabled, or activation fails. See docs/secrets.md.
+  # activation with this enabled, or activation fails. See docs/secrets.tex.
   # Rollback: set enable = false and redeploy.
   lucy.secrets = {
     enable = true;

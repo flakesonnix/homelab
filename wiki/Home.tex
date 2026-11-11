@@ -1,0 +1,112 @@
+
+\chapter{dotfiles Knowledge Base}\label{wiki--Home}\label{wiki--Home-dotfiles-knowledge-base}
+
+\begin{quote}
+NixOS homelab --- lucy\textquotesingle s NixOS config. Updated Nov 2026.
+Start here and branch out into everything.
+\end{quote}
+
+\section{Map}\label{wiki--Home-map}
+
+\begin{itemize}
+\tightlist
+\item
+  \hyperref[wiki--00-Start-Welcome]{Welcome} --- what this is, how to use the book
+\item
+  \hyperref[wiki--00-Start-Quickstart]{Quickstart} --- rebuild / deploy in 5 min
+\item
+  \hyperref[wiki--00-Start-Just-Cheatsheet]{Just cheatsheet} --- all \passthrough{\lstinline!just!} / \passthrough{\lstinline!nix run!} commands
+\item
+  \hyperref[wiki--00-Start-Glossary]{Glossary} --- terms: role, bundle, preset, manifest\ldots{}
+\end{itemize}
+
+\section{Hosts}\label{wiki--Home-hosts}
+
+\begin{itemize}
+\tightlist
+\item
+  \hyperref[wiki--10-Hosts-Hosts-MOC]{Hosts overview} --- map of all machines
+\item
+  \hyperref[wiki--10-Hosts-p53]{p53} --- retained hostname, currently ThinkPad P50, desktop/\hspace{0pt}gaming (DHCP)
+\item
+  \hyperref[wiki--10-Hosts-mireo]{mireo} --- server/\hspace{0pt}router + 17 configured microVMs (10.8.0.1)
+\item
+  \hyperref[wiki--10-Hosts-MicroVMs]{MicroVMs} --- 17 enabled specs, nine disabled/\hspace{0pt}reserved specs
+\item
+  \hyperref[wiki--10-Hosts-Network]{Network} --- 10.8.0.0/\hspace{0pt}24, br0, NAT, IPv6, Tailscale
+\end{itemize}
+
+\section{Modules \& data model}\label{wiki--Home-modules--data-model}
+
+\begin{itemize}
+\tightlist
+\item
+  \hyperref[wiki--20-Modules-Modules-MOC]{Modules overview} --- NixOS + Home Manager modules
+\item
+  \hyperref[wiki--20-Modules-NixOS-Modules]{NixOS modules table} --- all options at a glance
+\item
+  \hyperref[wiki--20-Modules-Home-Modules]{Home modules} --- retained compositor modules, Stylix, SSH, coding tools, editor + Iosevka fonts
+\item
+  \hyperref[wiki--20-Modules-Editor]{Editor (Neovim IDE)} --- LSP/\hspace{0pt}DAP/\hspace{0pt}tests/\hspace{0pt}sessions/\hspace{0pt}tasks
+\item
+  \hyperref[wiki--20-Modules-Gaming-Stack]{Gaming stack} --- presets + 6 submodules
+\item
+  \hyperref[wiki--30-Data-Model-Data-Model]{Data model} --- \passthrough{\lstinline!data/!} as single source of truth
+\item
+  \hyperref[wiki--30-Data-Model-Roles-Bundles-Presets]{Roles \textrightarrow{} bundles + presets} --- composition logic
+\end{itemize}
+
+\section{Guides}\label{wiki--Home-guides}
+
+\begin{itemize}
+\tightlist
+\item
+  \hyperref[wiki--40-Guides-Guides-MOC]{Guides overview}
+\item
+  \hyperref[wiki--40-Guides-Deploy-Rebuild]{Deploy \& rebuild} --- nh, deploy-rs, troubleshooting
+\item
+  \hyperref[wiki--40-Guides-Secrets-Guide]{Secrets (sops/age)} --- setup, rotation
+\item
+  \hyperref[wiki--40-Guides-New-Host-VM]{New host / new VM} --- \passthrough{\lstinline!scripts/new-host.sh!}
+\item
+  \hyperref[wiki--40-Guides-Printing]{Printing} --- CUPS VM 10.8.0.6
+\item
+  \hyperref[wiki--40-Guides-Audio-Latency]{Audio latency} --- PipeWire/\hspace{0pt}gaming tuning
+\item
+  \hyperref[wiki--40-Guides-Apt-Cache]{APT cache} --- RETIRED 2026-10-05
+\item
+  \hyperref[wiki--40-Guides-NFS-Client]{NFS client} --- mounting /\hspace{0pt}data
+\item
+  \hyperref[wiki--40-Guides-Troubleshooting]{Troubleshooting} --- common errors + fixes
+\end{itemize}
+
+\section{NixFleet}\label{wiki--Home-nixfleet}
+
+\begin{itemize}
+\tightlist
+\item
+  \hyperref[wiki--50-NixFleet-NixFleet-MOC]{NixFleet overview} --- M1 control plane (Go API+agent :8443)
+\item
+  \hyperref[wiki--50-NixFleet-Manifest-API]{Manifest \& API} --- manifest.json/\hspace{0pt}ui.json, endpoints, frontend
+\end{itemize}
+
+\section{Reference}\label{wiki--Home-reference}
+
+\begin{itemize}
+\tightlist
+\item
+  \hyperref[wiki--60-Reference-Directory-Structure]{Directory structure} --- where everything lives
+\item
+  \hyperref[wiki--60-Reference-Flake-CI-Topology]{Flake · CI · topology} --- inputs, jobs, SVGs
+\item
+  \hyperref[wiki--99-Meta-Dataview-Queries]{Dataview queries (archived)} --- queries the original wiki used
+\end{itemize}
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\section{Open tasks}\label{wiki--Home-open-tasks}
+
+Open-task tracking was dynamic (Obsidian Dataview) in the original wiki. The
+checklists those tasks linked to survive in this book; the new-host/\hspace{0pt}new-VM
+checklist is the main one.
+

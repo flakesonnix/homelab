@@ -2,7 +2,7 @@
 # Self-hosted Mozilla Sync in singleNode mode: Firefox clients set
 # identity.sync.tokenserver.uri to https://fxsync.home.arpa/1.0/sync/1.5
 # (desktop via about:config, Android via the sync-debug menu; served via
-# the host Caddy vhost; trust its internal public CA first, see docs/hosts.md).
+# the host Caddy vhost; trust its internal public CA first, see docs/hosts.tex).
 # The FxA account itself stays at Mozilla - only data storage + token
 # issuance run here.
 # Secrets (SYNC_MASTER_SECRET + metrics hash secret) are generated in-guest

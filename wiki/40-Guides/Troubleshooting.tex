@@ -1,0 +1,125 @@
+
+\chapter{Troubleshooting}\label{wiki--40-Guides-Troubleshooting}\label{wiki--40-Guides-Troubleshooting-troubleshooting}
+
+\hyperref[wiki--40-Guides-Guides-MOC]{\textleftarrow{} Guides}
+
+\section{Rebuild aborts (exit 4, failed unit)}\label{wiki--40-Guides-Troubleshooting-rebuild-aborts-exit-4-failed-unit}
+
+\begin{lstlisting}[language=bash]
+systemctl --failed
+journalctl -b -p err
+\end{lstlisting}
+
+Known on hosts without \passthrough{\lstinline!/dev/tpmrm0!}: libvirt 12.4 TPM \textrightarrow{} \passthrough{\lstinline!243/CREDENTIALS!} aborts \passthrough{\lstinline!nixos-rebuild-ng!} (strict, exit 4). p53 hat TPM (\passthrough{\lstinline!/dev/tpmrm0!} da), lokaler Daemon ist an. Fällt er trotzdem so: \passthrough{\lstinline!rm /var/lib/libvirt/secrets/secrets-encryption-key!} + reboot (see \hyperref[wiki--10-Hosts-p53]{p53}). Same \passthrough{\lstinline!243/CREDENTIALS!} can hit mireo the same way (see \hyperref[wiki--10-Hosts-mireo-libvirt-virt-manager-remote-target-weg-a]{mireo libvirt}).
+
+\section{deploy-rs: NIX\_PATH / nixos-config missing}\label{wiki--40-Guides-Troubleshooting-deploy-rs-nix_path--nixos-config-missing}
+
+The custom activate in \passthrough{\lstinline!flake.nix:474!} uses a stub --- after the first switch + reboot the \passthrough{\lstinline!nix-settings.nix!} etc. entry should take over. If \passthrough{\lstinline!dry-activate!}/\hspace{0pt}\passthrough{\lstinline!boot!} fail, check the stub path.
+
+\section{Secrets: sops fails at activation}\label{wiki--40-Guides-Troubleshooting-secrets-sops-fails-at-activation}
+
+\begin{itemize}
+\tightlist
+\item
+  Is \passthrough{\lstinline!/etc/sops/age/keys.txt!} present? Mode 600?
+\item
+  Is \passthrough{\lstinline!sopsFile!} set? (\passthrough{\lstinline!lucy.secrets.enable!} asserts it)
+\item
+  Edit: \passthrough{\lstinline!SOPS\_AGE\_KEY\_FILE=.sops/keys.txt sops hosts/<host>/secrets.yaml!}
+\end{itemize}
+
+\section{Network: VM/\hspace{0pt}printer unreachable}\label{wiki--40-Guides-Troubleshooting-network-vmprinter-unreachable}
+
+\begin{lstlisting}[language=bash]
+ip -j addr | jq
+ping 10.8.0.1; ping 10.8.0.6
+ss -tulpn | grep -E '631|8443|19999'
+ssh root@10.8.0.1 'systemctl status microvm@cups; systemctl status dnsmasq'
+\end{lstlisting}
+
+\begin{itemize}
+\tightlist
+\item
+  On 10.8.0.0/\hspace{0pt}24? (Wi-Fi via mireo or Tailscale required)
+\item
+  dnsmasq \passthrough{\lstinline!bindsTo!} fix active? (\passthrough{\lstinline!data/hosts/mireo/settings.nix:356-357!})
+\item
+  cups VM running? \textrightarrow{} \hyperref[wiki--40-Guides-Printing]{Printing}
+\end{itemize}
+
+\section{\texorpdfstring{opencode (Console): \texttt{reasoning\ encrypted\_content\ was\ not\ issued\ to\ this\ caller}}{opencode (Console): reasoning encrypted\_content was not issued to this caller}}\label{wiki--40-Guides-Troubleshooting-opencode-console-reasoning-encrypted_content-was-not-issued-to-this-caller}
+
+\passthrough{\lstinline!Error from provider (Console): Upstream request failed: [invalid\_request\_error] reasoning encrypted\_content was not issued to this caller!} --- repeats on every
+continue/\hspace{0pt}retry, often first seen after enabling/\hspace{0pt}disabling NAT66 on mireo or after
+a FritzBox reconnect. The NAT66 rule is NOT the bug (verify: \passthrough{\lstinline!curl -6!} bulk/\hspace{0pt}MTU
+tests pass) --- it only changes which egress IP the Console proxy sees:
+
+\begin{itemize}
+\tightlist
+\item
+  Anthropic encrypted extended-thinking blocks are bound to the caller that issued
+  them. The Console proxy routes per egress IP, so a v4 (\passthrough{\lstinline!2.213.x.x!}) $\leftrightarrow$ v6
+  (\passthrough{\lstinline!2a02:...!}) switch --- or a truncated stream during a renumber --- makes the replayed
+  blocks foreign. Once poisoned, the transcript fails forever; \passthrough{\lstinline!continue!} re-sends
+  the same blocks.
+\item
+  mireo WAN v6 is short-lived and flaps: \passthrough{\lstinline!ssh lucy@10.8.0.1 'ip -6 addr show enp4s0'!} shows \textasciitilde2h lifetimes, \passthrough{\lstinline!networkctl status enp4s0!} shows repeated
+  \passthrough{\lstinline!DHCPv6 lease lost!}. Each flap can poison a running session. With NAT66 off the
+  p53 has no v6 internet at all, so everything stays on stable IPv4 NAT --- that is
+  the perceived "only breaks with IPv6 on" correlation.
+\end{itemize}
+
+Fix (no deploy needed): start a FRESH session (\passthrough{\lstinline!/new!} or \passthrough{\lstinline!/clear!}), never
+\passthrough{\lstinline!--continue!}/\hspace{0pt}\passthrough{\lstinline!--resume!} the broken one. Re-auth (\passthrough{\lstinline!opencode auth login!}) if 401s
+appear. Prevention: don\textquotesingle t toggle NAT66 mid-session; expect FritzBox renumbers to
+occasionally poison long agent sessions. Details \hyperref[wiki--10-Hosts-Network]{Network}.
+
+Verified 2026-09-14, so you don\textquotesingle t chase ghosts:
+
+\begin{itemize}
+\tightlist
+\item
+  Same churn explains the \passthrough{\lstinline!DHCPv6 lease lost!} flaps: every \passthrough{\lstinline!switch-to-configuration!}
+  reconfigures networkd, the DHCPv6 client restarts, egress flaps, sessions poison.
+  Avoid redeploying mireo mid-agent-session.
+\item
+  br0 has no delegated GUA (ULA-only) --- PD configured but not landing (likely
+  FritzBox/\hspace{0pt}ISP side, 6660 Cable). Check FritzBox GUI (Heimnetz \textrightarrow{} Netzwerk \textrightarrow{}
+  IPv6: Präfix delegieren) if native LAN GUA is wanted; until then NAT66 is the
+  only LAN v6 egress --- don\textquotesingle t remove it. Update: tcpdump shows a
+  solicit\textrightarrow{}reply\textrightarrow{}solicit loop (5x in 15s, never reaching request) --- FritzBox
+  answers but offers nothing usable; all mireo WAN v6 addresses are SLAAC
+  (\passthrough{\lstinline!dynamic mngtmpaddr!}, no DHCPv6 client lease file). Decisive GUI check:
+  Internet \textrightarrow{} Online-Monitor \textrightarrow{} IPv6-Präfix length. If the ISP hands only a /\hspace{0pt}64,
+  there is nothing to delegate and PD is permanently impossible --- NAT66 stays.
+\item
+  Caution: \passthrough{\lstinline!networkctl reconfigure/renew!} on enp4s0 flaps v6 egress and poisons
+  running agent sessions exactly like a deploy. Only touch WAN DHCPv6 when no
+  agent session is active.
+\end{itemize}
+
+\section{NixFleet :8443 empty / 503}\label{wiki--40-Guides-Troubleshooting-nixfleet-8443-empty--503}
+
+\begin{itemize}
+\tightlist
+\item
+  M1 is mireo-local only (no WS/\hspace{0pt}multi-host yet). \passthrough{\lstinline!503!} = non-local host \textrightarrow{} expected.
+\item
+  Are \passthrough{\lstinline!manifest.json!}/\hspace{0pt}\passthrough{\lstinline!ui.json!} committed? (\passthrough{\lstinline!nix run .\#nixfleet-manifest!}, CI job on master only)
+\item
+  \passthrough{\lstinline!systemctl status nixfleet-api nixfleet-agent!}, \passthrough{\lstinline!journalctl -u nixfleet-api -f!}
+\item
+  Details \hyperref[wiki--50-NixFleet-Manifest-API]{Manifest \& API}.
+\end{itemize}
+
+\section{Audio latency / gaming stutter}\label{wiki--40-Guides-Troubleshooting-audio-latency--gaming-stutter}
+
+See \href{../docs/main.pdf}{\texttt{docs/audio-latency}} + \hyperref[wiki--20-Modules-Gaming-Stack]{Gaming} + \hyperref[wiki--40-Guides-Audio-Latency]{Audio latency}: governor \passthrough{\lstinline!performance!}? power-profiles-daemon off? Using \passthrough{\lstinline!MANGOHUD=1!}, \passthrough{\lstinline!gamemoderun!}?
+
+\section{Print job stuck}\label{wiki--40-Guides-Troubleshooting-print-job-stuck}
+
+\begin{lstlisting}[language=bash]
+ssh root@cups lpstat -t
+ssh root@cups cancel -a; ssh root@cups lpq
+\end{lstlisting}
+

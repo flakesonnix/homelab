@@ -28,7 +28,7 @@
   * - Secrets NEVER enter the Nix store: only *paths* (passwordFile) are
   *   stored. Point them at sops-nix secret paths, e.g.
   *     passwordFile = "/run/secrets/voip/easybell-main";
-  *   See docs/secrets.md ("VoIP secrets"). Password rotation is manual:
+  *   See docs/secrets.tex ("VoIP secrets"). Password rotation is manual:
   *   update the secret, then
   *     systemctl restart voip-render-trunks && asterisk -rx 'core reload'
   *   (same reload workflow as services.asteriskLocal).
@@ -575,7 +575,7 @@ in
                   echo "voip-check: client '${name}' credential file OK (${c.passwordFile})"
                 else
                   echo "voip-check: client '${name}' credential file MISSING/UNREADABLE: ${c.passwordFile}" >&2
-                  echo "voip-check: provide it via sops-nix (sops.secrets.\"voip/${name}\") — see docs/secrets.md" >&2
+                  echo "voip-check: provide it via sops-nix (sops.secrets.\"voip/${name}\") — see docs/secrets.tex" >&2
                   fail=1
                 fi
               '') enabledClients
@@ -617,7 +617,7 @@ in
               lib.mapAttrsToList (name: client: ''
                 if [ ! -r "${client.passwordFile}" ]; then
                   echo "voip-render-trunks: client '${name}': password file ${client.passwordFile} missing/unreadable" >&2
-                  echo "voip-render-trunks: provide it via sops-nix (sops.secrets.\"voip/${name}\") — see docs/secrets.md" >&2
+                  echo "voip-render-trunks: provide it via sops-nix (sops.secrets.\"voip/${name}\") — see docs/secrets.tex" >&2
                   exit 1
                 fi
                 pass="$(cat "${client.passwordFile}")"

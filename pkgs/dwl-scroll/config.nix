@@ -1241,7 +1241,7 @@ rec {
       keybinds = mkOption {
         type = listOf anything;
         default = defaults.keybinds;
-        description = "Replaces the default keybindings wholesale; see docs/dwl-scroll.md. Extend via extraKeybinds.";
+        description = "Replaces the default keybindings wholesale; see docs/dwl-scroll.tex. Extend via extraKeybinds.";
       };
       extraKeybinds = mkOption {
         type = listOf anything;

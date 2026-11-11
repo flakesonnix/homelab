@@ -1,0 +1,131 @@
+\documentclass[11pt,a4paper]{report}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{textcomp}
+\usepackage[margin=2.4cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{array,booktabs,longtable}
+\usepackage{etoolbox}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,linkcolor={blue!50!black},urlcolor={blue!55!black},citecolor={blue!50!black},linktoc=all]{hyperref}
+
+\providecommand{\tightlist}{\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+\providecommand{\passthrough}[1]{#1}
+\providecommand{\pandocbounded}[1]{#1}
+
+\definecolor{codebg}{gray}{0.96}
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  backgroundcolor=\color{codebg},
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false,
+  upquote=true,
+  xleftmargin=0.6em, xrightmargin=0.6em,
+  framexleftmargin=0.4em,
+}
+\AtBeginEnvironment{longtable}{\footnotesize}
+\setlength{\emergencystretch}{3em}
+
+\title{NixOS dotfiles — wiki}
+\author{Lucy}
+\date{\today}
+\hypersetup{pdftitle={NixOS dotfiles — wiki}}
+
+\begin{document}
+\maketitle
+\tableofcontents
+\clearpage
+
+\part{Start}
+
+\input{00-Start/Welcome}
+
+\input{00-Start/Quickstart}
+
+\input{00-Start/Just-Cheatsheet}
+
+\input{00-Start/Glossary}
+
+\part{Home overview}
+
+\input{Home}
+
+\part{Hosts}
+
+\input{10-Hosts/Hosts-MOC}
+
+\input{10-Hosts/p53}
+
+\input{10-Hosts/mireo}
+
+\input{10-Hosts/MicroVMs}
+
+\input{10-Hosts/Network}
+
+\part{Modules}
+
+\input{20-Modules/Modules-MOC}
+
+\input{20-Modules/NixOS-Modules}
+
+\input{20-Modules/Home-Modules}
+
+\input{20-Modules/Editor}
+
+\input{20-Modules/Gaming-Stack}
+
+\part{Data model}
+
+\input{30-Data-Model/Data-Model}
+
+\input{30-Data-Model/Roles-Bundles-Presets}
+
+\part{Guides}
+
+\input{40-Guides/Guides-MOC}
+
+\input{40-Guides/Deploy-Rebuild}
+
+\input{40-Guides/Secrets-Guide}
+
+\input{40-Guides/New-Host-VM}
+
+\input{40-Guides/Printing}
+
+\input{40-Guides/NFS-Client}
+
+\input{40-Guides/Audio-Latency}
+
+\input{40-Guides/Apt-Cache}
+
+\input{40-Guides/Troubleshooting}
+
+\part{NixFleet}
+
+\input{50-NixFleet/NixFleet-MOC}
+
+\input{50-NixFleet/Manifest-API}
+
+\part{Reference}
+
+\input{60-Reference/Directory-Structure}
+
+\input{60-Reference/Flake-CI-Topology}
+
+\part{Meta}
+
+\input{99-Meta/Templates}
+
+\input{99-Meta/Templates/Host-Template}
+
+\input{99-Meta/Templates/Module-Template}
+
+\input{99-Meta/Templates/Guide-Template}
+
+\input{99-Meta/Dataview-Queries}
+
+\end{document}

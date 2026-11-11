@@ -1,0 +1,128 @@
+
+\chapter{mireo}\label{wiki--10-Hosts-mireo}\label{wiki--10-Hosts-mireo-mireo}
+
+\begin{quote}
+{[}!info{]} Profile
+\textbf{Role:} router/\hspace{0pt}server · \textbf{LAN:} \passthrough{\lstinline!10.8.0.1/24!} + \passthrough{\lstinline!fd00:cafe:1::1/64!} (br0) · \textbf{WAN:} \passthrough{\lstinline!192.168.178.25!}
+\textbf{Deploy:} \passthrough{\lstinline!nix run .\#deploy-mireo!} · \textbf{NixFleet:} API+agent \passthrough{\lstinline!:8443!}
+\end{quote}
+
+\hyperref[wiki--10-Hosts-Hosts-MOC]{\textleftarrow{} Hosts} · \hyperref[wiki--10-Hosts-MicroVMs]{MicroVMs} · \hyperref[wiki--10-Hosts-Network]{Network} · \hyperref[wiki--50-NixFleet-NixFleet-MOC]{NixFleet}
+
+\section{Features}\label{wiki--10-Hosts-mireo-features}
+
+\begin{itemize}
+\tightlist
+\item
+  NAT for 10.8.0.0/\hspace{0pt}24 + natives IPv6 via FritzBox (WAN-SLAAC + NAT66 fürs ULA-LAN, PD angefragt/\hspace{0pt}auto bei Delegation), systemd-networkd (HE-Tunnel über VPS entfernt 2026-10-10)
+\item
+  dnsmasq: DHCPv4 (+ static reservations from \passthrough{\lstinline!vm-ips.nix!} for all services)/\hspace{0pt}stateful DHCPv6 (explicit ULA range)/\hspace{0pt}DNS/\hspace{0pt}RA+SLAAC (constructor:br0) (\passthrough{\lstinline!bindsTo sys-devices-virtual-net-br0.device!} fix)
+\item
+  PXE via Pixiecore: ProxyDHCP/\hspace{0pt}TFTP auf \passthrough{\lstinline!10.8.0.1!}, Boot-HTTP auf \passthrough{\lstinline!:8080!}; dnsmasq bleibt für DHCP/\hspace{0pt}DNS zuständig, Caddy auf \passthrough{\lstinline!:80!} unverändert. BIOS/\hspace{0pt}UEFI laden iPXE und das festgelegte netboot.xyz-Menü \passthrough{\lstinline!3.0.3!}, ohne Bootloader-Austausch durch das Rolling-Menü. Das Startskript nutzt IPv4-DNS statt des fehlerhaften UEFI-IPv6-Pfads, HTTPS mit HTTP-Fallback. Kein \passthrough{\lstinline!/data!} oder eigener Installer-Build nötig; DNS/\hspace{0pt}Internet erforderlich, Secure Boot aus. \passthrough{\lstinline!just pxe-boot!} bleibt für den optionalen eigenen NixOS-Installer.
+\item
+  NFS export of \passthrough{\lstinline!/data!} \textrightarrow{} 10.8.0.0/\hspace{0pt}24, Avahi \passthrough{\lstinline!\_nfs.\_tcp!}, node\_exporter :9100 (netdata dropped 2026-09-16)
+\item
+  \passthrough{\lstinline!/data!} is optional at boot (10-second missing-device timeout). NFS, Jellyfin, Mopidy and Asterisk/\hspace{0pt}fax require the disk; SSH/\hspace{0pt}DHCP/\hspace{0pt}DNS and unrelated VMs do not. After reconnecting, mount \passthrough{\lstinline!/data!} and explicitly start its consumers. See \passthrough{\lstinline!hosts/mireo/optional-data.nix!}.
+\item
+  Mopidy music server (host ALSA \textrightarrow{} Behringer USB mixer): \passthrough{\lstinline!/data/Jellyfin/Music!} + Jellyfin backend, MPD \passthrough{\lstinline!:6600!}, Iris via \passthrough{\lstinline!music.home.arpa!} (replaced kodi VM Oct 2026)
+\item
+  libvirtd for virt-manager remote (Weg A): \passthrough{\lstinline!qemu+ssh://root@10.8.0.1/system!}, \passthrough{\lstinline!allowedBridges=["br0"]!}
+\item
+  CLI tools: tcpdump, mtr, nmap, iperf3, ethtool, socat, btop, jq, lsof, sysstat, smartmontools
+\item
+  \passthrough{\lstinline!lucy.base.isServer = true!} (no desktop)
+\end{itemize}
+
+\section{NixFleet M1 (Sep 2026)}\label{wiki--10-Hosts-mireo-nixfleet-m1-sep-2026}
+
+\passthrough{\lstinline!lucy.nixfleet.enable=true; role="api"!} in \passthrough{\lstinline!data/hosts/mireo/settings.nix!} --- API on 8443 (\passthrough{\lstinline!DynamicUser!}, \passthrough{\lstinline!StateDirectory=nixfleet!}) + agent (\passthrough{\lstinline!systemd!}+\passthrough{\lstinline!journal!}+\passthrough{\lstinline!metrics!}). Firewall on br0 allows 8443. \passthrough{\lstinline!artifactsDir!} is a store-backed derivation copying the committed JSON files, so source GC does not remove runtime inputs. \passthrough{\lstinline!webDir!} is unset; \passthrough{\lstinline!nixfleet-web!} is built separately as a package.
+
+\section{Reverse proxy (Caddy :80)}\label{wiki--10-Hosts-mireo-reverse-proxy-caddy-80}
+
+Most web UIs use \passthrough{\lstinline!http://<name>.home.arpa!} (DNS from dnsmasq, LAN-only via firewall). Firefox Sync is the exception: \passthrough{\lstinline!https://fxsync.home.arpa!} uses Caddy\textquotesingle s internal CA and a LAN source allowlist, not public ACME.
+
+\begin{longtable}[]{@{}p{0.295\linewidth}p{0.675\linewidth}@{}}
+\toprule\noalign{}
+URL & Target \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+grafana.home.arpa & 10.8.0.2:3000 \\
+prometheus.home.arpa & 10.8.0.2:9090 \\
+yammat.home.arpa & 10.8.0.5:3000 \\
+cups.home.arpa & 10.8.0.6:631 (web UI; IPP printing stays direct) \\
+sshkeys.home.arpa & 10.8.0.7:80 \\
+uptime-kuma.home.arpa & 10.8.0.9:3001 \\
+jellyfin.home.arpa & 10.8.0.10:8096 \\
+lldap.home.arpa & 10.8.0.12:17170 \\
+pocket-id.home.arpa & 10.8.0.13:1411 \\
+dash.home.arpa & 10.8.0.32:8082 \\
+adguard.home.arpa & 10.8.0.30:3000 \\
+music.home.arpa & 127.0.0.1:6680 (Mopidy/\hspace{0pt}Iris) \\
+\url{https://fxsync.home.arpa} & 10.8.0.31:5000 (backend accepts only mireo) \\
+media.home.arpa & alias \textrightarrow{} jellyfin (CNAME + VHost) \\
+status.home.arpa & 302 \textrightarrow{} uptime-kuma.home.arpa/\hspace{0pt}status/\hspace{0pt}homelab \\
+netdata.home.arpa & dropped 2026-09-16 (see Grafana/\hspace{0pt}Prometheus) \\
+\end{longtable}
+
+Source: \passthrough{\lstinline!webUIs!} map in \passthrough{\lstinline!data/hosts/mireo/settings.nix!} \textrightarrow{} \passthrough{\lstinline!services.caddy.virtualHosts!}.
+
+\section{Firefox Sync / public CA}\label{wiki--10-Hosts-mireo-firefox-sync--public-ca}
+
+The managed \passthrough{\lstinline!lucy!} Firefox profile selects \passthrough{\lstinline!https://fxsync.home.arpa/1.0/sync/1.5!};
+Mozilla still handles the account. Disconnect any existing Sync account while
+retaining local data before switching endpoints. Rebuild the client, restart
+Firefox and verify CA trust before signing in. This does not migrate cloud data.
+
+\passthrough{\lstinline!lucy-ca!} installs the public root in OS trust and Firefox\textquotesingle s certificate policy
+on NixOS hosts, microVMs and the custom PXE installer. Other clients can export it
+with \passthrough{\lstinline!nix build .\#lucy-ca!}; never distribute Caddy\textquotesingle s private key or disable TLS
+verification. Full desktop/\hspace{0pt}Android instructions: \href{../docs/main.pdf}{\texttt{docs/hosts}}.
+
+\section{libvirt (virt-manager remote target, Weg A)}\label{wiki--10-Hosts-mireo-libvirt-virt-manager-remote-target-weg-a}
+
+\passthrough{\lstinline!virtualisation.libvirtd!} in \passthrough{\lstinline!data/hosts/mireo/settings.nix:112!} (\passthrough{\lstinline!enable=true!}, \passthrough{\lstinline!allowedBridges=["br0"]!}, \passthrough{\lstinline!qemu.vhostUserPackages=[virtiofsd]!}) --- p53 verbindet via \passthrough{\lstinline!qemu+ssh://root@10.8.0.1/system!}. Neue Gäste an \passthrough{\lstinline!br0!} bridgen (NICHT \passthrough{\lstinline!virbr0!}/\hspace{0pt}default-Netz: \passthrough{\lstinline!br0!} ist trusted + dnsmasq/\hspace{0pt}DNS vorhanden), IP statisch außerhalb DHCP-Range (\passthrough{\lstinline!10.8.0.100-.199!}) + in \passthrough{\lstinline!hosts/mireo/vm-ips.nix!} eintragen. Die 17 konfigurierten microVMs (\passthrough{\lstinline!microvm.nix!}, \passthrough{\lstinline!microvm@*!}; 9 Stubs in \passthrough{\lstinline!hosts/mireo/default.nix!} auskommentiert) erscheinen NICHT in virt-manager. Recovery bei \passthrough{\lstinline!243/CREDENTIALS!} (libvirt 12.4 secrets-encryption-key/\hspace{0pt}TPM-Bug): \passthrough{\lstinline!rm /var/lib/libvirt/secrets/secrets-encryption-key!} + reboot.
+
+\section{Config files}\label{wiki--10-Hosts-mireo-config-files}
+
+\begin{itemize}
+\tightlist
+\item
+  \passthrough{\lstinline!data/hosts/mireo/settings.nix!} --- network, NAT, dnsmasq, NFS, Avahi, nixfleet
+\item
+  \passthrough{\lstinline!hosts/mireo/host.nix!} --- applyHost
+\item
+  \passthrough{\lstinline!hosts/mireo/default.nix!} + \passthrough{\lstinline!flake.nix!} select 17 enabled microVM specs; nine disabled specs keep reserved addresses
+\item
+  \passthrough{\lstinline!hosts/mireo/*-microvm.nix!} + \passthrough{\lstinline!microvm-base.nix!} + \passthrough{\lstinline!vm-ips.nix!} (shared IP map, handed out via dnsmasq \passthrough{\lstinline!dhcp-host!} reservations)
+\item
+  QEMU tap\textrightarrow{}br0 via \passthrough{\lstinline!systemd.network.networks."24-lan-microvm"!}
+\end{itemize}
+
+\section{VMs at a glance}\label{wiki--10-Hosts-mireo-vms-at-a-glance}
+
+\begin{longtable}[]{@{}p{0.470\linewidth}p{0.235\linewidth}p{0.147\linewidth}p{0.118\linewidth}@{}}
+\toprule\noalign{}
+VM & IP & RAM & vCPU \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+grafana & 10.8.0.2 & 768M & 2 \\
+network-services & 10.8.0.3 & 384M & 1 \\
+monerod & 10.8.0.4 & 2304M & 2 \\
+yammat & 10.8.0.5 & 2304M & 2 \\
+cups & 10.8.0.6 & 512M & 1 \\
+sshkeys & 10.8.0.7 & 256M & 1 \\
+\end{longtable}
+
+\textrightarrow{} \hyperref[wiki--10-Hosts-MicroVMs]{MicroVM details}, Monero 9001/\hspace{0pt}tcp WAN\textrightarrow{}VM forwarding.
+
+\section{Deploy}\label{wiki--10-Hosts-mireo-deploy}
+
+\begin{lstlisting}[language=bash]
+nix run .#deploy-mireo
+deploy .#mireo
+\end{lstlisting}
+

@@ -1,0 +1,79 @@
+
+\chapter{Home modules}\label{wiki--20-Modules-Home-Modules}\label{wiki--20-Modules-Home-Modules-home-modules}
+
+\hyperref[wiki--20-Modules-Modules-MOC]{\textleftarrow{} Modules} · Auto-imported via \passthrough{\lstinline!modules/home/default.nix!}: \passthrough{\lstinline!niri!}, \passthrough{\lstinline!opencode!}, \passthrough{\lstinline!ssh!}, \passthrough{\lstinline!stylix!}, \passthrough{\lstinline!waybar!} (+\passthrough{\lstinline!dunst!} via \passthrough{\lstinline!home/lucy/default.nix!}). Editor (\passthrough{\lstinline!home/lucy/editor.nix!}, full IDE) + terminal/\hspace{0pt}fonts via \passthrough{\lstinline!home/lucy/programs/*!} + \passthrough{\lstinline!data/bundles/*.nix!} --- see \hyperref[wiki--20-Modules-Editor]{Editor (Neovim IDE)}.
+
+\section{\texorpdfstring{editor --- Neovim full IDE (\texttt{programs.neovim.enable}, \texttt{home/lucy/editor.nix})}{editor --- Neovim full IDE (programs.neovim.enable, home/lucy/editor.nix)}}\label{wiki--20-Modules-Home-Modules-editor--neovim-full-ide-programsneovimenable-homelucyeditornix}
+
+No mason --- binaries via \passthrough{\lstinline!extraPackages!}, servers via \passthrough{\lstinline!vim.lsp.config!} + \passthrough{\lstinline!vim.lsp.enable!}, parsers via Nix treesitter.
+
+\begin{itemize}
+\tightlist
+\item
+  LSP: \passthrough{\lstinline!nil\_ls!} (nixfmt) + \passthrough{\lstinline!gopls!} (gofumpt) + \passthrough{\lstinline!pyright!}/\hspace{0pt}\passthrough{\lstinline!ruff!} + \passthrough{\lstinline!ts\_ls!} + \passthrough{\lstinline!rust\_analyzer!} (clippy) + \passthrough{\lstinline!clangd!} + \passthrough{\lstinline!csharp\_ls!} + \passthrough{\lstinline!phpactor!} + \passthrough{\lstinline!kotlin\_language\_server!} + \passthrough{\lstinline!lua\_ls!}/\hspace{0pt}\passthrough{\lstinline!yamlls!}/\hspace{0pt}\passthrough{\lstinline!bashls!}/\hspace{0pt}\passthrough{\lstinline!marksman!}/\hspace{0pt}\passthrough{\lstinline!taplo!}/\hspace{0pt}\passthrough{\lstinline!jsonls!}/\hspace{0pt}\passthrough{\lstinline!dockerls!}/\hspace{0pt}\passthrough{\lstinline!terraformls!}. \passthrough{\lstinline!RUST\_SRC\_PATH!} set, \passthrough{\lstinline!inlay\_hint!} on attach, \passthrough{\lstinline!gd/gD/gr/gi/K/<leader>ca/rn/D/f!}, \passthrough{\lstinline![d!}/\hspace{0pt}\passthrough{\lstinline!]d!}.
+\item
+  Complete/\hspace{0pt}find/\hspace{0pt}format/\hspace{0pt}lint: \passthrough{\lstinline!nvim-cmp!} + \passthrough{\lstinline!luasnip!} + \passthrough{\lstinline!lspkind!} (ghost text) · \passthrough{\lstinline!telescope!} + fzf (\passthrough{\lstinline!<leader>ff/fg/fb/fh!}) + \passthrough{\lstinline!neo-tree!} (\passthrough{\lstinline!<leader>e!}) · \passthrough{\lstinline!conform!} format-on-save (nixfmt/\hspace{0pt}gofumpt/\hspace{0pt}ruff/\hspace{0pt}prettierd/\hspace{0pt}stylua/\hspace{0pt}shfmt/\hspace{0pt}clang\_format/\hspace{0pt}rustfmt) + \passthrough{\lstinline!nvim-lint!} on save (ruff/\hspace{0pt}statix/\hspace{0pt}shellcheck/\hspace{0pt}eslint\_d).
+\item
+  DAP/\hspace{0pt}tests/\hspace{0pt}terminal/\hspace{0pt}symbols: \passthrough{\lstinline!nvim-dap!} + ui + virtual-text (\passthrough{\lstinline!<leader>db/dc/do/di/du/dr!}), \passthrough{\lstinline!dap-python!} (debugpy) + \passthrough{\lstinline!dap-go!} · \passthrough{\lstinline!neotest!} + go/\hspace{0pt}python/\hspace{0pt}rust/\hspace{0pt}jest (\passthrough{\lstinline!<leader>tt/tf/ts/to!}) · \passthrough{\lstinline!toggleterm!} (\passthrough{\lstinline!<C-\\>!} float) · \passthrough{\lstinline!overseer!} (\passthrough{\lstinline!<leader>ot/or!}) · \passthrough{\lstinline!aerial!} (\passthrough{\lstinline!<leader>o!}) + \passthrough{\lstinline!dropbar!} + \passthrough{\lstinline!treesitter-context!} + \passthrough{\lstinline!harpoon2!} (\passthrough{\lstinline!<leader>a!}, \passthrough{\lstinline!<C-e>!}).
+\item
+  UX/\hspace{0pt}chrome: \passthrough{\lstinline!gruvbox!} + cyberdeck \passthrough{\lstinline!lualine!} (Stylix base00--0E) + \passthrough{\lstinline!presence-nvim!} (Discord) · \passthrough{\lstinline!noice!} + \passthrough{\lstinline!notify!} + \passthrough{\lstinline!dressing!} · \passthrough{\lstinline!mini.animate!} (cursor/\hspace{0pt}scroll/\hspace{0pt}resize) · \passthrough{\lstinline!scrollbar!} + gitsigns handler + \passthrough{\lstinline!bqf!} + \passthrough{\lstinline!hlslens!} · \passthrough{\lstinline!persistence!} sessions (\passthrough{\lstinline!<leader>qs/ql/qd!}) + \passthrough{\lstinline!grug-far!} (\passthrough{\lstinline!<leader>sr!}) + \passthrough{\lstinline!inc-rename!} (\passthrough{\lstinline!<leader>rn!}) + \passthrough{\lstinline!undotree!} (\passthrough{\lstinline!<leader>u!}) + \passthrough{\lstinline!trouble!} (\passthrough{\lstinline!<leader>q!}) + \passthrough{\lstinline!diffview!} (\passthrough{\lstinline!<leader>gd!}) + \passthrough{\lstinline!alpha/startify!} · \passthrough{\lstinline!which-key!}/\hspace{0pt}\passthrough{\lstinline!ibl!}/\hspace{0pt}\passthrough{\lstinline!todo-comments!}/\hspace{0pt}\passthrough{\lstinline!Comment!}/\hspace{0pt}\passthrough{\lstinline!autopairs!} · 2-space, \passthrough{\lstinline!cursorline!}, \passthrough{\lstinline!colorcolumn=120!}, large-file (\textgreater1 MiB) treesitter off.
+\item
+  Langs: Nix/\hspace{0pt}Go/\hspace{0pt}Rust/\hspace{0pt}Python/\hspace{0pt}JS-TS/\hspace{0pt}Kotlin/\hspace{0pt}C\#/\hspace{0pt}C++/\hspace{0pt}Lua/\hspace{0pt}Sh/\hspace{0pt}YAML/\hspace{0pt}TOML/\hspace{0pt}Markdown/\hspace{0pt}Docker/\hspace{0pt}Terraform + PHP.
+\end{itemize}
+
+Fonts: \textbf{Iosevka} for serif, sans-serif and monospace defaults, Stylix targets,
+GNOME/\hspace{0pt}GTK, terminals/\hspace{0pt}editors, launchers and bars. Symbols Nerd Font Mono and
+Noto Color Emoji remain fallbacks. \passthrough{\lstinline!geist-mono!} is still installed via the
+desktop bundle but is no longer the configured default; Inter is optional.
+
+\section{Current desktop sessions}\label{wiki--20-Modules-Home-Modules-current-desktop-sessions}
+
+The desktop bundle disables Niri, Waybar, Eww, Dunst and Rofi. GNOME uses its
+own shell; p53\textquotesingle s host-aware settings enable SwayFX with Fuzzel/\hspace{0pt}Mako and Alt
+shortcuts. dwl-scroll\textquotesingle s Super keymap, dwlb/\hspace{0pt}tray and built-in launcher come from
+the NixOS module/\hspace{0pt}package rather than a Home Manager compositor module.
+See \hyperref[wiki--10-Hosts-p53]{p53} and \href{../docs/main.pdf}{\texttt{docs/dwl-scroll}} for session/\hspace{0pt}locking differences.
+
+\section{\texorpdfstring{niri (\texttt{programs.niri.enable})}{niri (programs.niri.enable)}}\label{wiki--20-Modules-Home-Modules-niri-programsnirienable}
+
+Retained but disabled on p53. When enabled, generates \passthrough{\lstinline!\~/.config/niri/config.kdl!}
+(KDL renderers + Stylix palette):
+
+\begin{itemize}
+\tightlist
+\item
+  Input: numlock on, tap + natural scroll · Layout: 22px gaps, center-on-overflow, 3px border (base0E active/\hspace{0pt}base03 inactive), drop shadow
+\item
+  Startup: polkit agent, xwayland-satellite, swaybg wallpaper (if \passthrough{\lstinline!WALLPAPER!} set), waybar or eww
+\item
+  Rules: Firefox PiP \textrightarrow{} floating, 16px corner radius everywhere · swaylock-effects + wlogout
+\item
+  Keys: \passthrough{\lstinline!Alt+Enter/D/O/W/F/V!}, \passthrough{\lstinline!Alt+[1-9]!} (+Ctrl/\hspace{0pt}Shift variants), HJKL+arrows, media keys work when locked
+\item
+  Packages: blueman, brightnessctl, grim, nm-applet, playerctl, slurp, swaylock-effects, wl-clipboard, wlogout
+\end{itemize}
+
+\section{\texorpdfstring{waybar (\texttt{programs.waybar.enable})}{waybar (programs.waybar.enable)}}\label{wiki--20-Modules-Home-Modules-waybar-programswaybarenable}
+
+Retained Niri bar, disabled in the desktop bundle (separate from dwl-scroll\textquotesingle s
+tray-only companion). Top bar, 42px height, 14px top margin, 18px side margins.
+Stylix gradient + card-style modules.
+Left \passthrough{\lstinline!niri/workspaces+window!} · center \passthrough{\lstinline!mpris!} · right \texttt{notification\allowbreak{}s/idle/clock\allowbreak{}/network/pul\allowbreak{}se/battery/c\allowbreak{}pu/memory/tr\allowbreak{}ay/power}.
+Clicks: mpris play/\hspace{0pt}pause + notify art + fuzzel picker, notifications poll makoctl every 3s, power\textrightarrow{}wlogout, cpu/\hspace{0pt}mem\textrightarrow{}btop.
+
+\section{stylix}\label{wiki--20-Modules-Home-Modules-stylix}
+
+\passthrough{\lstinline!stylix.enable!} \textrightarrow{} dark polarity, most targets on (waybar/\hspace{0pt}GTK/\hspace{0pt}bat/\hspace{0pt}btop/\hspace{0pt}fzf/\hspace{0pt}firefox), alacritty/\hspace{0pt}mako/\hspace{0pt}rofi/\hspace{0pt}zathura off (custom configs). Removes legacy Kvantum symlink.
+
+\section{ssh / opencode / dunst}\label{wiki--20-Modules-Home-Modules-ssh--opencode--dunst}
+
+\begin{itemize}
+\tightlist
+\item
+  \passthrough{\lstinline!ssh!}: client config, known hosts.
+\item
+  \passthrough{\lstinline!opencode!}: AI coding tool config (\passthrough{\lstinline!modules/home/opencode.nix!}).
+\item
+  \passthrough{\lstinline!dunst!}: notification daemon, auto-disabled while \passthrough{\lstinline!programs.niri.enable!} (niri setups use mako).
+\end{itemize}
+

@@ -1,0 +1,54 @@
+
+\chapter{Welcome}\label{wiki--00-Start-Welcome}\label{wiki--00-Start-Welcome-welcome}
+
+\hyperref[wiki--Home]{\textleftarrow{} Home}
+
+Conceptual documentation for this repo (\passthrough{\lstinline!flake.nix!}, \passthrough{\lstinline!hosts/!}, \passthrough{\lstinline!modules/!}, \passthrough{\lstinline!data/!}, \passthrough{\lstinline!nixfleet/!}). Detailed runbooks live in the companion docs book.
+
+\section{How to use it}\label{wiki--00-Start-Welcome-how-to-use-it}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  Start at \hyperref[wiki--Home]{Home}, then branch out via the MOC chapters (\hyperref[wiki--10-Hosts-Hosts-MOC]{Hosts}, \hyperref[wiki--20-Modules-Modules-MOC]{Modules}, \hyperref[wiki--40-Guides-Guides-MOC]{Guides}).
+\item
+  Host chapters open with a status line: role, IP, deploy command.
+\item
+  Every module chapter names its namespace (\passthrough{\lstinline!lucy.*!} or \passthrough{\lstinline!programs.*!}).
+\item
+  Guides are step-by-step and copy-paste ready, with \passthrough{\lstinline!bash!} blocks.
+\item
+  Cross-book links open the other PDF: \href{../docs/main.pdf}{\texttt{docs/main.pdf}}.
+\end{enumerate}
+
+\section{Conventions}\label{wiki--00-Start-Welcome-conventions}
+
+\begin{itemize}
+\tightlist
+\item
+  Internal navigation via hyperlinks; code paths in \passthrough{\lstinline!backticks!}, e.g. \passthrough{\lstinline!data/hosts/p53/settings.nix!}, \passthrough{\lstinline!flake.nix:193!}
+\item
+  Status line at the top of host chapters: role, IP, deploy command.
+\end{itemize}
+
+\section{Where are the sources?}\label{wiki--00-Start-Welcome-where-are-the-sources}
+
+Chapters live in \passthrough{\lstinline!wiki/*.tex!}, runbooks in \passthrough{\lstinline!docs/*.tex!}. Build either book with \passthrough{\lstinline!nix run .#docs-pdf!} or \passthrough{\lstinline!nix run .#wiki-pdf!} (latexmk, pdfLaTeX).
+
+\begin{quote}
+No secrets in the sources --- only references to sops/age paths. Safe to push.
+\end{quote}
+
+\section{Next}\label{wiki--00-Start-Welcome-next}
+
+\begin{itemize}
+\tightlist
+\item
+  \hyperref[wiki--00-Start-Quickstart]{Quickstart} --- rebuild in 5 min
+\item
+  \hyperref[wiki--00-Start-Just-Cheatsheet]{Just cheatsheet}
+\item
+  \hyperref[wiki--00-Start-Glossary]{Glossary}
+\end{itemize}
+

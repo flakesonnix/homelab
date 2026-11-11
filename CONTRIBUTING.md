@@ -13,7 +13,7 @@
 - `nixfleet/` owns its Go API/agent/CLI, frontend, packaging and generated metadata.
 - `nixbsd/` is an independent experimental flake. Keep its inputs/lockfile isolated
   and follow its [disk-safety instructions](nixbsd/README.md).
-- `docs/` is the detailed reference; `wiki/` is its Obsidian navigation layer.
+- `docs/` and `wiki/` are LaTeX books; build the PDFs with `just docs-pdf` / `just wiki-pdf`.
 
 ## Nix conventions and official RFCs
 
@@ -64,7 +64,7 @@ its existing local package directories rather than adding unnecessary shards.
   authorize deployment, partitioning, service enrollment or secret rotation.
 - Preserve public flake output names and existing uncommitted work during cleanup.
 - Never commit private keys or plaintext credentials. Public CA certificates and
-  SSH public keys are not private keys; see [secrets](docs/secrets.md).
+  SSH public keys are not private keys; see [secrets](docs/secrets.tex).
 - Change the Nix sources for NixFleet metadata and topology diagrams, not their
   generated JSON/SVG copies. CI refreshes those artifacts.
 - Keep build products outside source directories or ignored; do not delete

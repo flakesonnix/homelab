@@ -79,6 +79,13 @@ docs-build:
 docs-serve:
     nix run .#nixfleet -- docs serve
 
+# Repo documentation (LaTeX books, pdfLaTeX via latexmk)
+docs-pdf:
+    nix run .#docs-pdf
+
+wiki-pdf:
+    nix run .#wiki-pdf
+
 # Build optional custom NixOS Xfce payload; default PXE uses netboot.xyz directly
 pxe-boot:
     nix build .#pxe-desktop-boot

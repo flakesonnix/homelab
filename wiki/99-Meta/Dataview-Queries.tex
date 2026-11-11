@@ -1,0 +1,52 @@
+
+\chapter{Dataview queries (copy-paste)}\label{wiki--99-Meta-Dataview-Queries}\label{wiki--99-Meta-Dataview-Queries-dataview-queries-copy-paste}
+
+\hyperref[wiki--Home]{\textleftarrow{} Home} · Needs the community plugin \textbf{Dataview} (not preconfigured, only the queries are provided).
+
+\section{All hosts}\label{wiki--99-Meta-Dataview-Queries-all-hosts}
+
+\begin{lstlisting}
+TABLE ip AS IP, role AS Role, deploy AS Deploy
+FROM "wiki/10-Hosts"
+WHERE type = "host"
+SORT ip ASC
+\end{lstlisting}
+
+\section{All VMs}\label{wiki--99-Meta-Dataview-Queries-all-vms}
+
+\begin{lstlisting}
+TABLE ip AS IP, mem AS RAM, vcpu AS vCPU
+FROM "wiki/10-Hosts"
+WHERE type = "vm"
+SORT ip ASC
+\end{lstlisting}
+
+\section{All modules}\label{wiki--99-Meta-Dataview-Queries-all-modules}
+
+\begin{lstlisting}
+TABLE namespace AS Namespace
+FROM "wiki/20-Modules"
+WHERE type = "module"
+SORT file.name ASC
+\end{lstlisting}
+
+\section{All guides}\label{wiki--99-Meta-Dataview-Queries-all-guides}
+
+\begin{lstlisting}
+LIST
+FROM "wiki/40-Guides"
+WHERE type = "guide"
+SORT file.name ASC
+\end{lstlisting}
+
+\section{By tag (graph companion)}\label{wiki--99-Meta-Dataview-Queries-by-tag-graph-companion}
+
+\begin{lstlisting}
+LIST FROM #nixfleet
+SORT file.name ASC
+\end{lstlisting}
+
+\begin{lstlisting}
+TASK FROM "wiki" WHERE !completed GROUP BY file.link LIMIT 20
+\end{lstlisting}
+

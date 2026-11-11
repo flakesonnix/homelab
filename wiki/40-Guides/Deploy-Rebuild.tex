@@ -1,0 +1,44 @@
+
+\chapter{Deploy \& rebuild}\label{wiki--40-Guides-Deploy-Rebuild}\label{wiki--40-Guides-Deploy-Rebuild-deploy--rebuild}
+
+\hyperref[wiki--40-Guides-Guides-MOC]{\textleftarrow{} Guides} · \hyperref[wiki--00-Start-Quickstart]{Quickstart}
+
+\section{p53 locally (preferred, nh)}\label{wiki--40-Guides-Deploy-Rebuild-p53-locally-preferred-nh}
+
+\begin{lstlisting}[language=bash]
+nix run .#rebuild
+# just rebuild
+sudo nixos-rebuild switch --flake .#p53
+\end{lstlisting}
+
+\section{deploy-rs (custom activate + NIX\_PATH stub, flake.nix:474)}\label{wiki--40-Guides-Deploy-Rebuild-deploy-rs-custom-activate--nix_path-stub-flakenix474}
+
+\begin{lstlisting}[language=bash]
+nix run .#deploy-p53    # localhost, root
+nix run .#deploy-mireo   # 10.8.0.1, root
+just deploy-all
+deploy .#mireo           # directly via deploy-rs
+\end{lstlisting}
+
+Stub background: \passthrough{\lstinline!nixos-rebuild-ng!} reexec needs \passthrough{\lstinline!nixos-config!} in NIX\_PATH \textrightarrow{} empty stub file until the \passthrough{\lstinline!nix-settings.nix!} etc. entry takes effect after reboot.
+
+\section{Before deploying}\label{wiki--40-Guides-Deploy-Rebuild-before-deploying}
+
+\begin{lstlisting}[language=bash]
+nix run .#check-light
+nix run .#check
+nix fmt && statix check
+\end{lstlisting}
+
+\section{After deploying}\label{wiki--40-Guides-Deploy-Rebuild-after-deploying}
+
+\begin{lstlisting}[language=bash]
+nixos-rebuild list-generations
+systemctl --failed
+journalctl -b -p err
+# mireo:
+curl -sk https://10.8.0.1:8443/api/v1/hosts/mireo/health | jq
+\end{lstlisting}
+
+If red \textrightarrow{} \hyperref[wiki--40-Guides-Troubleshooting]{Troubleshooting}.
+
