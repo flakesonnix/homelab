@@ -11,6 +11,11 @@ Custom outputs (the warning is expected and fine): \passthrough{\lstinline!deplo
 
 \section{Configurations}\label{wiki--60-Reference-Flake-CI-Topology-configurations}
 
+\passthrough{\lstinline!flake.nix!} declares inputs and loads \passthrough{\lstinline!flake/default.nix!}.
+Focused flake-parts modules under \passthrough{\lstinline!flake/!} own host registration,
+packages, checks, development tools, topology, deployment and NixFleet metadata.
+Each \passthrough{\lstinline!hosts/<name>/configuration.nix!} selects the complete host module stack.
+
 The root flake exports only \passthrough{\lstinline!nixosConfigurations.p53!} (desktop + Lanzaboote +
 Home Manager) and \passthrough{\lstinline!nixosConfigurations.mireo!} (router/\hspace{0pt}server + microVM host).
 Deploy nodes are p53 \textrightarrow{} localhost and mireo \textrightarrow{} \passthrough{\lstinline!10.8.0.1!} (remote build enabled).

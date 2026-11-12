@@ -59,6 +59,9 @@ Documentation lives in two LaTeX books, built as PDFs with `just docs-pdf` / `ju
 ## Structure
 
 ```text
+flake.nix                   # inputs + flake-parts entry point
+flake/                      # hosts, packages, checks, apps, deploy, topology
+
 data/
 ├── hosts/
 ├── roles/
@@ -90,6 +93,7 @@ wiki/                       # conceptual wiki (LaTeX book)
 nixbsd/                     # independent experimental flake
 ```
 
+Each machine's `hosts/<name>/configuration.nix` selects its complete module stack.
 The idea is that hosts mostly describe **what they are**, rather than containing a giant pile of unrelated NixOS options.
 
 ## NixFleet

@@ -2,10 +2,14 @@
 
 ## Layout
 
-- `flake.nix` wires inputs, hosts, packages, checks and deploy targets together.
-  CLI app definitions live in `flake/apps.nix`; the optional installer build
-  lives beside its configuration in `hosts/pxe-desktop/boot.nix`.
-- `hosts/` and `profiles/` compose NixOS modules; `home/` composes Home Manager.
+- `flake.nix` declares inputs and loads `flake/default.nix`. The `flake/` modules
+  own host registration, packages, checks, development tools, topology, deployment
+  and NixFleet metadata. CLI app definitions remain in `flake/apps.nix`.
+- `hosts/<name>/configuration.nix` selects the complete NixOS module stack,
+  including external input modules; `default.nix` retains the local hardware,
+  host settings and microVM imports. `profiles/` composes shared NixOS settings;
+  `home/` composes Home Manager. The optional installer build lives beside its
+  configuration in `hosts/pxe-desktop/boot.nix`.
 - `data/` holds roles, bundles, presets and declarative host/service settings.
 - `modules/` defines configurable features; `lib/` contains reusable helpers.
 - `pkgs/<name>/` keeps local package code and support files together.
@@ -14,6 +18,10 @@
 - `nixbsd/` is an independent experimental flake. Keep its inputs/lockfile isolated
   and follow its [disk-safety instructions](nixbsd/README.md).
 - `docs/` and `wiki/` are LaTeX books; build the PDFs with `just docs-pdf` / `just wiki-pdf`.
+
+Add hosts with `just new-host`; the generator updates `flake/hosts.nix`, not the
+root flake. Deployment stays explicit in `flake/deploy.nix`. Keep host-specific
+module selection under `hosts/` and reusable feature definitions under `modules/`.
 
 ## Nix conventions and official RFCs
 
@@ -57,6 +65,7 @@ Add regression coverage for functional changes, not just successful evaluation.
 defines `pkgs/by-name/<shard>/<name>/package.nix` **inside nixpkgs**. It does not
 mandate a directory layout for NixOS configurations. This small repository keeps
 its existing local package directories rather than adding unnecessary shards.
+The layout above is a repository convention, not an RFC requirement.
 
 ## Safety and generated output
 

@@ -5,7 +5,7 @@
 
 \section{Pipeline}\label{wiki--50-NixFleet-Manifest-API-pipeline}
 
-\passthrough{\lstinline!flake.nix!} \textrightarrow{} \passthrough{\lstinline!nixfleetArtifacts=import ./nixfleet/manifest.nix \{lib,pkgs,configurations=without live,deployNodes\}!} \textrightarrow{} \passthrough{\lstinline!packages.nixfleet-manifest/ui!} (\passthrough{\lstinline!writeText!}) \textrightarrow{} committed to \passthrough{\lstinline!nixfleet/artifacts/!} (CI on master only) \textrightarrow{} \passthrough{\lstinline!nixfleet-api --manifest ... --ui ... [--web ...]!} serves them.
+\passthrough{\lstinline!flake/nixfleet.nix!} \textrightarrow{} \passthrough{\lstinline!nixfleetArtifacts!} from \passthrough{\lstinline!nixfleet/manifest.nix!} (registered configurations + deploy nodes) \textrightarrow{} \passthrough{\lstinline!flake/packages.nix!} exports \passthrough{\lstinline!packages.nixfleet-manifest/ui!} (\passthrough{\lstinline!writeText!}) \textrightarrow{} committed to \passthrough{\lstinline!nixfleet/artifacts/!} (CI on master only) \textrightarrow{} \passthrough{\lstinline!nixfleet-api --manifest ... --ui ... [--web ...]!} serves them.
 
 Fixes in 7a05039: \passthrough{\lstinline!hasVms!} via \passthrough{\lstinline!attrNames vmCatalog!} (was always false), \passthrough{\lstinline!hostRoles!} via \passthrough{\lstinline!hasAttr "roles.nix"!} (was invalid \passthrough{\lstinline!? roles.nix!}) \textrightarrow{} p53 now shows \passthrough{\lstinline![desktop dev gaming]!}, \passthrough{\lstinline!/vms!} nav appears. mireo \passthrough{\lstinline!roles:[]!} is intentional (server, configured directly in settings.nix).
 

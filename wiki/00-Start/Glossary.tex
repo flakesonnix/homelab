@@ -21,7 +21,7 @@ deploy-rs & Deployment (\passthrough{\lstinline!flake.deploy.nodes!}) with custo
 lanzaboote & Secure Boot (\passthrough{\lstinline!/var/lib/sbctl!}) & \hyperref[wiki--10-Hosts-p53]{p53} \\
 sops-nix / age & Secrets (\passthrough{\lstinline!/etc/sops/age/keys.txt!}, \passthrough{\lstinline!.sops.yaml!}) & \hyperref[wiki--40-Guides-Secrets-Guide]{Secrets} \\
 br0 & Bridge mireo LAN 10.8.0.1/\hspace{0pt}24 + fd00:cafe:1::1/\hspace{0pt}64 & \hyperref[wiki--10-Hosts-Network]{Network} \\
-microvm.nix & QEMU tap\textrightarrow{}br0 VMs (\passthrough{\lstinline!flake.nix:193!}) & \hyperref[wiki--10-Hosts-MicroVMs]{MicroVMs} \\
+microvm.nix & QEMU tap\textrightarrow{}br0 VMs (\passthrough{\lstinline!hosts/mireo/configuration.nix!}) & \hyperref[wiki--10-Hosts-MicroVMs]{MicroVMs} \\
 Stylix & base16 cyberdeck theming & \hyperref[wiki--20-Modules-Home-Modules]{Home modules} \\
 Niri & Wayland compositor (KDL \passthrough{\lstinline!modules/home/niri.nix!}) & \hyperref[wiki--20-Modules-Home-Modules]{Home modules} \\
 \end{longtable}

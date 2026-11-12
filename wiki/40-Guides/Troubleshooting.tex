@@ -14,7 +14,7 @@ Known on hosts without \passthrough{\lstinline!/dev/tpmrm0!}: libvirt 12.4 TPM \
 
 \section{deploy-rs: NIX\_PATH / nixos-config missing}\label{wiki--40-Guides-Troubleshooting-deploy-rs-nix_path--nixos-config-missing}
 
-The custom activate in \passthrough{\lstinline!flake.nix:474!} uses a stub --- after the first switch + reboot the \passthrough{\lstinline!nix-settings.nix!} etc. entry should take over. If \passthrough{\lstinline!dry-activate!}/\hspace{0pt}\passthrough{\lstinline!boot!} fail, check the stub path.
+The custom activate in \passthrough{\lstinline!flake/deploy.nix!} uses a stub --- after the first switch + reboot the \passthrough{\lstinline!nix-settings.nix!} etc. entry should take over. If \passthrough{\lstinline!dry-activate!}/\hspace{0pt}\passthrough{\lstinline!boot!} fail, check the stub path.
 
 \section{Secrets: sops fails at activation}\label{wiki--40-Guides-Troubleshooting-secrets-sops-fails-at-activation}
 

@@ -51,6 +51,36 @@ assert
     "p53"
   ];
 assert builtins.attrNames self.apps.${pkgs.stdenv.hostPlatform.system} == appNames;
+assert
+  builtins.attrNames self.nixosModules == [
+    "dwl-scroll"
+    "home"
+    "lucy-ca"
+    "nixos"
+  ];
+assert
+  builtins.attrNames self.deploy.nodes == [
+    "mireo"
+    "p53"
+  ];
+assert self.deploy.nodes.mireo.remoteBuild;
+assert self.deploy.nodes.mireo.hostname == "10.8.0.1";
+assert self.deploy.nodes.p53.hostname == "localhost";
+assert
+  builtins.attrNames self.packages.${pkgs.stdenv.hostPlatform.system} == [
+    "dwl-scroll"
+    "full-ci-checks"
+    "lucy-ca"
+    "nixfleet"
+    "nixfleet-agent"
+    "nixfleet-api"
+    "nixfleet-manifest"
+    "nixfleet-ui"
+    "nixfleet-web"
+    "pxe-desktop-boot"
+    "st-wayland"
+    "topology"
+  ];
 assert serviceData.serviceNames == builtins.attrNames serviceData.services;
 assert (serviceData.getService "postgres").ip == "10.8.0.28";
 assert (storageData.getDataDir "fax").path == "/data/fax";
@@ -188,23 +218,60 @@ pkgs.runCommand "repository-tooling"
     # Scaffolding must survive the official formatter without rewriting the wrong
     # attribute set or allocating a reserved/dynamic address. Work on private copies.
     cd "$TMPDIR"
-    mkdir -p scaffolding/hosts/mireo
+    mkdir -p scaffolding/hosts/mireo scaffolding/flake
     cd scaffolding
     cp ${../flake.nix} flake.nix
+    cp flake.nix original-flake.nix
+    cp ${../flake/hosts.nix} flake/hosts.nix
     cp ${../hosts/mireo/default.nix} hosts/mireo/default.nix
     cp ${../hosts/mireo/vm-ips.nix} hosts/mireo/vm-ips.nix
     cp ${../hosts/mireo/ntp-microvm.nix} hosts/mireo/ntp-microvm.nix
     bash ${../scripts/new-host.sh} host fixture-host
     nix-instantiate --parse flake.nix >/dev/null
-    grep -F 'fixture-host-config = mkHost' flake.nix
-    grep -F 'fixture-host = fixture-host-config;' flake.nix
+    nix-instantiate --parse flake/hosts.nix >/dev/null
+    nix-instantiate --parse hosts/fixture-host/configuration.nix >/dev/null
+    grep -F '"fixture-host" = mkHost' flake/hosts.nix
+    grep -F '../hosts/fixture-host/configuration.nix' flake/hosts.nix
+    grep -F '../../profiles/base.nix' hosts/fixture-host/configuration.nix
+    cmp flake.nix original-flake.nix
+    if bash ${../scripts/new-host.sh} host fixture-host; then
+      echo 'scaffolding overwrote an existing host' >&2
+      exit 1
+    fi
+    bash ${../scripts/new-host.sh} host 123-host
+    nix-instantiate --parse flake/hosts.nix >/dev/null
+    # Stub nixosSystem to validate the generated registration and module path
+    # without evaluating real machines or fetching any flake inputs.
+    nix-instantiate --eval --strict --expr '
+      let
+        registry = import ./flake/hosts.nix {
+          inputs.nixpkgs.lib.nixosSystem = args: args;
+        };
+        hosts = registry.flake.nixosConfigurations;
+      in
+        assert hosts.fixture-host.modules == [ ./hosts/fixture-host/configuration.nix ];
+        assert hosts."123-host".modules == [ ./hosts/123-host/configuration.nix ];
+        true
+    ' | grep -Fx true
+    cp flake/hosts.nix original-hosts.nix
+    sed -i '/# scaffold:host-registrations/d' flake/hosts.nix
+    if bash ${../scripts/new-host.sh} host missing-marker; then
+      echo 'scaffolding accepted a missing registration marker' >&2
+      exit 1
+    fi
+    test ! -e hosts/missing-marker
+    test ! -e data/hosts/missing-marker
+    cp original-hosts.nix flake/hosts.nix
     bash ${../scripts/new-host.sh} vm fixture-vm
     grep -F './fixture-vm-microvm.nix' hosts/mireo/default.nix
     grep -F 'ip = "10.8.0.8";' hosts/mireo/fixture-vm-microvm.nix
     nix-instantiate --parse hosts/mireo/default.nix >/dev/null
     bash ${../scripts/new-host.sh} vm another-vm
     grep -F 'ip = "10.8.0.33";' hosts/mireo/another-vm-microvm.nix
-    nixfmt --check flake.nix hosts/mireo/default.nix hosts/mireo/*-vm-microvm.nix
+    nixfmt --check flake.nix flake/hosts.nix \
+      hosts/{fixture-host,123-host}/{configuration,default,host}.nix \
+      data/hosts/{fixture-host,123-host}/settings.nix \
+      hosts/mireo/default.nix hosts/mireo/*-vm-microvm.nix
 
     touch "$out"
   ''

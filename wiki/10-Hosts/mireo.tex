@@ -93,7 +93,7 @@ verification. Full desktop/\hspace{0pt}Android instructions: \href{../docs/main.
 \item
   \passthrough{\lstinline!hosts/mireo/host.nix!} --- applyHost
 \item
-  \passthrough{\lstinline!hosts/mireo/default.nix!} + \passthrough{\lstinline!flake.nix!} select 17 enabled microVM specs; nine disabled specs keep reserved addresses
+  \passthrough{\lstinline!hosts/mireo/default.nix!} + \passthrough{\lstinline!hosts/mireo/configuration.nix!} select 17 enabled microVM specs; nine disabled specs keep reserved addresses
 \item
   \passthrough{\lstinline!hosts/mireo/*-microvm.nix!} + \passthrough{\lstinline!microvm-base.nix!} + \passthrough{\lstinline!vm-ips.nix!} (shared IP map, handed out via dnsmasq \passthrough{\lstinline!dhcp-host!} reservations)
 \item

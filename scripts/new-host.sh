@@ -47,13 +47,21 @@ case "$kind" in
       echo "error: host directory or data for $name already exists" >&2
       exit 1
     fi
-    for marker in scaffold:host-definitions scaffold:host-registrations; do
-      if [[ $(grep -c "$marker" flake.nix) != 1 ]]; then
-        echo "error: expected one $marker marker in flake.nix" >&2
-        exit 1
-      fi
-    done
+    registry="flake/hosts.nix"
+    if [[ ! -f "$registry" ]] || [[ $(grep -c 'scaffold:host-registrations' "$registry") != 1 ]]; then
+      echo "error: expected one scaffold:host-registrations marker in $registry" >&2
+      exit 1
+    fi
     mkdir -p "$dir"
+    cat > "$dir/configuration.nix" <<EOF
+{...}: {
+  imports = [
+    ../../nix-settings.nix
+    ../../profiles/base.nix
+    ./default.nix
+  ];
+}
+EOF
     cat > "$dir/default.nix" <<EOF
 {nixos-hardware, ...}: {
   imports = [
@@ -89,24 +97,23 @@ EOF
   # Example: services.printing.enable = true;
 }
 EOF
-    echo "Created $dir/ (default.nix, host.nix, hardware-configuration.nix) + data/hosts/$name/"
+    echo "Created $dir/ (configuration.nix, default.nix, host.nix, hardware-configuration.nix) + data/hosts/$name/"
     # Explicit markers survive nixfmt; never infer Nix structure from indentation.
-    temp=$(mktemp flake.nix.XXXXXX)
+    temp=$(mktemp "$registry.XXXXXX")
     trap 'rm -f -- "$temp"' EXIT
     awk -v n="$name" '
-      /# scaffold:host-definitions/ {
-        print "    " n "-config = mkHost {";
+      /# scaffold:host-registrations/ {
+        print "    \"" n "\" = mkHost {";
         print "      specialArgs = p53SpecialArgs;";
-        print "      modules = [ ./hosts/" n " ];";
+        print "      modules = [ ../hosts/" n "/configuration.nix ];";
         print "    };";
       }
-      /# scaffold:host-registrations/ { print "            " n " = " n "-config;" }
       { print }
-    ' flake.nix > "$temp"
-    mv -- "$temp" flake.nix
-    echo "Added $name-config + nixosConfigurations.$name to flake.nix (add deploy.nodes.$name manually if needed)"
+    ' "$registry" > "$temp"
+    mv -- "$temp" "$registry"
+    echo "Added nixosConfigurations.$name to $registry (add deploy.nodes.$name in flake/deploy.nix manually if needed)"
     if command -v nixfmt >/dev/null; then
-      nixfmt flake.nix "$dir/default.nix" "$dir/host.nix" "data/hosts/$name/settings.nix"
+      nixfmt "$registry" "$dir/configuration.nix" "$dir/default.nix" "$dir/host.nix" "data/hosts/$name/settings.nix"
     fi
     echo "Next:"
     echo "  1. Edit $dir/host.nix and $dir/hardware-configuration.nix"

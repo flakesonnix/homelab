@@ -4,7 +4,7 @@
 \hyperref[wiki--40-Guides-Guides-MOC]{\textleftarrow{} Guides} · Script \passthrough{\lstinline!scripts/new-host.sh!}.
 
 \begin{lstlisting}[language=bash]
-just new-host myhost   # -> hosts/<name>/ (host.nix, hardware.nix, default.nix)
+just new-host myhost   # -> hosts/<name>/ + registration in flake/hosts.nix
 just new-vm myvm       # -> hosts/mireo/<name>-microvm.nix, 10.8.0.x
 ./scripts/new-host.sh host myhost
 ./scripts/new-host.sh vm myvm
@@ -15,11 +15,11 @@ just new-vm myvm       # -> hosts/mireo/<name>-microvm.nix, 10.8.0.x
 \begin{itemize}
 \tightlist
 \item[$\square$]
-  Check \passthrough{\lstinline!hosts/<name>/\{host.nix,hardware-configuration.nix,default.nix\}!}
+  Check \passthrough{\lstinline!hosts/<name>/\{configuration.nix,host.nix,hardware-configuration.nix,default.nix\}!}; select the complete module stack in \passthrough{\lstinline!configuration.nix!}
 \item[$\square$]
   Create \passthrough{\lstinline!data/hosts/<name>/\{settings.nix,roles.nix,module-flags.nix,packages.nix\}!}
 \item[$\square$]
-  \passthrough{\lstinline!flake.nix!}: \passthrough{\lstinline!mkHost!} + \passthrough{\lstinline!nixosConfigurations.<name>!} + \passthrough{\lstinline!deploy.nodes.<name>!} + menu entry
+  Check the generated registration in \passthrough{\lstinline!flake/hosts.nix!}; add \passthrough{\lstinline!deploy.nodes.<name>!} in \passthrough{\lstinline!flake/deploy.nix!} and an app/menu entry in \passthrough{\lstinline!flake/apps.nix!} if needed
 \item[$\square$]
   Check \passthrough{\lstinline!topology.nix!} + \hyperref[wiki--50-NixFleet-Manifest-API]{Manifest} (exclude live ISO if applicable)
 \item[$\square$]
