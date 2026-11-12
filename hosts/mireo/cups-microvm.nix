@@ -26,12 +26,16 @@
         ];
         lucy.cups = {
           enable = true;
+          extraConf = "ServerAlias cups.home.arpa";
           printers = [
             {
               name = "Lexmark-MX410";
               location = "mireo";
               deviceUri = "ipp://10.8.0.197/ipp/print";
-              model = "everywhere";
+              # Driverless provisioning queries the physical printer during
+              # cupsd's postStart and restarts the server while it is offline.
+              # The MX410 supports PostScript; this built-in PPD works offline.
+              model = "drv:///sample.drv/generic.ppd";
               ppdOptions.PageSize = "A4";
               isDefault = true;
             }

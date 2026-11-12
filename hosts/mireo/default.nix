@@ -19,7 +19,6 @@
     ./artifacts-microvm.nix
     ./communication-microvm.nix
     ./remote-microvm.nix
-    ./maps-microvm.nix
     ./dash-microvm.nix
     # DEAKTIVIERT (Stub-VMs ohne echte Dienste, fressen nur RAM/Build-Zeit;
     # zum Reaktivieren einkommentieren — IPs/DNS in vm-ips.nix bleiben
@@ -32,6 +31,7 @@
     # ./sync-microvm.nix
     # ./media-microvm.nix
     # ./documents-microvm.nix
+    # ./maps-microvm.nix # Unimplemented maps stack; retain existing disk images.
     ./fxsync-microvm.nix
   ];
 

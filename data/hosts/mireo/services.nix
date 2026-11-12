@@ -4,7 +4,7 @@
   # the next deploy starts Asterisk and registers 4309 at Eventphone.
   # Secrets: only sops KEY NAMES are referenced here; passwords live
   # encrypted in hosts/mireo/secrets.yaml and decrypted in /run/secrets
-  # (tmpfs, never in the Nix store). See docs/secrets.md ("VoIP secrets").
+  # (tmpfs, never in the Nix store). See docs/secrets.tex ("VoIP secrets").
   # No firewall changes: br0 is trusted, SIP/RTP are outbound-initiated.
   services.asteriskLocal = {
     enable = true;
@@ -137,6 +137,10 @@
         type = "http";
         target = "http://10.8.0.6:631/";
       };
+      cups-vhost = {
+        type = "http";
+        target = "http://cups.home.arpa/";
+      };
       sshkeys = {
         type = "http";
         target = "http://10.8.0.7/";
@@ -165,6 +169,10 @@
         type = "port";
         target = "10.8.0.4";
         port = 9001;
+      };
+      monero-rpc = {
+        type = "http";
+        target = "http://10.8.0.4:18081/get_info";
       };
       minecraft = {
         type = "port";
@@ -267,15 +275,18 @@
         target = "http://music.home.arpa/";
         group = "Services";
       };
-      maps-osm = {
-        type = "port";
-        target = "10.8.0.27";
-        port = 80;
+      ntfy = {
+        type = "http";
+        target = "http://10.8.0.23/v1/health";
       };
-      network-services-http = {
+      registry = {
+        type = "http";
+        target = "http://10.8.0.20:5000/v2/";
+      };
+      rustdesk-relay = {
         type = "port";
-        target = "10.8.0.3";
-        port = 80;
+        target = "10.8.0.25";
+        port = 21117;
       };
       dns-host = {
         type = "ping";

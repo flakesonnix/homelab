@@ -24,13 +24,15 @@
         services.monero = {
           enable = true;
           dataDir = "/var/lib/monero";
+          rpc = {
+            address = "0.0.0.0";
+            port = 18081;
+            restricted = true;
+          };
+          prune = true;
           extraConfig = ''
-            rpc-bind-ip=10.8.0.4
-            rpc-bind-port=18081
             confirm-external-bind=1
-            restricted-rpc=1
             no-igd=1
-            prune-blockchain=1
           '';
         };
 

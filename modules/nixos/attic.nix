@@ -11,18 +11,31 @@ in
   config = lib.mkIf cfg.enable {
     services.atticd = {
       enable = true;
-      # RS256 token secret, staged from host sops via virtiofs share.
-      # Host must provide `artifacts/attic-env` with:
-      #   ATTIC_SERVER_TOKEN_RS256_SECRET="<base64 RSA key>"
-      environmentFile = "/run/secrets/artifacts/attic-env";
+      user = "attic";
+      group = "attic";
+      environmentFile = "/run/attic-secrets/server.env";
+      settings = {
+        listen = "0.0.0.0:80";
+        database.url = "sqlite://${cfg.dataDir}/server.db?mode=rwc";
+        storage = {
+          type = "local";
+          path = "${cfg.dataDir}/storage";
+        };
+      };
     };
     networking.firewall.allowedTCPPorts = [ 80 ];
-    networking.firewall.interfaces."vm-artifacts" = {
-      allowedTCPPorts = [ 80 ];
+    users.users.attic = {
+      isSystemUser = true;
+      group = "attic";
     };
-    systemd.services.atticd = {
-      after = [ "postgresql.service" ];
-      requires = [ "postgresql.service" ];
+    users.groups.attic = { };
+    systemd.services.atticd.serviceConfig = {
+      DynamicUser = lib.mkForce false;
+      # Port 80 needs the capability in the VM's network user namespace.
+      PrivateUsers = lib.mkForce false;
+      ReadWritePaths = [ cfg.dataDir ];
+      AmbientCapabilities = [ "CAP_NET_BIND_SERVICE" ];
+      CapabilityBoundingSet = lib.mkForce [ "CAP_NET_BIND_SERVICE" ];
     };
     systemd.services.attic-secrets-setup = {
       description = "Stage Attic secrets from virtiofs share";
@@ -32,13 +45,16 @@ in
       serviceConfig = {
         Type = "oneshot";
         RemainAfterExit = true;
+        RuntimeDirectory = "attic-secrets";
+        RuntimeDirectoryMode = "0700";
+        UMask = "0077";
       };
       script = ''
         set -eu
-        mkdir -p /run/secrets/database /run/secrets/artifacts
-        find /run/secrets/artifacts -type f -print0 | while IFS= read -r -d "" f; do
-          install -D -o attic -g attic -m0400 "$f" "/run/secrets/artifacts/$(basename "$f")"
-        done
+        # Preserve the existing signing key. Translate its legacy variable name
+        # in private tmpfs rather than writing back into the read-only share.
+        sed 's/^ATTIC_SERVER_TOKEN_RS256_SECRET=/ATTIC_SERVER_TOKEN_RS256_SECRET_BASE64=/' \
+          /run/secrets/artifacts/attic-env > /run/attic-secrets/server.env
       '';
     };
     systemd.tmpfiles.rules = [

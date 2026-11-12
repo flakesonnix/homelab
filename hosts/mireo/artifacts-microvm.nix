@@ -24,8 +24,8 @@
           image = "registry-data.img";
           mountPoint = "/data/registry";
           size = 4096;
-          user = "registry";
-          group = "registry";
+          user = "docker-registry";
+          group = "docker-registry";
         }
       ];
       shares = [
@@ -38,7 +38,7 @@
       ];
       tmpfiles = [
         "d /data/attic 0750 attic attic - -"
-        "d /data/registry 0750 registry registry - -"
+        "d /data/registry 0750 docker-registry docker-registry - -"
       ];
       config = {
         imports = [

@@ -1389,6 +1389,7 @@ in
   dotfiles-tests = dotfilesTests;
   topology-unit = topologyUnit;
   builders-unit = buildersUnit;
+  mireo-services = import ./mireo-services.nix { inherit pkgs lib self; };
   mireo-optional-data-vm = import ./mireo-optional-data.nix {
     inherit pkgs;
     pixiecore = mireoCfg.services.pixiecore;

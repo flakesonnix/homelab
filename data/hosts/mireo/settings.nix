@@ -233,6 +233,10 @@
         mireo = "10.8.0.1";
         # TLS terminates on the host, not on the Sync guest (.31).
         fxsync = "10.8.0.1";
+        music = "10.8.0.1";
+        # These services share guests; their reserved standalone IPs are unused.
+        ntfy = (import ../../../hosts/mireo/vm-ips.nix).matrix;
+        registry = (import ../../../hosts/mireo/vm-ips.nix).attic;
       };
     in
     {
@@ -469,6 +473,18 @@
     ];
   };
 
+  # --- Prometheus router metrics (LAN only) ---
+  # Match Prometheus's existing router target; never expose metrics on WAN.
+  services.prometheus.exporters.node = {
+    enable = true;
+    listenAddress = "10.8.0.1";
+    enabledCollectors = [ "systemd" ];
+  };
+  systemd.services.prometheus-node-exporter = {
+    after = [ "sys-devices-virtual-net-br0.device" ];
+    bindsTo = [ "sys-devices-virtual-net-br0.device" ];
+  };
+
   # --- Caddy: name-based reverse proxy on port 80 for all LAN web UIs ---
   # One entrypoint: http://<name>.home.arpa (DNS from dnsmasq above).
   # The http:// prefix disables Caddy's automatic HTTPS — no public CA
@@ -497,6 +513,9 @@
         dash = "${(import ../../../hosts/mireo/vm-ips.nix).dash}:8082";
         # AdGuard Home (filtering + stats UI; DHCP/DNS authoritative: dnsmasq).
         adguard = "${(import ../../../hosts/mireo/vm-ips.nix).dns}:3000";
+        ntfy = "${(import ../../../hosts/mireo/vm-ips.nix).matrix}:80";
+        attic = "${(import ../../../hosts/mireo/vm-ips.nix).attic}:80";
+        registry = "${(import ../../../hosts/mireo/vm-ips.nix).attic}:5000";
       };
       # Vanity URL for the declarative status page (302 to the real path so
       # the page's relative /api calls keep working — a rewrite would break

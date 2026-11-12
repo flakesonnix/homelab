@@ -13,6 +13,11 @@
 }:
 let
   cfg = config.lucy.services.mopidy;
+  jellyfinUnits = lib.optional (lib.hasAttrByPath [
+    "microvm"
+    "vms"
+    "jellyfin"
+  ] config) "microvm@jellyfin.service";
 in
 {
   config = lib.mkIf cfg.enable {
@@ -46,6 +51,20 @@ in
       # config (later files win). Key must exist in hosts/mireo/secrets.yaml
       # or activation fails — see data/hosts/mireo/services.nix.
       extraConfigFiles = [ config.sops.templates."mopidy/jellyfin".path ];
+    };
+
+    # The host can start before Jellyfin's VM has finished booting. Its Mopidy
+    # backend otherwise gives up permanently after a few connection attempts.
+    systemd.services.mopidy = {
+      after = [ "network-online.target" ] ++ jellyfinUnits;
+      wants = [ "network-online.target" ] ++ jellyfinUnits;
+      preStart = ''
+        ${pkgs.curl}/bin/curl --fail --silent --show-error \
+          --connect-timeout 2 --max-time 3 \
+          --retry 30 --retry-delay 2 --retry-all-errors --retry-max-time 90 \
+          --output /dev/null ${lib.escapeShellArg "http://${cfg.jellyfinHost}/health"}
+      '';
+      serviceConfig.TimeoutStartSec = "120s";
     };
 
     # Mopidy scans local files on demand (`mopidy local scan` / mpc update);

@@ -158,7 +158,7 @@
                 {
                   ntfy = {
                     icon = "ntfy";
-                    href = "http://10.8.0.24";
+                    href = "http://10.8.0.23";
                     description = "Push-Nachrichten";
                   };
                 }

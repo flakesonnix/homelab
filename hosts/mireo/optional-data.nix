@@ -1,6 +1,7 @@
 {
   config,
   lib,
+  pkgs,
   ...
 }:
 let
@@ -33,6 +34,15 @@ let
       ConditionPathIsMountPoint = "/data";
     };
   };
+  writableData = pkgs.writeShellScript "mireo-data-writable" ''
+    # ext4 can retain the VFS "rw" flag after aborting its journal. Check
+    # emergency_ro too; never probe a broken filesystem by writing to it.
+    options=$(${pkgs.util-linux}/bin/findmnt --noheadings --raw --mountpoint /data --output OPTIONS) || exit 1
+    if [[ ",$options," == *,ro,* || ",$options," == *,emergency_ro,* ]]; then
+      echo "/data is read-only or has an aborted journal; skipping storage writes" >&2
+      exit 1
+    fi
+  '';
 in
 {
   fileSystems."/data" = {
@@ -55,19 +65,36 @@ in
       description = "Initialize mireo data directories only on the mounted filesystem";
       wantedBy = [ "multi-user.target" ];
       restartTriggers = [ config.environment.etc."tmpfiles.d".source ];
+      # Each consumer can request this skipped oneshot again while /data is
+      # read-only. Those harmless checks must not exhaust the start limit.
+      unitConfig = mountGuard.unitConfig // {
+        StartLimitIntervalSec = 0;
+      };
       serviceConfig = {
         Type = "oneshot";
         RemainAfterExit = true;
+        ExecCondition = writableData;
         ExecStart = "${systemd}/bin/systemd-tmpfiles --create --remove --prefix=/data";
       };
     };
   }
   // lib.genAttrs consumers (
-    _:
+    name:
     mountGuard
     // {
       requires = [ "mireo-data-setup.service" ];
       after = mountGuard.after ++ [ "mireo-data-setup.service" ];
     }
+    //
+      lib.optionalAttrs
+        (builtins.elem name [
+          "nfs-server"
+          "nfs-mountd"
+          "fax-poller"
+          "mopidy-scan"
+        ])
+        {
+          serviceConfig.ExecCondition = writableData;
+        }
   );
 }

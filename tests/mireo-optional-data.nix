@@ -28,7 +28,7 @@ pkgs.testers.runNixOSTest {
           ...
         }:
         let
-          dataModule = import ../hosts/mireo/optional-data.nix { inherit config lib; };
+          dataModule = import ../hosts/mireo/optional-data.nix { inherit config lib pkgs; };
         in
         dataModule // { fileSystems = lib.mkVMOverride dataModule.fileSystems; }
       )
@@ -240,5 +240,22 @@ pkgs.testers.runNixOSTest {
         machine.succeed(f"systemctl start mireo-data-setup.service {units}")
         assert_consumers_stopped()
         assert_root_data_empty()
+
+    with subtest("read-only storage skips setup and writers without write probes"):
+        machine.succeed("systemctl start data.mount")
+        machine.succeed("mount -o remount,ro /data")
+        writers = ["mireo-data-setup", "nfs-server", "nfs-mountd", "fax-poller", "mopidy-scan"]
+        for name in writers:
+            machine.succeed(f"systemctl start {name}.service")
+            machine.succeed(
+                f'test "$(systemctl show -p ActiveState --value {name}.service)" = inactive'
+            )
+            machine.succeed(
+                f'test "$(systemctl show -p Result --value {name}.service)" = exec-condition'
+            )
+        machine.succeed("test ! -e /data/pxe && test ! -e /data/writers")
+        machine.succeed("test -z \"$(systemctl --failed --no-legend)\"")
+        for name in ["dnsmasq", "pixiecore", "sshd", "microvm@unrelated"]:
+            machine.succeed(f"systemctl is-active --quiet {name}.service")
   '';
 }

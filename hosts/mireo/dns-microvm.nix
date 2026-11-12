@@ -14,6 +14,9 @@ let
     media = "jellyfin";
     status = "uptime-kuma";
     adguard = "dns";
+    music = "mireo";
+    ntfy = "matrix";
+    registry = "attic";
   };
   aliasNamesFor =
     host:
@@ -77,9 +80,16 @@ in
         # networking.hosts shape: { "IP" = [ names ]; }.
         networking.hosts =
           let
-            base = vmIps // {
-              mireo = "10.8.0.1";
-            };
+            # Aliases live on their actual shared guests, not on the reserved
+            # IPs of the never-started standalone VMs.
+            base =
+              builtins.removeAttrs vmIps [
+                "ntfy"
+                "registry"
+              ]
+              // {
+                mireo = "10.8.0.1";
+              };
             namesFor =
               name:
               (
@@ -118,6 +128,13 @@ in
         services.adguardhome = {
           enable = true;
           settings = {
+            # These are top-level AdGuard settings, not children of dns.
+            # Keep query history bounded on the small persistent volume.
+            querylog = {
+              enabled = true;
+              interval = "24h";
+            };
+            statistics.interval = "24h";
             dns = {
               bind_hosts = [
                 "0.0.0.0"
@@ -141,11 +158,6 @@ in
               ];
               local_domain_name = "home.arpa";
               hostsfile_enabled = true;
-              # Cap query-log retention: default 90d filled 276M/512M volume
-              # (seen 2026-10-05, mostly NTP pool noise). 7d is plenty.
-              querylog = {
-                interval = "168h";
-              };
               protection_enabled = true;
               filtering_enabled = true;
               filters = [
