@@ -35,12 +35,14 @@ let
     "check-light"
     "deploy-mireo"
     "deploy-p53"
+    "docs-pdf"
     "menu"
     "nixfleet"
     "nixfleet-manifest"
     "rebuild"
     "setup-sops"
     "update"
+    "wiki-pdf"
   ];
 in
 assert
@@ -140,6 +142,16 @@ pkgs.runCommand "repository-tooling"
     mkdir -p "$HOME" fixture/nested fixture/untracked fixture/.sops
     cd fixture
     git init -q
+    cp ${../.gitignore} .gitignore
+    for path in '#source.nix#' '.#source.nix' 'nested/#source.nix#' 'nested/.#source.nix'; do
+      git check-ignore --quiet -- "$path"
+    done
+    for path in source.nix nested/source.nix; do
+      if git check-ignore --quiet -- "$path"; then
+        echo "gitignore hides source file: $path" >&2
+        exit 1
+      fi
+    done
     printf '{x=1;}\n' > source.nix
     printf '{y=2;}\n' > 'nested/source with spaces.nix'
     printf 'invalid generated config\n' > nested/hardware-configuration.nix

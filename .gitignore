@@ -9,6 +9,8 @@ result-*
 *.swp
 *.swo
 *~
+\#*#
+.#*
 
 # Secrets (sops-nix / age)
 # Encrypted per-host secrets ARE committed: hosts/*/secrets.yaml, .sops.yaml.

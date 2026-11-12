@@ -4,7 +4,8 @@
   deploy-rs,
   nixfleetPkgs,
   dotfilesLib,
-}: let
+}:
+let
   mkApp = description: package: binary: {
     type = "app";
     program = "${package}/bin/${binary}";
@@ -12,13 +13,14 @@
   };
   rebuild = pkgs.writeShellApplication {
     name = "rebuild";
-    runtimeInputs = [pkgs.nh];
+    runtimeInputs = [ pkgs.nh ];
     text = "nh os switch";
   };
-  deploy = host:
+  deploy =
+    host:
     pkgs.writeShellApplication {
       name = "deploy-${host}";
-      runtimeInputs = [deploy-rs.packages.${system}.default];
+      runtimeInputs = [ deploy-rs.packages.${system}.default ];
       text = "deploy .#${host}";
     };
   evalTargets = [
@@ -40,15 +42,15 @@
   };
   checkFull = dotfilesLib.ciScripts.mkCheckApp {
     name = "check-full";
-    buildTargets = [".#full-ci-checks"];
+    buildTargets = [ ".#full-ci-checks" ];
   };
   update = pkgs.writeShellApplication {
     name = "update";
     text = "nix flake update";
   };
   # LaTeX books: docs/ and wiki/ compile their own PDFs (latexmk, pdflatex).
-  tex = pkgs.texliveSmall.withPackages (ps:
-    with ps; [
+  tex = pkgs.texliveSmall.withPackages (
+    ps: with ps; [
       latexmk
       listings
       lm
@@ -58,8 +60,10 @@
       etoolbox
       booktabs
       amsfonts
-    ]);
-  mkPdf = book:
+    ]
+  );
+  mkPdf =
+    book:
     pkgs.writeShellApplication {
       name = "${book}-pdf";
       runtimeInputs = [
@@ -96,7 +100,7 @@
   };
   menu = pkgs.writeShellApplication {
     name = "menu";
-    runtimeInputs = [pkgs.fzf];
+    runtimeInputs = [ pkgs.fzf ];
     text = ''
       entries='${
         pkgs.lib.concatStringsSep "\n" (pkgs.lib.mapAttrsToList (n: d: "${n}|${d}") menuEntries)
@@ -107,7 +111,8 @@
       exec nix run ".#$name"
     '';
   };
-in {
+in
+{
   rebuild = mkApp "Rebuild the p53 host via nh" rebuild "rebuild";
   check = mkApp "Run evaluation and full CI checks" check "check";
   check-light = mkApp "Run light flake surface checks" checkLight "check-light";
@@ -117,7 +122,7 @@ in {
   deploy-mireo = mkApp "Deploy mireo via deploy-rs to 10.8.0.1" (deploy "mireo") "deploy-mireo";
   setup-sops =
     mkApp "Generate sops-nix age key pair" (dotfilesLib.mkSetupSops "setup-sops")
-    "setup-sops";
+      "setup-sops";
   nixfleet = mkApp "nixfleet CLI (status, health)" nixfleetPkgs.cli "nixfleet";
   nixfleet-manifest = mkApp "Evaluate the nixfleet artifacts" manifest "nixfleet-manifest";
   docs-pdf = mkApp "Build the docs LaTeX book (PDF)" (mkPdf "docs") "docs-pdf";
