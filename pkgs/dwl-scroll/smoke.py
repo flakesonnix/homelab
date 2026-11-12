@@ -281,6 +281,18 @@ def run(package, keymap="default", bar=None, tray=None):
                                   for activity in rpc_server.activities),
                       "Discord presence publishes the focused app ID, not the window title", timeout=25)
                 assert rpc_server.client_ids == [env["DWL_TEST_DISCORD_RPC"]]
+                disabled = root / "config/dwl-scroll/discord-rpc-disabled"
+                disabled.parent.mkdir(parents=True)
+                disabled.touch()
+                until(lambda: rpc_server.activities[-1] is None,
+                      "tray opt-out clears dwl presence", timeout=3)
+                connections = len(rpc_server.client_ids)
+                time.sleep(1.2)
+                assert len(rpc_server.client_ids) == connections, "disabled RPC reconnected"
+                assert rpc_server.activities[-1] is None, "disabled RPC republished activity"
+                disabled.unlink()
+                until(lambda: rpc_server.activities[-1] is not None,
+                      "tray opt-in resumes dwl presence without restarting", timeout=3)
             if bar:
                 def below_bar():
                     box = bounds("A")
@@ -557,12 +569,17 @@ def run(package, keymap="default", bar=None, tray=None):
                     "large_text": "dwl-scroll",
                 } for activity in rpc_server.activities if activity), "Discord presence lost its dwl logo"
             # Restart with the same isolated runtime directory.
+            if rpc_server:
+                disabled.touch()
+                connections = len(rpc_server.client_ids)
             compositor = subprocess.Popen(
                 compositor_args,
                 env=env, stdout=status, stderr=errors,
             )
-            time.sleep(0.3)
+            time.sleep(1.2 if rpc_server else 0.3)
             assert compositor.poll() is None, "restart failed"
+            if rpc_server:
+                assert len(rpc_server.client_ids) == connections, "saved opt-out ignored after restart"
             compositor.terminate()
             assert compositor.wait(timeout=10) == 0
             print(f"PASS: real headless dwl ({keymap} keys): map, columns, focus, pan, clipping, "
@@ -576,7 +593,7 @@ def run(package, keymap="default", bar=None, tray=None):
                   "Unicode launch, cancellation, output resize/disable and session-lock safety")
             print("PASS: menu application icons: themed PNG, absolute SVG and missing-icon fallback pixels")
             if rpc_server:
-                print("PASS: built-in Discord RPC: local handshake, dwl logo, focused app, lock clearing, unlock reconnect and shutdown clearing")
+                print("PASS: built-in Discord RPC: local handshake, dwl logo, focused app, live/saved tray toggles, lock clearing, unlock reconnect and shutdown clearing")
         except Exception:
             print(status_file.read_text()[-4000:], file=sys.stderr)
             print(error_file.read_text(), file=sys.stderr)

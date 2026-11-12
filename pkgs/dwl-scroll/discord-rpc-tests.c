@@ -1,4 +1,5 @@
 /* Real event-loop/Unix IPC tests. Only contact a test-owned runtime directory. */
+#define _POSIX_C_SOURCE 200809L
 #include <assert.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -145,18 +146,23 @@ main(void)
 	Client other = {"other\"app\n", "TOP SECRET OTHER WINDOW TITLE"};
 	struct sockaddr_un address = {.sun_family = AF_UNIX};
 	char *root = g_dir_make_tmp("dwl-rpc-test-XXXXXX", NULL), *applications, *desktop;
-	char *state, *payload;
+	char *state, *payload, *preferences, *disabled_path;
 	uint32_t opcode;
 	int listener, fd, send_buffer = 512;
 	gint64 started;
 	assert(root);
 	g_setenv("XDG_RUNTIME_DIR", root, TRUE);
+	g_setenv("XDG_CONFIG_HOME", root, TRUE);
 	g_setenv("XDG_DATA_HOME", root, TRUE);
 	g_setenv("XDG_DATA_DIRS", root, TRUE);
 	applications = g_build_filename(root, "applications", NULL);
 	desktop = g_build_filename(applications, "rpc-test-editor.desktop", NULL);
 	assert(g_mkdir(applications, 0700) == 0);
 	assert(g_file_set_contents(desktop, "[Desktop Entry]\nType=Application\nName=Test Editor\nExec=true\n", -1, NULL));
+	preferences = g_build_filename(root, "dwl-scroll", NULL);
+	disabled_path = g_build_filename(preferences, "discord-rpc-disabled", NULL);
+	assert(g_mkdir(preferences, 0700) == 0);
+	assert(g_file_set_contents(disabled_path, "", 0, NULL));
 	event_loop = wl_event_loop_create();
 	assert(event_loop);
 	focused_client = &editor;
@@ -167,6 +173,11 @@ main(void)
 	listener = socket(AF_UNIX, SOCK_STREAM, 0);
 	assert(listener >= 0 && bind(listener, (struct sockaddr *)&address, sizeof(address)) == 0);
 	assert(listen(listener, 4) == 0 && fcntl(listener, F_SETFL, O_NONBLOCK) == 0);
+	discord_rpc.next_retry = 0;
+	discordrpctick(NULL);
+	assert(discord_rpc.fd == -1); /* Saved opt-out applies before connecting. */
+	assert(accept(listener, NULL, NULL) < 0 && errno == EAGAIN);
+	assert(g_remove(disabled_path) == 0);
 	fd = connectserver(listener);
 	/* READY must work even when the IPC header arrives in fragments. */
 	{
@@ -179,6 +190,19 @@ main(void)
 		assert(send(fd, text, sizeof(text) - 1, MSG_NOSIGNAL) == sizeof(text) - 1);
 		drive(10);
 	}
+	expectactivity(fd, "Application: Test Editor");
+	/* A tray preference change clears only dwl's activity without restarting. */
+	assert(g_file_set_contents(disabled_path, "", 0, NULL));
+	discordrpctick(NULL);
+	expectactivity(fd, NULL);
+	assert(discord_rpc.fd == -1);
+	discord_rpc.next_retry = 0;
+	discordrpctick(NULL);
+	assert(discord_rpc.fd == -1);
+	close(fd);
+	assert(g_remove(disabled_path) == 0);
+	fd = connectserver(listener);
+	ready(fd);
 	expectactivity(fd, "Application: Test Editor");
 	state = discordrpcstate(0);
 	assert(!strcmp(state, "Desktop"));
@@ -233,9 +257,11 @@ main(void)
 	g_free(payload);
 	discordrpcflush();
 	assert(discord_rpc.output->len > 0);
-	discordrpcpause();
+	assert(g_file_set_contents(disabled_path, "", 0, NULL));
+	discordrpctick(NULL);
 	assert(discord_rpc.fd == -1);
 	close(fd);
+	assert(g_remove(disabled_path) == 0);
 	focused_client = NULL;
 	fd = connectserver(listener);
 	ready(fd);
@@ -246,10 +272,13 @@ main(void)
 	close(listener);
 	wl_event_loop_destroy(event_loop);
 	assert(g_remove(address.sun_path) == 0 && g_remove(desktop) == 0);
+	assert(g_rmdir(preferences) == 0);
 	assert(g_rmdir(applications) == 0 && g_rmdir(root) == 0);
 	g_free(desktop);
 	g_free(applications);
+	g_free(disabled_path);
+	g_free(preferences);
 	g_free(root);
-	puts("PASS: Discord RPC handshake, logo assets, activity/privacy, rate limiting, ping, lock/shutdown clearing, malformed frames, reconnect and backpressure");
+	puts("PASS: Discord RPC handshake, saved/live tray toggles, logo assets, activity/privacy, rate limiting, ping, lock/shutdown clearing, malformed frames, reconnect and backpressure");
 	return 0;
 }

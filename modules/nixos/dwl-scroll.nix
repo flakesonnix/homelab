@@ -26,6 +26,7 @@ let
     inherit (cfg) settings;
     timezone = config.time.timeZone;
   };
+  rpcTray = import ../../pkgs/dwl-scroll/rpc-tray.nix { inherit pkgs; };
   visualizer = import ../../pkgs/dwl-scroll/visualizer.nix {
     inherit pkgs;
     inherit (cfg) settings;
@@ -151,7 +152,8 @@ in
       pkgs.dwlb
       pkgs.networkmanagerapplet
     ]
-    ++ lib.optional cfg.visualizer.enable visualizer;
+    ++ lib.optional cfg.visualizer.enable visualizer
+    ++ lib.optional cfg.settings.discordRpc.enable rpcTray;
     fonts.packages = [
       pkgs.iosevka
       pkgs.nerd-fonts.symbols-only
@@ -202,6 +204,18 @@ in
         Restart = "on-failure";
       };
     };
+    systemd.user.services.dwl-scroll-rpc-tray = lib.mkIf cfg.settings.discordRpc.enable (
+      sessionService
+      // {
+        description = "Tray toggle for dwl-scroll Discord Rich Presence";
+        after = sessionService.after ++ [ "dwl-scroll-tray.service" ];
+        serviceConfig = {
+          ExecStart = lib.getExe rpcTray;
+          Restart = "on-failure";
+          RestartSec = 3;
+        };
+      }
+    );
     systemd.user.services.dwl-scroll-visualizer = lib.mkIf cfg.visualizer.enable (
       sessionService
       // {

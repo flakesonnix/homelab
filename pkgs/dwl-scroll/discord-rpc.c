@@ -21,13 +21,23 @@
 enum { DiscordRpcLimit = 65536, DiscordRpcInterval = 15, DiscordRpcRetry = 5 };
 
 static struct {
-	int fd, connecting, ready;
+	int fd, connecting, ready, enabled;
 	struct wl_event_source *io, *timer;
 	GByteArray *input, *output;
-	char *last_state;
+	char *last_state, *disabled_path;
 	gint64 started, connected_at, next_retry, next_update, last_warning;
 	unsigned int nonce;
 } discord_rpc = {.fd = -1};
+
+static int
+discordrpcenabled(void)
+{
+	GStatBuf info;
+	/* Any marker (including a dangling symlink), or an unreadable preference,
+	 * disables disclosure. Only a genuinely absent marker enables it. */
+	return discord_rpc.disabled_path && g_lstat(discord_rpc.disabled_path, &info) < 0
+			&& errno == ENOENT;
+}
 
 static gint64
 discordrpcnow(void)
@@ -191,7 +201,7 @@ static void
 discordrpcpublish(void)
 {
 	char *state;
-	if (!discord_rpc.ready || locked)
+	if (!discord_rpc.ready || locked || !discordrpcenabled())
 		return;
 	state = discordrpcstate(DISCORD_RPC_SHOW_APP);
 	if (g_strcmp0(state, discord_rpc.last_state)) {
@@ -402,10 +412,15 @@ static int
 discordrpctick(void *data)
 {
 	gint64 now = discordrpcnow();
+	int enabled = discordrpcenabled();
 	(void)data;
 	if (discord_rpc.timer)
 		wl_event_source_timer_update(discord_rpc.timer, 1000);
-	if (locked) {
+	if (enabled != discord_rpc.enabled) {
+		discord_rpc.enabled = enabled;
+		discord_rpc.next_retry = 0;
+	}
+	if (locked || !enabled) {
 		if (discord_rpc.fd >= 0)
 			discordrpcpause();
 	} else if (discord_rpc.fd < 0) {
@@ -432,6 +447,8 @@ discordrpcsetup(void)
 			return;
 	discord_rpc.input = g_byte_array_new();
 	discord_rpc.output = g_byte_array_new();
+	discord_rpc.disabled_path = g_build_filename(g_get_user_config_dir(),
+			"dwl-scroll", "discord-rpc-disabled", NULL);
 	discord_rpc.started = time(NULL);
 	discord_rpc.timer = wl_event_loop_add_timer(event_loop, discordrpctick, NULL);
 	if (discord_rpc.timer)
@@ -447,4 +464,6 @@ discordrpcfinish(void)
 	discordrpcpause();
 	g_clear_pointer(&discord_rpc.input, g_byte_array_unref);
 	g_clear_pointer(&discord_rpc.output, g_byte_array_unref);
+	g_clear_pointer(&discord_rpc.disabled_path, g_free);
+	discord_rpc.enabled = 0;
 }

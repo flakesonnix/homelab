@@ -69,6 +69,10 @@ assert !disabled.lucy.dwlScroll.enable;
 assert disabled.services.displayManager.sessionPackages == [ ];
 assert !(disabled.systemd.user.services ? dwl-scroll-status);
 assert !(disabled.systemd.user.services ? dwl-scroll-tray);
+assert !(disabled.systemd.user.services ? dwl-scroll-rpc-tray);
+assert !(withoutVisualizer.systemd.user.services ? dwl-scroll-rpc-tray);
+assert !(p53.systemd.user.services ? dwl-scroll-rpc-tray);
+assert !(mireo.systemd.user.services ? dwl-scroll-rpc-tray);
 assert !(disabled.systemd.user.services ? dwl-scroll-visualizer);
 assert !(withoutVisualizer.systemd.user.services ? dwl-scroll-visualizer);
 assert !(p53.systemd.user.services ? dwl-scroll-visualizer);
@@ -107,6 +111,7 @@ assert lib.all
   [
     "dwl-scroll-status"
     "dwl-scroll-tray"
+    "dwl-scroll-rpc-tray"
     "dwl-scroll-nm-applet"
     "dwl-scroll-visualizer"
   ];
@@ -148,6 +153,8 @@ assert !custom.lucy.dwlScroll.settings.discordRpc.enable;
 assert enabled.lucy.dwlScroll.settings.discordRpc.enable;
 assert enabled.lucy.dwlScroll.settings.discordRpc.showApp;
 assert enabled.lucy.dwlScroll.settings.discordRpc.clientId == "1566412441414410262";
+assert lib.elem "dwl-scroll-tray.service" enabled.systemd.user.services.dwl-scroll-rpc-tray.after;
+assert lib.any (p: (p.pname or p.name) == "dwl-scroll-rpc-tray") enabled.environment.systemPackages;
 assert rejectsSettings { scroll.width = "not-a-float"; };
 assert rejectsSettings { modkey.logo = "not-a-boolean"; };
 assert rejectsSettings { unknownSetting = true; };
@@ -184,6 +191,7 @@ pkgs.runCommand "dwl-scroll-module-check" { } ''
   grep -Fq -- '-occupied-bg-color 405060' "$custom_bar"
   grep -Fq -- '-urgent-bg-color ff1234' "$custom_bar"
   test -x ${enabled.systemd.user.services.dwl-scroll-tray.serviceConfig.ExecStart}
+  test -x ${enabled.systemd.user.services.dwl-scroll-rpc-tray.serviceConfig.ExecStart}
   ${pkgs.bash}/bin/bash -n ${enabled.systemd.user.services.dwl-scroll-status.serviceConfig.ExecStart}
   ${pkgs.bash}/bin/bash -n ${enabled.systemd.user.services.dwl-scroll-tray.serviceConfig.ExecStart}
   ${pkgs.bash}/bin/bash -n ${enabled.systemd.user.services.dwl-scroll-visualizer.serviceConfig.ExecStart}

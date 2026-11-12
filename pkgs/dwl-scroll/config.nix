@@ -869,7 +869,7 @@ rec {
             enable = mkOption {
               type = bool;
               default = defaults.discordRpc.enable;
-              description = "Publish Discord Rich Presence via local IPC; never publishes window titles and clears while locked.";
+              description = "Enable Discord Rich Presence and its tray toggle. The tray remembers the runtime on/off preference; never publishes window titles and clears while locked.";
             };
             clientId = mkOption {
               type = nullOr (strMatching "[0-9]{17,20}");
