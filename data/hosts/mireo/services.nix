@@ -277,7 +277,7 @@
       };
       ntfy = {
         type = "http";
-        target = "http://10.8.0.23/v1/health";
+        target = "http://ntfy.home.arpa/v1/health";
       };
       registry = {
         type = "http";

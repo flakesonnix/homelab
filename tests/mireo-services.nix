@@ -19,6 +19,7 @@ assert !(host.microvm.vms ? maps);
 assert !(vm "communication").services.matrix-synapse.enable;
 assert lib.all (volume: volume.image != "matrix-data.img") (vm "communication").microvm.volumes;
 assert (vm "communication").services.ntfy-sh.enable;
+assert (vm "communication").services.ntfy-sh.settings.base-url == "http://ntfy.home.arpa";
 assert
   !(builtins.elem "vm-communication" (
     builtins.attrNames (vm "communication").networking.firewall.interfaces
@@ -51,6 +52,7 @@ assert lib.all (name: host.services.caddy.virtualHosts ? "http://${name}.home.ar
 assert
   host.services.uptime-kuma-sync.monitors.monero-rpc.target == "http://10.8.0.4:18081/get_info";
 assert !(host.services.uptime-kuma-sync.monitors ? network-services-http);
+assert host.services.uptime-kuma-sync.monitors.ntfy.target == "http://ntfy.home.arpa/v1/health";
 pkgs.testers.runNixOSTest {
   name = "mireo-services";
   nodes.machine = { lib, pkgs, ... }: {
@@ -116,7 +118,10 @@ pkgs.testers.runNixOSTest {
         }
       ];
     };
-    services.ntfy-sh.settings.listen-http = lib.mkForce "0.0.0.0:8080";
+    # Exercise privileged port binding, as both services use port 80 in
+    # production. Separate loopback IPs keep this single-node fixture small.
+    services.atticd.settings.listen = lib.mkForce "127.0.0.1:80";
+    services.ntfy-sh.settings.listen-http = lib.mkForce "127.0.0.2:80";
     services.monero = {
       enable = true;
       inherit (monero) rpc prune;
@@ -171,9 +176,9 @@ pkgs.testers.runNixOSTest {
         "prometheus-node-exporter.service"
     ]:
         machine.wait_for_unit(unit)
-    for port in [80, 631, 5000, 8080, 18081, 21116, 21117]:
+    for port in [80, 631, 5000, 18081, 21116, 21117]:
         machine.wait_for_open_port(port)
-    machine.succeed("curl -fsS http://127.0.0.1:8080/v1/health")
+    machine.wait_until_succeeds("curl -fsS http://127.0.0.2/v1/health")
     machine.succeed("curl -fsS http://127.0.0.1:5000/v2/")
     machine.succeed("curl -fsS http://127.0.0.1:18081/get_info")
     machine.succeed("${pkgs.cups}/bin/lpstat -p offline-printer")

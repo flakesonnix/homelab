@@ -13,7 +13,7 @@ in
     services.ntfy-sh = {
       enable = true;
       settings = {
-        base-url = "http://10.8.0.23";
+        base-url = "http://ntfy.home.arpa";
         listen-http = "0.0.0.0:80";
         cache-file = "${cfg.dataDir}/cache.db";
         auth-file = "${cfg.dataDir}/users.db";
