@@ -35,6 +35,7 @@ in
     ./programs/gnome-shell.nix
     ./programs/thunderbird.nix
     ./programs/vesktop.nix
+    ./programs/clementine.nix
     ./programs/virt-manager.nix
     ./programs/zathura
     ./programs/eww.nix
