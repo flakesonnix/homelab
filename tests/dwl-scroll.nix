@@ -122,6 +122,8 @@ assert lib.elem pkgs.dwlb enabled.environment.systemPackages;
 assert lib.elem enabled.lucy.dwlScroll.terminalPackage enabled.environment.systemPackages;
 assert enabled.lucy.dwlScroll.visualizer.enable;
 assert lib.elem "pipewire.service" enabled.systemd.user.services.dwl-scroll-visualizer.after;
+assert enabled.systemd.user.services.dwl-scroll-visualizer.serviceConfig.Restart == "on-failure";
+assert enabled.systemd.user.services.dwl-scroll-visualizer.serviceConfig.RestartSec == 3;
 assert lib.any (
   p: (p.pname or p.name) == "dwl-scroll-visualizer"
 ) enabled.environment.systemPackages;

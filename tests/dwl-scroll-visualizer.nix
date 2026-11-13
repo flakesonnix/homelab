@@ -20,10 +20,14 @@ pkgs.runCommand "dwl-scroll-visualizer-check"
   ''
     export HOME="$TMPDIR"
     ${pkgs.bash}/bin/bash -n ${lib.getExe visualizer}
-    ${lib.getExe' pkgs.kwybars "kwybarsctl"} validate-config --config ${visualizer.configFile}
+    ${lib.getExe' visualizer.kwybars "kwybarsctl"} validate-config --config ${visualizer.configFile}
+    # Bypass the PATH wrapper only here, to supply fake audio capture processes.
+    python3 ${../pkgs/dwl-scroll/visualizer_recovery_test.py} \
+      ${visualizer.kwybars}/bin/.kwybars-daemon-wrapped \
+      ${visualizer.configFile}
     python3 ${../pkgs/dwl-scroll/visualizer_test.py} \
       ${lib.getExe compositor} \
-      ${lib.getExe' pkgs.kwybars "kwybars-overlay"} \
+      ${lib.getExe' visualizer.kwybars "kwybars-overlay"} \
       ${visualizer.configFile}
     touch "$out"
   ''

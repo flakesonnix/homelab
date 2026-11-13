@@ -5,6 +5,11 @@
 }:
 let
   inherit (pkgs) lib;
+  # Fail on dead capture workers so the session service can restart them.
+  # Keep this patch local to the wallpaper visualizer.
+  kwybars = pkgs.kwybars.overrideAttrs (old: {
+    patches = (old.patches or [ ]) ++ [ ./patches/kwybars-audio-recovery.patch ];
+  });
   rgba =
     color:
     "rgba(${
@@ -48,7 +53,7 @@ let
       activity_threshold = 0.035;
       activate_delay_ms = 180;
       deactivate_delay_ms = 2200;
-      overlay_command = lib.getExe' pkgs.kwybars "kwybars-overlay";
+      overlay_command = lib.getExe' kwybars "kwybars-overlay";
     };
   };
 in
@@ -56,8 +61,8 @@ in
   # The cava backend spawns `cava` from PATH.
   export PATH=${lib.makeBinPath [ pkgs.cava ]}:$PATH
   export GDK_BACKEND=wayland
-  exec ${lib.getExe' pkgs.kwybars "kwybars-daemon"} --config ${configFile}
+  exec ${lib.getExe' kwybars "kwybars-daemon"} --config ${configFile}
 '').overrideAttrs
   (_: {
-    passthru = { inherit configFile; };
+    passthru = { inherit configFile kwybars; };
   })
