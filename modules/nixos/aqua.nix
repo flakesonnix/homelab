@@ -61,9 +61,9 @@ let
     export XDG_SESSION_DESKTOP=aqua
     export XDG_SESSION_TYPE=wayland
     export AQUA_CONFIG_DIR=${desktop}/share/aqua
-    export XDG_DATA_DIRS=${desktop}/share:${pkgs.adw-gtk3}/share:${pkgs.papirus-icon-theme}/share:''${XDG_DATA_DIRS:-/run/current-system/sw/share}
+    export XDG_DATA_DIRS=${desktop}/share:${pkgs.whitesur-gtk-theme}/share:${pkgs.whitesur-icon-theme}/share:''${XDG_DATA_DIRS:-/run/current-system/sw/share}
     export DCONF_PROFILE="$AQUA_CONFIG_DIR/dconf-profile"
-    export GTK_THEME=adw-gtk3-dark
+    export GTK_THEME=WhiteSur-Dark
     # Qt 6 follows the same interface settings (dark, accent) that GTK reads from
     # dconf, without touching qt5ct/qt6ct/Kvantum configuration of other desktops.
     export QT_QPA_PLATFORMTHEME=qgnomeplatform

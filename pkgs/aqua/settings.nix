@@ -10,11 +10,6 @@
         "2"
         "3"
         "4"
-        "5"
-        "6"
-        "7"
-        "8"
-        "9"
       ];
       description = "Workspace names, in keyboard shortcut order (one to nine unique names).";
     };

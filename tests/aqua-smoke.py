@@ -29,7 +29,7 @@ def main(desktop):
             XDG_CURRENT_DESKTOP="aqua",
             AQUA_CONFIG_DIR=str(share),
             DCONF_PROFILE=str(share / "dconf-profile"),
-            GTK_THEME="adw-gtk3-dark",
+            GTK_THEME="WhiteSur-Dark",
             GDK_BACKEND="wayland",
             GTK_A11Y="none",
             WLR_BACKENDS="headless",
@@ -58,6 +58,33 @@ def main(desktop):
         def alive():
             for name, process, log in processes:
                 assert process.poll() is None, f"{name} exited: {log.read_text()}"
+
+        def chord(symbol, *modifiers):
+            arguments = ["wtype"]
+            for modifier in modifiers:
+                arguments += ["-M", modifier]
+            arguments += ["-k", symbol]
+            for modifier in reversed(modifiers):
+                arguments += ["-m", modifier]
+            run(arguments)
+
+        def window_state():
+            return json.loads(run([str(desktop / "bin/aqua-windows"), "list"]).stdout)
+
+        def wait_for(predicate):
+            deadline = time.monotonic() + 10
+            while True:
+                snapshot = window_state()
+                if predicate(snapshot):
+                    return snapshot
+                assert time.monotonic() < deadline, f"window state timeout: {snapshot}"
+                time.sleep(0.05)
+
+        def finish(process):
+            process.wait(timeout=10)
+            entry = next(entry for entry in processes if entry[1] is process)
+            processes.remove(entry)
+            completed.append(entry)
 
         try:
             compositor = start("labwc", ["labwc", "-d", "-C", str(share / "labwc")])
@@ -118,10 +145,77 @@ def main(desktop):
             time.sleep(0.5)
             alive()
             run(["grim", str(root / "desktop.png")])
+            with Image.open(root / "desktop.png") as screenshot:
+                colors = set(screenshot.convert("RGB").get_flattened_data())
+                assert {(255, 95, 87), (254, 188, 46), (40, 200, 64)} <= colors, "traffic lights did not render"
             # Exercise the compositor's configured close binding on a real client.
             run(["wtype", "-M", "logo", "-k", "w", "-m", "logo"])
             terminal.wait(timeout=10)
             completed.append(processes.pop())
+
+            # Two independent processes with one app_id must form one app, while
+            # a different app stays untouched by close/hide operations.
+            alpha1 = start("alpha-one", ["foot", "--app-id=aqua.alpha", "--title=Alpha one", "sleep", "60"])
+            wait_for(lambda s: len(s) == 1)
+            alpha2 = start("alpha-two", ["foot", "--app-id=aqua.alpha", "--title=Alpha two", "sleep", "60"])
+            wait_for(lambda s: len(s) == 2)
+            beta = start("beta", ["foot", "--app-id=aqua.beta", '--title=Beta "quoted": $not_a_command', "sleep", "60"])
+            wait_for(lambda s: len(s) == 3 and any(w["app_id"] == "aqua.beta" and w["active"] for w in s))
+            chord("Tab", "logo")
+            wait_for(lambda s: any(w["app_id"] == "aqua.alpha" and w["active"] for w in s))
+            chord("Tab", "logo")
+            wait_for(lambda s: any(w["app_id"] == "aqua.beta" and w["active"] for w in s))
+            chord("Tab", "logo", "shift")
+            wait_for(lambda s: any(w["app_id"] == "aqua.alpha" and w["active"] for w in s))
+            chord("h", "logo")
+            wait_for(lambda s: all(w["minimized"] for w in s if w["app_id"] == "aqua.alpha"))
+            chord("Tab", "logo")
+            wait_for(lambda s: all(not w["minimized"] for w in s if w["app_id"] == "aqua.alpha"))
+            chord("h", "logo", "alt")
+            wait_for(lambda s: all(w["minimized"] for w in s if w["app_id"] == "aqua.beta"))
+            focused_title = next(w["title"] for w in window_state() if w["active"])
+            chord("grave", "logo")
+            wait_for(lambda s: any(w["app_id"] == "aqua.alpha" and w["active"] and w["title"] != focused_title for w in s))
+            chord("f", "logo", "ctrl")
+            wait_for(lambda s: any(w["fullscreen"] for w in s if w["active"]))
+            chord("f", "logo", "ctrl")
+            wait_for(lambda s: not any(w["fullscreen"] for w in s))
+            chord("m", "logo")
+            wait_for(lambda s: sum(w["minimized"] for w in s if w["app_id"] == "aqua.alpha") == 1)
+            chord("w", "logo")
+            wait_for(lambda s: sum(w["app_id"] == "aqua.alpha" for w in s) == 1)
+            alpha3 = start("alpha-three", ["foot", "--app-id=aqua.alpha", "--title=Alpha three", "sleep", "60"])
+            wait_for(lambda s: len(s) == 3 and any(w["title"] == "Alpha three" and w["active"] for w in s))
+            chord("q", "logo")
+            snapshot = wait_for(lambda s: len(s) == 1 and s[0]["app_id"] == "aqua.beta")
+            assert snapshot[0]["title"] == 'Beta "quoted": $not_a_command'
+            for process in (alpha1, alpha2, alpha3):
+                finish(process)
+            assert beta.poll() is None, "Cmd+Q closed an unrelated app"
+            chord("Tab", "logo")
+            wait_for(lambda s: s[0]["active"])
+            chord("q", "logo")
+            wait_for(lambda s: not s)
+            finish(beta)
+
+            # Screenshot modifier variants must not collide with workspace keys:
+            # Cmd+Shift+3 saves; adding Ctrl copies without leaving another file.
+            chord("3", "logo", "shift")
+            wait_for(lambda s: bool(list(root.rglob("Aqua-*.png"))))
+            saved_screenshots = list(root.rglob("Aqua-*.png"))
+            assert len(saved_screenshots) == 1
+            with Image.open(saved_screenshots[0]) as screenshot:
+                screenshot.verify()
+            chord("3", "logo", "ctrl", "shift")
+            deadline = time.monotonic() + 10
+            while True:
+                clipboard = subprocess.run(["wl-paste", "--type", "image/png"], env=env,
+                                           capture_output=True, timeout=5)
+                if clipboard.returncode == 0 and clipboard.stdout.startswith(b"\x89PNG"):
+                    break
+                assert time.monotonic() < deadline, "clipboard screenshot timeout"
+                time.sleep(0.05)
+            assert list(root.rglob("Aqua-*.png")) == saved_screenshots
 
             launcher = start("launcher", ["fuzzel", "--config", str(share / "fuzzel.ini"), "--dmenu"], "Smoke test\n")
             time.sleep(0.5)
@@ -142,7 +236,7 @@ def main(desktop):
             result.mkdir()
             for artifact in [*root.glob("*.log"), root / "desktop.png"]:
                 shutil.copy2(artifact, result / artifact.name)
-            print("Aqua headless: compositor, theme, wallpaper, dock, bar, notifications, launcher and close binding passed")
+            print("Aqua headless: shell, launcher, app switching/hiding, fullscreen, screenshot variants and Cmd+W versus Cmd+Q passed")
         except Exception:
             for name, _, log in processes + completed:
                 print(f"--- {name} ---\n{log.read_text()}", file=sys.stderr)

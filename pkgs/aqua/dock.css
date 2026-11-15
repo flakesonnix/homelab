@@ -1,7 +1,7 @@
 * { font-family: "@font@", sans-serif; font-size: 12px; }
 window#aqua {
-  background: rgba(30, 38, 52, 0.96);
-  border: 1px solid rgba(174, 190, 225, 0.25);
+  background: rgba(45, 46, 54, 0.90);
+  border: 1px solid rgba(238, 239, 247, 0.23);
   border-radius: 18px;
   padding: 6px 10px;
 }
@@ -16,10 +16,10 @@ button {
   min-width: 0;
   min-height: 0;
 }
-button:hover { background: rgba(166, 186, 255, 0.16); }
+button:hover { background: rgba(238, 239, 247, 0.12); }
 image { min-width: @iconSize@px; min-height: @iconSize@px; -ScaleImage-symbolic: false; }
-button#taskbar_item, button#taskbar_popup { border-bottom: 2px solid #687a99; }
-button#taskbar_item.focused, button#taskbar_popup.focused { border-bottom-color: #afbbff; background: #35445f; }
+button#taskbar_item, button#taskbar_popup { border-bottom: 2px solid #85868f; }
+button#taskbar_item.focused, button#taskbar_popup.focused { border-bottom-color: #edf1fa; background: rgba(238, 239, 247, 0.08); }
 button#taskbar_item.minimized, button#taskbar_popup.minimized { opacity: 0.6; }
 label#separator { color: #56637c; padding: 0 7px; }
 tooltip { background: #202733; color: #edf1fa; border-radius: 8px; }

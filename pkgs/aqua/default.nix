@@ -17,7 +17,9 @@ let
     unset CLIPHIST_DB_PATH CLIPHIST_CONFIG_PATH
     exec ${lib.getExe pkgs.cliphist} --db-path "''${XDG_RUNTIME_DIR:?}/aqua/clipboard.db" --config-path /dev/null "$@"
   '';
-  controls = import ./commands.nix { inherit pkgs clipboard; };
+  windows = import ./windows.nix { inherit pkgs; };
+  theme = import ./theme.nix { inherit pkgs; };
+  controls = import ./commands.nix { inherit pkgs clipboard windows; };
   command = "${lib.getExe controls}";
   json = pkgs.formats.json { };
   ini = pkgs.formats.ini { };
@@ -31,10 +33,13 @@ let
   dconfSource = pkgs.writeTextDir "aqua" ''
     [org/gnome/desktop/interface]
     color-scheme='prefer-dark'
-    gtk-theme='adw-gtk3-dark'
-    icon-theme='Papirus-Dark'
+    gtk-theme='WhiteSur-Dark'
+    icon-theme='WhiteSur-dark'
     font-name='${cfg.font} 11'
     accent-color='blue'
+
+    [org/gnome/desktop/wm/preferences]
+    button-layout='close,minimize,maximize:'
   '';
   dconfDatabase = pkgs.runCommand "aqua-dconf" { nativeBuildInputs = [ pkgs.dconf ]; } ''
     dconf compile "$out" ${dconfSource}
@@ -65,34 +70,29 @@ let
       name = "aqua";
       layer = "top";
       position = "top";
-      height = 32;
+      height = 28;
       spacing = 2;
       "modules-left" = [
         "custom/aqua"
-        "ext/workspaces"
         "wlr/taskbar"
+        "custom/app-menu"
       ];
-      "modules-center" = [ "clock" ];
+      "modules-center" = [ ];
       "modules-right" = [
         "idle_inhibitor"
         "network"
         "pulseaudio"
         "bluetooth"
         "battery"
-        "custom/notifications"
         "tray"
-        "custom/session"
+        "custom/spotlight"
+        "custom/notifications"
+        "clock"
       ];
       "custom/aqua" = {
-        format = "◈  Aqua";
-        tooltip-format = "Applications · Super+d\nSettings · Super+,";
-        on-click = "${command} launcher";
-        on-click-right = "${command} settings";
-      };
-      "ext/workspaces" = {
-        format = "{name}";
-        all-outputs = true;
-        on-click = "activate";
+        format = "◈";
+        tooltip-format = "Aqua system menu";
+        on-click = "${command} system-menu";
       };
       "wlr/taskbar" = {
         format = "{name}";
@@ -101,9 +101,15 @@ let
         on-click = "activate";
         tooltip-format = "{title}";
       };
+      "custom/app-menu" = {
+        format = "▾";
+        tooltip-format = "Application actions · Hide / Close";
+        on-click = "${command} app-menu";
+      };
       clock = {
         format = "{:%a  %d %b   %H:%M}";
         tooltip-format = "<big>{:%B %Y}</big>\n<tt><small>{calendar}</small></tt>";
+        on-click = "${command} notifications";
         calendar = {
           mode = "month";
           mode-mon-col = 3;
@@ -182,16 +188,16 @@ let
         icon-size = 16;
         spacing = 8;
       };
-      "custom/session" = {
-        format = "⏻";
-        tooltip-format = "Lock · Suspend · Log out";
-        on-click = "${command} session-menu";
+      "custom/spotlight" = {
+        format = "⌕";
+        tooltip-format = "Spotlight-style search · Super+Space";
+        on-click = "${command} launcher";
       };
     };
     "waybar.css" = pkgs.writeText "aqua-waybar.css" (css ./shell.css);
     "dock.config" = pkgs.writeText "aqua-dock.config" ''
       #Api2
-      IconTheme = "Papirus-Dark"
+      IconTheme = "WhiteSur-dark"
       bar "aqua" {
         edge = "bottom"
         layer = "top"
@@ -204,10 +210,10 @@ let
         sensor = ${toString cfg.dock.hideDelay}
         sensor_delay = 150
         transition = 120
-        button { value = "view-app-grid-symbolic"; tooltip = "Applications"; action[LeftClick] = Exec("${command} launcher"); }
         button { value = "system-file-manager"; tooltip = "Files"; action[LeftClick] = Exec("${command} files"); }
-        button { value = "Alacritty"; tooltip = "Terminal"; action[LeftClick] = Exec("${command} terminal"); }
+        button { value = "view-app-grid-symbolic"; tooltip = "Applications"; action[LeftClick] = Exec("${command} launcher"); }
         button { value = "firefox"; tooltip = "Browser"; action[LeftClick] = Exec("${command} browser"); }
+        button { value = "Alacritty"; tooltip = "Terminal"; action[LeftClick] = Exec("${command} terminal"); }
         ${lib.concatMapStringsSep "\n" (pin: ''
           button {
             value = ${builtins.toJSON pin.icon};
@@ -217,10 +223,13 @@ let
         '') cfg.dock.extraPins}
         label { style = "separator"; value = "│"; }
         taskbar {
+          group = "popup"
           icons = true
           labels = false
           tooltips = true
           sort = false
+          group_icons = true
+          group_labels = true
           action[LeftClick] = Focus();
           action[MiddleClick] = Minimize();
           action[RightClick] = Close();
@@ -269,6 +278,7 @@ let
         width = 42;
         lines = 9;
         icons-enabled = "yes";
+        icon-theme = "WhiteSur-dark";
         terminal = "${command} terminal";
       };
       colors = {
@@ -316,6 +326,18 @@ let
         size = 11;
         normal.family = "Iosevka";
       };
+      keyboard.bindings = [
+        {
+          key = "C";
+          mods = "Super";
+          action = "Copy";
+        }
+        {
+          key = "V";
+          mods = "Super";
+          action = "Paste";
+        }
+      ];
       colors = {
         primary = {
           background = "#202733";
@@ -347,14 +369,20 @@ assert lib.assertMsg (
 pkgs.runCommand "aqua-desktop"
   {
     passthru = {
-      inherit files controls clipboard;
+      inherit
+        files
+        controls
+        clipboard
+        windows
+        ;
       settings = cfg;
     };
   }
   ''
-    mkdir -p "$out/share/aqua" "$out/bin" "$out/share/themes/Aqua/labwc"
-    ln -s ${./themerc} "$out/share/themes/Aqua/labwc/themerc"
+    mkdir -p "$out/share/aqua" "$out/bin"
+    ln -s ${theme}/share/themes "$out/share/themes"
     ln -s ${lib.getExe controls} "$out/bin/aqua-control"
+    ln -s ${lib.getExe windows} "$out/bin/aqua-windows"
     ${lib.concatStringsSep "\n" (
       lib.mapAttrsToList (name: source: ''
         mkdir -p "$out/share/aqua/$(dirname ${lib.escapeShellArg name})"

@@ -1,4 +1,8 @@
-{ pkgs, clipboard }:
+{
+  pkgs,
+  clipboard,
+  windows,
+}:
 let
   inherit (pkgs) lib;
 in
@@ -17,6 +21,8 @@ pkgs.writeShellApplication {
         if command -v firefox >/dev/null 2>&1; then exec firefox; fi
         exec ${pkgs.gtk3}/bin/gtk-launch firefox.desktop ;;
       notifications) exec ${pkgs.swaynotificationcenter}/bin/swaync-client -t -sw ;;
+      next-app|previous-app|close-app|hide-app|hide-others)
+        exec ${lib.getExe windows} "$1" ;;
       clipboard)
         choice=$(${lib.getExe clipboard} list | launcher --dmenu --prompt 'Clipboard › ') || exit 0
         [ -n "$choice" ] || exit 0
@@ -28,16 +34,24 @@ pkgs.writeShellApplication {
           geometry=$(${lib.getExe pkgs.slurp}) || exit 0
           [ -n "$geometry" ] || exit 0
         fi
-        directory="$(${pkgs.xdg-user-dirs}/bin/xdg-user-dir PICTURES)/Screenshots"
-        mkdir -p "$directory"
-        file=$(mktemp "$directory/Aqua-$(date +%F-%H%M%S)-XXXXXX.png")
+        if [ "''${3:-file}" = clipboard ]; then
+          file=$(mktemp "''${XDG_RUNTIME_DIR:?}/aqua-shot-XXXXXX.png")
+          trap 'rm -f "$file"' EXIT
+        else
+          directory="$(${pkgs.xdg-user-dirs}/bin/xdg-user-dir PICTURES)/Screenshots"
+          mkdir -p "$directory"
+          file=$(mktemp "$directory/Aqua-$(date +%F-%H%M%S)-XXXXXX.png")
+        fi
         if [ -n "$geometry" ]; then
           ${lib.getExe pkgs.grim} -g "$geometry" "$file"
         else
           ${lib.getExe pkgs.grim} "$file"
         fi
-        ${pkgs.wl-clipboard}/bin/wl-copy --type image/png < "$file"
-        ${pkgs.libnotify}/bin/notify-send --app-name Aqua --icon camera-photo 'Screenshot saved' "$file"
+        if [ "''${3:-file}" = clipboard ]; then
+          ${pkgs.wl-clipboard}/bin/wl-copy --type image/png < "$file"
+        else
+          ${pkgs.libnotify}/bin/notify-send --app-name Aqua --icon camera-photo 'Screenshot saved' "$file"
+        fi
         ;;
       lock) lock ;;
       audio) exec ${lib.getExe pkgs.pwvucontrol} ;;
@@ -57,6 +71,21 @@ pkgs.writeShellApplication {
           *) exit 2 ;;
         esac ;;
       media) exec ${lib.getExe pkgs.playerctl} "''${2:?Missing player action}" ;;
+      app-menu)
+        choice=$(printf '%s\n' 'Hide app' 'Hide other apps' 'Close app windows' | launcher --dmenu --prompt 'Application › ') || exit 0
+        case "$choice" in
+          'Hide app') exec ${lib.getExe windows} hide-app ;;
+          'Hide other apps') exec ${lib.getExe windows} hide-others ;;
+          'Close app windows') exec ${lib.getExe windows} close-app ;;
+        esac ;;
+      system-menu)
+        choice=$(printf '%s\n' 'About Aqua' 'System Settings' 'Lock Screen' 'Sleep / Log out / Power' | launcher --dmenu --prompt 'Aqua › ') || exit 0
+        case "$choice" in
+          'About Aqua') exec ${pkgs.libnotify}/bin/notify-send --app-name Aqua 'Aqua' 'macOS-inspired labwc desktop · not macOS' ;;
+          'System Settings') exec "$0" settings ;;
+          'Lock Screen') lock ;;
+          'Sleep / Log out / Power') exec "$0" session-menu ;;
+        esac ;;
       settings)
         choice=$(printf '%s\n' 'Audio' 'Network' 'Bluetooth' 'Displays' | launcher --dmenu --prompt 'Aqua › ') || exit 0
         case "$choice" in
@@ -74,7 +103,7 @@ pkgs.writeShellApplication {
           Restart) ${pkgs.systemd}/bin/systemctl reboot ;;
           'Power off') ${pkgs.systemd}/bin/systemctl poweroff ;;
         esac ;;
-      *) echo 'Use aqua-control inside Aqua: launcher, terminal, files, browser, settings, lock, audio, display-power, session-menu, notifications, clipboard, screenshot, volume, brightness, media' >&2; exit 2 ;;
+      *) echo 'Use aqua-control inside Aqua: launcher, terminal, files, browser, settings, system-menu, app-menu, next-app, previous-app, close-app, hide-app, hide-others, lock, audio, display-power, session-menu, notifications, clipboard, screenshot, volume, brightness, media' >&2; exit 2 ;;
     esac
   '';
 }

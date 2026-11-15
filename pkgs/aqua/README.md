@@ -15,6 +15,8 @@ are enabled system-wide; Aqua's appearance and shell processes are session-local
 | `pkgs/aqua/settings.nix` | Typed settings: workspaces, font, keybindings, windowRules, dock, idle |
 | `pkgs/aqua/rc.nix` | labwc `rc.xml` generator |
 | `pkgs/aqua/commands.nix` | `aqua-control` helper app (launcher/terminal/…/screenshots) |
+| `pkgs/aqua/windows.{c,nix}` | App-aware Wayland operations (`aqua-windows`); no PID killing |
+| `pkgs/aqua/theme.nix` | Store-built red/yellow/green SVG titlebar buttons |
 | `pkgs/aqua/themerc` | labwc colors, buttons and shadows (`share/themes/Aqua/labwc/`) |
 | `pkgs/aqua/*.{css,svg}` | Waybar/dock/swaync styles and the wallpaper |
 | `modules/nixos/aqua.nix` | Session entry, environment, portals, shared packages |
@@ -35,7 +37,7 @@ store defaults.
 - **labwc 0.20** — compositor; server-side decorations, `ext-workspace-v1`
   (drives the Waybar workspace module)
 - **SFWBar** — layer-shell dock (bottom, auto-hide)
-- **Waybar** — top bar (`ext/workspaces`, `wlr/taskbar`, tray, clock, battery…)
+- **Waybar** — top bar (active app at left, status icons and clock at right)
 - **SwayNC** — notifications + control center (`aqua-notifications`)
 - **fuzzel** — launcher / dmenu frontend for `aqua-control`
 - **swaylock + swayidle** — lock (`aqua-lock`, Type=notify via `--ready-fd`) and idle actions
@@ -45,6 +47,7 @@ store defaults.
 - **Thunar (+ gvfs/tumbler/udisks2/upower)** — file manager
 - **Alacritty** — terminal, Aqua-only TOML config (Iosevka, graphite palette)
 - **pwvucontrol, nm-applet, blueman, wdisplays** — settings dialogs
+- **WhiteSur** GTK/icon themes — Aqua-only dark appearance, not global GTK settings
 
 ## Enabling
 
@@ -61,58 +64,52 @@ The session appears in the login manager as *Aqua* (`providedSessions =
 [ "aqua" ]`). Nothing selects it as default; `defaultSession` stays `null`.
 Tuning is via `lucy.aqua.settings` (defaults shown in `pkgs/aqua/settings.nix`).
 
-## Shortcuts (dwl-scroll-compatible defaults)
+## macOS-style operation
 
-The modifier and combinations follow p53's current dwl-scroll keymap (Super).
-Tests compare them against that effective configuration; dwl itself is unchanged.
+**Super acts as Cmd for desktop shortcuts.** This replaces Aqua's previous
+dwl-compatible keymap; dwl's configuration is not changed.
 
 | Keys | Action |
 | --- | --- |
-| `Super+d` | Launcher (fuzzel) |
-| `Super+Return` | Terminal |
-| `Super+e` | Files (Thunar) |
-| `Super+w` / `Alt+F4` | Close window |
-| `Alt+Tab` / `Alt+Shift+Tab` | Next/previous window |
-| `Super+←/→/↑/↓` or `Super+h/l/k/j` | Previous/next window (floating approximation; not spatial column focus) |
-| Add `Ctrl` to those directions | Move floating window by 40 px (instead of rearranging columns) |
-| Add `Shift` to those directions | Focus output in that direction |
-| Add `Ctrl+Shift` to those directions | Move window to output in that direction |
-| `Super+f` | Maximize/restore |
-| `Super+Shift+f` | Fullscreen/restore |
-| `Super+v` | Restore floating geometry from a snap/maximize (`UnSnap`) |
-| `Super+-` / `Super+=` | Shrink/grow width by 100 px (rather than 10% column width) |
-| `Super+Tab` | Previous workspace |
-| `Super+c` | Center window |
-| `Super+1..9` | Go to workspace (nine by default) |
-| `Super+Ctrl+1..9` or `Super+Shift+1..9` | Send window to workspace without following |
-| `Super+PgUp/PgDn` | Previous/next workspace |
-| `Super+Ctrl+Esc` | Lock |
-| `Super+Shift+a` | Audio settings (pwvucontrol) |
-| `Super+n` | Notification center |
-| `Super+Shift+v` | Clipboard history (Aqua addition; avoids dwl's `Super+v`) |
-| `Super+,` | Settings menu |
-| `Super+Shift+e` / `Super+Ctrl+Delete` | Log out |
-| `Super+Ctrl+r` | Reload labwc config |
-| `Alt+Space` | Window (client) menu |
-| `Print` / `Super+Shift+s` | Screenshot selection |
-| `Ctrl+Print` / `Super+Ctrl+Shift+s` | Screenshot whole screen |
-| `Super+Shift+p` | Toggle display power |
-| Volume / brightness keys | 10% steps, like dwl |
-| Media keys | Play/pause, stop, previous, next |
+| `Cmd+Space` | Spotlight-style application search (fuzzel) |
+| `Cmd+Tab` / `Cmd+Shift+Tab` | Next/previous app group, including minimized windows |
+| ``Cmd+` `` / ``Cmd+Shift+` `` | Next/previous window of the current app |
+| `Cmd+w` | Close only the focused window |
+| `Cmd+q` | Request closing all windows with the focused app's ID |
+| `Cmd+h` / `Cmd+Option+h` | Hide current app / hide other apps (minimize their windows) |
+| `Cmd+m` | Minimize only the focused window |
+| `Ctrl+Cmd+f` | Enter/leave fullscreen |
+| `Ctrl+Left/Right` | Previous/next workspace (Spaces approximation; four by default) |
+| `Ctrl+1..4` | Go directly to a configured workspace |
+| `Ctrl+Up` | Windows/workspaces menu — **not Mission Control** |
+| `Cmd+F3` | Show/restore desktop |
+| `Ctrl+Cmd+q` | Lock screen |
+| `Shift+Cmd+q` | Session menu (explicit logout/sleep/power choices) |
+| `Shift+Cmd+3` / `Shift+Cmd+4` | Save full-screen / selection screenshot |
+| Add `Ctrl` to screenshot keys | Copy screenshot to clipboard instead of saving |
+| Volume / brightness / media keys | Volume, backlight, play/pause/stop/skip |
 
-`Super+e` (files), `Super+m` (minimize), `Super+c` (center), `Super+n`
-(notifications), `Super+,` (settings), `Super+Ctrl+r` (reload) and
-`Super+PgUp/PgDn` (workspaces) are Aqua-only additions. The session menu remains
-available through the topbar and desktop menu. `Super+left/right drag` moves/
-resizes windows; `Super+middle click` restores floating geometry.
+Here **Option means Alt**, and `` ` `` is the XKB `grave` key; override it via
+`settings.keybindings` if the physical keyboard layout differs. Additional
+convenience bindings are `Cmd+Return` for the terminal, `Option+Cmd+Space` for
+files, `Option+Cmd+,` for system settings and `Alt+Space` for the window menu.
+`Cmd+,` is deliberately not intercepted: it belongs to application preferences.
 
-labwc is a floating compositor, not dwl-scroll: there is no 1:1 equivalent of
-column split/merge/transfer, insertion modes, width presets, layout switching
-or showing all tags at once. The dwl combinations for these operations
-(`Super+period`, `Super+r`, `Super+0`, `Super+Alt+…`) stay unbound rather than
-triggering unrelated actions. Directional focus cycles previous/next instead
-of selecting a spatial neighbor, and workspace selection is global across
-outputs rather than dwl's per-output tag views.
+On labwc's server-side titlebars the left buttons are **red: close window**, **yellow: minimize**,
+**green: fullscreen**. Alt-click green maximizes instead; double-clicking the
+titlebar also maximizes. GTK client decorations follow the same left-button
+preference when the app honors GNOME settings. The titlebar colors and icons
+are Aqua assets; GTK and application icons use WhiteSur.
+
+The top-left Aqua symbol opens a real system menu. The arrow next to the active
+app name opens Hide/Hide Others/Close App Windows. No nonfunctional File/Edit/View
+menus are drawn. The floating dock groups running windows by app ID with hover
+popups; its pinned launchers remain separate from those groups.
+
+App operations use `wlr-foreign-toplevel-management`, not shell-parsed window
+titles, PIDs or signals. `Cmd+q` sends normal close requests so clients can ask
+about unsaved changes; background processes may remain running. Apps without
+an app ID are treated as individual windows, never grouped together.
 
 Right-click the desktop for the root menu. Extra keys go into
 `lucy.aqua.settings.keybindings` (labwc key name → XML actions).
@@ -122,17 +119,28 @@ Right-click the desktop for the root menu. Extra keys go into
 - `XDG_CURRENT_DESKTOP` / `XDG_SESSION_DESKTOP` / `DesktopNames`: `aqua`
 - Portal config section: `xdg.portal.config.aqua` (default `gtk`, screencast/screenshot `wlr`)
 - dconf profile: `user-db:aqua`, store defaults, then `user-db:user` —
-  only `org.gnome.desktop.interface` keys are overridden for Aqua sessions.
+  only the interface appearance and window-button-layout keys are overridden
+  for Aqua sessions.
 
 ## Limitations
 
+- **This is not macOS 1:1.** No universal global app menu, Mission Control,
+  native Finder, Dock magnification, compositor blur, macOS app lifecycle or
+  automatic fullscreen Spaces. Workspaces span all outputs.
+- App switching groups window handles in compositor enumeration order, not
+  macOS MRU order, and has no macOS switcher overlay. Windowless/background
+  apps are not tracked. App IDs are supplied by clients, not a security boundary.
+- Super is not globally remapped to Ctrl. Alacritty has Aqua-local Cmd+C/V
+  copy/paste bindings; other Linux apps retain their own shortcuts (usually
+  Ctrl+C/V). Copy/paste/find/new and Cmd+comma are not stolen by the compositor.
 - No display-layout daemon (kanshi/wdisplays profile persistence): outputs use
   labwc defaults; use `wdisplays` per session.
 - Dock pins beyond the defaults are set via `settings.dock.extraPins`.
 - Clipboard history is per-session (`$XDG_RUNTIME_DIR/aqua/clipboard.db`),
   removed when `aqua-clipboard.service` stops; restarting that service clears it.
-- GTK uses adw-gtk3-dark; Qt 6 uses qgnomeplatform. This does not guarantee a
-  matching appearance for Qt 5, sandboxed apps or apps with their own themes.
+- GTK uses WhiteSur-Dark; Qt 6 uses qgnomeplatform. This does not guarantee a
+  matching appearance for Qt 5, libadwaita, sandboxed apps or apps with their
+  own themes/decorations. Apple fonts and proprietary assets are not installed.
 - Waybar is GTK3; its styling in `shell.css` follows waybar's own class names.
 - Aqua does not touch Home Manager: user theming (stylix) stays in charge of
   the cursor theme and per-user GTK/font defaults outside the dconf keys above.
@@ -146,7 +154,8 @@ nix eval --raw .#nixosConfigurations.p53.config.system.build.toplevel.drvPath
 
 The headless check launches labwc directly, never the session wrapper or the
 user's systemd services. It checks real client startup, wallpaper rendering,
-theme discovery, launcher and close binding. Dock auto-hide is disabled there;
+theme discovery, launcher, grouped app switching/hiding, fullscreen and the
+distinction between Cmd+W and Cmd+Q on real windows. Dock auto-hide is disabled there;
 Waybar's hardware/system-bus modules (network/audio/Bluetooth/battery) are excluded
 because those backends are absent in the sandbox. Its output contains logs and a
 synthetic screenshot. GDM login, hardware, suspend/PAM unlocking and real

@@ -54,9 +54,6 @@ let
     lib.findFirst (provides "aqua") (throw "aqua session missing on p53")
       p53.services.displayManager.sessionPackages;
   desktop = custom.lucy.aqua.desktopPackage;
-  dwlKeymap = pkgs.writeText "aqua-dwl-reference.json" (
-    builtins.toJSON (p53.lucy.dwlScroll.settings.keybinds ++ p53.lucy.dwlScroll.settings.extraKeybinds)
-  );
   aquaServices = lib.filterAttrs (name: _: lib.hasPrefix "aqua-" name) custom.systemd.user.services;
   rejectsSettings =
     settings:
@@ -206,16 +203,21 @@ pkgs.runCommand "aqua-module-check"
     test ! -e $share/labwc/themerc-override
     test -f ${desktop}/share/themes/Aqua/labwc/themerc
     grep -q 'border.width: 1' ${desktop}/share/themes/Aqua/labwc/themerc
+    for icon in ${desktop}/share/themes/Aqua/labwc/*.svg; do
+      xmllint --noout "$icon"
+    done
+    test -f ${desktop}/share/themes/Aqua/labwc/close-active.svg
+    grep -q '#ff5f57' ${desktop}/share/themes/Aqua/labwc/close-active.svg
 
     # Compositor config: named workspaces, valid action vocabulary.
     xmllint --noout $share/labwc/rc.xml $share/labwc/menu.xml
-    python3 ${./aqua-keybinds.py} ${p53.lucy.aqua.desktopPackage}/share/aqua/labwc/rc.xml ${dwlKeymap}
+    python3 ${./aqua-keybinds.py} ${p53.lucy.aqua.desktopPackage}/share/aqua/labwc/rc.xml
     grep -q 'to="main"' $share/labwc/rc.xml
     grep -q '<name>chat</name>' $share/labwc/rc.xml
     grep -q 'number="3"' $share/labwc/rc.xml
-    grep -q 'cornerRadius>10<' $share/labwc/rc.xml
+    grep -q 'cornerRadius>12<' $share/labwc/rc.xml
     grep -q 'ToggleMaximize' $share/labwc/rc.xml
-    grep -q 'MoveToOutput' $share/labwc/rc.xml
+    grep -q 'ToggleShowDesktop' $share/labwc/rc.xml
     grep -q '<name>Aqua</name>' $share/labwc/rc.xml
     grep -q 'windowRule type="dialog"' $share/labwc/rc.xml
 
@@ -244,11 +246,15 @@ pkgs.runCommand "aqua-module-check"
     grep -q '^file-db:' $share/dconf-profile
     grep -q '^user-db:user$' $share/dconf-profile
     ! grep -q 'cursor-theme' $share/dconf-profile
+    export DCONF_PROFILE="$share/dconf-profile" XDG_CONFIG_HOME="$TMPDIR/config"
+    test "$(${pkgs.dconf}/bin/dconf read /org/gnome/desktop/interface/gtk-theme)" = "'WhiteSur-Dark'"
+    test "$(${pkgs.dconf}/bin/dconf read /org/gnome/desktop/wm/preferences/button-layout)" = "'close,minimize,maximize:'"
 
     # Waybar config.
     test "$(jq -r '.name' $share/waybar.json)" = aqua
     jq -e '.layer == "top" and .position == "top"' $share/waybar.json >/dev/null
-    jq -e '.["modules-left"] | index("ext/workspaces") and index("wlr/taskbar")' $share/waybar.json >/dev/null
+    jq -e '.["modules-left"] == ["custom/aqua", "wlr/taskbar", "custom/app-menu"]' $share/waybar.json >/dev/null
+    jq -e '.["modules-center"] == [] and .["modules-right"][-1] == "clock"' $share/waybar.json >/dev/null
     grep -q '{timeTo}' $share/waybar.json
     grep -q 'swaync-client' $share/waybar.json
 

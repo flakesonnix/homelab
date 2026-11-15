@@ -32,6 +32,7 @@ pkgs.runCommand "aqua-headless-check"
       grim
       dbus
       libnotify
+      wl-clipboard
       (python3.withPackages (ps: [ ps.pillow ]))
     ];
     FONTCONFIG_FILE = pkgs.makeFontsConf {
@@ -41,7 +42,7 @@ pkgs.runCommand "aqua-headless-check"
         pkgs.nerd-fonts.symbols-only
       ];
     };
-    AQUA_TEST_DATA_DIRS = "${desktop}/share:${pkgs.adw-gtk3}/share:${pkgs.papirus-icon-theme}/share:${pkgs.hicolor-icon-theme}/share";
+    AQUA_TEST_DATA_DIRS = "${desktop}/share:${pkgs.whitesur-gtk-theme}/share:${pkgs.whitesur-icon-theme}/share:${pkgs.hicolor-icon-theme}/share";
   }
   ''
     dbus-run-session --config-file=${busConfig} -- python3 ${./aqua-smoke.py} ${desktop}

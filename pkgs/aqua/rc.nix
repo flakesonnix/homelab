@@ -7,82 +7,34 @@ let
   xml = lib.escapeXML;
   action = name: ''<action name="${name}" />'';
   execute = command: ''<action name="Execute" command="${xml command}" />'';
-  directions = [
-    {
-      keys = [
-        "Left"
-        "h"
-      ];
-      direction = "left";
-      previous = true;
-      x = -40;
-      y = 0;
-    }
-    {
-      keys = [
-        "Right"
-        "l"
-      ];
-      direction = "right";
-      previous = false;
-      x = 40;
-      y = 0;
-    }
-    {
-      keys = [
-        "Up"
-        "k"
-      ];
-      direction = "up";
-      previous = true;
-      x = 0;
-      y = -40;
-    }
-    {
-      keys = [
-        "Down"
-        "j"
-      ];
-      direction = "down";
-      previous = false;
-      x = 0;
-      y = 40;
-    }
-  ];
-  # Match p53's dwl-scroll shortcuts without depending on or changing dwl.
-  # Floating-window approximations are documented in README.md.
+  # Super is the desktop's Command key. Do not consume ordinary application
+  # combinations such as Cmd+C/V/F/N/comma with unrelated compositor actions.
   defaults = {
-    "W-d" = execute "${commands} launcher";
+    "W-space" = execute "${commands} launcher";
     "W-Return" = execute "${commands} terminal";
-    "W-e" = execute "${commands} files";
+    "W-A-space" = execute "${commands} files";
     "W-w" = action "Close";
-    "A-F4" = action "Close";
-    "W-Tab" = ''<action name="GoToDesktop" to="last" />'';
-    "A-Tab" = action "NextWindow";
-    "A-S-Tab" = action "PreviousWindow";
+    "W-q" = execute "${commands} close-app";
+    "W-Tab" = execute "${commands} next-app";
+    "W-S-Tab" = execute "${commands} previous-app";
+    "W-grave" = ''<action name="NextWindow" identifier="current" workspace="all" />'';
+    "W-S-grave" = ''<action name="PreviousWindow" identifier="current" workspace="all" />'';
+    "W-h" = execute "${commands} hide-app";
+    "W-A-h" = execute "${commands} hide-others";
     "W-m" = action "Iconify";
-    "W-f" = action "ToggleMaximize";
-    "W-S-f" = action "ToggleFullscreen";
-    "W-v" = action "UnSnap";
-    "W-minus" = ''<action name="ResizeRelative" right="-100" />'';
-    "W-equal" = ''<action name="ResizeRelative" right="100" />'';
-    "W-c" = ''<action name="AutoPlace" policy="center" />'';
-    "W-Page_Down" = ''<action name="GoToDesktop" to="right" wrap="yes" />'';
-    "W-Page_Up" = ''<action name="GoToDesktop" to="left" wrap="yes" />'';
-    "W-C-Escape" = execute "${commands} lock";
-    "W-S-a" = execute "${commands} audio";
-    "W-n" = execute "${commands} notifications";
-    "W-S-v" = execute "${commands} clipboard";
-    "W-comma" = execute "${commands} settings";
-    "W-S-e" = action "Exit";
-    "W-C-Delete" = action "Exit";
-    "W-C-r" = action "Reconfigure";
+    "W-C-f" = action "ToggleFullscreen";
+    "C-Left" = ''<action name="GoToDesktop" to="left" wrap="no" />'';
+    "C-Right" = ''<action name="GoToDesktop" to="right" wrap="no" />'';
+    "C-Up" = ''<action name="ShowMenu" menu="client-list-combined-menu" />'';
+    "W-F3" = action "ToggleShowDesktop";
+    "W-C-q" = execute "${commands} lock";
+    "W-S-q" = execute "${commands} session-menu";
+    "W-A-comma" = execute "${commands} settings";
     "A-space" = ''<action name="ShowMenu" menu="client-menu" />'';
-    "Print" = execute "${commands} screenshot area";
-    "W-S-s" = execute "${commands} screenshot area";
-    "W-C-S-s" = execute "${commands} screenshot all";
-    "C-Print" = execute "${commands} screenshot all";
-    "W-S-p" = execute "${commands} display-power";
+    "W-S-3" = execute "${commands} screenshot all";
+    "W-S-4" = execute "${commands} screenshot area";
+    "W-C-S-3" = execute "${commands} screenshot all clipboard";
+    "W-C-S-4" = execute "${commands} screenshot area clipboard";
     "XF86AudioRaiseVolume" = execute "${commands} volume up";
     "XF86AudioLowerVolume" = execute "${commands} volume down";
     "XF86AudioMute" = execute "${commands} volume mute";
@@ -95,21 +47,8 @@ let
     "XF86MonBrightnessDown" = execute "${commands} brightness down";
   }
   // lib.mergeAttrsList (
-    lib.concatMap (
-      d:
-      map (key: {
-        "W-${key}" = action (if d.previous then "PreviousWindowImmediate" else "NextWindowImmediate");
-        "W-C-${key}" = ''<action name="MoveRelative" x="${toString d.x}" y="${toString d.y}" />'';
-        "W-S-${key}" = ''<action name="FocusOutput" direction="${d.direction}" />'';
-        "W-C-S-${key}" = ''<action name="MoveToOutput" direction="${d.direction}" />'';
-      }) d.keys
-    ) directions
-  )
-  // lib.mergeAttrsList (
     lib.imap1 (i: name: {
-      "W-${toString i}" = ''<action name="GoToDesktop" to="${xml name}" />'';
-      "W-C-${toString i}" = ''<action name="SendToDesktop" to="${xml name}" follow="no" />'';
-      "W-S-${toString i}" = ''<action name="SendToDesktop" to="${xml name}" follow="no" />'';
+      "C-${toString i}" = ''<action name="GoToDesktop" to="${xml name}" />'';
     }) settings.workspaces
   );
 in
@@ -120,9 +59,9 @@ in
     <placement><policy>cascade</policy><cascadeOffset x="32" y="32" /></placement>
     <focus><followMouse>no</followMouse><raiseOnFocus>yes</raiseOnFocus></focus>
     <theme>
-      <name>Aqua</name><icon>Papirus-Dark</icon><cornerRadius>10</cornerRadius>
+      <name>Aqua</name><icon>WhiteSur-dark</icon><cornerRadius>12</cornerRadius>
       <dropShadows>yes</dropShadows>
-      <titlebar><layout>icon:iconify,max,close</layout></titlebar>
+      <titlebar><layout>close,iconify,max:</layout></titlebar>
       <font><name>${xml settings.font}</name><size>11</size></font>
       <font place="ActiveWindow"><name>${xml settings.font}</name><size>11</size><weight>semibold</weight></font>
     </theme>
@@ -133,7 +72,7 @@ in
     <windowSwitcher preview="yes" outlines="yes">
       <osd style="thumbnail" output="focused" />
     </windowSwitcher>
-    <snapping><range><inner>12</inner><outer>16</outer></range><topMaximize>yes</topMaximize></snapping>
+    <snapping><range><inner>12</inner><outer>16</outer></range><topMaximize>no</topMaximize></snapping>
     <resize><drawContents>yes</drawContents><minimumArea>8</minimumArea></resize>
     <keyboard>
       ${lib.concatStringsSep "\n" (
@@ -142,7 +81,13 @@ in
         )
       )}
     </keyboard>
-    <mouse><default /><context name="Frame"><mousebind button="W-Middle" action="Click"><action name="UnSnap" /></mousebind></context></mouse>
+    <mouse>
+      <default />
+      <context name="Maximize">
+        <mousebind button="Left" action="Click"><action name="ToggleFullscreen" /></mousebind>
+        <mousebind button="A-Left" action="Click"><action name="ToggleMaximize" /></mousebind>
+      </context>
+    </mouse>
     <libinput><device category="touchpad"><tap>yes</tap><naturalScroll>yes</naturalScroll><disableWhileTyping>yes</disableWhileTyping></device></libinput>
     <windowRules>
       <windowRule type="dialog"><action name="AutoPlace" policy="center" /></windowRule>
