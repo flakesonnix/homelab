@@ -1,0 +1,24 @@
+* { font-family: "@font@", sans-serif; font-size: 13px; }
+.control-center {
+  background: rgba(27, 35, 49, 0.97);
+  color: #edf1fa;
+  border: 1px solid #424e65;
+  border-radius: 16px;
+  padding: 12px;
+}
+.notification {
+  background: #272f3e;
+  color: #edf1fa;
+  border: 1px solid #424e65;
+  border-radius: 12px;
+  padding: 8px;
+}
+.notification-content { padding: 8px; }
+.summary { color: #e8efff; font-weight: 600; }
+.body, .time { color: #b6c2d7; }
+.notification.critical { border-color: #e7a5b3; }
+button { background: #35445f; color: #edf1fa; border-radius: 8px; box-shadow: none; }
+button:hover { background: #465a7c; }
+.widget-title { padding: 8px; font-weight: 600; }
+.widget-dnd { padding: 8px; }
+switch:checked { background: #7eaeed; }

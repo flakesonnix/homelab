@@ -29,6 +29,7 @@
     nixosModules = {
       lucy-ca = import ../modules/nixos/lucy-ca.nix;
       dwl-scroll = import ../modules/nixos/dwl-scroll.nix;
+      aqua = import ../modules/nixos/aqua.nix;
       nixos = import ../modules/nixos;
       home = import ../modules/home;
     };

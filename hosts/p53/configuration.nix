@@ -3,6 +3,7 @@
   imports = [
     ../../nix-settings.nix
     ../../profiles/desktop.nix
+    ../../profiles/aqua.nix
     ./default.nix
     ../../modules/nixos/audio-stream.nix
     ../../modules/nixos/epg-refresh.nix # services.epg-refresh: täglicher Jellyfin-XMLTV-Guide

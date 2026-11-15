@@ -47,12 +47,17 @@
           inherit (pkgs) lib;
         };
       };
+      aquaChecks = {
+        aqua-module = import ../tests/aqua.nix { inherit pkgs self; };
+        aqua-headless = import ../tests/aqua-headless.nix { inherit pkgs; };
+      };
     in
     {
-      checks = dotfilesChecks // dwlScrollChecks // { nixfleet-tests = nixfleetPkgs.tests; };
+      checks =
+        dotfilesChecks // dwlScrollChecks // aquaChecks // { nixfleet-tests = nixfleetPkgs.tests; };
 
       packages.full-ci-checks = dotfilesLib.ciScripts.mkCiCheckBundle {
-        checks = frameworkChecks // deployChecks // dotfilesChecks // dwlScrollChecks;
+        checks = frameworkChecks // deployChecks // dotfilesChecks // dwlScrollChecks // aquaChecks;
       };
     };
 }

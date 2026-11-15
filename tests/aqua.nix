@@ -1,0 +1,277 @@
+{
+  pkgs,
+  self,
+}:
+let
+  inherit (pkgs) lib;
+  eval =
+    modules:
+    (import "${pkgs.path}/nixos/lib/eval-config.nix" {
+      system = pkgs.stdenv.hostPlatform.system;
+      modules = [ { system.stateVersion = "26.05"; } ] ++ modules;
+    }).config;
+  disabled = eval [ ../modules/nixos/aqua.nix ];
+  custom = eval [
+    ../modules/nixos/aqua.nix
+    {
+      lucy.aqua.enable = true;
+      lucy.aqua.settings = {
+        workspaces = [
+          "main"
+          "chat"
+          "web"
+        ];
+        dock.extraPins = [
+          {
+            name = "Notes";
+            icon = "accessories-text-editor";
+            command = [
+              "foot"
+              "notes"
+            ];
+          }
+        ];
+        idle = {
+          lockAfter = 200;
+          powerOffAfter = 400;
+        };
+      };
+    }
+  ];
+  # p53 imports profiles/aqua.nix, so Aqua ships enabled there; the other hosts
+  # and a disabled p53 stay untouched.
+  p53 = self.nixosConfigurations.p53.config;
+  mireo = self.nixosConfigurations.mireo.config;
+  withoutAqua =
+    (self.nixosConfigurations.p53.extendModules {
+      modules = [ { lucy.aqua.enable = lib.mkForce false; } ];
+    }).config;
+  provides = name: package: lib.elem name (package.providedSessions or [ ]);
+  session =
+    lib.findFirst (provides "aqua") (throw "aqua session missing")
+      custom.services.displayManager.sessionPackages;
+  p53Session =
+    lib.findFirst (provides "aqua") (throw "aqua session missing on p53")
+      p53.services.displayManager.sessionPackages;
+  desktop = custom.lucy.aqua.desktopPackage;
+  dwlKeymap = pkgs.writeText "aqua-dwl-reference.json" (
+    builtins.toJSON (p53.lucy.dwlScroll.settings.keybinds ++ p53.lucy.dwlScroll.settings.extraKeybinds)
+  );
+  aquaServices = lib.filterAttrs (name: _: lib.hasPrefix "aqua-" name) custom.systemd.user.services;
+  rejectsSettings =
+    settings:
+    !(builtins.tryEval (
+      builtins.deepSeq
+        (eval [
+          ../modules/nixos/aqua.nix
+          { lucy.aqua.settings = settings; }
+        ]).lucy.aqua.settings
+        true
+    )).success;
+  # Cross-field validation happens in the session renderer.
+  rejectsRender =
+    settings:
+    !(builtins.tryEval (
+      (import ../pkgs/aqua {
+        inherit pkgs;
+        inherit settings;
+      }).drvPath
+    )).success;
+in
+assert !disabled.lucy.aqua.enable;
+assert disabled.services.displayManager.sessionPackages == [ ];
+assert lib.all (name: !(disabled.systemd.user.services ? ${name})) (lib.attrNames aquaServices);
+assert !mireo.lucy.aqua.enable;
+assert !lib.any (provides "aqua") mireo.services.displayManager.sessionPackages;
+assert !lib.any (provides "aqua") withoutAqua.services.displayManager.sessionPackages;
+assert !withoutAqua.lucy.aqua.enable;
+assert lib.all (
+  p: provides "aqua" p || lib.elem p withoutAqua.services.displayManager.sessionPackages
+) p53.services.displayManager.sessionPackages;
+assert lib.any (provides "aqua") p53.services.displayManager.sessionPackages;
+assert p53.services.displayManager.gdm.enable;
+assert p53.services.displayManager.defaultSession == null;
+assert p53.services.displayManager.gdm.enable == withoutAqua.services.displayManager.gdm.enable;
+assert
+  p53.services.displayManager.defaultSession == withoutAqua.services.displayManager.defaultSession;
+assert p53.lucy.dwlScroll.settings == withoutAqua.lucy.dwlScroll.settings;
+assert p53.lucy.dwlScroll.package.drvPath == withoutAqua.lucy.dwlScroll.package.drvPath;
+assert p53.programs.sway.package.drvPath == withoutAqua.programs.sway.package.drvPath;
+assert p53.programs.ewm.package.drvPath == withoutAqua.programs.ewm.package.drvPath;
+assert lib.elem session custom.environment.systemPackages;
+assert custom.security.pam.services ? swaylock;
+assert custom.services.gvfs.enable && custom.services.tumbler.enable;
+assert custom.xdg.portal.enable;
+assert custom.xdg.portal.wlr.enable;
+assert custom.xdg.portal.config.aqua.default == "gtk";
+assert custom.xdg.portal.config.aqua."org.freedesktop.impl.portal.ScreenCast" == "wlr";
+assert !custom.systemd.user.services ? dwl-scroll-tray;
+assert !mireo.systemd.user.services ? aqua-bar;
+assert lib.all
+  (
+    name:
+    let
+      unit = custom.systemd.user.services.${name};
+    in
+    unit.wantedBy == [ "aqua-session.target" ]
+    && unit.requisite == [ "aqua-session.target" ]
+    && unit.partOf == [ "aqua-session.target" ]
+    && lib.elem "aqua-session.target" unit.after
+    &&
+      unit.unitConfig.ConditionEnvironment == [
+        "XDG_CURRENT_DESKTOP=aqua"
+        "WAYLAND_DISPLAY"
+      ]
+  )
+  [
+    "aqua-bar"
+    "aqua-dock"
+    "aqua-background"
+    "aqua-polkit"
+    "aqua-notifications"
+    "aqua-clipboard"
+    "aqua-idle"
+  ];
+assert lib.elem "aqua-notifications.service" custom.systemd.user.services.aqua-bar.after;
+assert custom.systemd.user.services.aqua-lock.wantedBy == [ ];
+assert custom.systemd.user.services.aqua-lock.serviceConfig.Type == "notify";
+assert
+  custom.systemd.user.services.aqua-notifications.serviceConfig.BusName == "org.erikreider.swaync.cc";
+assert custom.systemd.user.services.aqua-clipboard.serviceConfig.ExecStart != "";
+assert
+  custom.lucy.aqua.settings.workspaces == [
+    "main"
+    "chat"
+    "web"
+  ];
+assert custom.lucy.aqua.settings.dock.hideDelay == 700;
+assert rejectsSettings {
+  dock.iconSize = 20;
+};
+assert rejectsSettings { workspaces = [ ]; };
+assert rejectsSettings {
+  workspaces = [
+    "a"
+    "a"
+  ];
+};
+assert rejectsSettings {
+  unknownSetting = true;
+};
+assert rejectsRender {
+  idle = {
+    lockAfter = 500;
+    powerOffAfter = 400;
+  };
+};
+assert rejectsSettings {
+  dock.extraPins = [
+    {
+      name = "x";
+      icon = "y";
+    }
+  ];
+};
+pkgs.runCommand "aqua-module-check"
+  {
+    nativeBuildInputs = [
+      pkgs.jq
+      pkgs.libxml2
+      pkgs.python3
+    ];
+  }
+  ''
+    trap 'echo "Aqua check failed at line $LINENO" >&2' ERR
+    share=${desktop}/share/aqua
+
+    # Session entry: lowercase desktop id, wrapper and startup scripts are valid bash.
+    grep -q '^DesktopNames=aqua$' ${p53Session}/share/wayland-sessions/aqua.desktop
+    grep -q '^Name=Aqua$' ${p53Session}/share/wayland-sessions/aqua.desktop
+    wrapper=$(sed -n 's/^Exec=//p' ${session}/share/wayland-sessions/aqua.desktop)
+    test -x "$wrapper"
+    ${pkgs.bash}/bin/bash -n "$wrapper"
+    grep -q 'XDG_CURRENT_DESKTOP=aqua' "$wrapper"
+    grep -q 'unset-environment' "$wrapper"
+    grep -q 'LABWC_UPDATE_ACTIVATION_ENV=0' "$wrapper"
+    grep -q 'QT_QPA_PLATFORMTHEME=qgnomeplatform' "$wrapper"
+    grep -q 'DCONF_PROFILE="$AQUA_CONFIG_DIR/dconf-profile"' "$wrapper"
+    grep -qF -- '-C "$labwc_dir"' "$wrapper"
+    startup=$(sed -n 's/.* -s \(.*\) &/\1/p' "$wrapper")
+    test -n "$startup"
+    ${pkgs.bash}/bin/bash -n "$startup"
+    grep -q 'aqua-session.target' "$startup"
+    test -x ${pkgs.dbus}/bin/dbus-update-activation-environment
+
+    # Session assets: theme discovered via XDG_DATA_DIRS, not a config override.
+    test ! -e $share/labwc/themerc-override
+    test -f ${desktop}/share/themes/Aqua/labwc/themerc
+    grep -q 'border.width: 1' ${desktop}/share/themes/Aqua/labwc/themerc
+
+    # Compositor config: named workspaces, valid action vocabulary.
+    xmllint --noout $share/labwc/rc.xml $share/labwc/menu.xml
+    python3 ${./aqua-keybinds.py} ${p53.lucy.aqua.desktopPackage}/share/aqua/labwc/rc.xml ${dwlKeymap}
+    grep -q 'to="main"' $share/labwc/rc.xml
+    grep -q '<name>chat</name>' $share/labwc/rc.xml
+    grep -q 'number="3"' $share/labwc/rc.xml
+    grep -q 'cornerRadius>10<' $share/labwc/rc.xml
+    grep -q 'ToggleMaximize' $share/labwc/rc.xml
+    grep -q 'MoveToOutput' $share/labwc/rc.xml
+    grep -q '<name>Aqua</name>' $share/labwc/rc.xml
+    grep -q 'windowRule type="dialog"' $share/labwc/rc.xml
+
+    # Control tool: launcher fallback and lock wiring.
+    test -x ${desktop}/bin/aqua-control
+    ${pkgs.bash}/bin/bash -n ${desktop}/bin/aqua-control
+    grep -q 'command -v firefox' ${desktop}/bin/aqua-control
+    ${lib.concatMapStringsSep "\n" (name: ''
+      ${pkgs.bash}/bin/bash -n ${custom.systemd.user.services.${name}.serviceConfig.ExecStart}
+    '') (lib.attrNames aquaServices)}
+
+    # The writer and picker share an isolated DB, even with conflicting user config.
+    export XDG_RUNTIME_DIR="$TMPDIR/runtime"
+    mkdir -m 700 -p "$XDG_RUNTIME_DIR/aqua"
+    export CLIPHIST_DB_PATH="$TMPDIR/wrong.db"
+    export CLIPHIST_CONFIG_PATH="$TMPDIR/wrong.conf"
+    printf 'db-path %s\n' "$TMPDIR/wrong.db" > "$CLIPHIST_CONFIG_PATH"
+    printf 'aqua clipboard test' | ${lib.getExe desktop.clipboard} store
+    ${lib.getExe desktop.clipboard} list | ${lib.getExe desktop.clipboard} decode > decoded
+    test "$(cat decoded)" = 'aqua clipboard test'
+    test -f "$XDG_RUNTIME_DIR/aqua/clipboard.db"
+    test ! -e "$TMPDIR/wrong.db"
+
+    # Dconf profile: aqua DB precedes the user's existing profile.
+    grep -q '^user-db:aqua$' $share/dconf-profile
+    grep -q '^file-db:' $share/dconf-profile
+    grep -q '^user-db:user$' $share/dconf-profile
+    ! grep -q 'cursor-theme' $share/dconf-profile
+
+    # Waybar config.
+    test "$(jq -r '.name' $share/waybar.json)" = aqua
+    jq -e '.layer == "top" and .position == "top"' $share/waybar.json >/dev/null
+    jq -e '.["modules-left"] | index("ext/workspaces") and index("wlr/taskbar")' $share/waybar.json >/dev/null
+    grep -q '{timeTo}' $share/waybar.json
+    grep -q 'swaync-client' $share/waybar.json
+
+    # Notification center config and styles.
+    test "$(jq -r '.positionX' $share/notifications.json)" = right
+    jq -e '."widget-config".dnd.text == "Do not disturb"' $share/notifications.json >/dev/null
+    grep -q '.control-center' $share/notifications.css
+    grep -q '.notification-content' $share/notifications.css
+    grep -q '.widget-title' $share/notifications.css
+
+    # Dock: window name matches the CSS selector; pins rendered.
+    grep -q 'bar "aqua"' $share/dock.config
+    grep -q 'aqua-control launcher' $share/dock.config
+    grep -qF -- 'Exec("foot notes")' $share/dock.config
+    grep -q 'window#aqua' $share/dock.css
+    grep -q 'taskbar_item.focused' $share/dock.css
+
+    # Terminal + idle configs.
+    grep -q 'Iosevka' $share/alacritty.toml
+    grep -q 'timeout 200' $share/idle.conf
+    grep -q 'timeout 400' $share/idle.conf
+
+    # Labwc uses the theme from the desktop package through XDG_DATA_DIRS.
+    grep -qF -- "${desktop}/share" "$wrapper"
+    touch "$out"
+  ''

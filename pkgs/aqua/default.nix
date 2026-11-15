@@ -1,0 +1,364 @@
+{
+  pkgs,
+  settings ? { },
+}:
+let
+  inherit (pkgs) lib;
+  cfg =
+    (lib.evalModules {
+      modules = [
+        (import ./settings.nix { inherit lib; })
+        { config = settings; }
+      ];
+    }).config;
+  clipboard = pkgs.writeShellScriptBin "aqua-cliphist" ''
+    set -eu
+    # Keep history separate from other desktops, including user cliphist config.
+    unset CLIPHIST_DB_PATH CLIPHIST_CONFIG_PATH
+    exec ${lib.getExe pkgs.cliphist} --db-path "''${XDG_RUNTIME_DIR:?}/aqua/clipboard.db" --config-path /dev/null "$@"
+  '';
+  controls = import ./commands.nix { inherit pkgs clipboard; };
+  command = "${lib.getExe controls}";
+  json = pkgs.formats.json { };
+  ini = pkgs.formats.ini { };
+  css =
+    file:
+    lib.replaceStrings [ "@font@" "@iconSize@" ] [ cfg.font (toString cfg.dock.iconSize) ] (
+      builtins.readFile file
+    );
+  # The database precedes the existing user DB only for Aqua's interface keys.
+  # Other application settings still fall through to the existing user profile.
+  dconfSource = pkgs.writeTextDir "aqua" ''
+    [org/gnome/desktop/interface]
+    color-scheme='prefer-dark'
+    gtk-theme='adw-gtk3-dark'
+    icon-theme='Papirus-Dark'
+    font-name='${cfg.font} 11'
+    accent-color='blue'
+  '';
+  dconfDatabase = pkgs.runCommand "aqua-dconf" { nativeBuildInputs = [ pkgs.dconf ]; } ''
+    dconf compile "$out" ${dconfSource}
+  '';
+  files = {
+    "labwc/rc.xml" = pkgs.writeText "aqua-rc.xml" (
+      import ./rc.nix {
+        inherit lib;
+        settings = cfg;
+        commands = command;
+      }
+    );
+    "labwc/menu.xml" = pkgs.writeText "aqua-menu.xml" ''
+      <?xml version="1.0"?>
+      <openbox_menu><menu id="root-menu" label="Aqua">
+        <separator label="Aqua" />
+        <item label="Applications"><action name="Execute" command="${command} launcher" /></item>
+        <item label="Files"><action name="Execute" command="${command} files" /></item>
+        <item label="Terminal"><action name="Execute" command="${command} terminal" /></item>
+        <separator />
+        <menu id="client-list-combined-menu" />
+        <item label="Settings"><action name="Execute" command="${command} settings" /></item>
+        <item label="Lock"><action name="Execute" command="${command} lock" /></item>
+        <item label="Session"><action name="Execute" command="${command} session-menu" /></item>
+      </menu></openbox_menu>
+    '';
+    "waybar.json" = json.generate "aqua-waybar.json" {
+      name = "aqua";
+      layer = "top";
+      position = "top";
+      height = 32;
+      spacing = 2;
+      "modules-left" = [
+        "custom/aqua"
+        "ext/workspaces"
+        "wlr/taskbar"
+      ];
+      "modules-center" = [ "clock" ];
+      "modules-right" = [
+        "idle_inhibitor"
+        "network"
+        "pulseaudio"
+        "bluetooth"
+        "battery"
+        "custom/notifications"
+        "tray"
+        "custom/session"
+      ];
+      "custom/aqua" = {
+        format = "◈  Aqua";
+        tooltip-format = "Applications · Super+d\nSettings · Super+,";
+        on-click = "${command} launcher";
+        on-click-right = "${command} settings";
+      };
+      "ext/workspaces" = {
+        format = "{name}";
+        all-outputs = true;
+        on-click = "activate";
+      };
+      "wlr/taskbar" = {
+        format = "{name}";
+        all-outputs = true;
+        active-first = true;
+        on-click = "activate";
+        tooltip-format = "{title}";
+      };
+      clock = {
+        format = "{:%a  %d %b   %H:%M}";
+        tooltip-format = "<big>{:%B %Y}</big>\n<tt><small>{calendar}</small></tt>";
+        calendar = {
+          mode = "month";
+          mode-mon-col = 3;
+          weeks-pos = "left";
+        };
+      };
+      idle_inhibitor = {
+        format = "{icon}";
+        format-icons = {
+          activated = "󰅶";
+          deactivated = "󰾪";
+        };
+      };
+      network = {
+        format-wifi = "󰤨";
+        format-ethernet = "󰈀";
+        format-disconnected = "󰤭";
+        tooltip-format = "{ifname}: {ipaddr}\n{essid} ({signalStrength}%)";
+        on-click = "${pkgs.networkmanagerapplet}/bin/nm-connection-editor";
+      };
+      pulseaudio = {
+        format = "{icon} {volume}%";
+        format-muted = "󰝟";
+        format-icons.default = [
+          "󰕿"
+          "󰖀"
+          "󰕾"
+        ];
+        on-click = lib.getExe pkgs.pwvucontrol;
+        on-click-right = "${command} volume mute";
+        scroll-step = 5;
+      };
+      bluetooth = {
+        format = "󰂯";
+        format-disabled = "󰂲";
+        format-connected = "󰂱 {num_connections}";
+        tooltip-format = "{status}";
+        on-click = lib.getExe pkgs.blueman;
+      };
+      battery = {
+        format = "{icon} {capacity}%";
+        format-charging = "󰂄 {capacity}%";
+        format-icons = [
+          "󰂎"
+          "󰁺"
+          "󰁼"
+          "󰁿"
+          "󰂁"
+          "󰁹"
+        ];
+        states = {
+          warning = 20;
+          critical = 10;
+        };
+        tooltip-format = "{timeTo} · {power} W";
+      };
+      "custom/notifications" = {
+        exec = "${pkgs.swaynotificationcenter}/bin/swaync-client -swb";
+        return-type = "json";
+        format = "{icon}";
+        format-icons = {
+          notification = "󱅫";
+          none = "󰂚";
+          dnd-notification = "󰂛";
+          dnd-none = "󰂛";
+          inhibited-notification = "󰂛";
+          inhibited-none = "󰂛";
+          dnd-inhibited-notification = "󰂛";
+          dnd-inhibited-none = "󰂛";
+        };
+        on-click = "${command} notifications";
+        on-click-right = "${pkgs.swaynotificationcenter}/bin/swaync-client -d -sw";
+        escape = true;
+      };
+      tray = {
+        icon-size = 16;
+        spacing = 8;
+      };
+      "custom/session" = {
+        format = "⏻";
+        tooltip-format = "Lock · Suspend · Log out";
+        on-click = "${command} session-menu";
+      };
+    };
+    "waybar.css" = pkgs.writeText "aqua-waybar.css" (css ./shell.css);
+    "dock.config" = pkgs.writeText "aqua-dock.config" ''
+      #Api2
+      IconTheme = "Papirus-Dark"
+      bar "aqua" {
+        edge = "bottom"
+        layer = "top"
+        # Request a small minimum; GTK expands to fit the launchers and tasks.
+        size = "${toString (cfg.dock.iconSize + 20)}"
+        margin = 10
+        halign = "center"
+        mirror = "*"
+        exclusive_zone = "0"
+        sensor = ${toString cfg.dock.hideDelay}
+        sensor_delay = 150
+        transition = 120
+        button { value = "view-app-grid-symbolic"; tooltip = "Applications"; action[LeftClick] = Exec("${command} launcher"); }
+        button { value = "system-file-manager"; tooltip = "Files"; action[LeftClick] = Exec("${command} files"); }
+        button { value = "Alacritty"; tooltip = "Terminal"; action[LeftClick] = Exec("${command} terminal"); }
+        button { value = "firefox"; tooltip = "Browser"; action[LeftClick] = Exec("${command} browser"); }
+        ${lib.concatMapStringsSep "\n" (pin: ''
+          button {
+            value = ${builtins.toJSON pin.icon};
+            tooltip = ${builtins.toJSON pin.name};
+            action[LeftClick] = Exec(${builtins.toJSON (lib.escapeShellArgs pin.command)});
+          }
+        '') cfg.dock.extraPins}
+        label { style = "separator"; value = "│"; }
+        taskbar {
+          icons = true
+          labels = false
+          tooltips = true
+          sort = false
+          action[LeftClick] = Focus();
+          action[MiddleClick] = Minimize();
+          action[RightClick] = Close();
+        }
+      }
+    '';
+    "dock.css" = pkgs.writeText "aqua-dock.css" (css ./dock.css);
+    "notifications.json" = json.generate "aqua-notifications.json" {
+      positionX = "right";
+      positionY = "top";
+      layer = "overlay";
+      control-center-layer = "overlay";
+      control-center-margin-top = 40;
+      control-center-margin-right = 10;
+      control-center-width = 380;
+      notification-window-width = 380;
+      timeout = 6;
+      timeout-low = 4;
+      timeout-critical = 0;
+      hide-on-action = true;
+      fit-to-screen = true;
+      widgets = [
+        "title"
+        "dnd"
+        "notifications"
+        "mpris"
+      ];
+      widget-config = {
+        title = {
+          text = "Aqua · Notifications";
+          clear-all-button = true;
+          button-text = "Clear";
+        };
+        dnd.text = "Do not disturb";
+        mpris = {
+          autohide = true;
+          show-album-art = "when-available";
+        };
+      };
+    };
+    "notifications.css" = pkgs.writeText "aqua-notifications.css" (css ./notifications.css);
+    "fuzzel.ini" = ini.generate "aqua-fuzzel.ini" {
+      main = {
+        font = "${cfg.font}:size=12";
+        prompt = ''"Search › "'';
+        width = 42;
+        lines = 9;
+        icons-enabled = "yes";
+        terminal = "${command} terminal";
+      };
+      colors = {
+        background = "202733f5";
+        text = "edf1faff";
+        match = "b9c5f5ff";
+        selection = "354c70ff";
+        selection-text = "f2f6ffff";
+        selection-match = "b9c5f5ff";
+        border = "7eaeedcc";
+      };
+      border = {
+        width = 1;
+        radius = 14;
+      };
+    };
+    "swaylock.conf" = pkgs.writeText "aqua-swaylock.conf" ''
+      color=182131
+      font=${cfg.font}
+      indicator-radius=72
+      indicator-thickness=5
+      inside-color=202733ee
+      ring-color=7eaeed
+      key-hl-color=b9b3ef
+      text-color=edf1fa
+      show-failed-attempts
+      ignore-empty-password
+    '';
+    "idle.conf" = pkgs.writeText "aqua-idle.conf" ''
+      timeout ${toString cfg.idle.lockAfter} '${command} lock'
+      timeout ${toString cfg.idle.powerOffAfter} '${lib.getExe pkgs.wlopm} --off "*"' resume '${lib.getExe pkgs.wlopm} --on "*"'
+      before-sleep '${command} lock'
+      after-resume '${lib.getExe pkgs.wlopm} --on "*"'
+      lock '${command} lock'
+    '';
+    "alacritty.toml" = (pkgs.formats.toml { }).generate "aqua-alacritty.toml" {
+      window = {
+        padding = {
+          x = 14;
+          y = 12;
+        };
+        dynamic_padding = true;
+      };
+      font = {
+        size = 11;
+        normal.family = "Iosevka";
+      };
+      colors = {
+        primary = {
+          background = "#202733";
+          foreground = "#edf1fa";
+        };
+        normal = {
+          black = "#202733";
+          red = "#e7a5b3";
+          green = "#a6cfbc";
+          yellow = "#e5c99f";
+          blue = "#7eaeed";
+          magenta = "#b9b3ef";
+          cyan = "#9ccedb";
+          white = "#d7dfef";
+        };
+      };
+    };
+    "dconf-profile" = pkgs.writeText "aqua-dconf-profile" ''
+      user-db:aqua
+      file-db:${dconfDatabase}
+      user-db:user
+    '';
+    "wallpaper.svg" = ./wallpaper.svg;
+  };
+in
+assert lib.assertMsg (
+  cfg.idle.powerOffAfter > cfg.idle.lockAfter
+) "Aqua: idle.powerOffAfter must exceed idle.lockAfter";
+pkgs.runCommand "aqua-desktop"
+  {
+    passthru = {
+      inherit files controls clipboard;
+      settings = cfg;
+    };
+  }
+  ''
+    mkdir -p "$out/share/aqua" "$out/bin" "$out/share/themes/Aqua/labwc"
+    ln -s ${./themerc} "$out/share/themes/Aqua/labwc/themerc"
+    ln -s ${lib.getExe controls} "$out/bin/aqua-control"
+    ${lib.concatStringsSep "\n" (
+      lib.mapAttrsToList (name: source: ''
+        mkdir -p "$out/share/aqua/$(dirname ${lib.escapeShellArg name})"
+        ln -s ${source} "$out/share/aqua/"${lib.escapeShellArg name}
+      '') files
+    )}
+  ''

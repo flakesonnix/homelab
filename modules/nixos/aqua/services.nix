@@ -1,0 +1,96 @@
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
+let
+  cfg = config.lucy.aqua;
+  service = {
+    wantedBy = [ "aqua-session.target" ];
+    requisite = [ "aqua-session.target" ];
+    partOf = [ "aqua-session.target" ];
+    after = [ "aqua-session.target" ];
+    unitConfig.ConditionEnvironment = [
+      "XDG_CURRENT_DESKTOP=aqua"
+      "WAYLAND_DISPLAY"
+    ];
+    serviceConfig.Restart = "on-failure";
+  };
+  run =
+    name: command:
+    service
+    // {
+      description = "Aqua ${name}";
+      serviceConfig = service.serviceConfig // {
+        ExecStart = pkgs.writeShellScript "aqua-${name}" ''
+          set -eu
+          ${command}
+        '';
+      };
+    };
+in
+{
+  config = lib.mkIf cfg.enable {
+    systemd.user.targets.aqua-session = {
+      description = "Aqua graphical session";
+      bindsTo = [ "graphical-session.target" ];
+      wants = [ "graphical-session-pre.target" ];
+      after = [ "graphical-session-pre.target" ];
+    };
+    systemd.user.services = {
+      aqua-bar =
+        (run "topbar" ''exec ${lib.getExe pkgs.waybar} --config "$AQUA_CONFIG_DIR/waybar.json" --style "$AQUA_CONFIG_DIR/waybar.css"'')
+        // {
+          after = service.after ++ [ "aqua-notifications.service" ];
+          wants = [ "aqua-notifications.service" ];
+        };
+      aqua-dock = run "dock" ''exec ${lib.getExe pkgs.sfwbar} -f "$AQUA_CONFIG_DIR/dock.config" -c "$AQUA_CONFIG_DIR/dock.css"'';
+      aqua-background = run "background" ''exec ${lib.getExe pkgs.swaybg} --mode fill --image "$AQUA_CONFIG_DIR/wallpaper.svg"'';
+      aqua-polkit = run "polkit" "exec ${pkgs.polkit_gnome}/libexec/polkit-gnome-authentication-agent-1";
+      aqua-notifications =
+        (run "notifications" ''exec ${pkgs.swaynotificationcenter}/bin/swaync --config "$AQUA_CONFIG_DIR/notifications.json" --style "$AQUA_CONFIG_DIR/notifications.css"'')
+        // {
+          serviceConfig = service.serviceConfig // {
+            Type = "dbus";
+            # The control API is registered after the notification API. Wait
+            # for it before Waybar starts its swaync-client subscription.
+            BusName = "org.erikreider.swaync.cc";
+            ExecStart = pkgs.writeShellScript "aqua-notifications" ''
+              exec ${pkgs.swaynotificationcenter}/bin/swaync --config "$AQUA_CONFIG_DIR/notifications.json" --style "$AQUA_CONFIG_DIR/notifications.css"
+            '';
+          };
+        };
+      aqua-clipboard =
+        let
+          unit = run "clipboard" ''
+            exec ${pkgs.wl-clipboard}/bin/wl-paste --watch ${lib.getExe cfg.desktopPackage.clipboard} store
+          '';
+        in
+        unit
+        // {
+          serviceConfig = unit.serviceConfig // {
+            RuntimeDirectory = "aqua";
+            RuntimeDirectoryMode = "0700";
+          };
+        };
+      aqua-idle = run "idle" ''exec ${lib.getExe pkgs.swayidle} -w -C "$AQUA_CONFIG_DIR/idle.conf"'';
+      aqua-lock = (run "lock" "true") // {
+        wantedBy = [ ];
+        serviceConfig = {
+          Type = "notify";
+          NotifyAccess = "all";
+          ExecStart = pkgs.writeShellScript "aqua-lock" ''
+            # Foreground, single-instance locker. READY follows the compositor's
+            # lock acknowledgement; before-sleep must wait for that, not a fork.
+            exec ${lib.getExe pkgs.swaylock} --config "$AQUA_CONFIG_DIR/swaylock.conf" --ready-fd 3 \
+              3> >(IFS= read -r && ${config.systemd.package}/bin/systemd-notify --ready)
+          '';
+        };
+      };
+    }
+    // lib.optionalAttrs config.networking.networkmanager.enable {
+      aqua-network = run "network" "exec ${lib.getExe pkgs.networkmanagerapplet} --indicator";
+    };
+  };
+}

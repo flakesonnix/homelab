@@ -8,6 +8,7 @@
     ./base.nix
     ./lucy-ca.nix
     ./dwl-scroll.nix
+    ./aqua.nix
     ./packages.nix
     ./lucy-services.nix
     ./postgres.nix
