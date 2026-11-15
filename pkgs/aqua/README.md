@@ -15,7 +15,8 @@ are enabled system-wide; Aqua's appearance and shell processes are session-local
 | `pkgs/aqua/settings.nix` | Typed settings: workspaces, font, keybindings, windowRules, dock, idle |
 | `pkgs/aqua/rc.nix` | labwc `rc.xml` generator |
 | `pkgs/aqua/commands.nix` | `aqua-control` helper app (launcher/terminal/…/screenshots) |
-| `pkgs/aqua/windows.{c,nix}` | App-aware Wayland operations (`aqua-windows`); no PID killing |
+| `pkgs/aqua/windows.{c,nix}`, `switcher.css` | App operations, MRU switcher and window overview (`aqua-windows`); no PID killing |
+| `pkgs/aqua/sfwbar-fallback-icon.patch` | Aqua-only dock fixes: icon-only task sizing and generic icons for unknown apps |
 | `pkgs/aqua/theme.nix` | Store-built red/yellow/green SVG titlebar buttons |
 | `pkgs/aqua/themerc` | labwc colors, buttons and shadows (`share/themes/Aqua/labwc/`) |
 | `pkgs/aqua/*.{css,svg}` | Waybar/dock/swaync styles and the wallpaper |
@@ -37,6 +38,7 @@ store defaults.
 - **labwc 0.20** — compositor; server-side decorations, `ext-workspace-v1`
   (drives the Waybar workspace module)
 - **SFWBar** — layer-shell dock (bottom, auto-hide)
+- **aqua-windows** — GTK3/layer-shell app switcher and window overview, app-aware close/hide/focus operations
 - **Waybar** — top bar (active app at left, status icons and clock at right)
 - **SwayNC** — notifications + control center (`aqua-notifications`)
 - **fuzzel** — launcher / dmenu frontend for `aqua-control`
@@ -72,16 +74,16 @@ dwl-compatible keymap; dwl's configuration is not changed.
 | Keys | Action |
 | --- | --- |
 | `Cmd+Space` | Spotlight-style application search (fuzzel) |
-| `Cmd+Tab` / `Cmd+Shift+Tab` | Next/previous app group, including minimized windows |
+| `Cmd+Tab` / `Cmd+Shift+Tab` | MRU app switcher; hold Cmd to choose, release to activate |
 | ``Cmd+` `` / ``Cmd+Shift+` `` | Next/previous window of the current app |
-| `Cmd+w` | Close only the focused window |
-| `Cmd+q` | Request closing all windows with the focused app's ID |
+| `Cmd+w` | Close focused window (or selected window in the overview/switcher) |
+| `Cmd+q` | Request closing the focused/selected app's windows |
 | `Cmd+h` / `Cmd+Option+h` | Hide current app / hide other apps (minimize their windows) |
 | `Cmd+m` | Minimize only the focused window |
 | `Ctrl+Cmd+f` | Enter/leave fullscreen |
 | `Ctrl+Left/Right` | Previous/next workspace (Spaces approximation; four by default) |
 | `Ctrl+1..4` | Go directly to a configured workspace |
-| `Ctrl+Up` | Windows/workspaces menu — **not Mission Control** |
+| `Ctrl+Up` | Window overview with icons and titles, including minimized windows |
 | `Cmd+F3` | Show/restore desktop |
 | `Ctrl+Cmd+q` | Lock screen |
 | `Shift+Cmd+q` | Session menu (explicit logout/sleep/power choices) |
@@ -104,12 +106,41 @@ are Aqua assets; GTK and application icons use WhiteSur.
 The top-left Aqua symbol opens a real system menu. The arrow next to the active
 app name opens Hide/Hide Others/Close App Windows. No nonfunctional File/Edit/View
 menus are drawn. The floating dock groups running windows by app ID with hover
-popups; its pinned launchers remain separate from those groups.
+popups; its pinned launchers remain separate from those groups. Default Files,
+Browser and Terminal launchers raise an existing matching app first, starting it
+only when no window exists. `Cmd+Return` deliberately opens a new terminal.
+Extra pins run their configured commands unchanged. Icon-only tasks keep their
+minimum width, and unknown apps get a generic dock icon instead of an invisible
+task; these SFWBar fixes are local to Aqua.
+
+The app switcher remembers most-recently-used app/window order for this session.
+While Cmd is held, the order stays fixed: Tab/Shift+Tab or arrow keys move the
+selection; releasing Cmd activates it. Enter or a click also activates; Esc
+cancels. `Ctrl+Up` lists individual windows in the same recency order; use arrow
+keys, Tab/Shift+Tab, Enter or a click. Overflow scrolls to the selected card.
+`Cmd+W/Q` operate on the selection while either overlay is open. Closing a
+window while browsing removes its card without dereferencing a stale handle.
+App switching restores windows hidden by Aqua, preferring a visible or
+Aqua-hidden representative over manually minimized siblings. Those siblings
+stay minimized; an individually selected overview window (or an app with only
+manually minimized windows) can still be restored.
 
 App operations use `wlr-foreign-toplevel-management`, not shell-parsed window
 titles, PIDs or signals. `Cmd+q` sends normal close requests so clients can ask
 about unsaved changes; background processes may remain running. Apps without
 an app ID are treated as individual windows, never grouped together.
+
+`aqua-windows.service` runs only under `aqua-session.target`, restarts on failure
+and reports readiness after its private control socket is listening. Commands
+use bounded GVariant messages at `$XDG_RUNTIME_DIR/aqua-windows/control.sock`
+(directory `0700`, socket `0600`, single-instance lock). Focus history exists
+only in memory and is lost on service restart; titles/keystrokes are not logged.
+The modifier observer receives keys only while its own overlay has focus.
+If the service is unavailable, ordinary close/hide/focus operations and basic
+app cycling fall back to a direct Wayland connection; the overlay/MRU history
+are unavailable until it restarts. Diagnose it with
+`systemctl --user status aqua-windows.service` and
+`journalctl --user -u aqua-windows.service`.
 
 Right-click the desktop for the root menu. Extra keys go into
 `lucy.aqua.settings.keybindings` (labwc key name → XML actions).
@@ -127,15 +158,19 @@ Right-click the desktop for the root menu. Extra keys go into
 - **This is not macOS 1:1.** No universal global app menu, Mission Control,
   native Finder, Dock magnification, compositor blur, macOS app lifecycle or
   automatic fullscreen Spaces. Workspaces span all outputs.
-- App switching groups window handles in compositor enumeration order, not
-  macOS MRU order, and has no macOS switcher overlay. Windowless/background
-  apps are not tracked. App IDs are supplied by clients, not a security boundary.
+- The overview shows icons/titles, not live window thumbnails or workspace
+  previews. Windowless/background apps are not tracked. App IDs are supplied by
+  clients, not a security boundary; aliases may form separate groups. After a
+  service restart, older windows have no historical recency until focused again.
 - Super is not globally remapped to Ctrl. Alacritty has Aqua-local Cmd+C/V
   copy/paste bindings; other Linux apps retain their own shortcuts (usually
   Ctrl+C/V). Copy/paste/find/new and Cmd+comma are not stolen by the compositor.
 - No display-layout daemon (kanshi/wdisplays profile persistence): outputs use
   labwc defaults; use `wdisplays` per session.
 - Dock pins beyond the defaults are set via `settings.dock.extraPins`.
+- The overlay uses the primary/first monitor; it is not automatically placed on
+  the focused window's output. Very large running-app groups can outgrow the
+  dock; use the scrollable switcher/overview in that case.
 - Clipboard history is per-session (`$XDG_RUNTIME_DIR/aqua/clipboard.db`),
   removed when `aqua-clipboard.service` stops; restarting that service clears it.
 - GTK uses WhiteSur-Dark; Qt 6 uses qgnomeplatform. This does not guarantee a
@@ -154,9 +189,12 @@ nix eval --raw .#nixosConfigurations.p53.config.system.build.toplevel.drvPath
 
 The headless check launches labwc directly, never the session wrapper or the
 user's systemd services. It checks real client startup, wallpaper rendering,
-theme discovery, launcher, grouped app switching/hiding, fullscreen and the
-distinction between Cmd+W and Cmd+Q on real windows. Dock auto-hide is disabled there;
-Waybar's hardware/system-bus modules (network/audio/Bluetooth/battery) are excluded
-because those backends are absent in the sandbox. Its output contains logs and a
-synthetic screenshot. GDM login, hardware, suspend/PAM unlocking and real
-screencasting still require a manual Aqua login test.
+theme discovery, launcher, MRU switching with held Cmd/release, overview selection
+and cancellation, selected-window/app closing, dock run-or-raise, grouped hiding,
+fullscreen, private IPC validation, stale-socket restart and native fallback.
+Dock auto-hide is disabled there; Waybar's hardware/system-bus modules
+(network/audio/Bluetooth/battery) are excluded
+because those backends are absent in the sandbox. Its output contains logs and
+synthetic desktop/switcher/overview screenshots. GDM login, multiple real outputs,
+hardware, suspend/PAM unlocking and real screencasting still require a manual
+Aqua login test.

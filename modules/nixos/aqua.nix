@@ -145,7 +145,7 @@ in
       cfg.package
       pkgs.alacritty
       pkgs.fuzzel
-      pkgs.sfwbar
+      desktop.dock
       pkgs.waybar
       pkgs.swaynotificationcenter
       pkgs.wdisplays

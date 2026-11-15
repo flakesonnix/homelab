@@ -13,15 +13,30 @@ pkgs.writeShellApplication {
     : "''${AQUA_CONFIG_DIR:?Not running inside an Aqua session}"
     launcher() { ${lib.getExe pkgs.fuzzel} --config "$AQUA_CONFIG_DIR/fuzzel.ini" "$@"; }
     lock() { ${pkgs.systemd}/bin/systemctl --user start aqua-lock.service; }
+    focus_existing() {
+      local status=0
+      ${lib.getExe windows} focus-app "$@" || status=$?
+      case "$status" in
+        0) exit 0 ;;
+        5) return 0 ;; # No matching window: launch a new app below.
+        *) exit "$status" ;;
+      esac
+    }
     case "''${1:-}" in
       launcher) launcher ;;
       terminal) shift; exec ${lib.getExe pkgs.alacritty} --config-file "$AQUA_CONFIG_DIR/alacritty.toml" "$@" ;;
-      files) exec ${lib.getExe pkgs.thunar} ;;
+      terminal-focus)
+        focus_existing Alacritty org.alacritty.Alacritty
+        exec "$0" terminal ;;
+      files)
+        focus_existing thunar org.xfce.Thunar
+        exec ${lib.getExe pkgs.thunar} ;;
       browser)
+        focus_existing firefox firefox-esr org.mozilla.firefox
         if command -v firefox >/dev/null 2>&1; then exec firefox; fi
         exec ${pkgs.gtk3}/bin/gtk-launch firefox.desktop ;;
       notifications) exec ${pkgs.swaynotificationcenter}/bin/swaync-client -t -sw ;;
-      next-app|previous-app|close-app|hide-app|hide-others)
+      next-app|previous-app|close-window|close-app|hide-app|hide-others|overview)
         exec ${lib.getExe windows} "$1" ;;
       clipboard)
         choice=$(${lib.getExe clipboard} list | launcher --dmenu --prompt 'Clipboard › ') || exit 0
@@ -103,7 +118,7 @@ pkgs.writeShellApplication {
           Restart) ${pkgs.systemd}/bin/systemctl reboot ;;
           'Power off') ${pkgs.systemd}/bin/systemctl poweroff ;;
         esac ;;
-      *) echo 'Use aqua-control inside Aqua: launcher, terminal, files, browser, settings, system-menu, app-menu, next-app, previous-app, close-app, hide-app, hide-others, lock, audio, display-power, session-menu, notifications, clipboard, screenshot, volume, brightness, media' >&2; exit 2 ;;
+      *) echo 'Use aqua-control inside Aqua: launcher, terminal, terminal-focus, files, browser, settings, system-menu, app-menu, next-app, previous-app, overview, close-window, close-app, hide-app, hide-others, lock, audio, display-power, session-menu, notifications, clipboard, screenshot, volume, brightness, media' >&2; exit 2 ;;
     esac
   '';
 }

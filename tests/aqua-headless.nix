@@ -21,7 +21,7 @@ pkgs.runCommand "aqua-headless-check"
   {
     nativeBuildInputs = with pkgs; [
       labwc
-      sfwbar
+      desktop.dock
       waybar
       swaynotificationcenter
       swaybg

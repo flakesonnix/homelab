@@ -4,6 +4,9 @@ import json
 import os
 from pathlib import Path
 import shutil
+import socket
+import stat
+import struct
 import subprocess
 import sys
 import tempfile
@@ -71,6 +74,18 @@ def main(desktop):
         def window_state():
             return json.loads(run([str(desktop / "bin/aqua-windows"), "list"]).stdout)
 
+        def ui_state():
+            return json.loads(run([str(desktop / "bin/aqua-windows"), "ui-state"]).stdout)
+
+        def wait_ui(predicate):
+            deadline = time.monotonic() + 10
+            while True:
+                state = ui_state()
+                if predicate(state):
+                    return state
+                assert time.monotonic() < deadline, f"switcher timeout: {state}"
+                time.sleep(0.02)
+
         def wait_for(predicate):
             deadline = time.monotonic() + 10
             while True:
@@ -97,6 +112,64 @@ def main(desktop):
             env["WAYLAND_DISPLAY"] = sockets[0].name
             env["LABWC_PID"] = str(compositor.pid)
             assert b"HEADLESS" in run(["wlr-randr"]).stdout
+            window_service = start("windows", [str(desktop / "bin/aqua-windows"), "daemon"])
+            deadline = time.monotonic() + 10
+            while not (root / "aqua-windows/control.sock").exists():
+                alive()
+                assert time.monotonic() < deadline, "window service socket timeout"
+                time.sleep(0.05)
+            assert stat.S_IMODE((root / "aqua-windows").stat().st_mode) == 0o700
+            assert stat.S_IMODE((root / "aqua-windows/control.sock").stat().st_mode) == 0o600
+            duplicate = subprocess.run([str(desktop / "bin/aqua-windows"), "daemon"], env=env,
+                                       capture_output=True, timeout=5)
+            assert duplicate.returncode != 0 and b"another Aqua" in duplicate.stderr
+            other_env = env | {"XDG_CURRENT_DESKTOP": "dwl"}
+            outside = subprocess.run([str(desktop / "bin/aqua-windows"), "daemon"], env=other_env,
+                                     capture_output=True, timeout=5)
+            assert outside.returncode != 0 and b"restricted to Aqua" in outside.stderr
+
+            # Invalid or truncated local messages must not execute anything or
+            # bring down the service. Oversized frames are rejected before allocation.
+            for packet in (struct.pack("!I", 0), struct.pack("!I", 65537),
+                           struct.pack("!I", 1) + b"\xff", struct.pack("!I", 16) + b"a"):
+                with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+                    client.settimeout(3)
+                    client.connect(str(root / "aqua-windows/control.sock"))
+                    client.sendall(packet)
+                    client.shutdown(socket.SHUT_WR)
+                    assert not client.recv(1), "malformed request was accepted"
+            assert window_state() == []
+
+            # A terminated service leaves a stale socket; native operations still
+            # work without it, and the next service instance recovers safely.
+            window_service.terminate()
+            finish(window_service)
+            assert (root / "aqua-windows/control.sock").is_socket()
+            assert window_state() == []
+            unavailable = subprocess.run([str(desktop / "bin/aqua-windows"), "overview"], env=env,
+                                         capture_output=True, timeout=5)
+            assert unavailable.returncode == 3
+            offline = start("offline", ["foot", "--app-id=aqua.offline", "sleep", "60"])
+            wait_for(lambda s: len(s) == 1 and s[0]["active"])
+            run([str(desktop / "bin/aqua-windows"), "hide-app"])
+            wait_for(lambda s: s[0]["minimized"])
+            run([str(desktop / "bin/aqua-windows"), "focus-app", "aqua.offline"])
+            wait_for(lambda s: s[0]["active"] and not s[0]["minimized"])
+            run([str(desktop / "bin/aqua-windows"), "close-window"])
+            wait_for(lambda s: not s)
+            finish(offline)
+            window_service = start("windows-restarted", [str(desktop / "bin/aqua-windows"), "daemon"])
+            deadline = time.monotonic() + 10
+            while True:
+                # With no windows, overview succeeds only through the service;
+                # the native fallback deliberately reports it unavailable.
+                ready = subprocess.run([str(desktop / "bin/aqua-windows"), "overview"], env=env,
+                                       capture_output=True, timeout=5)
+                if ready.returncode == 0:
+                    break
+                alive()
+                assert time.monotonic() < deadline, "window service restart timeout"
+                time.sleep(0.05)
 
             start("wallpaper", ["swaybg", "-m", "fill", "-i", str(share / "wallpaper.svg")])
             time.sleep(0.5)
@@ -198,10 +271,165 @@ def main(desktop):
             wait_for(lambda s: not s)
             finish(beta)
 
+            # Three apps distinguish real MRU order from creation order. Holding
+            # Cmd freezes the order; repeating Tab only moves the selection.
+            gamma = start("gamma", ["foot", "--app-id=aqua.gamma", "--title=Gamma", "sleep", "60"])
+            wait_for(lambda s: len(s) == 1 and s[0]["active"])
+            delta = start("delta", ["foot", "--app-id=aqua.delta", "--title=Delta", "sleep", "60"])
+            wait_for(lambda s: len(s) == 2 and any(w["title"] == "Delta" and w["active"] for w in s))
+            epsilon = start("epsilon", ["foot", "--app-id=aqua.epsilon", "--title=Epsilon", "sleep", "60"])
+            snapshot = wait_for(lambda s: len(s) == 3 and any(w["title"] == "Epsilon" and w["active"] for w in s))
+            ids = {w["title"]: w["id"] for w in snapshot}
+            # Send a real modifier key as well as its mask: a modifiers-only
+            # virtual keyboard has no pressed Super key in wl_keyboard.enter.
+            hold = start("switch-held", ["wtype", "-M", "logo", "-P", "Super_L", "-k", "Tab", "-s", "1200", "-k", "Tab", "-s", "1200", "-p", "Super_L", "-m", "logo"])
+            state = wait_ui(lambda s: s["visible"] and s["selected"] == ids["Delta"])
+            assert state["order"] == [ids["Epsilon"], ids["Delta"], ids["Gamma"]]
+            run(["grim", str(root / "switcher.png")])
+            state = wait_ui(lambda s: s["visible"] and s["selected"] == ids["Gamma"])
+            assert state["order"] == [ids["Epsilon"], ids["Delta"], ids["Gamma"]]
+            finish(hold)
+            wait_ui(lambda s: not s["visible"])
+            wait_for(lambda s: any(w["title"] == "Gamma" and w["active"] for w in s))
+            chord("Tab", "logo")
+            wait_for(lambda s: any(w["title"] == "Epsilon" and w["active"] for w in s))
+            chord("Tab", "logo")
+            wait_for(lambda s: any(w["title"] == "Gamma" and w["active"] for w in s))
+
+            reverse = start("switch-reverse-cancel", ["wtype", "-M", "logo", "-P", "Super_L",
+                                                     "-M", "shift", "-k", "Tab", "-s", "1500",
+                                                     "-m", "shift", "-p", "Super_L", "-m", "logo"])
+            state = wait_ui(lambda s: s["visible"] and s["selected"] == ids["Delta"])
+            assert state["order"] == [ids["Gamma"], ids["Epsilon"], ids["Delta"]]
+            chord("Escape")
+            wait_ui(lambda s: not s["visible"])
+            finish(reverse)
+            wait_for(lambda s: any(w["title"] == "Gamma" and w["active"] for w in s))
+
+            chord("Up", "ctrl")
+            state = wait_ui(lambda s: s["visible"] and s["overview"])
+            assert state["selected"] == ids["Gamma"]
+            run(["grim", str(root / "overview.png")])
+            chord("Right")
+            wait_ui(lambda s: s["selected"] == ids["Epsilon"])
+            chord("Return")
+            wait_ui(lambda s: not s["visible"])
+            wait_for(lambda s: any(w["title"] == "Epsilon" and w["active"] for w in s))
+            chord("Up", "ctrl")
+            wait_ui(lambda s: s["visible"])
+            chord("Escape")
+            wait_ui(lambda s: not s["visible"])
+            wait_for(lambda s: any(w["title"] == "Epsilon" and w["active"] for w in s))
+
+            # A selected app can close while the overlay is open without a stale
+            # handle, an accidental activation or a crash.
+            hold = start("switch-close", ["wtype", "-M", "logo", "-P", "Super_L", "-k", "Tab", "-s", "1200", "-p", "Super_L", "-m", "logo"])
+            wait_ui(lambda s: s["visible"] and s["selected"] == ids["Gamma"])
+            run([str(desktop / "bin/aqua-windows"), "close-app"])
+            wait_for(lambda s: len(s) == 2)
+            finish(gamma)
+            state = wait_ui(lambda s: s["visible"] and len(s["order"]) == 2)
+            assert ids["Gamma"] not in state["order"]
+            finish(hold)
+            wait_ui(lambda s: not s["visible"])
+            for app, process in (("aqua.delta", delta), ("aqua.epsilon", epsilon)):
+                run([str(desktop / "bin/aqua-windows"), "focus-app", app])
+                run([str(desktop / "bin/aqua-windows"), "close-app"])
+                finish(process)
+            wait_for(lambda s: not s)
+
+            # Dock actions raise existing windows instead of launching duplicates.
+            pinned = []
+            for app, action in (("Alacritty", "terminal-focus"), ("org.mozilla.firefox", "browser"), ("org.xfce.Thunar", "files")):
+                process = start(action, ["foot", f"--app-id={app}", "sleep", "60"])
+                pinned.append(process)
+                wait_for(lambda s: any(w["app_id"] == app and w["active"] for w in s))
+                run([str(desktop / "bin/aqua-windows"), "hide-app"])
+                run([str(desktop / "bin/aqua-control"), action])
+                wait_for(lambda s: any(w["app_id"] == app and w["active"] and not w["minimized"] for w in s))
+                assert len(window_state()) == len(pinned)
+            for app, process in zip(("Alacritty", "org.mozilla.firefox", "org.xfce.Thunar"), pinned):
+                run([str(desktop / "bin/aqua-windows"), "focus-app", app])
+                run([str(desktop / "bin/aqua-windows"), "close-app"])
+                finish(process)
+            wait_for(lambda s: not s)
+            assert {p.name for p in (root / "aqua-windows").iterdir()} == {"lock", "control.sock"}
+
+            # Hiding/restoring an app must preserve a sibling that was minimized
+            # manually, even when it was that app's most recently used window.
+            visible = start("restore-visible", ["foot", "--app-id=aqua.restore", "--title=Visible", "sleep", "60"])
+            wait_for(lambda s: len(s) == 1 and s[0]["active"])
+            manual = start("restore-manual", ["foot", "--app-id=aqua.restore", "--title=Manual", "sleep", "60"])
+            wait_for(lambda s: len(s) == 2 and any(w["title"] == "Manual" and w["active"] for w in s))
+            chord("m", "logo")
+            wait_for(lambda s: any(w["title"] == "Manual" and w["minimized"] for w in s))
+            chord("h", "logo")
+            wait_for(lambda s: all(w["minimized"] for w in s))
+            run([str(desktop / "bin/aqua-windows"), "focus-app", "aqua.restore"])
+            wait_for(lambda s: any(w["title"] == "Visible" and w["active"] for w in s)
+                     and any(w["title"] == "Manual" and w["minimized"] for w in s))
+            chord("q", "logo")
+            wait_for(lambda s: not s)
+            finish(visible)
+            finish(manual)
+
+            # The overview closes its selected window, not the application that
+            # happened to be focused before opening it. Overflow remains navigable.
+            many = []
+            for number in range(10):
+                process = start(f"many-{number}", ["foot", f"--app-id=aqua.many.{number}",
+                                                  f"--title=Window {number}", "sleep", "60"])
+                many.append(process)
+                wait_for(lambda s: len(s) == number + 1 and any(w["title"] == f"Window {number}" and w["active"] for w in s))
+            chord("Up", "ctrl")
+            state = wait_ui(lambda s: s["visible"] and s["overview"])
+            assert len(state["order"]) == 10
+            chord("Down")
+            wait_ui(lambda s: s["selected"] == state["order"][4])
+            chord("Down")
+            wait_ui(lambda s: s["selected"] == state["order"][8])
+            run(["grim", str(root / "overview-overflow.png")])
+            chord("w", "logo")
+            snapshot = wait_for(lambda s: len(s) == 9)
+            assert any(w["title"] == "Window 9" for w in snapshot), "overview closed the previously focused window"
+            assert not any(w["title"] == "Window 1" for w in snapshot), "overview did not close the selected window"
+            finish(many[1])
+            chord("Escape")
+            wait_ui(lambda s: not s["visible"])
+            wait_for(lambda s: any(w["title"] == "Window 9" and w["active"] for w in s))
+
+            # Cmd+Tab must keep every app selectable even beyond a screen-wide row.
+            hold = start("switch-overflow", ["wtype", "-M", "logo", "-P", "Super_L", "-k", "Tab",
+                                             "-s", "3500", "-p", "Super_L", "-m", "logo"])
+            state = wait_ui(lambda s: s["visible"] and not s["overview"])
+            for _ in range(7):
+                chord("Right")
+            wait_ui(lambda s: s["selected"] == state["order"][8])
+            run(["grim", str(root / "switcher-overflow.png")])
+            finish(hold)
+            wait_ui(lambda s: not s["visible"])
+            for number, process in enumerate(many):
+                if number == 1:
+                    continue
+                run([str(desktop / "bin/aqua-windows"), "focus-app", f"aqua.many.{number}"])
+                run([str(desktop / "bin/aqua-windows"), "close-app"])
+                finish(process)
+            wait_for(lambda s: not s)
+
             # Screenshot modifier variants must not collide with workspace keys:
             # Cmd+Shift+3 saves; adding Ctrl copies without leaving another file.
             chord("3", "logo", "shift")
-            wait_for(lambda s: bool(list(root.rglob("Aqua-*.png"))))
+            def screenshot_complete(_):
+                files = list(root.rglob("Aqua-*.png"))
+                if not files:
+                    return False
+                try:
+                    with Image.open(files[0]) as picture:
+                        picture.load()
+                    return True
+                except (OSError, ValueError):
+                    return False
+            wait_for(screenshot_complete)
             saved_screenshots = list(root.rglob("Aqua-*.png"))
             assert len(saved_screenshots) == 1
             with Image.open(saved_screenshots[0]) as screenshot:
@@ -230,13 +458,19 @@ def main(desktop):
                     assert error.lower() not in text.lower(), f"{name}: {text}"
                 if name == "labwc":
                     assert "[ERROR]" not in text, text
+                if name.startswith("windows"):
+                    assert not text.strip(), f"unexpected window service diagnostics: {text}"
+                if name == "dock":
+                    assert "Negative content width" not in text, text
+                    assert "application-x-executable" in text, "unknown app icon fallback was not drawn"
             # Theme file must have actually been found, not silently defaulted.
             assert str(desktop / "share/themes/Aqua/labwc/themerc") in (root / "labwc.log").read_text()
             result = Path(os.environ["out"])
             result.mkdir()
-            for artifact in [*root.glob("*.log"), root / "desktop.png"]:
+            for artifact in [*root.glob("*.log"), root / "desktop.png", root / "switcher.png", root / "overview.png",
+                             root / "switcher-overflow.png", root / "overview-overflow.png"]:
                 shutil.copy2(artifact, result / artifact.name)
-            print("Aqua headless: shell, launcher, app switching/hiding, fullscreen, screenshot variants and Cmd+W versus Cmd+Q passed")
+            print("Aqua headless: MRU switcher, held-Cmd cycling, overview, run-or-raise, app hiding/closing and screenshots passed")
         except Exception:
             for name, _, log in processes + completed:
                 print(f"--- {name} ---\n{log.read_text()}", file=sys.stderr)

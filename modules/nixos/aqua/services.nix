@@ -39,13 +39,32 @@ in
       after = [ "graphical-session-pre.target" ];
     };
     systemd.user.services = {
+      aqua-windows =
+        let
+          unit = run "windows" "exec ${lib.getExe cfg.desktopPackage.windows} daemon";
+        in
+        unit
+        // {
+          serviceConfig = unit.serviceConfig // {
+            Type = "notify";
+            RestartSec = 2;
+            RuntimeDirectory = "aqua-windows";
+            RuntimeDirectoryMode = "0700";
+          };
+        };
       aqua-bar =
         (run "topbar" ''exec ${lib.getExe pkgs.waybar} --config "$AQUA_CONFIG_DIR/waybar.json" --style "$AQUA_CONFIG_DIR/waybar.css"'')
         // {
-          after = service.after ++ [ "aqua-notifications.service" ];
-          wants = [ "aqua-notifications.service" ];
+          after = service.after ++ [
+            "aqua-notifications.service"
+            "aqua-windows.service"
+          ];
+          wants = [
+            "aqua-notifications.service"
+            "aqua-windows.service"
+          ];
         };
-      aqua-dock = run "dock" ''exec ${lib.getExe pkgs.sfwbar} -f "$AQUA_CONFIG_DIR/dock.config" -c "$AQUA_CONFIG_DIR/dock.css"'';
+      aqua-dock = run "dock" ''exec ${lib.getExe cfg.desktopPackage.dock} -f "$AQUA_CONFIG_DIR/dock.config" -c "$AQUA_CONFIG_DIR/dock.css"'';
       aqua-background = run "background" ''exec ${lib.getExe pkgs.swaybg} --mode fill --image "$AQUA_CONFIG_DIR/wallpaper.svg"'';
       aqua-polkit = run "polkit" "exec ${pkgs.polkit_gnome}/libexec/polkit-gnome-authentication-agent-1";
       aqua-notifications =

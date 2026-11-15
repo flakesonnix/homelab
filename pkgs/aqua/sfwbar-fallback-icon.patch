@@ -1,0 +1,35 @@
+diff --git a/src/gui/flowgrid.c b/src/gui/flowgrid.c
+--- a/src/gui/flowgrid.c
++++ b/src/gui/flowgrid.c
+@@ -45,2 +45,3 @@
+-  if(priv->rows>0 && FLOW_GRID_GET_CLASS(self)->limit)
++  if(priv->rows>0 && FLOW_GRID_GET_CLASS(self)->limit &&
++      (!priv->icons || priv->labels))
+     *minimal = MIN(*natural, 0);
+diff --git a/src/gui/taskbaritem.c b/src/gui/taskbaritem.c
+--- a/src/gui/taskbaritem.c
++++ b/src/gui/taskbaritem.c
+@@ -43,14 +43,18 @@
+   gchar *ptr, *tmp;
+-
++  gboolean loaded;
++
+-  if(!appid || scale_image_set_image(icon, appid, NULL))
++  if(appid && scale_image_set_image(icon, appid, NULL))
+     return;
+-  if( (ptr = strrchr(appid, '.')) &&
++  if(appid && (ptr = strrchr(appid, '.')) &&
+     scale_image_set_image(icon, ptr+1, NULL))
+     return;
+-  if( (ptr = strchr(appid, ' ')) )
++  if(appid && (ptr = strchr(appid, ' ')) )
+   {
+     tmp = g_strndup(appid, ptr - appid);
+-    scale_image_set_image(icon, tmp, NULL);
++    loaded = scale_image_set_image(icon, tmp, NULL);
+     g_free(tmp);
++    if(loaded)
++      return;
+   }
++  scale_image_set_image(icon, "application-x-executable", NULL);
+ }

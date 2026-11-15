@@ -122,6 +122,7 @@ assert lib.all
   )
   [
     "aqua-bar"
+    "aqua-windows"
     "aqua-dock"
     "aqua-background"
     "aqua-polkit"
@@ -132,6 +133,11 @@ assert lib.all
 assert lib.elem "aqua-notifications.service" custom.systemd.user.services.aqua-bar.after;
 assert custom.systemd.user.services.aqua-lock.wantedBy == [ ];
 assert custom.systemd.user.services.aqua-lock.serviceConfig.Type == "notify";
+assert custom.systemd.user.services.aqua-windows.serviceConfig.Type == "notify";
+assert custom.systemd.user.services.aqua-windows.serviceConfig.RuntimeDirectoryMode == "0700";
+assert custom.systemd.user.services.aqua-windows.serviceConfig.RuntimeDirectory == "aqua-windows";
+assert lib.elem "aqua-windows.service" custom.systemd.user.services.aqua-bar.after;
+assert desktop.dock.drvPath != pkgs.sfwbar.drvPath;
 assert
   custom.systemd.user.services.aqua-notifications.serviceConfig.BusName == "org.erikreider.swaync.cc";
 assert custom.systemd.user.services.aqua-clipboard.serviceConfig.ExecStart != "";
@@ -271,6 +277,8 @@ pkgs.runCommand "aqua-module-check"
     grep -qF -- 'Exec("foot notes")' $share/dock.config
     grep -q 'window#aqua' $share/dock.css
     grep -q 'taskbar_item.focused' $share/dock.css
+    grep -qF '${lib.getExe desktop.dock}' ${custom.systemd.user.services.aqua-dock.serviceConfig.ExecStart}
+    test -f $share/switcher.css
 
     # Terminal + idle configs.
     grep -q 'Iosevka' $share/alacritty.toml

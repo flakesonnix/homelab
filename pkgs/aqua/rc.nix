@@ -13,7 +13,7 @@ let
     "W-space" = execute "${commands} launcher";
     "W-Return" = execute "${commands} terminal";
     "W-A-space" = execute "${commands} files";
-    "W-w" = action "Close";
+    "W-w" = execute "${commands} close-window";
     "W-q" = execute "${commands} close-app";
     "W-Tab" = execute "${commands} next-app";
     "W-S-Tab" = execute "${commands} previous-app";
@@ -25,7 +25,7 @@ let
     "W-C-f" = action "ToggleFullscreen";
     "C-Left" = ''<action name="GoToDesktop" to="left" wrap="no" />'';
     "C-Right" = ''<action name="GoToDesktop" to="right" wrap="no" />'';
-    "C-Up" = ''<action name="ShowMenu" menu="client-list-combined-menu" />'';
+    "C-Up" = execute "${commands} overview";
     "W-F3" = action "ToggleShowDesktop";
     "W-C-q" = execute "${commands} lock";
     "W-S-q" = execute "${commands} session-menu";

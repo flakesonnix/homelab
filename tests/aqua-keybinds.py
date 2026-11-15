@@ -11,6 +11,7 @@ for combination, command in {
     "W-Tab": "next-app",
     "W-S-Tab": "previous-app",
     "W-q": "close-app",
+    "W-w": "close-window",
     "W-h": "hide-app",
     "W-A-h": "hide-others",
     "W-C-q": "lock",
@@ -19,12 +20,12 @@ for combination, command in {
     "W-S-4": "screenshot area",
     "W-C-S-3": "screenshot all clipboard",
     "W-C-S-4": "screenshot area clipboard",
+    "C-Up": "overview",
 }.items():
     action = bindings[combination]
     assert action.attrib["name"] == "Execute", combination
     assert action.attrib["command"].endswith(" " + command), combination
 
-assert bindings["W-w"].attrib["name"] == "Close"
 assert bindings["W-m"].attrib["name"] == "Iconify"
 assert bindings["W-C-f"].attrib["name"] == "ToggleFullscreen"
 assert bindings["W-F3"].attrib["name"] == "ToggleShowDesktop"

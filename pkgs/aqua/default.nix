@@ -18,6 +18,11 @@ let
     exec ${lib.getExe pkgs.cliphist} --db-path "''${XDG_RUNTIME_DIR:?}/aqua/clipboard.db" --config-path /dev/null "$@"
   '';
   windows = import ./windows.nix { inherit pkgs; };
+  # Local build only: unrelated desktops keep the unmodified SFWBar package.
+  dock = pkgs.sfwbar.overrideAttrs (old: {
+    pname = "aqua-sfwbar";
+    patches = (old.patches or [ ]) ++ [ ./sfwbar-fallback-icon.patch ];
+  });
   theme = import ./theme.nix { inherit pkgs; };
   controls = import ./commands.nix { inherit pkgs clipboard windows; };
   command = "${lib.getExe controls}";
@@ -195,6 +200,7 @@ let
       };
     };
     "waybar.css" = pkgs.writeText "aqua-waybar.css" (css ./shell.css);
+    "switcher.css" = pkgs.writeText "aqua-switcher.css" (css ./switcher.css);
     "dock.config" = pkgs.writeText "aqua-dock.config" ''
       #Api2
       IconTheme = "WhiteSur-dark"
@@ -213,7 +219,7 @@ let
         button { value = "system-file-manager"; tooltip = "Files"; action[LeftClick] = Exec("${command} files"); }
         button { value = "view-app-grid-symbolic"; tooltip = "Applications"; action[LeftClick] = Exec("${command} launcher"); }
         button { value = "firefox"; tooltip = "Browser"; action[LeftClick] = Exec("${command} browser"); }
-        button { value = "Alacritty"; tooltip = "Terminal"; action[LeftClick] = Exec("${command} terminal"); }
+        button { value = "Alacritty"; tooltip = "Terminal"; action[LeftClick] = Exec("${command} terminal-focus"); }
         ${lib.concatMapStringsSep "\n" (pin: ''
           button {
             value = ${builtins.toJSON pin.icon};
@@ -230,6 +236,8 @@ let
           sort = false
           group_icons = true
           group_labels = true
+          group_cols = 1
+          title_width = 28
           action[LeftClick] = Focus();
           action[MiddleClick] = Minimize();
           action[RightClick] = Close();
@@ -374,6 +382,7 @@ pkgs.runCommand "aqua-desktop"
         controls
         clipboard
         windows
+        dock
         ;
       settings = cfg;
     };

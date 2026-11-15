@@ -1,0 +1,25 @@
+* { font-family: "@font@", sans-serif; font-size: 13px; }
+window#aqua-switcher { background: transparent; }
+.aqua-switcher-body {
+  background: rgba(43, 44, 53, 0.97);
+  color: #edf1fa;
+  border: 1px solid rgba(238, 239, 247, 0.28);
+  border-radius: 20px;
+  padding: 18px;
+}
+.aqua-switcher-body scrolledwindow, .aqua-switcher-body viewport,
+.aqua-switcher-body flowbox { background: transparent; border: none; }
+.aqua-card {
+  background: transparent;
+  background-image: none;
+  color: #edf1fa;
+  border: 2px solid transparent;
+  border-radius: 14px;
+  box-shadow: none;
+  padding: 14px 12px;
+  margin: 3px;
+  min-width: 92px;
+}
+.aqua-card.selected { background: #4b5165; border-color: #9cbaf3; }
+.aqua-card:hover { background: #414657; }
+.aqua-switcher-hint { color: #b9bfce; padding: 4px 12px; }
