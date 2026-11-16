@@ -86,7 +86,7 @@ in
             RuntimeDirectoryMode = "0700";
           };
         };
-      aqua-background = run "background" ''exec ${lib.getExe pkgs.swaybg} --mode fill --image "$AQUA_CONFIG_DIR/wallpaper.svg"'';
+      aqua-background = run "background" ''exec ${lib.getExe pkgs.swaybg} --mode fill --image "$AQUA_CONFIG_DIR/wallpaper"'';
       aqua-polkit = run "polkit" "exec ${pkgs.polkit_gnome}/libexec/polkit-gnome-authentication-agent-1";
       aqua-notifications =
         let

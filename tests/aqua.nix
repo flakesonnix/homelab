@@ -58,6 +58,14 @@ let
     inherit pkgs;
     settings.dock.hideDelay = 700;
   };
+  # A configured wallpaper replaces the generated gradient by file content.
+  walled = eval [
+    ../modules/nixos/aqua.nix
+    {
+      lucy.aqua.enable = true;
+      lucy.aqua.settings.wallpaper = ../home/lucy/wallpapers/p53.jpg;
+    }
+  ];
   aquaServices = lib.filterAttrs (name: _: lib.hasPrefix "aqua-" name) custom.systemd.user.services;
   rejectsSettings =
     settings:
@@ -219,6 +227,13 @@ pkgs.runCommand "aqua-module-check"
 
     # Session assets: theme discovered via XDG_DATA_DIRS, not a config override.
     test ! -e $share/labwc/themerc-override
+    # Wallpaper: a configured image is installed under its content, and the
+    # background service points at the extensionless asset.
+    walledShare=${walled.lucy.aqua.desktopPackage}/share/aqua
+    test "$(head -c 3 $walledShare/wallpaper | od -An -tx1 | tr -d ' \n')" = ffd8ff
+    test ! -e $walledShare/wallpaper.svg
+    grep -qF '"$AQUA_CONFIG_DIR/wallpaper"' ${walled.systemd.user.services.aqua-background.serviceConfig.ExecStart}
+    grep -q '<svg' ${desktop}/share/aqua/wallpaper
     test -f ${desktop}/share/themes/Aqua/labwc/themerc
     grep -q 'border.width: 1' ${desktop}/share/themes/Aqua/labwc/themerc
     for icon in ${desktop}/share/themes/Aqua/labwc/*.svg; do

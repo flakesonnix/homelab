@@ -4,4 +4,7 @@
 {
   imports = [ ../modules/nixos/aqua.nix ];
   lucy.aqua.enable = true;
+  # The live picture dwl also uses; read at runtime, picked up when the
+  # background service restarts after the file changes.
+  lucy.aqua.settings.wallpaper = "/home/lucy/Pictures/wallpaper.webp";
 }

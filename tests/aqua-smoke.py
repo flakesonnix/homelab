@@ -259,7 +259,7 @@ def main(desktop):
                 assert time.monotonic() < deadline, "window service restart timeout"
                 time.sleep(0.05)
 
-            start("wallpaper", ["swaybg", "-m", "fill", "-i", str(share / "wallpaper.svg")], service=True)
+            start("wallpaper", ["swaybg", "-m", "fill", "-i", str(share / "wallpaper")], service=True)
             time.sleep(0.5)
             alive()
             image = root / "wallpaper.png"

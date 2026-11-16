@@ -18,6 +18,11 @@
       default = "Inter";
       description = "Aqua UI font; does not change other desktops' font settings.";
     };
+    wallpaper = lib.mkOption {
+      type = lib.types.nullOr (lib.types.either lib.types.path lib.types.str);
+      default = null;
+      description = "Wallpaper image file (jpg/png/webp/svg, detected by content). A Nix path value is copied into the store; a plain absolute path string is read live at runtime.";
+    };
     keybindings = lib.mkOption {
       type = lib.types.attrsOf lib.types.lines;
       default = { };

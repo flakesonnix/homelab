@@ -408,7 +408,7 @@ let
       file-db:${dconfDatabase}
       user-db:user
     '';
-    "wallpaper.svg" = ./wallpaper.svg;
+    "wallpaper" = if cfg.wallpaper == null then ./wallpaper.svg else cfg.wallpaper;
   };
 in
 assert lib.assertMsg (
@@ -439,6 +439,8 @@ pkgs.runCommand "aqua-desktop"
     ${lib.concatStringsSep "\n" (
       lib.mapAttrsToList (name: source: ''
         mkdir -p "$out/share/aqua/$(dirname ${lib.escapeShellArg name})"
+        # A Nix path value is copied into the store here; a plain string
+        # (live wallpaper path) interpolates literally without a store copy.
         ln -s ${source} "$out/share/aqua/"${lib.escapeShellArg name}
       '') files
     )}

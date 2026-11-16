@@ -140,6 +140,10 @@ auto-hide (milliseconds); an auto-hiding dock does not reserve permanent space.
 Its bottom-center edge sensor reveals it again. Keyboard/menu operation holds
 it open. `dock.iconSize` still accepts 24–64 logical pixels, and `dock.extraPins`
 retains the existing `{ name, icon, command = [ executable args... ]; }` format.
+`settings.wallpaper` optionally points at an image file (jpg/png/webp/svg,
+detected by content). A Nix path value is copied into the store; a plain
+absolute path string is read live at runtime, so the file can change without
+rebuilding. Without the setting the session ships a generated gradient.
 The generated internal `dock.json` replaces SFWBar's `dock.config`; do not edit
 store assets. Aqua no longer depends on or patches SFWBar.
 Each service pins `AQUA_CONFIG_DIR` to its matching package, so rebuilding from
