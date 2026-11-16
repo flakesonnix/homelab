@@ -1,31 +1,40 @@
-* { font-family: "@font@", sans-serif; font-size: 12px; }
-window#aqua {
-  background: rgba(45, 46, 54, 0.90);
-  border: 1px solid rgba(238, 239, 247, 0.23);
-  border-radius: 18px;
-  padding: 6px 10px;
+* { font-family: "@font@", sans-serif; font-size: 13px; }
+window#aqua-dock, window#aqua-dock-sensor { background: transparent; }
+#aqua-dock scrolledwindow, #aqua-dock viewport { background: transparent; border: none; }
+.dock-glass {
+  background-image: linear-gradient(160deg, rgba(235, 242, 255, 0.25), rgba(72, 80, 101, 0.68) 45%, rgba(31, 37, 52, 0.80));
+  border: 1px solid rgba(244, 248, 255, 0.48);
+  border-radius: 25px;
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.26), inset 0 -1px rgba(12, 17, 32, 0.35);
+  padding: 7px 9px 3px;
 }
-button {
+.dock-app {
   background: transparent;
   background-image: none;
-  border: none;
-  border-radius: 12px;
+  color: #f5f7ff;
+  border: 1px solid transparent;
+  border-radius: 16px;
   box-shadow: none;
-  margin: 2px;
-  padding: 7px;
+  margin: 0;
+  padding: 4px 6px 0;
   min-width: 0;
   min-height: 0;
+  transition: background 120ms ease, border-color 120ms ease;
 }
-button:hover { background: rgba(238, 239, 247, 0.12); }
-image { min-width: @iconSize@px; min-height: @iconSize@px; -ScaleImage-symbolic: false; }
-button#taskbar_item, button#taskbar_popup { border-bottom: 2px solid #85868f; }
-button#taskbar_item.focused, button#taskbar_popup.focused { border-bottom-color: #edf1fa; background: rgba(238, 239, 247, 0.08); }
-button#taskbar_item.minimized, button#taskbar_popup.minimized { opacity: 0.6; }
-label#separator { color: #56637c; padding: 0 7px; }
-tooltip { background: #202733; color: #edf1fa; border-radius: 8px; }
-tooltip label { padding: 6px; }
-menu { background: #292a32; color: #edf1fa; border: 1px solid #505159; border-radius: 8px; padding: 4px; }
-menuitem { padding: 6px 10px; border-radius: 5px; }
-menuitem:hover { background: #414657; }
-menuitem image { min-width: 16px; min-height: 16px; }
-menuitem label { padding-left: 8px; }
+.dock-app:hover { background: rgba(245, 249, 255, 0.16); }
+.dock-app:focus { background: rgba(183, 211, 255, 0.22); border-color: rgba(213, 231, 255, 0.9); }
+.dock-app.active .running-dot { color: white; }
+.running-dot { font-size: 7px; min-height: 9px; color: rgba(243, 247, 255, 0.78); }
+.dock-divider { background: rgba(243, 247, 255, 0.27); min-width: 1px; margin: 8px 7px 13px; }
+tooltip { background: rgba(37, 43, 58, 0.96); color: #f5f7ff; border: 1px solid rgba(235, 243, 255, 0.32); border-radius: 11px; }
+tooltip label { padding: 5px 9px; }
+.aqua-dock-menu {
+  background: rgba(39, 45, 60, 0.96);
+  color: #f5f7ff;
+  border: 1px solid rgba(236, 244, 255, 0.38);
+  border-radius: 15px;
+  padding: 6px;
+}
+.aqua-dock-menu menuitem { padding: 5px 12px; border-radius: 8px; }
+.aqua-dock-menu menuitem:hover { background: #3478f6; }
+.aqua-dock-menu separator { background: rgba(230, 238, 255, 0.18); margin: 5px 8px; min-height: 1px; }

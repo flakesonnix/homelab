@@ -23,6 +23,7 @@ for combination, command in {
     "W-C-S-3": "screenshot all clipboard",
     "W-C-S-4": "screenshot area clipboard",
     "C-Up": "overview",
+    "C-F3": "dock-focus",
 }.items():
     action = bindings[combination]
     assert action.attrib["name"] == "Execute", combination

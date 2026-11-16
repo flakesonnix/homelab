@@ -2,7 +2,22 @@
 let
   desktop = import ../pkgs/aqua {
     inherit pkgs;
-    settings.dock.hideDelay = 0;
+    settings.dock = {
+      hideDelay = 0;
+      extraPins = [
+        {
+          name = "Extra pin";
+          icon = "aqua-fixture";
+          command = [
+            "foot"
+            "--app-id=foot"
+            "--title=Literal $not_a_command; \"quoted\""
+            "sleep"
+            "60"
+          ];
+        }
+      ];
+    };
   };
   pointer = pkgs.stdenv.mkDerivation {
     pname = "aqua-test-pointer";

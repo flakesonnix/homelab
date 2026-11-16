@@ -16,7 +16,12 @@ let
       "WAYLAND_DISPLAY"
     ];
     serviceConfig.Restart = "on-failure";
-    environment.FONTCONFIG_FILE = "${cfg.desktopPackage}/share/aqua/fonts.conf";
+    environment = {
+      # A rebuild can replace service executables while the login wrapper's
+      # imported environment still names an older package (without dock.json).
+      AQUA_CONFIG_DIR = "${cfg.desktopPackage}/share/aqua";
+      FONTCONFIG_FILE = "${cfg.desktopPackage}/share/aqua/fonts.conf";
+    };
   };
   run =
     name: command:
@@ -66,7 +71,21 @@ in
             "aqua-windows.service"
           ];
         };
-      aqua-dock = run "dock" ''exec ${lib.getExe cfg.desktopPackage.dock} -f "$AQUA_CONFIG_DIR/dock.config" -c "$AQUA_CONFIG_DIR/dock.css"'';
+      aqua-dock =
+        let
+          unit = run "dock" "exec ${lib.getExe cfg.desktopPackage.dock}";
+        in
+        unit
+        // {
+          after = service.after ++ [ "aqua-windows.service" ];
+          wants = [ "aqua-windows.service" ];
+          serviceConfig = unit.serviceConfig // {
+            Type = "notify";
+            RestartSec = 2;
+            RuntimeDirectory = "aqua-dock";
+            RuntimeDirectoryMode = "0700";
+          };
+        };
       aqua-background = run "background" ''exec ${lib.getExe pkgs.swaybg} --mode fill --image "$AQUA_CONFIG_DIR/wallpaper.svg"'';
       aqua-polkit = run "polkit" "exec ${pkgs.polkit_gnome}/libexec/polkit-gnome-authentication-agent-1";
       aqua-notifications =

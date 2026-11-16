@@ -53,7 +53,8 @@ def main(desktop):
         Image.new("RGB", (64, 64), icon_color).save(icon)
         (applications / "org.example.DifferentName.desktop").write_text(
             "[Desktop Entry]\nType=Application\nName=Aqua icon fixture\n"
-            "Exec=foot\nIcon=aqua-fixture\nStartupWMClass=Aqua.Fixture\n")
+            "Exec=foot\nIcon=aqua-fixture\nStartupWMClass=Aqua.Fixture\nActions=fixture;\n"
+            '[Desktop Action fixture]\nName=Launch fixture window\nExec=foot --app-id=aqua.desktop-action --title="Desktop action" sleep 60\n')
         processes = []
         completed = []
 
@@ -111,6 +112,49 @@ def main(desktop):
 
         def ui_state():
             return json.loads(run([str(desktop / "bin/aqua-windows"), "ui-state"]).stdout)
+
+        def dock_state():
+            return json.loads(run([str(desktop / "bin/aqua-windows"), "dock-state"]).stdout)
+
+        def wait_dock(predicate):
+            deadline = time.monotonic() + 10
+            while True:
+                try:
+                    state = dock_state()
+                except subprocess.CalledProcessError as error:
+                    # A restarted dock replaces its stale socket asynchronously.
+                    assert error.returncode == 3 and time.monotonic() < deadline
+                    alive()
+                    time.sleep(0.03)
+                    continue
+                if state["layoutReady"] and predicate(state):
+                    return state
+                assert time.monotonic() < deadline, f"dock timeout: {state}"
+                time.sleep(0.03)
+
+        def dock_menu_choose(label, pointer=False):
+            state = wait_dock(lambda s: label in s["menu"])
+            time.sleep(0.6)  # GTK3's menu-opening guard applies to real inputs.
+            chord("Home")
+            for _ in range(state["menu"].index(label)):
+                chord("Down")
+            if pointer:
+                deadline = time.monotonic() + 5
+                while True:
+                    run(["grim", str(root / "menu-selected.png")])
+                    with Image.open(root / "menu-selected.png") as picture:
+                        blue = [(i % picture.width, i // picture.width)
+                                for i, color in enumerate(picture.convert("RGB").get_flattened_data())
+                                if color == (52, 120, 246)]
+                    if blue:
+                        break
+                    assert time.monotonic() < deadline, "menu keyboard selection did not render"
+                    time.sleep(0.03)
+                pointer_at(sum(x for x, _ in blue) // len(blue), sum(y for _, y in blue) // len(blue))
+                pointer_command("click left")
+            else:
+                chord("Return")
+            wait_dock(lambda s: not s["menu"])
 
         def wait_ui(predicate):
             deadline = time.monotonic() + 10
@@ -240,16 +284,38 @@ def main(desktop):
             bar_config["modules-right"] = [m for m in bar_config["modules-right"] if m not in hardware_modules]
             (root / "waybar.json").write_text(json.dumps(bar_config))
             start("waybar", ["waybar", "-l", "debug", "-c", str(root / "waybar.json"), "-s", str(share / "waybar.css")], service=True)
-            start("dock", ["sfwbar", "-d", "-f", str(share / "dock.config"), "-c", str(share / "dock.css")], service=True)
+            dock_process = start("dock", [str(desktop / "bin/aqua-dock")], service=True)
+            deadline = time.monotonic() + 10
+            while not (root / "aqua-dock/control.sock").exists():
+                alive()
+                assert time.monotonic() < deadline, "dock socket timeout"
+                time.sleep(0.05)
+            wait_dock(lambda s: s["visible"] and len(s["items"]) == 5)
+            assert stat.S_IMODE((root / "aqua-dock").stat().st_mode) == 0o700
+            assert stat.S_IMODE((root / "aqua-dock/control.sock").stat().st_mode) == 0o600
+            duplicate = subprocess.run([str(desktop / "bin/aqua-dock")], env=env, capture_output=True, timeout=5)
+            assert duplicate.returncode != 0 and b"another Aqua" in duplicate.stderr
+            outside = subprocess.run([str(desktop / "bin/aqua-dock")], env=other_env, capture_output=True, timeout=5)
+            assert outside.returncode != 0 and b"restricted to Aqua" in outside.stderr
             deadline = time.monotonic() + 20
             while "Bar configured" not in (root / "waybar.log").read_text():
                 alive()
                 assert time.monotonic() < deadline, "topbar did not map"
                 time.sleep(0.1)
-            assert "bar: move 'aqua' to output 'HEADLESS-1'" in (root / "dock.log").read_text()
             alive()
+            chord("F3", "ctrl")
+            wait_dock(lambda s: s["keyboard"] and s["focused"])
+            chord("End")
+            wait_dock(lambda s: s["selected"] == 4)
+            chord("Escape")
+            wait_dock(lambda s: not s["keyboard"])
             time.sleep(0.3)
             run(["grim", str(root / "shell.png")])
+            browser_icon = dock_state()["items"][2]
+            with Image.open(root / "shell.png") as picture:
+                x, y = browser_icon["x"], browser_icon["y"]
+                pixels = picture.convert("RGB").crop((x - 20, y - 25, x + 20, y + 15)).get_flattened_data()
+                assert sum(r > 180 and 40 < g < 190 and b < 100 for r, g, b in pixels) > 20, "Firefox SVG fell back to a generic icon (missing SVG loader)"
             with Image.open(image) as before, Image.open(root / "shell.png") as after:
                 difference = ImageChops.difference(before.convert("RGB"), after.convert("RGB"))
                 width, height = after.size
@@ -419,6 +485,16 @@ def main(desktop):
                 run([str(desktop / "bin/aqua-control"), action])
                 wait_for(lambda s: any(w["app_id"] == app and w["active"] and not w["minimized"] for w in s))
                 assert len(window_state()) == len(pinned)
+                index = {"terminal-focus": 3, "browser": 2, "files": 0}[action]
+                state = wait_dock(lambda s: s["items"][index]["windows"] == 1)
+                assert len(state["items"]) == 5, "pinned app appeared twice"
+                assert state["items"][index]["active"], "running/active pin was not updated"
+                run([str(desktop / "bin/aqua-windows"), "hide-app"])
+                button = state["items"][index]
+                pointer_at(button["x"], button["y"])
+                pointer_command("click left")
+                wait_for(lambda s: any(w["app_id"] == app and w["active"] and not w["minimized"] for w in s))
+                assert len(window_state()) == len(pinned), "dock launched a duplicate pinned app"
             for app, process in zip(("Alacritty", "org.mozilla.firefox", "org.xfce.Thunar"), pinned):
                 run([str(desktop / "bin/aqua-windows"), "focus-app", app])
                 run([str(desktop / "bin/aqua-windows"), "close-app"])
@@ -453,21 +529,37 @@ def main(desktop):
             while True:
                 run(["grim", str(root / "icons.png")])
                 with Image.open(root / "icons.png") as picture:
-                    if icon_color in set(picture.convert("RGB").get_flattened_data()):
+                    if icon_color in set(picture.convert("RGB").crop((0, 80, picture.width, picture.height - 100)).get_flattened_data()):
                         break
                 assert time.monotonic() < deadline, "app icon did not render through StartupWMClass/hicolor lookup"
                 time.sleep(0.05)
             chord("Escape")
             wait_ui(lambda s: not s["visible"])
-            chord("q", "logo")
+            state = wait_dock(lambda s: any(i["name"] == "Aqua icon fixture" for i in s["items"]))
+            target = next(i for i in state["items"] if i["name"] == "Aqua icon fixture")
+            pointer_at(target["x"], target["y"])
+            pointer_command("click right")
+            dock_menu_choose("Launch fixture window")
+            wait_for(lambda s: len(s) == 2 and any(w["title"] == "Desktop action" for w in s))
+            run([str(desktop / "bin/aqua-windows"), "close-app", "aqua.desktop-action"])
+            wait_for(lambda s: len(s) == 1)
+            state = wait_dock(lambda s: len(s["items"]) == 6)
+            target = state["items"][-1]
+            pointer_at(target["x"], target["y"])
+            pointer_command("click right")
+            wait_dock(lambda s: "Close Window" in s["menu"])
+            # Keep the actual menu open while its target disappears. IDs, not
+            # freed handles or a fallback to some other focus, back its actions.
+            run([str(desktop / "bin/aqua-windows"), "close-app", "Aqua.Fixture"])
             wait_for(lambda s: not s)
+            dock_menu_choose("Close Window")
             finish(fixture)
             wait_active_event("Aqua", "Aqua desktop")
             watcher.terminate()
             finish(watcher)
 
-            # A running group with two windows used to ignore clicks entirely;
-            # right click also used to close single-window apps immediately.
+            # Native dock: one running item per app, real pointer activation,
+            # keyboard menus and explicitly targeted background-app actions.
             dock_one = start("dock-one", ["foot", "--app-id=aqua.dock-multi", "--title=Dock one", "sleep", "60"])
             wait_for(lambda s: len(s) == 1 and s[0]["active"])
             dock_two = start("dock-two", ["foot", "--app-id=aqua.dock-multi", "--title=Dock two", "sleep", "60"])
@@ -476,11 +568,9 @@ def main(desktop):
             wait_for(lambda s: all(w["minimized"] for w in s))
             time.sleep(0.2)
             run(["grim", str(root / "dock-hidden.png")])
-            with Image.open(root / "wallpaper.png") as wallpaper, Image.open(root / "dock-hidden.png") as picture:
-                difference = ImageChops.difference(wallpaper.convert("RGB"), picture.convert("RGB"))
-                bounds = difference.crop((0, picture.height - 80, picture.width, picture.height)).getbbox()
-                assert bounds, "dock not visible with hidden windows"
-                task_x, task_y = bounds[2] - 30, picture.height - 40
+            state = wait_dock(lambda s: s["items"][-1]["windows"] == 2)
+            assert len(state["items"]) == 6, "one app's windows did not form one dock item"
+            task_x, task_y = state["items"][-1]["x"], state["items"][-1]["y"]
             pointer_at(task_x, task_y)
             pointer_command("click left")
             wait_for(lambda s: len(s) == 2 and any(w["active"] and not w["minimized"] for w in s))
@@ -490,19 +580,70 @@ def main(desktop):
             time.sleep(0.6)
             assert len(window_state()) == 2, "right click closed a window instead of opening its menu"
             run(["grim", str(root / "dock-menu.png")])
-            # SFWBar's layer-shell popup windows do not guarantee keyboard
-            # input. Exercise the actual pointer menu, including its close item.
-            pointer_at(task_x + 40, task_y - 48)
-            pointer_command("click left")
+            dock_menu_choose("Close Window")
             wait_for(lambda s: len(s) == 1)
             closed = [p for p in (dock_one, dock_two) if p.poll() is not None]
             assert len(closed) == 1, "dock menu did not close exactly one window"
             finish(closed[0])
-            run([str(desktop / "bin/aqua-windows"), "focus-app", "aqua.dock-multi"])
-            run([str(desktop / "bin/aqua-windows"), "close-app"])
+            unrelated = start("dock-unrelated", ["foot", "--app-id=aqua.unrelated", "--title=Unrelated", "sleep", "60"])
+            wait_for(lambda s: len(s) == 2 and any(w["title"] == "Unrelated" and w["active"] for w in s))
+            state = wait_dock(lambda s: len(s["items"]) == 7)
+            target = next(item for item in state["items"] if item["name"] == "aqua.dock-multi")
+            pointer_at(target["x"], target["y"])
+            pointer_command("click right")
+            dock_menu_choose("Hide")
+            wait_for(lambda s: any(w["app_id"] == "aqua.dock-multi" and w["minimized"] for w in s)
+                     and any(w["title"] == "Unrelated" and not w["minimized"] for w in s))
+            pointer_command("click right")
+            dock_menu_choose("Restore Window")
+            wait_for(lambda s: any(w["app_id"] == "aqua.dock-multi" and w["active"] and not w["minimized"] for w in s))
+            pointer_command("click right")
+            dock_menu_choose("Zoom Window", pointer=True)
+            wait_for(lambda s: any(w["app_id"] == "aqua.dock-multi" and w["maximized"] for w in s)
+                     and all(not w["maximized"] for w in s if w["title"] == "Unrelated"))
+            pointer_at(target["x"], target["y"])
+            pointer_command("click right")
+            dock_menu_choose("Unzoom Window")
+            wait_for(lambda s: not any(w["maximized"] for w in s))
+            pointer_command("click right")
+            dock_menu_choose("Hide Others")
+            wait_for(lambda s: any(w["title"] == "Unrelated" and w["minimized"] for w in s)
+                     and any(w["app_id"] == "aqua.dock-multi" and not w["minimized"] for w in s))
+            pointer_command("click right")
+            dock_menu_choose("Quit")
+            wait_for(lambda s: len(s) == 1 and s[0]["title"] == "Unrelated")
             finish(dock_two if closed[0] is dock_one else dock_one)
+            assert unrelated.poll() is None, "dock acted on unrelated background focus"
+            # A disappeared explicit selector must never fall back to focus.
+            missing = subprocess.run([str(desktop / "bin/aqua-windows"), "close-app", "aqua.dock-multi"], env=env, timeout=5)
+            assert missing.returncode == 5 and unrelated.poll() is None
+            run([str(desktop / "bin/aqua-windows"), "close-app", "aqua.unrelated"])
+            finish(unrelated)
             wait_for(lambda s: not s)
             pointer_at(0, 0)
+
+            # Ctrl+F3 owns keyboard focus only while navigating the dock. Extra
+            # pin arguments remain literal, then its running window reuses it.
+            chord("F3", "ctrl")
+            wait_dock(lambda s: s["keyboard"])
+            chord("Home")
+            chord("End")
+            wait_dock(lambda s: s["selected"] == 4)
+            chord("Return")
+            wait_dock(lambda s: not s["keyboard"])
+            wait_for(lambda s: len(s) == 1 and s[0]["title"] == 'Literal $not_a_command; "quoted"')
+            state = wait_dock(lambda s: s["items"][4]["windows"] == 1)
+            assert len(state["items"]) == 5, "extra pin did not merge its running app"
+            chord("F3", "ctrl")
+            wait_dock(lambda s: s["keyboard"])
+            chord("End")
+            chord("Up")
+            dock_menu_choose("Quit")
+            wait_for(lambda s: not s)
+            chord("F3", "ctrl")
+            wait_dock(lambda s: s["keyboard"])
+            chord("Escape")
+            wait_dock(lambda s: not s["keyboard"])
 
             # Hiding/restoring an app must preserve a sibling that was minimized
             # manually, even when it was that app's most recently used window.
@@ -604,6 +745,52 @@ def main(desktop):
                 finish(process)
             wait_for(lambda s: not s)
 
+            # A second real dock exercises auto-hide, edge reveal, held keyboard
+            # and menu focus, the icon-size limit and a screen-wide overflow.
+            dock_process.terminate()
+            finish(dock_process)
+            auto_share = root / "autohide"
+            auto_share.mkdir()
+            for asset in share.iterdir():
+                if asset.name != "dock.json":
+                    (auto_share / asset.name).symlink_to(asset)
+            auto_config = json.loads((share / "dock.json").read_text())
+            auto_config.update(hideDelay=300, iconSize=64)
+            auto_config["pins"] += [auto_config["pins"][-1] | {"name": f"Overflow {n}"} for n in range(20)]
+            (auto_share / "dock.json").write_text(json.dumps(auto_config))
+            env["AQUA_CONFIG_DIR"] = str(auto_share)
+            dock_process = start("dock-autohide", [str(desktop / "bin/aqua-dock")], service=True)
+            env["AQUA_CONFIG_DIR"] = str(share)
+            pointer_at(0, 100)
+            wait_dock(lambda s: len(s["items"]) == 25 and not s["visible"])
+            pointer_at(640, 719)
+            wait_dock(lambda s: s["visible"])
+            pointer_at(640, 680)
+            time.sleep(0.5)
+            assert dock_state()["visible"], "auto-hide hid the hovered dock"
+            pointer_at(0, 100)
+            wait_dock(lambda s: not s["visible"])
+            chord("F3", "ctrl")
+            wait_dock(lambda s: s["visible"] and s["keyboard"])
+            chord("End")
+            state = wait_dock(lambda s: s["selected"] == 24)
+            # Wait for the viewport allocation after keyboard scrolling.
+            time.sleep(0.2)
+            state = dock_state()
+            assert 0 < state["items"][-1]["x"] < 1280, "overflow selection was outside viewport"
+            run(["grim", str(root / "dock-overflow.png")])
+            with Image.open(root / "wallpaper.png") as wallpaper, Image.open(root / "dock-overflow.png") as picture:
+                difference = ImageChops.difference(wallpaper.convert("RGB"), picture.convert("RGB"))
+                bounds = difference.crop((0, picture.height - 150, picture.width, picture.height)).getbbox()
+                assert bounds and 0 < bounds[0] < bounds[2] < picture.width, "overflow dock lost its floating frame"
+            chord("Up")
+            wait_dock(lambda s: "Open" in s["menu"])
+            time.sleep(0.5)
+            assert dock_state()["visible"], "auto-hide dismissed a keyboard menu"
+            chord("Escape")
+            wait_dock(lambda s: not s["menu"] and not s["keyboard"])
+            wait_dock(lambda s: not s["visible"])
+
             # Screenshot modifier variants must not collide with workspace keys:
             # Cmd+Shift+3 saves; adding Ctrl copies without leaving another file.
             chord("3", "logo", "shift")
@@ -649,16 +836,15 @@ def main(desktop):
                     assert "[ERROR]" not in text, text
                 if name.startswith("windows"):
                     assert not text.strip(), f"unexpected window service diagnostics: {text}"
-                if name == "dock":
+                if name.startswith("dock"):
                     assert "GLib-CRITICAL" not in text and "Gtk-CRITICAL" not in text, text
                     assert "Negative content width" not in text, text
-                    assert "application-x-executable" in text, "unknown app icon fallback was not drawn"
             # Theme file must have actually been found, not silently defaulted.
             assert str(desktop / "share/themes/Aqua/labwc/themerc") in (root / "labwc.log").read_text()
             result = Path(os.environ["out"])
             result.mkdir()
             for artifact in [*root.glob("*.log"), root / "desktop.png", root / "switcher.png", root / "overview.png",
-                             root / "switcher-overflow.png", root / "overview-overflow.png", root / "icons.png", root / "dock-menu.png", root / "maximized.png", root / "fullscreen.png"]:
+                             root / "switcher-overflow.png", root / "overview-overflow.png", root / "icons.png", root / "dock-menu.png", root / "dock-overflow.png", root / "maximized.png", root / "fullscreen.png"]:
                 shutil.copy2(artifact, result / artifact.name)
             print("Aqua headless: packaged fonts/icons, pointer dock/menu actions, selected-window actions, MRU switching, app hiding and screenshots passed")
         except Exception:
@@ -666,6 +852,11 @@ def main(desktop):
             # diagnosis. No images are taken from the user's real compositor.
             failure = Path(os.environ.get("NIX_BUILD_TOP", root.parent)) / "aqua-failure"
             failure.mkdir(exist_ok=True)
+            try:
+                print(f"Dock failure state: {dock_state()}", file=sys.stderr)
+                run(["grim", str(root / "failure.png")])
+            except Exception:
+                pass
             for artifact in root.glob("*.png"):
                 shutil.copy2(artifact, failure / artifact.name)
             print(f"Aqua failure screenshots: {failure}", file=sys.stderr)

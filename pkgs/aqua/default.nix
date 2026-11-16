@@ -48,11 +48,9 @@ let
     exec ${lib.getExe pkgs.cliphist} --db-path "''${XDG_RUNTIME_DIR:?}/aqua/clipboard.db" --config-path /dev/null "$@"
   '';
   windows = import ./windows.nix { inherit pkgs; };
-  # Local build only: unrelated desktops keep the unmodified SFWBar package.
-  dock = pkgs.sfwbar.overrideAttrs (old: {
-    pname = "aqua-sfwbar";
-    patches = (old.patches or [ ]) ++ [ ./sfwbar-fallback-icon.patch ];
-  });
+  dock = pkgs.writeShellScriptBin "aqua-dock" ''
+    exec ${lib.getExe windows} dock "$@"
+  '';
   theme = import ./theme.nix { inherit pkgs; };
   controls = import ./commands.nix { inherit pkgs clipboard windows; };
   command = "${lib.getExe controls}";
@@ -234,62 +232,58 @@ let
     };
     "waybar.css" = pkgs.writeText "aqua-waybar.css" (css ./shell.css);
     "switcher.css" = pkgs.writeText "aqua-switcher.css" (css ./switcher.css);
-    "dock.config" = pkgs.writeText "aqua-dock.config" ''
-      #Api2
-      IconTheme = "Aqua"
-      menu "aqua-window" {
-        item { value = "Show window"; icon = "view-restore-symbolic"; action = Focus(); }
-        item { value = "Minimize"; icon = "window-minimize-symbolic"; action = Minimize(); }
-        item { value = "Toggle maximize"; icon = "window-maximize-symbolic"; action = ToggleMaximize(); }
-        separator;
-        item { value = "Close window"; icon = "window-close-symbolic"; action = Close(); }
-      }
-      function ToggleMaximize() {
-        If !WindowInfo("maximized")
-          Maximize();
-        Else
-          UnMaximize();
-      }
-      bar "aqua" {
-        edge = "bottom"
-        layer = "top"
-        # Request a small minimum; GTK expands to fit the launchers and tasks.
-        size = "${toString (cfg.dock.iconSize + 20)}"
-        margin = 10
-        halign = "center"
-        mirror = "*"
-        exclusive_zone = "${if cfg.dock.hideDelay == 0 then "auto" else "0"}"
-        sensor = ${toString cfg.dock.hideDelay}
-        sensor_delay = 150
-        transition = 120
-        button { value = "system-file-manager"; tooltip = "Files"; action[LeftClick] = Exec("${command} files"); }
-        button { value = "view-app-grid-symbolic"; tooltip = "Applications"; action[LeftClick] = Exec("${command} launcher"); }
-        button { value = "firefox"; tooltip = "Browser"; action[LeftClick] = Exec("${command} browser"); }
-        button { value = "Alacritty"; tooltip = "Terminal"; action[LeftClick] = Exec("${command} terminal-focus"); }
-        ${lib.concatMapStringsSep "\n" (pin: ''
-          button {
-            value = ${builtins.toJSON pin.icon};
-            tooltip = ${builtins.toJSON pin.name};
-            action[LeftClick] = Exec(${builtins.toJSON (lib.escapeShellArgs pin.command)});
-          }
-        '') cfg.dock.extraPins}
-        label { style = "separator"; value = "│"; }
-        taskbar {
-          group = "popup"
-          icons = true
-          labels = false
-          tooltips = true
-          sort = false
-          group_icons = true
-          group_labels = true
-          group_cols = 1
-          title_width = 28
-          action[LeftClick] = Focus();
-          action[MiddleClick] = Minimize();
-          action[RightClick] = Menu("aqua-window");
+    "dock.json" = json.generate "aqua-dock.json" {
+      inherit (cfg.dock) iconSize hideDelay;
+      pins = [
+        {
+          name = "Files";
+          icon = "system-file-manager";
+          command = [
+            "${command}"
+            "files"
+          ];
+          appIds = [
+            "thunar"
+            "org.xfce.Thunar"
+          ];
         }
-      }
-    '';
+        {
+          name = "Applications";
+          icon = "view-app-grid-symbolic";
+          command = [
+            "${command}"
+            "launcher"
+          ];
+          appIds = [ ];
+        }
+        {
+          name = "Browser";
+          icon = "firefox";
+          command = [
+            "${command}"
+            "browser"
+          ];
+          appIds = [
+            "firefox"
+            "firefox-esr"
+            "org.mozilla.firefox"
+          ];
+        }
+        {
+          name = "Terminal";
+          icon = "Alacritty";
+          command = [
+            "${command}"
+            "terminal"
+          ];
+          appIds = [
+            "Alacritty"
+            "org.alacritty.Alacritty"
+          ];
+        }
+      ]
+      ++ map (pin: pin // { appIds = [ ]; }) cfg.dock.extraPins;
+    };
     "dock.css" = pkgs.writeText "aqua-dock.css" (css ./dock.css);
     "notifications.json" = json.generate "aqua-notifications.json" {
       positionX = "right";
@@ -441,6 +435,7 @@ pkgs.runCommand "aqua-desktop"
     ln -s ${theme}/share/themes "$out/share/themes"
     ln -s ${lib.getExe controls} "$out/bin/aqua-control"
     ln -s ${lib.getExe windows} "$out/bin/aqua-windows"
+    ln -s ${lib.getExe dock} "$out/bin/aqua-dock"
     ${lib.concatStringsSep "\n" (
       lib.mapAttrsToList (name: source: ''
         mkdir -p "$out/share/aqua/$(dirname ${lib.escapeShellArg name})"

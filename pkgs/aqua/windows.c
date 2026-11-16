@@ -21,6 +21,7 @@
 #include <gtk-layer-shell.h>
 #include <gio/gdesktopappinfo.h>
 #include <gio/gunixsocketaddress.h>
+#include <json-glib/json-glib.h>
 #include <systemd/sd-daemon.h>
 #include <wayland-client.h>
 #include "toplevel.h"
@@ -40,7 +41,7 @@ static struct wl_seat *seat;
 static struct wl_display *display;
 static struct window *last_focused;
 static uint64_t serial, clock_serial;
-static bool daemon_mode, ui_open, ui_overview;
+static bool daemon_mode, dock_mode, ui_open, ui_overview;
 static GtkWidget *ui_window, *ui_cards, *ui_hint, *ui_scroll;
 static struct window **ui_order;
 static size_t ui_length, ui_selected;
@@ -55,6 +56,9 @@ static bool keyboard_entered;
 static GList *desktop_apps;
 static void ui_render(void);
 static void ui_finish(bool activate);
+static void dock_changed(void);
+static void dock_invalidate(void);
+static int dock_execute(const char *command, FILE *stream);
 
 static gboolean prune_closed(gpointer data) {
     if (ui_open) return G_SOURCE_REMOVE;
@@ -93,7 +97,9 @@ static void app_id(void *data, struct zwlr_foreign_toplevel_handle_v1 *handle, c
 }
 
 static void output(void *data, struct zwlr_foreign_toplevel_handle_v1 *handle, struct wl_output *value) {}
-static void done(void *data, struct zwlr_foreign_toplevel_handle_v1 *handle) {}
+static void done(void *data, struct zwlr_foreign_toplevel_handle_v1 *handle) {
+    if (dock_mode) dock_changed();
+}
 static void parent(void *data, struct zwlr_foreign_toplevel_handle_v1 *handle,
                    struct zwlr_foreign_toplevel_handle_v1 *value) {}
 
@@ -120,7 +126,8 @@ static void closed(void *data, struct zwlr_foreign_toplevel_handle_v1 *handle) {
     w->handle = NULL;
     if (last_focused == w) last_focused = NULL;
     zwlr_foreign_toplevel_handle_v1_destroy(handle);
-    if (daemon_mode) {
+    if (daemon_mode || dock_mode) {
+        if (dock_mode) dock_changed();
         if (ui_open) ui_render();
         g_idle_add(prune_closed, NULL);
     }
@@ -355,6 +362,7 @@ static void card_clicked(GtkButton *button, gpointer data) {
 static void refresh_desktop_apps(GAppInfoMonitor *monitor, gpointer data) {
     g_list_free_full(desktop_apps, g_object_unref);
     desktop_apps = g_app_info_get_all();
+    if (dock_mode) dock_invalidate();
 }
 
 static GDesktopAppInfo *desktop_info(const char *app) {
@@ -375,11 +383,9 @@ static GDesktopAppInfo *desktop_info(const char *app) {
     return info;
 }
 
-static GtkWidget *card_icon(GDesktopAppInfo *info, const char *app) {
+static GtkWidget *app_icon(GIcon *icon, const char *app, int size, GtkWidget *widget) {
     GtkIconTheme *theme = gtk_icon_theme_get_default();
-    int size = ui_overview ? 40 : 64;
-    int scale = gtk_widget_get_scale_factor(ui_window);
-    GIcon *icon = info ? g_app_info_get_icon(G_APP_INFO(info)) : NULL;
+    int scale = gtk_widget_get_scale_factor(widget);
     GtkIconInfo *lookup = icon ? gtk_icon_theme_lookup_by_gicon_for_scale(theme, icon,
         size, scale, GTK_ICON_LOOKUP_FORCE_SIZE) : NULL;
     GdkPixbuf *pixels = lookup ? gtk_icon_info_load_icon(lookup, NULL) : NULL;
@@ -440,7 +446,8 @@ static void ui_render(void) {
         gtk_style_context_add_class(style, "aqua-card");
         if (i == ui_selected) gtk_style_context_add_class(style, "selected");
         GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
-        GtkWidget *image = card_icon(info, w->app_id);
+        GtkWidget *image = app_icon(info ? g_app_info_get_icon(G_APP_INFO(info)) : NULL,
+                                   w->app_id, ui_overview ? 40 : 64, ui_window);
         gtk_box_pack_start(GTK_BOX(box), image, FALSE, FALSE, 0);
         GtkWidget *label = gtk_label_new(ui_overview ? w->title : name);
         gtk_label_set_ellipsize(GTK_LABEL(label), PANGO_ELLIPSIZE_END);
@@ -555,9 +562,19 @@ static void active_app(FILE *stream) {
 }
 
 static int execute(int argc, char **argv, FILE *stream) {
+    if (dock_mode) return dock_execute(argv[1], stream);
     if (daemon_mode && wl_display_roundtrip(display) < 0) return 1;
     const char *command = argv[1];
     struct window *focused = focused_window();
+    /* Explicit selectors never fall back to the background focus. App IDs are
+     * exact here; focus-app separately accepts known launcher aliases. */
+    if (argc > 2 && strcmp(command, "focus-app")) {
+        focused = NULL;
+        for (struct window *w = windows; w; w = w->next)
+            for (int i = 2; w->handle && w->app_id && i < argc; ++i)
+                if (!strcmp(w->app_id, argv[i]) && preferred_window(w, focused)) focused = w;
+        if (!focused) return 5;
+    }
     if (!strcmp(command, "list")) list(stream);
     else if (!strcmp(command, "active-app")) active_app(stream);
     else if (!strcmp(command, "close-window")) {
@@ -603,6 +620,11 @@ static int execute(int argc, char **argv, FILE *stream) {
         for (struct window *w = windows; w; w = w->next) {
             if (!w->handle) continue;
             bool matching = same_app(w, focused);
+            if (argc > 2) {
+                matching = false;
+                for (int i = 2; w->app_id && i < argc; ++i)
+                    if (!strcmp(w->app_id, argv[i])) matching = true;
+            }
             if (!strcmp(command, "close-app") && matching)
                 zwlr_foreign_toplevel_handle_v1_close(w->handle);
             else if ((!strcmp(command, "hide-app") && matching) ||
@@ -617,15 +639,16 @@ static int execute(int argc, char **argv, FILE *stream) {
 
 static char *control_path(void) {
     const char *runtime = getenv("XDG_RUNTIME_DIR");
-    return runtime && *runtime ? g_build_filename(runtime, "aqua-windows", "control.sock", NULL) : NULL;
+    return runtime && *runtime ? g_build_filename(runtime, dock_mode ? "aqua-dock" : "aqua-windows", "control.sock", NULL) : NULL;
 }
 
 static bool valid_command(int argc, char **argv) {
-    if (argc >= 3 && !strcmp(argv[1], "focus-app")) return true;
+    if (argc >= 3 && (!strcmp(argv[1], "focus-app") || !strcmp(argv[1], "close-app") ||
+                     !strcmp(argv[1], "hide-app") || !strcmp(argv[1], "hide-others"))) return true;
     if (argc != 2) return false;
     const char *commands[] = { "list", "active-app", "watch-active-app", "ui-state", "next-app", "previous-app", "close-app", "close-window",
         "minimize-window", "toggle-fullscreen",
-        "hide-app", "hide-others", "overview", "daemon", NULL };
+        "hide-app", "hide-others", "overview", "daemon", "dock", "dock-focus", "dock-state", NULL };
     for (size_t i = 0; commands[i]; ++i) if (!strcmp(argv[1], commands[i])) return true;
     return false;
 }
@@ -653,7 +676,9 @@ static gboolean incoming(GSocketService *service, GSocketConnection *connection,
     char **arguments = g_variant_dup_strv(request, &count);
     g_variant_unref(request);
     if (!count || count > 64 || !valid_command((int)count, arguments) ||
-        !strcmp(arguments[1], "daemon") || !strcmp(arguments[1], "watch-active-app")) { g_strfreev(arguments); goto out; }
+        !strcmp(arguments[1], "daemon") || !strcmp(arguments[1], "dock") ||
+        !strcmp(arguments[1], "watch-active-app") ||
+        (dock_mode != g_str_has_prefix(arguments[1], "dock-"))) { g_strfreev(arguments); goto out; }
     char *result = NULL;
     size_t length = 0;
     FILE *stream = open_memstream(&result, &length);
@@ -727,8 +752,7 @@ static void backend_init(void) {
         fail("cannot enumerate windows");
 }
 
-static int run_daemon(int argc, char **argv) {
-    if (g_strcmp0(getenv("XDG_CURRENT_DESKTOP"), "aqua")) fail("daemon is restricted to Aqua sessions");
+static GSocketService *start_control(char **socket_path, int *lock_fd) {
     char *path = control_path();
     if (!path) fail("XDG_RUNTIME_DIR is required");
     char *directory = g_path_get_dirname(path);
@@ -739,11 +763,31 @@ static int run_daemon(int argc, char **argv) {
     int lock = open(lockpath, O_RDWR | O_CREAT | O_CLOEXEC | O_NOFOLLOW, 0600);
     g_free(lockpath);
     g_free(directory);
-    if (lock < 0 || flock(lock, LOCK_EX | LOCK_NB)) fail("another Aqua window service is running");
+    if (lock < 0 || flock(lock, LOCK_EX | LOCK_NB)) fail("another Aqua service is running");
     if (!lstat(path, &st)) {
         if (!S_ISSOCK(st.st_mode) || st.st_uid != geteuid()) fail("unsafe control socket");
         if (unlink(path)) fail("cannot remove stale socket");
     } else if (errno != ENOENT) fail("cannot inspect control socket");
+    GSocketService *service = g_socket_service_new();
+    GSocketAddress *address = g_unix_socket_address_new(path);
+    if (!g_socket_listener_add_address(G_SOCKET_LISTENER(service), address, G_SOCKET_TYPE_STREAM,
+                                       G_SOCKET_PROTOCOL_DEFAULT, NULL, NULL, NULL)) fail("cannot bind control socket");
+    g_object_unref(address);
+    if (chmod(path, 0600)) fail("cannot protect control socket");
+    g_signal_connect(service, "incoming", G_CALLBACK(incoming), NULL);
+    g_socket_service_start(service);
+    *socket_path = path;
+    *lock_fd = lock;
+    return service;
+}
+
+#include "dock.c"
+
+static int run_daemon(int argc, char **argv) {
+    if (g_strcmp0(getenv("XDG_CURRENT_DESKTOP"), "aqua")) fail("daemon is restricted to Aqua sessions");
+    char *path;
+    int lock;
+    GSocketService *service = start_control(&path, &lock);
     gtk_init(&argc, &argv);
     GdkDisplay *gdk = gdk_display_get_default();
     if (!GDK_IS_WAYLAND_DISPLAY(gdk)) fail("Wayland is required");
@@ -788,14 +832,6 @@ static int run_daemon(int argc, char **argv) {
     gtk_style_context_add_provider_for_screen(gdk_display_get_default_screen(gdk), GTK_STYLE_PROVIDER(css), GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
     g_object_unref(css);
     g_free(css_path);
-    GSocketService *service = g_socket_service_new();
-    GSocketAddress *address = g_unix_socket_address_new(path);
-    if (!g_socket_listener_add_address(G_SOCKET_LISTENER(service), address, G_SOCKET_TYPE_STREAM,
-                                       G_SOCKET_PROTOCOL_DEFAULT, NULL, NULL, NULL)) fail("cannot bind control socket");
-    g_object_unref(address);
-    if (chmod(path, 0600)) fail("cannot protect control socket");
-    g_signal_connect(service, "incoming", G_CALLBACK(incoming), NULL);
-    g_socket_service_start(service);
     sd_notify(0, "READY=1");
     gtk_main();
     g_object_unref(service);
@@ -834,10 +870,16 @@ static int watch_active_app(void) {
 
 int main(int argc, char **argv) {
     if (!valid_command(argc, argv)) {
-        fputs("Usage: aqua-windows daemon|list|active-app|watch-active-app|ui-state|next-app|previous-app|overview|close-window|minimize-window|toggle-fullscreen|close-app|hide-app|hide-others|focus-app ID...\n", stderr);
+        fputs("Usage: aqua-windows daemon|dock|dock-focus|dock-state|list|active-app|watch-active-app|ui-state|next-app|previous-app|overview|close-window|minimize-window|toggle-fullscreen|close-app [ID...]|hide-app [ID...]|hide-others [ID...]|focus-app ID...\n", stderr);
         return 2;
     }
     if (!strcmp(argv[1], "daemon")) return run_daemon(argc, argv);
+    if (!strcmp(argv[1], "dock")) return run_dock(argc, argv);
+    if (g_str_has_prefix(argv[1], "dock-")) {
+        dock_mode = true;
+        int result = remote_command(argc, argv);
+        return result < 0 ? 3 : result;
+    }
     bool watch = !strcmp(argv[1], "watch-active-app");
     if (!watch) {
         int remote = remote_command(argc, argv);

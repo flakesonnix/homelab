@@ -17,7 +17,8 @@ are enabled system-wide; Aqua's appearance and shell processes are session-local
 | `pkgs/aqua/commands.nix` | `aqua-control` helper app (launcher/terminal/…/screenshots) |
 | `pkgs/aqua/session-path.sh` | Restore login/user-profile executable lookup inside Aqua services |
 | `pkgs/aqua/windows.{c,nix}`, `switcher.css` | App operations, MRU switcher and window overview (`aqua-windows`); no PID killing |
-| `pkgs/aqua/sfwbar-fallback-icon.patch` | Aqua-only dock fixes: task sizing, fallback icons, multi-window clicks and safe popup handling |
+| `pkgs/aqua/dock.c`, `dock.css` | Native GTK/layer-shell dock frontend, shared window backend and glass-inspired styling |
+| `pkgs/aqua/dock.c`, `dock.css` | Native GTK/layer-shell dock frontend, shared window backend and glass-inspired styling |
 | `pkgs/aqua/theme.nix` | Store-built red/yellow/green SVG titlebar buttons |
 | `pkgs/aqua/themerc` | labwc colors, buttons and shadows (`share/themes/Aqua/labwc/`) |
 | `pkgs/aqua/*.{css,svg}` | Waybar/dock/swaync styles and the wallpaper |
@@ -38,7 +39,7 @@ store defaults.
 ## Components
 
 - **labwc 0.20** — compositor; server-side decorations and workspaces
-- **SFWBar** — floating bottom dock, visible by default; optional auto-hide
+- **aqua-dock** — native floating bottom dock; unified pins/running apps, window menus and keyboard navigation
 - **aqua-windows** — GTK3/layer-shell app switcher and window overview, app-aware close/hide/focus operations
 - **Waybar** — top bar (active app at left, status icons and clock at right)
 - **SwayNC** — notifications + control center (`aqua-notifications`)
@@ -89,6 +90,7 @@ dwl-compatible keymap; dwl's configuration is not changed.
 | `Ctrl+1..4` | Go directly to a configured workspace |
 | `Ctrl+Up` | Window overview with icons and titles, including minimized windows |
 | `Cmd+F3` | Show/restore desktop |
+| `Ctrl+F3` | Focus dock; Left/Right, Home/End, Enter to open, Up/Space for context menu, Esc to leave |
 | `Ctrl+Cmd+q` | Lock screen |
 | `Shift+Cmd+q` | Session menu (explicit logout/sleep/power choices) |
 | `Shift+Cmd+3` / `Shift+Cmd+4` | Save full-screen / selection screenshot |
@@ -111,21 +113,38 @@ The top-left Aqua symbol opens a real system menu. The active app name and its
 arrow open Hide/Hide Others/Close App Windows. This is one bounded label, not a
 taskbar of invisible buttons; a read-only Wayland event stream updates it without
 polling or repeatedly spawning processes. No nonfunctional File/Edit/View
-menus are drawn. The floating dock groups running windows by app ID with hover
-popups; its pinned launchers remain separate from those groups. Default Files,
-Browser and Terminal launchers raise an existing matching app first, starting it
-only when no window exists. `Cmd+Return` deliberately opens a new terminal.
-Extra pins run their configured commands unchanged. Icon-only tasks keep their
-minimum width, and unknown apps get a generic dock icon instead of an invisible
-task; these SFWBar fixes are local to Aqua. Clicking a running group also works
-when it contains multiple windows. Right-click opens Show/Minimize/Toggle
-Maximize/Close Window rather than immediately closing a window. These actions
-target a member of that group, never an unrelated focused app. The context menu
-is pointer-oriented; use `Alt+Space` for the compositor's keyboard window menu.
+menus are drawn. The native dock merges running windows into their pinned icon:
+Files, Applications, Browser and Terminal, followed by configured extra pins.
+Running apps have a dot; unpinned apps appear after a separator, grouped by exact
+app ID. Default pins recognize known desktop-ID aliases. Extra pins recognize
+their executable basename or matching desktop-file/StartupWMClass metadata;
+wrappers with unrelated identities cannot be inferred. Empty app IDs remain
+individual windows. Unknown/broken icons get a loadable generic fallback.
+
+Clicking a running item restores/raises that app rather than launching a duplicate.
+An idle pin launches its exact executable/argument list, without shell parsing.
+`Cmd+Return` deliberately opens a new terminal. Right-click or the keyboard menu
+lists actual windows and real desktop-file actions (when available), plus
+Minimize/Restore, Zoom, Close Window, Hide, Hide Others and Quit. Window actions
+target the group's representative at menu opening; selecting a window title
+focuses that exact window. Closing it in the meantime makes the old action a
+no-op. Hide/Quit explicitly target that group, never unrelated background focus.
+Quit sends close requests, not termination signals. Esc dismisses a menu and
+releases dock keyboard focus; ordinary pointer use never grabs keyboard focus.
+The horizontal viewport keeps large docks scrollable; keyboard selection scrolls
+into view. No pin-dragging, persistence or fake Trash/Finder controls are provided.
 
 The dock stays visible by default and reserves bottom work area so maximized
 windows do not cover it. Set `lucy.aqua.settings.dock.hideDelay = 700;` to opt into
 auto-hide (milliseconds); an auto-hiding dock does not reserve permanent space.
+Its bottom-center edge sensor reveals it again. Keyboard/menu operation holds
+it open. `dock.iconSize` still accepts 24–64 logical pixels, and `dock.extraPins`
+retains the existing `{ name, icon, command = [ executable args... ]; }` format.
+The generated internal `dock.json` replaces SFWBar's `dock.config`; do not edit
+store assets. Aqua no longer depends on or patches SFWBar.
+Each service pins `AQUA_CONFIG_DIR` to its matching package, so rebuilding from
+an older Aqua login cannot start the native dock with obsolete SFWBar assets.
+Compositor bindings/environment still require a fresh login to fully update.
 
 The app switcher remembers most-recently-used app/window order for this session.
 While Cmd is held, the order stays fixed: Tab/Shift+Tab or arrow keys move the
@@ -158,6 +177,12 @@ are unavailable until it restarts. Diagnose it with
 `systemctl --user status aqua-windows.service` and
 `journalctl --user -u aqua-windows.service`.
 
+`aqua-dock.service` has the same session guard, readiness and protected socket
+rules under `$XDG_RUNTIME_DIR/aqua-dock`. `aqua-windows dock-focus` requests
+keyboard navigation; `aqua-windows dock-state` reports live item/focus/menu state
+for diagnostics. Window/app state remains in memory. The dock uses the same
+native executable/backend as the window helper, with a separate frontend/process.
+
 ## Fonts and icons
 
 The login wrapper also exports `AQUA_SESSION_PATH`, a copy of that session's
@@ -179,8 +204,9 @@ configuration. Existing applications need a fresh Aqua login after rebuilding
 to pick up the new environment.
 
 The session's data paths include WhiteSur, Adwaita and hicolor explicitly. The
-switcher resolves desktop IDs case-insensitively and honors `StartupWMClass`;
-broken/missing app icons fall back to a loadable generic icon. App grouping still
+switcher and dock resolve desktop IDs case-insensitively and honor
+`StartupWMClass`; broken/missing app icons fall back to a loadable generic icon.
+App grouping still
 uses the compositor's exact app IDs, not desktop-file guesses. Custom themes,
 sandboxed applications and app-owned decorations can still differ.
 
@@ -201,7 +227,9 @@ Right-click the desktop for the root menu. Extra keys go into
 
 ## Limitations
 
-- **This is not macOS 1:1.** No universal global app menu, Mission Control,
+- **This is not macOS 1:1.** Tahoe-inspired translucent gradients, edge highlights
+  and rounded glass-like panels are not Liquid Glass: labwc provides no backdrop
+  blur or refraction. No universal global app menu, Mission Control,
   native Finder, Dock magnification, compositor blur, macOS app lifecycle or
   automatic fullscreen Spaces. Workspaces span all outputs.
 - The overview shows icons/titles, not live window thumbnails or workspace
@@ -214,9 +242,9 @@ Right-click the desktop for the root menu. Extra keys go into
 - No display-layout daemon (kanshi/wdisplays profile persistence): outputs use
   labwc defaults; use `wdisplays` per session.
 - Dock pins beyond the defaults are set via `settings.dock.extraPins`.
-- The overlay uses the primary/first monitor; it is not automatically placed on
-  the focused window's output. Very large running-app groups can outgrow the
-  dock; use the scrollable switcher/overview in that case.
+- The overlay and dock use the primary/first monitor; they do not follow the
+  focused window or mirror the dock on every output. Real output hotplug still
+  needs a manual test. Large app sets use scrollable viewports.
 - Clipboard history is per-session (`$XDG_RUNTIME_DIR/aqua/clipboard.db`),
   removed when `aqua-clipboard.service` stops; restarting that service clears it.
 - GTK uses WhiteSur-Dark; Qt 6 uses qgnomeplatform. This does not guarantee a
@@ -247,9 +275,13 @@ fallback. It resolves the real packaged fonts and verifies a rendered app icon
 whose desktop filename differs from its `StartupWMClass`. Shell clients run with
 a deliberately minimal systemd-style PATH, restored through the same shipped
 prelude as the real units; desktop metadata uses an unqualified Exec command.
-The test also double-clicks a titlebar to maximize and checks reserved dock space.
-Dock auto-hide is disabled there; Waybar's hardware/system-bus modules
-(network/audio/Bluetooth/battery) are excluded
+The test also double-clicks a titlebar to maximize, checks reserved dock space,
+unified default/extra pins, literal launcher arguments, keyboard dock/menu
+navigation and context actions targeting a nonfocused app. A restarted native
+dock also checks auto-hide, edge reveal, menus held open, 64-pixel icons and
+keyboard scrolling across 25 pins. SVG app
+icons are rendered with the packaged loader, not silently substituted.
+Waybar's hardware/system-bus modules (network/audio/Bluetooth/battery) are excluded
 because those backends are absent in the sandbox. Its output contains logs and
 synthetic desktop/switcher/overview screenshots. GDM login, multiple real outputs,
 hardware, suspend/PAM unlocking and real screencasting still require a manual

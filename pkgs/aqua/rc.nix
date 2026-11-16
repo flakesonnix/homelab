@@ -27,6 +27,7 @@ let
     "C-Right" = ''<action name="GoToDesktop" to="right" wrap="no" />'';
     "C-Up" = execute "${commands} overview";
     "W-F3" = action "ToggleShowDesktop";
+    "C-F3" = execute "${commands} dock-focus";
     "W-C-q" = execute "${commands} lock";
     "W-S-q" = execute "${commands} session-menu";
     "W-A-comma" = execute "${commands} settings";

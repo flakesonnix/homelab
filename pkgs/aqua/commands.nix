@@ -36,7 +36,7 @@ pkgs.writeShellApplication {
         if command -v firefox >/dev/null 2>&1; then exec firefox; fi
         exec ${pkgs.gtk3}/bin/gtk-launch firefox.desktop ;;
       notifications) exec ${pkgs.swaynotificationcenter}/bin/swaync-client -t -sw ;;
-      next-app|previous-app|close-window|minimize-window|toggle-fullscreen|close-app|hide-app|hide-others|overview)
+      dock-focus|next-app|previous-app|close-window|minimize-window|toggle-fullscreen|close-app|hide-app|hide-others|overview)
         exec ${lib.getExe windows} "$1" ;;
       clipboard)
         choice=$(${lib.getExe clipboard} list | launcher --dmenu --prompt 'Clipboard › ') || exit 0
@@ -118,7 +118,7 @@ pkgs.writeShellApplication {
           Restart) ${pkgs.systemd}/bin/systemctl reboot ;;
           'Power off') ${pkgs.systemd}/bin/systemctl poweroff ;;
         esac ;;
-      *) echo 'Use aqua-control inside Aqua: launcher, terminal, terminal-focus, files, browser, settings, system-menu, app-menu, next-app, previous-app, overview, close-window, minimize-window, toggle-fullscreen, close-app, hide-app, hide-others, lock, audio, display-power, session-menu, notifications, clipboard, screenshot, volume, brightness, media' >&2; exit 2 ;;
+      *) echo 'Use aqua-control inside Aqua: launcher, terminal, terminal-focus, files, browser, dock-focus, settings, system-menu, app-menu, next-app, previous-app, overview, close-window, minimize-window, toggle-fullscreen, close-app, hide-app, hide-others, lock, audio, display-power, session-menu, notifications, clipboard, screenshot, volume, brightness, media' >&2; exit 2 ;;
     esac
   '';
 }

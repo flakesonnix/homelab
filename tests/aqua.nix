@@ -138,10 +138,16 @@ assert lib.elem "aqua-notifications.service" custom.systemd.user.services.aqua-b
 assert custom.systemd.user.services.aqua-lock.wantedBy == [ ];
 assert custom.systemd.user.services.aqua-lock.serviceConfig.Type == "notify";
 assert custom.systemd.user.services.aqua-windows.serviceConfig.Type == "notify";
+assert custom.systemd.user.services.aqua-dock.serviceConfig.Type == "notify";
+assert custom.systemd.user.services.aqua-dock.serviceConfig.RuntimeDirectoryMode == "0700";
+assert lib.elem "aqua-windows.service" custom.systemd.user.services.aqua-dock.after;
+assert lib.all (unit: unit.environment.AQUA_CONFIG_DIR == "${desktop}/share/aqua") (
+  lib.attrValues aquaServices
+);
 assert custom.systemd.user.services.aqua-windows.serviceConfig.RuntimeDirectoryMode == "0700";
 assert custom.systemd.user.services.aqua-windows.serviceConfig.RuntimeDirectory == "aqua-windows";
 assert lib.elem "aqua-windows.service" custom.systemd.user.services.aqua-bar.after;
-assert desktop.dock.drvPath != pkgs.sfwbar.drvPath;
+assert lib.getName desktop.dock == "aqua-dock";
 assert
   custom.systemd.user.services.aqua-notifications.serviceConfig.BusName == "org.erikreider.swaync.cc";
 assert custom.systemd.user.services.aqua-clipboard.serviceConfig.ExecStart != "";
@@ -294,16 +300,16 @@ pkgs.runCommand "aqua-module-check"
     grep -q '.notification-content' $share/notifications.css
     grep -q '.widget-title' $share/notifications.css
 
-    # Dock: window name matches the CSS selector; pins rendered.
-    grep -q 'bar "aqua"' $share/dock.config
-    grep -q 'exclusive_zone = "auto"' $share/dock.config
-    grep -q 'exclusive_zone = "0"' ${autohideDock.files."dock.config"}
-    grep -q 'sensor = 700' ${autohideDock.files."dock.config"}
-    grep -q 'aqua-control launcher' $share/dock.config
-    grep -qF -- 'Exec("foot notes")' $share/dock.config
-    grep -q 'window#aqua' $share/dock.css
-    grep -q 'taskbar_item.focused' $share/dock.css
-    grep -qF 'action[RightClick] = Menu("aqua-window")' $share/dock.config
+    # Native dock keeps the public settings and literal argv, not shell text.
+    test -x ${desktop}/bin/aqua-dock
+    test ! -e $share/dock.config
+    jq -e '.hideDelay == 0 and .iconSize == 40 and (.pins | length) == 5' $share/dock.json >/dev/null
+    jq -e '.hideDelay == 700' ${autohideDock.files."dock.json"} >/dev/null
+    jq -e '.pins[-1].command == ["foot", "notes"] and .pins[-1].name == "Notes"' $share/dock.json >/dev/null
+    jq -e '.pins[2].appIds | index("org.mozilla.firefox") != null' $share/dock.json >/dev/null
+    grep -q 'window#aqua-dock' $share/dock.css
+    grep -q '.running-dot' $share/dock.css
+    grep -q 'aqua-dock-menu' $share/dock.css
     grep -qF '${lib.getExe desktop.dock}' ${custom.systemd.user.services.aqua-dock.serviceConfig.ExecStart}
     test -f $share/switcher.css
 
