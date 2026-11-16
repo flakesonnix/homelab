@@ -24,3 +24,8 @@ button#taskbar_item.minimized, button#taskbar_popup.minimized { opacity: 0.6; }
 label#separator { color: #56637c; padding: 0 7px; }
 tooltip { background: #202733; color: #edf1fa; border-radius: 8px; }
 tooltip label { padding: 6px; }
+menu { background: #292a32; color: #edf1fa; border: 1px solid #505159; border-radius: 8px; padding: 4px; }
+menuitem { padding: 6px 10px; border-radius: 5px; }
+menuitem:hover { background: #414657; }
+menuitem image { min-width: 16px; min-height: 16px; }
+menuitem label { padding-left: 8px; }

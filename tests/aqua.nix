@@ -198,6 +198,7 @@ pkgs.runCommand "aqua-module-check"
     grep -q 'LABWC_UPDATE_ACTIVATION_ENV=0' "$wrapper"
     grep -q 'QT_QPA_PLATFORMTHEME=qgnomeplatform' "$wrapper"
     grep -q 'DCONF_PROFILE="$AQUA_CONFIG_DIR/dconf-profile"' "$wrapper"
+    grep -q 'FONTCONFIG_FILE="$AQUA_CONFIG_DIR/fonts.conf"' "$wrapper"
     grep -qF -- '-C "$labwc_dir"' "$wrapper"
     startup=$(sed -n 's/.* -s \(.*\) &/\1/p' "$wrapper")
     test -n "$startup"
@@ -259,7 +260,8 @@ pkgs.runCommand "aqua-module-check"
     # Waybar config.
     test "$(jq -r '.name' $share/waybar.json)" = aqua
     jq -e '.layer == "top" and .position == "top"' $share/waybar.json >/dev/null
-    jq -e '.["modules-left"] == ["custom/aqua", "wlr/taskbar", "custom/app-menu"]' $share/waybar.json >/dev/null
+    jq -e '.["modules-left"] == ["custom/aqua", "custom/active-app", "custom/app-menu"]' $share/waybar.json >/dev/null
+    jq -e '.["custom/active-app"].escape == true and .["custom/active-app"]."max-length" == 32 and (.["custom/active-app"] | has("interval") | not) and .["custom/active-app"]."restart-interval" == 1' $share/waybar.json >/dev/null
     jq -e '.["modules-center"] == [] and .["modules-right"][-1] == "clock"' $share/waybar.json >/dev/null
     grep -q '{timeTo}' $share/waybar.json
     grep -q 'swaync-client' $share/waybar.json
@@ -277,6 +279,7 @@ pkgs.runCommand "aqua-module-check"
     grep -qF -- 'Exec("foot notes")' $share/dock.config
     grep -q 'window#aqua' $share/dock.css
     grep -q 'taskbar_item.focused' $share/dock.css
+    grep -qF 'action[RightClick] = Menu("aqua-window")' $share/dock.config
     grep -qF '${lib.getExe desktop.dock}' ${custom.systemd.user.services.aqua-dock.serviceConfig.ExecStart}
     test -f $share/switcher.css
 

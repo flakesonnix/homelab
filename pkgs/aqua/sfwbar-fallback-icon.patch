@@ -33,3 +33,53 @@ diff --git a/src/gui/taskbaritem.c b/src/gui/taskbaritem.c
    }
 +  scale_image_set_image(icon, "application-x-executable", NULL);
  }
+diff --git a/src/gui/taskbarpopup.c b/src/gui/taskbarpopup.c
+--- a/src/gui/taskbarpopup.c
++++ b/src/gui/taskbarpopup.c
+@@ -227,3 +227,3 @@
+   TaskbarPopupPrivate *priv;
+-  GList *children;
++  GList *children, *iter;
+   window_t *win;
+@@ -236,10 +236,15 @@
+         base_widget_get_child(priv->tgroup)));
+-  if(children && !g_list_next(children) &&
+-      base_widget_check_action_slot(priv->shell, slot))
++  if(children && base_widget_check_action_slot(priv->shell, slot))
+   {
+-    win = flow_item_get_source(children->data);
+-    if( (action = base_widget_get_action(priv->shell, slot,
++    win = NULL;
++    for(iter=wintree_get_list(); iter; iter=g_list_next(iter))
++      if(flow_grid_find_child(priv->tgroup, iter->data))
++      {
++        win = iter->data;
++        break;
++      }
++    if(win && (action = base_widget_get_action(priv->shell, slot,
+         base_widget_get_modifiers(self))) )
+       vm_run_action(action, self, (GdkEvent *)ev,
+-          win?win:wintree_from_id(wintree_get_focus()), NULL,
++          win, NULL,
+           base_widget_get_store(priv->shell), NULL);
+diff --git a/src/gui/popup.c b/src/gui/popup.c
+--- a/src/gui/popup.c
++++ b/src/gui/popup.c
+@@ -84,3 +84,4 @@
+   GtkWidget *popup;
+-
++  if(!popup_list)
++    return;
+   g_hash_table_iter_init(&iter, popup_list);
+@@ -171,4 +172,7 @@
+-  g_hash_table_iter_init(&iter, popup_list);
+-  while(g_hash_table_iter_next(&iter, NULL, (gpointer *)&old_popup))
+-    if(old_popup != popup && gtk_widget_get_visible(old_popup))
+-      popup_popdown(old_popup);
++  if(popup_list)
++  {
++    g_hash_table_iter_init(&iter, popup_list);
++    while(g_hash_table_iter_next(&iter, NULL, (gpointer *)&old_popup))
++      if(old_popup != popup && gtk_widget_get_visible(old_popup))
++        popup_popdown(old_popup);
++  }

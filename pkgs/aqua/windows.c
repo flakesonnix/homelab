@@ -52,6 +52,7 @@ static struct xkb_keymap *key_map;
 static struct xkb_state *key_state;
 static GHashTable *cmd_keys;
 static bool keyboard_entered;
+static GList *desktop_apps;
 static void ui_render(void);
 static void ui_finish(bool activate);
 
@@ -351,12 +352,49 @@ static void card_clicked(GtkButton *button, gpointer data) {
     ui_finish(true);
 }
 
+static void refresh_desktop_apps(GAppInfoMonitor *monitor, gpointer data) {
+    g_list_free_full(desktop_apps, g_object_unref);
+    desktop_apps = g_app_info_get_all();
+}
+
 static GDesktopAppInfo *desktop_info(const char *app) {
     if (!app || !*app || strchr(app, '/')) return NULL;
     char *id = g_str_has_suffix(app, ".desktop") ? g_strdup(app) : g_strconcat(app, ".desktop", NULL);
     GDesktopAppInfo *info = g_desktop_app_info_new(id);
+    /* Wayland app_id, desktop filename and X11 StartupWMClass often differ.
+     * Match identifiers, never window titles or arbitrary fuzzy search results. */
+    for (GList *p = desktop_apps; !info && p; p = p->next) {
+        if (!G_IS_DESKTOP_APP_INFO(p->data)) continue;
+        GDesktopAppInfo *candidate = p->data;
+        const char *candidate_id = g_app_info_get_id(G_APP_INFO(candidate));
+        const char *wm_class = g_desktop_app_info_get_startup_wm_class(candidate);
+        if ((candidate_id && !g_ascii_strcasecmp(candidate_id, id)) ||
+            (wm_class && !g_ascii_strcasecmp(wm_class, app))) info = g_object_ref(candidate);
+    }
     g_free(id);
     return info;
+}
+
+static GtkWidget *card_icon(GDesktopAppInfo *info, const char *app) {
+    GtkIconTheme *theme = gtk_icon_theme_get_default();
+    int size = ui_overview ? 40 : 64;
+    int scale = gtk_widget_get_scale_factor(ui_window);
+    GIcon *icon = info ? g_app_info_get_icon(G_APP_INFO(info)) : NULL;
+    GtkIconInfo *lookup = icon ? gtk_icon_theme_lookup_by_gicon_for_scale(theme, icon,
+        size, scale, GTK_ICON_LOOKUP_FORCE_SIZE) : NULL;
+    GdkPixbuf *pixels = lookup ? gtk_icon_info_load_icon(lookup, NULL) : NULL;
+    if (lookup) g_object_unref(lookup);
+    const char *fallbacks[] = { app && *app ? app : "application-x-executable",
+        "application-x-executable", "image-missing", NULL };
+    for (size_t i = 0; !pixels && fallbacks[i]; ++i)
+        pixels = gtk_icon_theme_load_icon_for_scale(theme, fallbacks[i], size, scale,
+            GTK_ICON_LOOKUP_FORCE_SIZE, NULL);
+    if (!pixels) return gtk_image_new_from_icon_name("image-missing", GTK_ICON_SIZE_DIALOG);
+    cairo_surface_t *surface = gdk_cairo_surface_create_from_pixbuf(pixels, scale, NULL);
+    GtkWidget *image = gtk_image_new_from_surface(surface);
+    cairo_surface_destroy(surface);
+    g_object_unref(pixels);
+    return image;
 }
 
 static void scroll_selection(GtkWidget *widget, GtkAllocation *allocation, gpointer data) {
@@ -402,13 +440,7 @@ static void ui_render(void) {
         gtk_style_context_add_class(style, "aqua-card");
         if (i == ui_selected) gtk_style_context_add_class(style, "selected");
         GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
-        GIcon *icon = info ? g_app_info_get_icon(G_APP_INFO(info)) : NULL;
-        GtkWidget *image;
-        if (icon) image = gtk_image_new_from_gicon(icon, GTK_ICON_SIZE_DIALOG);
-        else image = gtk_image_new_from_icon_name(
-            w->app_id && gtk_icon_theme_has_icon(gtk_icon_theme_get_default(), w->app_id)
-                ? w->app_id : "application-x-executable", GTK_ICON_SIZE_DIALOG);
-        gtk_image_set_pixel_size(GTK_IMAGE(image), ui_overview ? 40 : 64);
+        GtkWidget *image = card_icon(info, w->app_id);
         gtk_box_pack_start(GTK_BOX(box), image, FALSE, FALSE, 0);
         GtkWidget *label = gtk_label_new(ui_overview ? w->title : name);
         gtk_label_set_ellipsize(GTK_LABEL(label), PANGO_ELLIPSIZE_END);
@@ -504,13 +536,44 @@ static gboolean ui_key(GtkWidget *widget, GdkEventKey *event, gpointer data) {
     return TRUE;
 }
 
+static void active_app(FILE *stream) {
+    /* Overlay selection is not focus: do not publish an app before Cmd is
+     * released. The topbar has one real label, not invisible task buttons. */
+    struct window *active = NULL;
+    for (struct window *w = windows; w; w = w->next)
+        if (w->handle && w->active) active = w;
+    if (!active && last_focused && last_focused->handle) active = last_focused;
+    GDesktopAppInfo *info = active ? desktop_info(active->app_id) : NULL;
+    const char *name = info ? g_app_info_get_display_name(G_APP_INFO(info))
+        : active && active->app_id && *active->app_id ? active->app_id : "Aqua";
+    fputs("{\"text\":", stream);
+    json_string(stream, name);
+    fputs(",\"tooltip\":", stream);
+    json_string(stream, active ? active->title : "Aqua desktop");
+    fputs("}\n", stream);
+    if (info) g_object_unref(info);
+}
+
 static int execute(int argc, char **argv, FILE *stream) {
     if (daemon_mode && wl_display_roundtrip(display) < 0) return 1;
     const char *command = argv[1];
     struct window *focused = focused_window();
     if (!strcmp(command, "list")) list(stream);
+    else if (!strcmp(command, "active-app")) active_app(stream);
     else if (!strcmp(command, "close-window")) {
         if (focused && focused->handle) zwlr_foreign_toplevel_handle_v1_close(focused->handle);
+    } else if (!strcmp(command, "minimize-window")) {
+        if (focused && focused->handle) {
+            if (ui_open) ui_finish(false);
+            focused->hidden_by_aqua = false;
+            zwlr_foreign_toplevel_handle_v1_set_minimized(focused->handle);
+        }
+    } else if (!strcmp(command, "toggle-fullscreen")) {
+        if (focused && focused->handle) {
+            if (focused->fullscreen) zwlr_foreign_toplevel_handle_v1_unset_fullscreen(focused->handle);
+            else zwlr_foreign_toplevel_handle_v1_set_fullscreen(focused->handle, NULL);
+            if (ui_open) ui_finish(true);
+        }
     } else if (!strcmp(command, "ui-state")) {
         fprintf(stream, "{\"visible\":%s,\"overview\":%s,\"selected\":%" PRIu64 ",\"order\":[",
                 ui_open ? "true" : "false", ui_overview ? "true" : "false",
@@ -535,6 +598,8 @@ static int execute(int argc, char **argv, FILE *stream) {
         if (ui_open) ui_finish(false);
         activate_window(target, true);
     } else if (focused) {
+        if (ui_open && (!strcmp(command, "hide-app") || !strcmp(command, "hide-others")))
+            ui_finish(false);
         for (struct window *w = windows; w; w = w->next) {
             if (!w->handle) continue;
             bool matching = same_app(w, focused);
@@ -558,7 +623,8 @@ static char *control_path(void) {
 static bool valid_command(int argc, char **argv) {
     if (argc >= 3 && !strcmp(argv[1], "focus-app")) return true;
     if (argc != 2) return false;
-    const char *commands[] = { "list", "ui-state", "next-app", "previous-app", "close-app", "close-window",
+    const char *commands[] = { "list", "active-app", "watch-active-app", "ui-state", "next-app", "previous-app", "close-app", "close-window",
+        "minimize-window", "toggle-fullscreen",
         "hide-app", "hide-others", "overview", "daemon", NULL };
     for (size_t i = 0; commands[i]; ++i) if (!strcmp(argv[1], commands[i])) return true;
     return false;
@@ -586,7 +652,8 @@ static gboolean incoming(GSocketService *service, GSocketConnection *connection,
     gsize count;
     char **arguments = g_variant_dup_strv(request, &count);
     g_variant_unref(request);
-    if (!count || count > 64 || !valid_command((int)count, arguments) || !strcmp(arguments[1], "daemon")) { g_strfreev(arguments); goto out; }
+    if (!count || count > 64 || !valid_command((int)count, arguments) ||
+        !strcmp(arguments[1], "daemon") || !strcmp(arguments[1], "watch-active-app")) { g_strfreev(arguments); goto out; }
     char *result = NULL;
     size_t length = 0;
     FILE *stream = open_memstream(&result, &length);
@@ -680,6 +747,11 @@ static int run_daemon(int argc, char **argv) {
     gtk_init(&argc, &argv);
     GdkDisplay *gdk = gdk_display_get_default();
     if (!GDK_IS_WAYLAND_DISPLAY(gdk)) fail("Wayland is required");
+    /* Do not depend on the host's gtk-3.0/settings.ini or desktop schema setup. */
+    g_object_set(gtk_settings_get_default(), "gtk-icon-theme-name", "Aqua", NULL);
+    refresh_desktop_apps(NULL, NULL);
+    GAppInfoMonitor *app_monitor = g_app_info_monitor_get();
+    g_signal_connect(app_monitor, "changed", G_CALLBACK(refresh_desktop_apps), NULL);
     daemon_mode = true;
     display = gdk_wayland_display_get_wl_display(gdk);
     backend_init();
@@ -733,18 +805,49 @@ static int run_daemon(int argc, char **argv) {
     return 0;
 }
 
+static int watch_active_app(void) {
+    /* Read-only native event stream: no periodic process spawning, keyboard
+     * access, GUI surface, private IPC subscription or persisted focus log. */
+    alarm(0);
+    refresh_desktop_apps(NULL, NULL);
+    g_signal_connect(g_app_info_monitor_get(), "changed", G_CALLBACK(refresh_desktop_apps), NULL);
+    char *previous = NULL;
+    do {
+        while (g_main_context_iteration(NULL, FALSE)) {}
+        char *result = NULL;
+        size_t length = 0;
+        FILE *stream = open_memstream(&result, &length);
+        if (!stream) fail("cannot format active app");
+        active_app(stream);
+        fclose(stream);
+        if (g_strcmp0(previous, result)) {
+            fwrite(result, 1, length, stdout);
+            fflush(stdout);
+            free(previous);
+            previous = result;
+        } else free(result);
+        prune_closed(NULL);
+    } while (wl_display_dispatch(display) >= 0);
+    free(previous);
+    return 1;
+}
+
 int main(int argc, char **argv) {
     if (!valid_command(argc, argv)) {
-        fputs("Usage: aqua-windows daemon|list|ui-state|next-app|previous-app|overview|close-window|close-app|hide-app|hide-others|focus-app ID...\n", stderr);
+        fputs("Usage: aqua-windows daemon|list|active-app|watch-active-app|ui-state|next-app|previous-app|overview|close-window|minimize-window|toggle-fullscreen|close-app|hide-app|hide-others|focus-app ID...\n", stderr);
         return 2;
     }
     if (!strcmp(argv[1], "daemon")) return run_daemon(argc, argv);
-    int remote = remote_command(argc, argv);
-    if (remote >= 0) return remote;
+    bool watch = !strcmp(argv[1], "watch-active-app");
+    if (!watch) {
+        int remote = remote_command(argc, argv);
+        if (remote >= 0) return remote;
+    }
     alarm(5);
     display = wl_display_connect(NULL);
     if (!display) fail("cannot connect to this Wayland session");
     backend_init();
+    if (watch) return watch_active_app();
     int result = execute(argc, argv, stdout);
     wl_display_disconnect(display);
     while (windows) {

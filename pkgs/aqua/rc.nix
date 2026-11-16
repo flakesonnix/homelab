@@ -21,8 +21,8 @@ let
     "W-S-grave" = ''<action name="PreviousWindow" identifier="current" workspace="all" />'';
     "W-h" = execute "${commands} hide-app";
     "W-A-h" = execute "${commands} hide-others";
-    "W-m" = action "Iconify";
-    "W-C-f" = action "ToggleFullscreen";
+    "W-m" = execute "${commands} minimize-window";
+    "W-C-f" = execute "${commands} toggle-fullscreen";
     "C-Left" = ''<action name="GoToDesktop" to="left" wrap="no" />'';
     "C-Right" = ''<action name="GoToDesktop" to="right" wrap="no" />'';
     "C-Up" = execute "${commands} overview";
@@ -59,7 +59,7 @@ in
     <placement><policy>cascade</policy><cascadeOffset x="32" y="32" /></placement>
     <focus><followMouse>no</followMouse><raiseOnFocus>yes</raiseOnFocus></focus>
     <theme>
-      <name>Aqua</name><icon>WhiteSur-dark</icon><cornerRadius>12</cornerRadius>
+      <name>Aqua</name><icon>Aqua</icon><cornerRadius>12</cornerRadius>
       <dropShadows>yes</dropShadows>
       <titlebar><layout>close,iconify,max:</layout></titlebar>
       <font><name>${xml settings.font}</name><size>11</size></font>

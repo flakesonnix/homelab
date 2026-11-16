@@ -16,6 +16,7 @@ let
       "WAYLAND_DISPLAY"
     ];
     serviceConfig.Restart = "on-failure";
+    environment.FONTCONFIG_FILE = "${cfg.desktopPackage}/share/aqua/fonts.conf";
   };
   run =
     name: command:

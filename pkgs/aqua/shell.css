@@ -18,9 +18,7 @@ tooltip {
 }
 tooltip label { padding: 6px; }
 #custom-aqua { color: #edf1fa; font-size: 17px; padding: 0 17px; }
-#taskbar button { padding: 0 8px; color: #9ca8bc; }
-#taskbar button.active { color: #edf1fa; font-weight: 600; }
-#taskbar button:not(.active) { font-size: 0; padding: 0; margin: 0; opacity: 0; }
+#custom-active-app { padding: 0 8px; color: #edf1fa; font-weight: 600; }
 #custom-app-menu { color: #edf1fa; padding: 0 8px 0 0; }
 #clock { color: #edf1fa; padding: 0 14px 0 9px; }
 #network, #pulseaudio, #bluetooth, #battery, #custom-notifications, #idle_inhibitor, #tray, #custom-spotlight {

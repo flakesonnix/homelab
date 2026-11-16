@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import select
 import socket
 import stat
 import struct
@@ -32,6 +33,7 @@ def main(desktop):
             XDG_CURRENT_DESKTOP="aqua",
             AQUA_CONFIG_DIR=str(share),
             DCONF_PROFILE=str(share / "dconf-profile"),
+            FONTCONFIG_FILE=str(share / "fonts.conf"),
             GTK_THEME="WhiteSur-Dark",
             GDK_BACKEND="wayland",
             GTK_A11Y="none",
@@ -41,14 +43,25 @@ def main(desktop):
             LABWC_UPDATE_ACTIVATION_ENV="0",
             NO_AT_BRIDGE="1",
         )
+        # Install synthetic desktop metadata before GTK/GIO build their caches.
+        applications = root / "data/applications"
+        applications.mkdir(parents=True)
+        icon = root / "data/icons/hicolor/64x64/apps/aqua-fixture.png"
+        icon.parent.mkdir(parents=True)
+        icon_color = (253, 17, 181)
+        Image.new("RGB", (64, 64), icon_color).save(icon)
+        (applications / "org.example.DifferentName.desktop").write_text(
+            "[Desktop Entry]\nType=Application\nName=Aqua icon fixture\n"
+            f"Exec={shutil.which('foot')}\nIcon=aqua-fixture\nStartupWMClass=Aqua.Fixture\n")
         processes = []
         completed = []
 
-        def start(name, command, input_text=None):
+        def start(name, command, input_text=None, interactive=False):
             log = root / f"{name}.log"
             with log.open("w") as output:
-                process = subprocess.Popen(command, env=env, stdout=output, stderr=output,
-                                           stdin=subprocess.PIPE if input_text is not None else subprocess.DEVNULL)
+                process = subprocess.Popen(command, env=env, stdout=subprocess.PIPE if interactive else output, stderr=output,
+                                           stdin=subprocess.PIPE if input_text is not None or interactive else subprocess.DEVNULL,
+                                           bufsize=0)
             processes.append((name, process, log))
             if input_text is not None:
                 process.stdin.write(input_text.encode())
@@ -70,6 +83,20 @@ def main(desktop):
             for modifier in reversed(modifiers):
                 arguments += ["-m", modifier]
             run(arguments)
+
+        def pointer_at(x, y):
+            # Confined to the private headless compositor, never the live seat.
+            pointer_command(f"move {x} {y}")
+
+        def pointer_reply():
+            readable, _, _ = select.select([pointer.stdout], [], [], 5)
+            assert readable, "virtual pointer response timeout"
+            return pointer.stdout.readline()
+
+        def pointer_command(command):
+            pointer.stdin.write((command + "\n").encode())
+            pointer.stdin.flush()
+            assert pointer_reply() == b"ok\n", f"virtual pointer rejected {command}"
 
         def window_state():
             return json.loads(run([str(desktop / "bin/aqua-windows"), "list"]).stdout)
@@ -102,6 +129,10 @@ def main(desktop):
             completed.append(entry)
 
         try:
+            for family in ("Inter", "Iosevka", "Symbols Nerd Font Mono", "Noto Color Emoji"):
+                matched, filename = run(["fc-match", "-f", "%{family}\n%{file}", family]).stdout.decode().splitlines()
+                assert family in matched, f"{family}: silently substituted {matched}"
+                assert Path(filename).is_file(), f"{family}: fontconfig returned an unreadable font: {filename}"
             compositor = start("labwc", ["labwc", "-d", "-C", str(share / "labwc")])
             deadline = time.monotonic() + 15
             while not any(p.is_socket() for p in root.glob("wayland-*")):
@@ -112,6 +143,11 @@ def main(desktop):
             env["WAYLAND_DISPLAY"] = sockets[0].name
             env["LABWC_PID"] = str(compositor.pid)
             assert b"HEADLESS" in run(["wlr-randr"]).stdout
+            # Keep keyboard capability present when pointer menus acquire their
+            # seat grab. Individual wtype commands still drive the actual keys.
+            start("keyboard", ["wtype", "-s", "600000"])
+            pointer = start("pointer", ["aqua-test-pointer", "1280", "720"], interactive=True)
+            assert pointer_reply() == b"ready\n"
             window_service = start("windows", [str(desktop / "bin/aqua-windows"), "daemon"])
             deadline = time.monotonic() + 10
             while not (root / "aqua-windows/control.sock").exists():
@@ -234,6 +270,8 @@ def main(desktop):
             wait_for(lambda s: len(s) == 2)
             beta = start("beta", ["foot", "--app-id=aqua.beta", '--title=Beta "quoted": $not_a_command', "sleep", "60"])
             wait_for(lambda s: len(s) == 3 and any(w["app_id"] == "aqua.beta" and w["active"] for w in s))
+            active_app = json.loads(run([str(desktop / "bin/aqua-windows"), "active-app"]).stdout)
+            assert active_app == {"text": "aqua.beta", "tooltip": 'Beta "quoted": $not_a_command'}
             chord("Tab", "logo")
             wait_for(lambda s: any(w["app_id"] == "aqua.alpha" and w["active"] for w in s))
             chord("Tab", "logo")
@@ -355,6 +393,84 @@ def main(desktop):
             wait_for(lambda s: not s)
             assert {p.name for p in (root / "aqua-windows").iterdir()} == {"lock", "control.sock"}
 
+            # Real GTK lookup/rendering, not just a path-exists assertion. The
+            # desktop filename intentionally differs from the client's app_id.
+            watcher = start("active-watch", [str(desktop / "bin/aqua-windows"), "watch-active-app"], interactive=True)
+
+            def wait_active_event(text, tooltip):
+                deadline = time.monotonic() + 5
+                while True:
+                    readable, _, _ = select.select([watcher.stdout], [], [], max(0, deadline - time.monotonic()))
+                    assert readable, f"active-app event timeout: {text}"
+                    line = watcher.stdout.readline()
+                    assert line, "active-app event stream exited"
+                    state = json.loads(line)
+                    if state == {"text": text, "tooltip": tooltip}:
+                        return
+
+            wait_active_event("Aqua", "Aqua desktop")
+            fixture = start("icon-fixture", ["foot", "--app-id=Aqua.Fixture", "--title=Icon fixture", "sleep", "60"])
+            wait_for(lambda s: len(s) == 1 and s[0]["active"])
+            wait_active_event("Aqua icon fixture", "Icon fixture")
+            active_app = json.loads(run([str(desktop / "bin/aqua-windows"), "active-app"]).stdout)
+            assert active_app["text"] == "Aqua icon fixture", active_app
+            chord("Up", "ctrl")
+            wait_ui(lambda s: s["visible"] and s["overview"])
+            deadline = time.monotonic() + 5
+            while True:
+                run(["grim", str(root / "icons.png")])
+                with Image.open(root / "icons.png") as picture:
+                    if icon_color in set(picture.convert("RGB").get_flattened_data()):
+                        break
+                assert time.monotonic() < deadline, "app icon did not render through StartupWMClass/hicolor lookup"
+                time.sleep(0.05)
+            chord("Escape")
+            wait_ui(lambda s: not s["visible"])
+            chord("q", "logo")
+            wait_for(lambda s: not s)
+            finish(fixture)
+            wait_active_event("Aqua", "Aqua desktop")
+            watcher.terminate()
+            finish(watcher)
+
+            # A running group with two windows used to ignore clicks entirely;
+            # right click also used to close single-window apps immediately.
+            dock_one = start("dock-one", ["foot", "--app-id=aqua.dock-multi", "--title=Dock one", "sleep", "60"])
+            wait_for(lambda s: len(s) == 1 and s[0]["active"])
+            dock_two = start("dock-two", ["foot", "--app-id=aqua.dock-multi", "--title=Dock two", "sleep", "60"])
+            wait_for(lambda s: len(s) == 2 and any(w["title"] == "Dock two" and w["active"] for w in s))
+            run([str(desktop / "bin/aqua-windows"), "hide-app"])
+            wait_for(lambda s: all(w["minimized"] for w in s))
+            time.sleep(0.2)
+            run(["grim", str(root / "dock-hidden.png")])
+            with Image.open(root / "wallpaper.png") as wallpaper, Image.open(root / "dock-hidden.png") as picture:
+                difference = ImageChops.difference(wallpaper.convert("RGB"), picture.convert("RGB"))
+                bounds = difference.crop((0, picture.height - 80, picture.width, picture.height)).getbbox()
+                assert bounds, "dock not visible with hidden windows"
+                task_x, task_y = bounds[2] - 30, picture.height - 40
+            pointer_at(task_x, task_y)
+            pointer_command("click left")
+            wait_for(lambda s: len(s) == 2 and any(w["active"] and not w["minimized"] for w in s))
+            pointer_command("click right")
+            # GTK3 intentionally ignores the first release within its 500ms
+            # menu-opening guard; wait before choosing a distinct menu action.
+            time.sleep(0.6)
+            assert len(window_state()) == 2, "right click closed a window instead of opening its menu"
+            run(["grim", str(root / "dock-menu.png")])
+            # SFWBar's layer-shell popup windows do not guarantee keyboard
+            # input. Exercise the actual pointer menu, including its close item.
+            pointer_at(task_x + 40, task_y - 48)
+            pointer_command("click left")
+            wait_for(lambda s: len(s) == 1)
+            closed = [p for p in (dock_one, dock_two) if p.poll() is not None]
+            assert len(closed) == 1, "dock menu did not close exactly one window"
+            finish(closed[0])
+            run([str(desktop / "bin/aqua-windows"), "focus-app", "aqua.dock-multi"])
+            run([str(desktop / "bin/aqua-windows"), "close-app"])
+            finish(dock_two if closed[0] is dock_one else dock_one)
+            wait_for(lambda s: not s)
+            pointer_at(0, 0)
+
             # Hiding/restoring an app must preserve a sibling that was minimized
             # manually, even when it was that app's most recently used window.
             visible = start("restore-visible", ["foot", "--app-id=aqua.restore", "--title=Visible", "sleep", "60"])
@@ -372,6 +488,45 @@ def main(desktop):
             wait_for(lambda s: not s)
             finish(visible)
             finish(manual)
+
+            # Native compositor actions target the background window while a
+            # layer-shell overview has focus; Aqua must act on its selection.
+            action_one = start("action-one", ["foot", "--app-id=aqua.actions", "--title=Action one", "sleep", "60"])
+            wait_for(lambda s: len(s) == 1 and s[0]["active"])
+            action_two = start("action-two", ["foot", "--app-id=aqua.actions", "--title=Action two", "sleep", "60"])
+            snapshot = wait_for(lambda s: len(s) == 2 and any(w["title"] == "Action two" and w["active"] for w in s))
+            action_ids = {w["title"]: w["id"] for w in snapshot}
+            chord("Up", "ctrl")
+            wait_ui(lambda s: s["visible"])
+            chord("Right")
+            wait_ui(lambda s: s["selected"] == action_ids["Action one"])
+            chord("f", "logo", "ctrl")
+            wait_ui(lambda s: not s["visible"])
+            wait_for(lambda s: any(w["title"] == "Action one" and w["fullscreen"] and w["active"] for w in s)
+                     and all(not w["fullscreen"] for w in s if w["title"] == "Action two"))
+            chord("f", "logo", "ctrl")
+            wait_for(lambda s: not any(w["fullscreen"] for w in s))
+            chord("Up", "ctrl")
+            wait_ui(lambda s: s["visible"])
+            chord("Right")
+            wait_ui(lambda s: s["selected"] == action_ids["Action two"])
+            chord("m", "logo")
+            wait_ui(lambda s: not s["visible"])
+            wait_for(lambda s: any(w["title"] == "Action two" and w["minimized"] for w in s)
+                     and any(w["title"] == "Action one" and not w["minimized"] for w in s))
+            hold = start("switch-hide", ["wtype", "-M", "logo", "-P", "Super_L", "-k", "Tab",
+                                         "-s", "1200", "-p", "Super_L", "-m", "logo"])
+            wait_ui(lambda s: s["visible"])
+            run([str(desktop / "bin/aqua-windows"), "hide-app"])
+            wait_ui(lambda s: not s["visible"])
+            wait_for(lambda s: all(w["minimized"] for w in s))
+            finish(hold)
+            assert all(w["minimized"] for w in window_state()), "Cmd release undid Hide App"
+            run([str(desktop / "bin/aqua-windows"), "focus-app", "aqua.actions"])
+            chord("q", "logo")
+            wait_for(lambda s: not s)
+            finish(action_one)
+            finish(action_two)
 
             # The overview closes its selected window, not the application that
             # happened to be focused before opening it. Overflow remains navigable.
@@ -454,13 +609,15 @@ def main(desktop):
 
             for name, _, log in processes + completed:
                 text = log.read_text()
-                for error in ("parser error", "Unknown action", "Invalid action", "CSS parsing", "Theme parsing error", "unknown property"):
+                for error in ("parser error", "Unknown action", "Invalid action", "CSS parsing", "Theme parsing error", "unknown property",
+                              "failed to create cairo scaled font", "font_face status", "Error loading icon"):
                     assert error.lower() not in text.lower(), f"{name}: {text}"
                 if name == "labwc":
                     assert "[ERROR]" not in text, text
                 if name.startswith("windows"):
                     assert not text.strip(), f"unexpected window service diagnostics: {text}"
                 if name == "dock":
+                    assert "GLib-CRITICAL" not in text and "Gtk-CRITICAL" not in text, text
                     assert "Negative content width" not in text, text
                     assert "application-x-executable" in text, "unknown app icon fallback was not drawn"
             # Theme file must have actually been found, not silently defaulted.
@@ -468,10 +625,17 @@ def main(desktop):
             result = Path(os.environ["out"])
             result.mkdir()
             for artifact in [*root.glob("*.log"), root / "desktop.png", root / "switcher.png", root / "overview.png",
-                             root / "switcher-overflow.png", root / "overview-overflow.png"]:
+                             root / "switcher-overflow.png", root / "overview-overflow.png", root / "icons.png", root / "dock-menu.png"]:
                 shutil.copy2(artifact, result / artifact.name)
-            print("Aqua headless: MRU switcher, held-Cmd cycling, overview, run-or-raise, app hiding/closing and screenshots passed")
+            print("Aqua headless: packaged fonts/icons, pointer dock/menu actions, selected-window actions, MRU switching, app hiding and screenshots passed")
         except Exception:
+            # `nix build --keep-failed` retains synthetic screenshots for visual
+            # diagnosis. No images are taken from the user's real compositor.
+            failure = Path(os.environ.get("NIX_BUILD_TOP", root.parent)) / "aqua-failure"
+            failure.mkdir(exist_ok=True)
+            for artifact in root.glob("*.png"):
+                shutil.copy2(artifact, failure / artifact.name)
+            print(f"Aqua failure screenshots: {failure}", file=sys.stderr)
             for name, _, log in processes + completed:
                 print(f"--- {name} ---\n{log.read_text()}", file=sys.stderr)
             raise

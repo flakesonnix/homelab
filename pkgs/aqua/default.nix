@@ -11,6 +11,36 @@ let
         { config = settings; }
       ];
     }).config;
+  fonts = [
+    pkgs.inter
+    pkgs.iosevka
+    pkgs.nerd-fonts.symbols-only
+    pkgs.noto-fonts-color-emoji
+  ];
+  fontconfig = pkgs.runCommand "aqua-fonts.conf" { } ''
+    # A stale cache for a mutable Nix profile can point at removed font files.
+    # Keep Aqua's cache separate, without deleting the user's other caches.
+    substitute ${
+      pkgs.makeFontsConf {
+        fontDirectories = fonts;
+        impureFontDirectories = [ ];
+      }
+    } "$out" --replace-fail \
+      '<cachedir prefix="xdg">fontconfig</cachedir>' \
+      '<cachedir prefix="xdg">aqua/fontconfig</cachedir>'
+  '';
+  iconIndex = pkgs.writeText "aqua-icons-index.theme" ''
+    [Icon Theme]
+    Name=Aqua
+    Comment=WhiteSur with complete standard icon fallbacks
+    Inherits=WhiteSur-dark,Adwaita,hicolor
+    Directories=16x16/apps
+
+    [16x16/apps]
+    Size=16
+    Type=Fixed
+    Context=Applications
+  '';
   clipboard = pkgs.writeShellScriptBin "aqua-cliphist" ''
     set -eu
     # Keep history separate from other desktops, including user cliphist config.
@@ -39,7 +69,7 @@ let
     [org/gnome/desktop/interface]
     color-scheme='prefer-dark'
     gtk-theme='WhiteSur-Dark'
-    icon-theme='WhiteSur-dark'
+    icon-theme='Aqua'
     font-name='${cfg.font} 11'
     accent-color='blue'
 
@@ -50,6 +80,7 @@ let
     dconf compile "$out" ${dconfSource}
   '';
   files = {
+    "fonts.conf" = fontconfig;
     "labwc/rc.xml" = pkgs.writeText "aqua-rc.xml" (
       import ./rc.nix {
         inherit lib;
@@ -79,7 +110,7 @@ let
       spacing = 2;
       "modules-left" = [
         "custom/aqua"
-        "wlr/taskbar"
+        "custom/active-app"
         "custom/app-menu"
       ];
       "modules-center" = [ ];
@@ -99,12 +130,13 @@ let
         tooltip-format = "Aqua system menu";
         on-click = "${command} system-menu";
       };
-      "wlr/taskbar" = {
-        format = "{name}";
-        all-outputs = true;
-        active-first = true;
-        on-click = "activate";
-        tooltip-format = "{title}";
+      "custom/active-app" = {
+        exec = "${lib.getExe windows} watch-active-app";
+        return-type = "json";
+        restart-interval = 1;
+        max-length = 32;
+        escape = true;
+        on-click = "${command} app-menu";
       };
       "custom/app-menu" = {
         format = "▾";
@@ -203,7 +235,20 @@ let
     "switcher.css" = pkgs.writeText "aqua-switcher.css" (css ./switcher.css);
     "dock.config" = pkgs.writeText "aqua-dock.config" ''
       #Api2
-      IconTheme = "WhiteSur-dark"
+      IconTheme = "Aqua"
+      menu "aqua-window" {
+        item { value = "Show window"; icon = "view-restore-symbolic"; action = Focus(); }
+        item { value = "Minimize"; icon = "window-minimize-symbolic"; action = Minimize(); }
+        item { value = "Toggle maximize"; icon = "window-maximize-symbolic"; action = ToggleMaximize(); }
+        separator;
+        item { value = "Close window"; icon = "window-close-symbolic"; action = Close(); }
+      }
+      function ToggleMaximize() {
+        If !WindowInfo("maximized")
+          Maximize();
+        Else
+          UnMaximize();
+      }
       bar "aqua" {
         edge = "bottom"
         layer = "top"
@@ -240,7 +285,7 @@ let
           title_width = 28
           action[LeftClick] = Focus();
           action[MiddleClick] = Minimize();
-          action[RightClick] = Close();
+          action[RightClick] = Menu("aqua-window");
         }
       }
     '';
@@ -286,7 +331,7 @@ let
         width = 42;
         lines = 9;
         icons-enabled = "yes";
-        icon-theme = "WhiteSur-dark";
+        icon-theme = "Aqua";
         terminal = "${command} terminal";
       };
       colors = {
@@ -383,12 +428,15 @@ pkgs.runCommand "aqua-desktop"
         clipboard
         windows
         dock
+        fonts
         ;
       settings = cfg;
     };
   }
   ''
     mkdir -p "$out/share/aqua" "$out/bin"
+    mkdir -p "$out/share/icons/Aqua/16x16/apps"
+    ln -s ${iconIndex} "$out/share/icons/Aqua/index.theme"
     ln -s ${theme}/share/themes "$out/share/themes"
     ln -s ${lib.getExe controls} "$out/bin/aqua-control"
     ln -s ${lib.getExe windows} "$out/bin/aqua-windows"

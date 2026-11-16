@@ -4,6 +4,26 @@ let
     inherit pkgs;
     settings.dock.hideDelay = 0;
   };
+  pointer = pkgs.stdenv.mkDerivation {
+    pname = "aqua-test-pointer";
+    version = "1";
+    dontUnpack = true;
+    nativeBuildInputs = [
+      pkgs.pkg-config
+      pkgs.wayland-scanner
+    ];
+    buildInputs = [ pkgs.wayland ];
+    buildPhase = ''
+      protocol=${pkgs.wlr-protocols}/share/wlr-protocols/unstable/wlr-virtual-pointer-unstable-v1.xml
+      wayland-scanner client-header "$protocol" virtual-pointer.h
+      wayland-scanner private-code "$protocol" virtual-pointer.c
+      $CC -std=c11 -Wall -Wextra -Werror -Wno-unused-parameter -I. \
+        ${./aqua-pointer.c} virtual-pointer.c $(pkg-config --cflags --libs wayland-client) -o aqua-test-pointer
+    '';
+    installPhase = ''
+      install -Dm755 aqua-test-pointer "$out/bin/aqua-test-pointer"
+    '';
+  };
   busConfig = pkgs.writeText "aqua-test-bus.conf" ''
     <busconfig>
       <type>session</type>
@@ -28,21 +48,16 @@ pkgs.runCommand "aqua-headless-check"
       fuzzel
       foot
       wtype
+      pointer
       wlr-randr
       grim
       dbus
       libnotify
       wl-clipboard
+      fontconfig
       (python3.withPackages (ps: [ ps.pillow ]))
     ];
-    FONTCONFIG_FILE = pkgs.makeFontsConf {
-      fontDirectories = [
-        pkgs.inter
-        pkgs.iosevka
-        pkgs.nerd-fonts.symbols-only
-      ];
-    };
-    AQUA_TEST_DATA_DIRS = "${desktop}/share:${pkgs.whitesur-gtk-theme}/share:${pkgs.whitesur-icon-theme}/share:${pkgs.hicolor-icon-theme}/share";
+    AQUA_TEST_DATA_DIRS = "${desktop}/share:${pkgs.whitesur-gtk-theme}/share:${pkgs.whitesur-icon-theme}/share:${pkgs.adwaita-icon-theme}/share:${pkgs.hicolor-icon-theme}/share";
   }
   ''
     dbus-run-session --config-file=${busConfig} -- python3 ${./aqua-smoke.py} ${desktop}

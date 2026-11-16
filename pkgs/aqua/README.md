@@ -16,7 +16,7 @@ are enabled system-wide; Aqua's appearance and shell processes are session-local
 | `pkgs/aqua/rc.nix` | labwc `rc.xml` generator |
 | `pkgs/aqua/commands.nix` | `aqua-control` helper app (launcher/terminal/…/screenshots) |
 | `pkgs/aqua/windows.{c,nix}`, `switcher.css` | App operations, MRU switcher and window overview (`aqua-windows`); no PID killing |
-| `pkgs/aqua/sfwbar-fallback-icon.patch` | Aqua-only dock fixes: icon-only task sizing and generic icons for unknown apps |
+| `pkgs/aqua/sfwbar-fallback-icon.patch` | Aqua-only dock fixes: task sizing, fallback icons, multi-window clicks and safe popup handling |
 | `pkgs/aqua/theme.nix` | Store-built red/yellow/green SVG titlebar buttons |
 | `pkgs/aqua/themerc` | labwc colors, buttons and shadows (`share/themes/Aqua/labwc/`) |
 | `pkgs/aqua/*.{css,svg}` | Waybar/dock/swaync styles and the wallpaper |
@@ -25,6 +25,7 @@ are enabled system-wide; Aqua's appearance and shell processes are session-local
 | `profiles/aqua.nix` | Host opt-in profile (sets `lucy.aqua.enable`) |
 | `tests/aqua.nix` | Eval assertions + script/config checks (`aqua-module` check) |
 | `tests/aqua-headless.nix`, `tests/aqua-smoke.py` | Real compositor/client smoke test on a private headless output and D-Bus |
+| `tests/aqua-pointer.c` | Persistent virtual pointer for real dock/menu interaction tests |
 
 Everything is generated into a single store package; `AQUA_CONFIG_DIR` points
 at it at runtime. Users override only the compositor config by placing files in
@@ -35,8 +36,7 @@ store defaults.
 
 ## Components
 
-- **labwc 0.20** — compositor; server-side decorations, `ext-workspace-v1`
-  (drives the Waybar workspace module)
+- **labwc 0.20** — compositor; server-side decorations and workspaces
 - **SFWBar** — layer-shell dock (bottom, auto-hide)
 - **aqua-windows** — GTK3/layer-shell app switcher and window overview, app-aware close/hide/focus operations
 - **Waybar** — top bar (active app at left, status icons and clock at right)
@@ -49,7 +49,10 @@ store defaults.
 - **Thunar (+ gvfs/tumbler/udisks2/upower)** — file manager
 - **Alacritty** — terminal, Aqua-only TOML config (Iosevka, graphite palette)
 - **pwvucontrol, nm-applet, blueman, wdisplays** — settings dialogs
-- **WhiteSur** GTK/icon themes — Aqua-only dark appearance, not global GTK settings
+- **WhiteSur** GTK/icons — Aqua-only appearance; the `Aqua` icon theme inherits
+  WhiteSur-dark, Adwaita and hicolor for missing standard icons
+- **Inter, Iosevka, Symbols Nerd Font Mono, Noto Color Emoji** — shipped fonts,
+  resolved through an Aqua-local fontconfig cache
 
 ## Enabling
 
@@ -79,8 +82,8 @@ dwl-compatible keymap; dwl's configuration is not changed.
 | `Cmd+w` | Close focused window (or selected window in the overview/switcher) |
 | `Cmd+q` | Request closing the focused/selected app's windows |
 | `Cmd+h` / `Cmd+Option+h` | Hide current app / hide other apps (minimize their windows) |
-| `Cmd+m` | Minimize only the focused window |
-| `Ctrl+Cmd+f` | Enter/leave fullscreen |
+| `Cmd+m` | Minimize the focused/selected window |
+| `Ctrl+Cmd+f` | Enter/leave fullscreen for the focused/selected window |
 | `Ctrl+Left/Right` | Previous/next workspace (Spaces approximation; four by default) |
 | `Ctrl+1..4` | Go directly to a configured workspace |
 | `Ctrl+Up` | Window overview with icons and titles, including minimized windows |
@@ -103,23 +106,31 @@ titlebar also maximizes. GTK client decorations follow the same left-button
 preference when the app honors GNOME settings. The titlebar colors and icons
 are Aqua assets; GTK and application icons use WhiteSur.
 
-The top-left Aqua symbol opens a real system menu. The arrow next to the active
-app name opens Hide/Hide Others/Close App Windows. No nonfunctional File/Edit/View
+The top-left Aqua symbol opens a real system menu. The active app name and its
+arrow open Hide/Hide Others/Close App Windows. This is one bounded label, not a
+taskbar of invisible buttons; a read-only Wayland event stream updates it without
+polling or repeatedly spawning processes. No nonfunctional File/Edit/View
 menus are drawn. The floating dock groups running windows by app ID with hover
 popups; its pinned launchers remain separate from those groups. Default Files,
 Browser and Terminal launchers raise an existing matching app first, starting it
 only when no window exists. `Cmd+Return` deliberately opens a new terminal.
 Extra pins run their configured commands unchanged. Icon-only tasks keep their
 minimum width, and unknown apps get a generic dock icon instead of an invisible
-task; these SFWBar fixes are local to Aqua.
+task; these SFWBar fixes are local to Aqua. Clicking a running group also works
+when it contains multiple windows. Right-click opens Show/Minimize/Toggle
+Maximize/Close Window rather than immediately closing a window. These actions
+target a member of that group, never an unrelated focused app. The context menu
+is pointer-oriented; use `Alt+Space` for the compositor's keyboard window menu.
 
 The app switcher remembers most-recently-used app/window order for this session.
 While Cmd is held, the order stays fixed: Tab/Shift+Tab or arrow keys move the
 selection; releasing Cmd activates it. Enter or a click also activates; Esc
 cancels. `Ctrl+Up` lists individual windows in the same recency order; use arrow
 keys, Tab/Shift+Tab, Enter or a click. Overflow scrolls to the selected card.
-`Cmd+W/Q` operate on the selection while either overlay is open. Closing a
-window while browsing removes its card without dereferencing a stale handle.
+`Cmd+W/Q/M` and `Ctrl+Cmd+F` operate on the selection while either overlay is
+open, not on a background window. Minimizing/fullscreening ends the overview.
+Hiding an app also ends the switcher, so releasing Cmd cannot immediately undo
+the hide. Closing a window removes its card without a stale-handle dereference.
 App switching restores windows hidden by Aqua, preferring a visible or
 Aqua-hidden representative over manually minimized siblings. Those siblings
 stay minimized; an individually selected overview window (or an app with only
@@ -141,6 +152,26 @@ app cycling fall back to a direct Wayland connection; the overlay/MRU history
 are unavailable until it restarts. Diagnose it with
 `systemctl --user status aqua-windows.service` and
 `journalctl --user -u aqua-windows.service`.
+
+## Fonts and icons
+
+`FONTCONFIG_FILE=$AQUA_CONFIG_DIR/fonts.conf` is exported to labwc, applications,
+D-Bus and Aqua's user services. It includes the shipped UI/symbol/emoji fonts,
+keeps system font rules and uses `$XDG_CACHE_HOME/aqua/fontconfig` (normally
+`~/.cache/aqua/fontconfig`) instead of reusing stale profile-font caches. It does
+not delete caches, rewrite Home Manager files or change another desktop's font
+configuration. Existing applications need a fresh Aqua login after rebuilding
+to pick up the new environment.
+
+The session's data paths include WhiteSur, Adwaita and hicolor explicitly. The
+switcher resolves desktop IDs case-insensitively and honors `StartupWMClass`;
+broken/missing app icons fall back to a loadable generic icon. App grouping still
+uses the compositor's exact app IDs, not desktop-file guesses. Custom themes,
+sandboxed applications and app-owned decorations can still differ.
+
+Inside Aqua, check font resolution with `fc-match -f '%{file}\n' Inter` and
+look for font/icon diagnostics with
+`journalctl --user -b -u aqua-bar -u aqua-dock -u aqua-windows`.
 
 Right-click the desktop for the root menu. Extra keys go into
 `lucy.aqua.settings.keybindings` (labwc key name → XML actions).
@@ -178,7 +209,8 @@ Right-click the desktop for the root menu. Extra keys go into
   own themes/decorations. Apple fonts and proprietary assets are not installed.
 - Waybar is GTK3; its styling in `shell.css` follows waybar's own class names.
 - Aqua does not touch Home Manager: user theming (stylix) stays in charge of
-  the cursor theme and per-user GTK/font defaults outside the dconf keys above.
+  the cursor theme and per-user GTK/font defaults outside Aqua's session-local
+  fontconfig environment and the dconf keys above.
 
 ## Validation
 
@@ -190,8 +222,11 @@ nix eval --raw .#nixosConfigurations.p53.config.system.build.toplevel.drvPath
 The headless check launches labwc directly, never the session wrapper or the
 user's systemd services. It checks real client startup, wallpaper rendering,
 theme discovery, launcher, MRU switching with held Cmd/release, overview selection
-and cancellation, selected-window/app closing, dock run-or-raise, grouped hiding,
-fullscreen, private IPC validation, stale-socket restart and native fallback.
+and cancellation, selected-window close/minimize/fullscreen actions, dock
+run-or-raise, actual pointer clicks on multi-window groups and their context
+menus, grouped hiding, private IPC validation, stale-socket restart and native
+fallback. It resolves the real packaged fonts and verifies a rendered app icon
+whose desktop filename differs from its `StartupWMClass`.
 Dock auto-hide is disabled there; Waybar's hardware/system-bus modules
 (network/audio/Bluetooth/battery) are excluded
 because those backends are absent in the sandbox. Its output contains logs and
