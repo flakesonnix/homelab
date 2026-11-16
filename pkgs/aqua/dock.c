@@ -453,11 +453,7 @@ static gboolean dock_render(gpointer data) {
     dock_selected = 0;
     for (guint i = 0; i < dock_items->len; ++i) {
         struct dock_item *item = g_ptr_array_index(dock_items, i);
-        if (i == dock_pins->len) {
-            GtkWidget *separator = gtk_separator_new(GTK_ORIENTATION_VERTICAL);
-            gtk_style_context_add_class(gtk_widget_get_style_context(separator), "dock-divider");
-            gtk_box_pack_start(GTK_BOX(dock_box), separator, FALSE, FALSE, 0);
-        }
+        /* macOS runs unpinned apps seamlessly among the pins — no divider. */
         item->button = gtk_button_new();
         GtkStyleContext *style = gtk_widget_get_style_context(item->button);
         gtk_style_context_add_class(style, "dock-app");

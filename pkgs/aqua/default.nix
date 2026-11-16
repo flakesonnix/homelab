@@ -105,7 +105,7 @@ let
       name = "aqua";
       layer = "top";
       position = "top";
-      height = 28;
+      height = 24;
       spacing = 2;
       "modules-left" = [
         "custom/aqua"
@@ -143,7 +143,7 @@ let
         on-click = "${command} app-menu";
       };
       clock = {
-        format = "{:%a  %d %b   %H:%M}";
+        format = "{:%a  %d. %b.  %H:%M}";
         tooltip-format = "<big>{:%B %Y}</big>\n<tt><small>{calendar}</small></tt>";
         on-click = "${command} notifications";
         calendar = {
@@ -225,7 +225,7 @@ let
         spacing = 8;
       };
       "custom/spotlight" = {
-        format = "⌕";
+        format = "";
         tooltip-format = "Spotlight-style search · Super+Space";
         on-click = "${command} launcher";
       };

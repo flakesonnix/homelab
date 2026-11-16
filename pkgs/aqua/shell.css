@@ -6,9 +6,8 @@
   min-height: 0;
 }
 window#waybar {
-  background: rgba(30, 36, 50, 0.70);
+  background: rgba(30, 33, 40, 0.62);
   color: #edf1fa;
-  border-bottom: 1px solid rgba(234, 243, 255, 0.23);
 }
 tooltip {
   background: #202733;

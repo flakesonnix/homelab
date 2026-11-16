@@ -2,10 +2,10 @@
 window#aqua-dock, window#aqua-dock-sensor { background: transparent; }
 #aqua-dock scrolledwindow, #aqua-dock viewport { background: transparent; border: none; }
 .dock-glass {
-  background-image: linear-gradient(160deg, rgba(235, 242, 255, 0.25), rgba(72, 80, 101, 0.68) 45%, rgba(31, 37, 52, 0.80));
-  border: 1px solid rgba(244, 248, 255, 0.48);
+  background-image: linear-gradient(165deg, rgba(240, 244, 250, 0.17), rgba(36, 39, 47, 0.64) 42%, rgba(17, 19, 25, 0.78));
+  border: 1px solid rgba(255, 255, 255, 0.32);
   border-radius: 25px;
-  box-shadow: inset 0 1px rgba(255, 255, 255, 0.26), inset 0 -1px rgba(12, 17, 32, 0.35);
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.22), inset 0 -1px rgba(0, 0, 0, 0.32);
   padding: 7px 9px 3px;
 }
 .dock-app {
@@ -25,7 +25,6 @@ window#aqua-dock, window#aqua-dock-sensor { background: transparent; }
 .dock-app:focus { background: rgba(183, 211, 255, 0.22); border-color: rgba(213, 231, 255, 0.9); }
 .dock-app.active .running-dot { color: white; }
 .running-dot { font-size: 7px; min-height: 9px; color: rgba(243, 247, 255, 0.78); }
-.dock-divider { background: rgba(243, 247, 255, 0.27); min-width: 1px; margin: 8px 7px 13px; }
 tooltip { background: rgba(37, 43, 58, 0.96); color: #f5f7ff; border: 1px solid rgba(235, 243, 255, 0.32); border-radius: 11px; }
 tooltip label { padding: 5px 9px; }
 .aqua-dock-menu {

@@ -1,12 +1,12 @@
 * { font-family: "@font@", sans-serif; font-size: 13px; }
 window#aqua-switcher { background: transparent; }
 .aqua-switcher-body {
-  background-image: linear-gradient(150deg, rgba(124, 143, 175, 0.75), rgba(33, 40, 57, 0.95));
+  background-image: linear-gradient(150deg, rgba(116, 122, 134, 0.62), rgba(22, 25, 32, 0.94));
   color: #edf1fa;
-  border: 1px solid rgba(238, 245, 255, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.32);
   border-radius: 24px;
   box-shadow: inset 0 1px rgba(255, 255, 255, 0.16);
-  padding: 18px;
+  padding: 16px;
 }
 .aqua-switcher-body scrolledwindow, .aqua-switcher-body viewport,
 .aqua-switcher-body flowbox { background: transparent; border: none; }
@@ -21,6 +21,10 @@ window#aqua-switcher { background: transparent; }
   margin: 3px;
   min-width: 92px;
 }
-.aqua-card.selected { background: #4b5165; border-color: #9cbaf3; }
-.aqua-card:hover { background: #414657; }
+.aqua-card.selected {
+  background: rgba(255, 255, 255, 0.92);
+  border-color: transparent;
+  color: #1d2027;
+}
+.aqua-card:hover { background: rgba(255, 255, 255, 0.14); }
 .aqua-switcher-hint { color: #b9bfce; padding: 4px 12px; }
