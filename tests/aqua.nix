@@ -54,6 +54,10 @@ let
     lib.findFirst (provides "aqua") (throw "aqua session missing on p53")
       p53.services.displayManager.sessionPackages;
   desktop = custom.lucy.aqua.desktopPackage;
+  autohideDock = import ../pkgs/aqua {
+    inherit pkgs;
+    settings.dock.hideDelay = 700;
+  };
   aquaServices = lib.filterAttrs (name: _: lib.hasPrefix "aqua-" name) custom.systemd.user.services;
   rejectsSettings =
     settings:
@@ -147,7 +151,7 @@ assert
     "chat"
     "web"
   ];
-assert custom.lucy.aqua.settings.dock.hideDelay == 700;
+assert custom.lucy.aqua.settings.dock.hideDelay == 0;
 assert rejectsSettings {
   dock.iconSize = 20;
 };
@@ -199,6 +203,7 @@ pkgs.runCommand "aqua-module-check"
     grep -q 'QT_QPA_PLATFORMTHEME=qgnomeplatform' "$wrapper"
     grep -q 'DCONF_PROFILE="$AQUA_CONFIG_DIR/dconf-profile"' "$wrapper"
     grep -q 'FONTCONFIG_FILE="$AQUA_CONFIG_DIR/fonts.conf"' "$wrapper"
+    grep -q 'AQUA_SESSION_PATH="$PATH"' "$wrapper"
     grep -qF -- '-C "$labwc_dir"' "$wrapper"
     startup=$(sed -n 's/.* -s \(.*\) &/\1/p' "$wrapper")
     test -n "$startup"
@@ -234,7 +239,23 @@ pkgs.runCommand "aqua-module-check"
     grep -q 'command -v firefox' ${desktop}/bin/aqua-control
     ${lib.concatMapStringsSep "\n" (name: ''
       ${pkgs.bash}/bin/bash -n ${custom.systemd.user.services.${name}.serviceConfig.ExecStart}
+      grep -qF '${desktop}/share/aqua/session-path.sh' ${
+        custom.systemd.user.services.${name}.serviceConfig.ExecStart
+      }
     '') (lib.attrNames aquaServices)}
+
+    # The actual shared prelude restores user-installed executables, without
+    # copying arbitrary environment variables or dropping systemd's base PATH.
+    ${pkgs.bash}/bin/bash -n $share/session-path.sh
+    mkdir -p "$TMPDIR/user-bin" "$TMPDIR/base-bin"
+    printf '#!${pkgs.runtimeShell}\nexit 0\n' > "$TMPDIR/user-bin/aqua-path-fixture"
+    chmod +x "$TMPDIR/user-bin/aqua-path-fixture"
+    export AQUA_SESSION_PATH="$TMPDIR/user-bin"
+    PATH="$TMPDIR/base-bin" ${pkgs.bash}/bin/bash -c '. "$1"; command -v aqua-path-fixture; test "$PATH" = "$AQUA_SESSION_PATH:$2"' aqua-path-test "$share/session-path.sh" "$TMPDIR/base-bin"
+    mkdir -p "$TMPDIR/fake-home/.nix-profile/bin"
+    cp "$TMPDIR/user-bin/aqua-path-fixture" "$TMPDIR/fake-home/.nix-profile/bin/"
+    HOME="$TMPDIR/fake-home" USER=aqua-test AQUA_SESSION_PATH="" PATH="${pkgs.coreutils}/bin" \
+      ${pkgs.bash}/bin/bash -c '. "$1"; test "$(command -v aqua-path-fixture)" = "$HOME/.nix-profile/bin/aqua-path-fixture"' aqua-path-fallback "$share/session-path.sh"
 
     # The writer and picker share an isolated DB, even with conflicting user config.
     export XDG_RUNTIME_DIR="$TMPDIR/runtime"
@@ -275,6 +296,9 @@ pkgs.runCommand "aqua-module-check"
 
     # Dock: window name matches the CSS selector; pins rendered.
     grep -q 'bar "aqua"' $share/dock.config
+    grep -q 'exclusive_zone = "auto"' $share/dock.config
+    grep -q 'exclusive_zone = "0"' ${autohideDock.files."dock.config"}
+    grep -q 'sensor = 700' ${autohideDock.files."dock.config"}
     grep -q 'aqua-control launcher' $share/dock.config
     grep -qF -- 'Exec("foot notes")' $share/dock.config
     grep -q 'window#aqua' $share/dock.css

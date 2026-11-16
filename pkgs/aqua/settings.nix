@@ -32,7 +32,7 @@
     dock = {
       hideDelay = lib.mkOption {
         type = lib.types.ints.unsigned;
-        default = 700;
+        default = 0;
         description = "Milliseconds before hiding the dock; zero keeps it visible.";
       };
       iconSize = lib.mkOption {

@@ -20,6 +20,7 @@ let
     "XDG_SESSION_TYPE"
     "XDG_DATA_DIRS"
     "AQUA_CONFIG_DIR"
+    "AQUA_SESSION_PATH"
     "DCONF_PROFILE"
     "FONTCONFIG_FILE"
     "GTK_THEME"
@@ -76,6 +77,8 @@ let
     # updater (which would clear it after cleanup).
     export LABWC_UPDATE_ACTIVATION_ENV=0
     ${cfg.extraSessionCommands}
+    # Preserve the actual login/session search path for Aqua's systemd services.
+    export AQUA_SESSION_PATH="$PATH"
     # Store defaults always apply; a personal ~/.config/aqua/labwc may override
     # the compositor configuration only.
     labwc_dir="$AQUA_CONFIG_DIR/labwc"

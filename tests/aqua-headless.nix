@@ -58,6 +58,7 @@ pkgs.runCommand "aqua-headless-check"
       (python3.withPackages (ps: [ ps.pillow ]))
     ];
     AQUA_TEST_DATA_DIRS = "${desktop}/share:${pkgs.whitesur-gtk-theme}/share:${pkgs.whitesur-icon-theme}/share:${pkgs.adwaita-icon-theme}/share:${pkgs.hicolor-icon-theme}/share";
+    AQUA_TEST_MINIMAL_PATH = pkgs.lib.makeBinPath [ pkgs.coreutils ];
   }
   ''
     dbus-run-session --config-file=${busConfig} -- python3 ${./aqua-smoke.py} ${desktop}

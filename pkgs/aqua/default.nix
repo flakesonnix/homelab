@@ -81,6 +81,7 @@ let
   '';
   files = {
     "fonts.conf" = fontconfig;
+    "session-path.sh" = ./session-path.sh;
     "labwc/rc.xml" = pkgs.writeText "aqua-rc.xml" (
       import ./rc.nix {
         inherit lib;
@@ -257,7 +258,7 @@ let
         margin = 10
         halign = "center"
         mirror = "*"
-        exclusive_zone = "0"
+        exclusive_zone = "${if cfg.dock.hideDelay == 0 then "auto" else "0"}"
         sensor = ${toString cfg.dock.hideDelay}
         sensor_delay = 150
         transition = 120

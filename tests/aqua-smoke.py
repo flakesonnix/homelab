@@ -32,6 +32,7 @@ def main(desktop):
             XDG_DATA_DIRS=env["AQUA_TEST_DATA_DIRS"],
             XDG_CURRENT_DESKTOP="aqua",
             AQUA_CONFIG_DIR=str(share),
+            AQUA_SESSION_PATH=env["PATH"],
             DCONF_PROFILE=str(share / "dconf-profile"),
             FONTCONFIG_FILE=str(share / "fonts.conf"),
             GTK_THEME="WhiteSur-Dark",
@@ -52,14 +53,21 @@ def main(desktop):
         Image.new("RGB", (64, 64), icon_color).save(icon)
         (applications / "org.example.DifferentName.desktop").write_text(
             "[Desktop Entry]\nType=Application\nName=Aqua icon fixture\n"
-            f"Exec={shutil.which('foot')}\nIcon=aqua-fixture\nStartupWMClass=Aqua.Fixture\n")
+            "Exec=foot\nIcon=aqua-fixture\nStartupWMClass=Aqua.Fixture\n")
         processes = []
         completed = []
 
-        def start(name, command, input_text=None, interactive=False):
+        def start(name, command, input_text=None, interactive=False, service=False):
             log = root / f"{name}.log"
+            process_env = env
+            if service:
+                # Model the systemd PATH that caused real user-profile desktop
+                # entries (Exec=firefox) to disappear from GDesktopAppInfo.
+                process_env = env | {"PATH": env["AQUA_TEST_MINIMAL_PATH"]}
+                command = [shutil.which("bash", path=env["PATH"]), "-eu", "-c",
+                           '. "$AQUA_CONFIG_DIR/session-path.sh"\nexec "$@"', "aqua-service", *command]
             with log.open("w") as output:
-                process = subprocess.Popen(command, env=env, stdout=subprocess.PIPE if interactive else output, stderr=output,
+                process = subprocess.Popen(command, env=process_env, stdout=subprocess.PIPE if interactive else output, stderr=output,
                                            stdin=subprocess.PIPE if input_text is not None or interactive else subprocess.DEVNULL,
                                            bufsize=0)
             processes.append((name, process, log))
@@ -148,7 +156,7 @@ def main(desktop):
             start("keyboard", ["wtype", "-s", "600000"])
             pointer = start("pointer", ["aqua-test-pointer", "1280", "720"], interactive=True)
             assert pointer_reply() == b"ready\n"
-            window_service = start("windows", [str(desktop / "bin/aqua-windows"), "daemon"])
+            window_service = start("windows", [str(desktop / "bin/aqua-windows"), "daemon"], service=True)
             deadline = time.monotonic() + 10
             while not (root / "aqua-windows/control.sock").exists():
                 alive()
@@ -194,7 +202,7 @@ def main(desktop):
             run([str(desktop / "bin/aqua-windows"), "close-window"])
             wait_for(lambda s: not s)
             finish(offline)
-            window_service = start("windows-restarted", [str(desktop / "bin/aqua-windows"), "daemon"])
+            window_service = start("windows-restarted", [str(desktop / "bin/aqua-windows"), "daemon"], service=True)
             deadline = time.monotonic() + 10
             while True:
                 # With no windows, overview succeeds only through the service;
@@ -207,7 +215,7 @@ def main(desktop):
                 assert time.monotonic() < deadline, "window service restart timeout"
                 time.sleep(0.05)
 
-            start("wallpaper", ["swaybg", "-m", "fill", "-i", str(share / "wallpaper.svg")])
+            start("wallpaper", ["swaybg", "-m", "fill", "-i", str(share / "wallpaper.svg")], service=True)
             time.sleep(0.5)
             alive()
             image = root / "wallpaper.png"
@@ -215,7 +223,7 @@ def main(desktop):
             with Image.open(image) as wallpaper:
                 assert len(wallpaper.convert("RGB").getcolors(wallpaper.width * wallpaper.height)) > 100, "wallpaper did not render"
 
-            start("swaync", ["swaync", "-c", str(share / "notifications.json"), "-s", str(share / "notifications.css")])
+            start("swaync", ["swaync", "-c", str(share / "notifications.json"), "-s", str(share / "notifications.css")], service=True)
             deadline = time.monotonic() + 10
             while b"boolean true" not in run([
                 "dbus-send", "--session", "--print-reply", "--dest=org.freedesktop.DBus",
@@ -231,8 +239,8 @@ def main(desktop):
             hardware_modules = {"network", "pulseaudio", "bluetooth", "battery"}
             bar_config["modules-right"] = [m for m in bar_config["modules-right"] if m not in hardware_modules]
             (root / "waybar.json").write_text(json.dumps(bar_config))
-            start("waybar", ["waybar", "-l", "debug", "-c", str(root / "waybar.json"), "-s", str(share / "waybar.css")])
-            start("dock", ["sfwbar", "-d", "-f", str(share / "dock.config"), "-c", str(share / "dock.css")])
+            start("waybar", ["waybar", "-l", "debug", "-c", str(root / "waybar.json"), "-s", str(share / "waybar.css")], service=True)
+            start("dock", ["sfwbar", "-d", "-f", str(share / "dock.config"), "-c", str(share / "dock.css")], service=True)
             deadline = time.monotonic() + 20
             while "Bar configured" not in (root / "waybar.log").read_text():
                 alive()
@@ -257,6 +265,31 @@ def main(desktop):
             with Image.open(root / "desktop.png") as screenshot:
                 colors = set(screenshot.convert("RGB").get_flattened_data())
                 assert {(255, 95, 87), (254, 188, 46), (40, 200, 64)} <= colors, "traffic lights did not render"
+                red = [(i % screenshot.width, i // screenshot.width)
+                       for i, pixel in enumerate(screenshot.convert("RGB").get_flattened_data())
+                       if pixel == (255, 95, 87)]
+                title_x = min(x for x, _ in red) + 150
+                title_y = min(y for _, y in red) + 5
+            pointer_at(title_x, title_y)
+            pointer_command("click left")
+            pointer_command("click left")
+            wait_for(lambda s: len(s) == 1 and s[0]["maximized"])
+            time.sleep(0.1)
+            run(["grim", str(root / "maximized.png")])
+            with Image.open(root / "wallpaper.png") as wallpaper, Image.open(root / "maximized.png") as picture:
+                sample = (0, picture.height - 40)
+                assert picture.convert("RGB").getpixel(sample) == wallpaper.convert("RGB").getpixel(sample), "maximized window extends under the permanently visible dock"
+            chord("f", "logo", "ctrl")
+            wait_for(lambda s: len(s) == 1 and s[0]["fullscreen"])
+            time.sleep(0.1)
+            run(["grim", str(root / "fullscreen.png")])
+            with Image.open(root / "fullscreen.png") as picture:
+                picture = picture.convert("RGB")
+                background = picture.getpixel((10, picture.height // 2))
+                assert picture.getpixel((0, picture.height - 40)) == background, "fullscreen still reserves dock space"
+                assert picture.getpixel((picture.width // 2, picture.height - 40)) == background, "dock overlays fullscreen content"
+            chord("f", "logo", "ctrl")
+            wait_for(lambda s: not any(w["fullscreen"] for w in s))
             # Exercise the compositor's configured close binding on a real client.
             run(["wtype", "-M", "logo", "-k", "w", "-m", "logo"])
             terminal.wait(timeout=10)
@@ -625,7 +658,7 @@ def main(desktop):
             result = Path(os.environ["out"])
             result.mkdir()
             for artifact in [*root.glob("*.log"), root / "desktop.png", root / "switcher.png", root / "overview.png",
-                             root / "switcher-overflow.png", root / "overview-overflow.png", root / "icons.png", root / "dock-menu.png"]:
+                             root / "switcher-overflow.png", root / "overview-overflow.png", root / "icons.png", root / "dock-menu.png", root / "maximized.png", root / "fullscreen.png"]:
                 shutil.copy2(artifact, result / artifact.name)
             print("Aqua headless: packaged fonts/icons, pointer dock/menu actions, selected-window actions, MRU switching, app hiding and screenshots passed")
         except Exception:

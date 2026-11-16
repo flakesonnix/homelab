@@ -26,6 +26,7 @@ let
       serviceConfig = service.serviceConfig // {
         ExecStart = pkgs.writeShellScript "aqua-${name}" ''
           set -eu
+          . ${cfg.desktopPackage}/share/aqua/session-path.sh
           ${command}
         '';
       };
@@ -69,16 +70,16 @@ in
       aqua-background = run "background" ''exec ${lib.getExe pkgs.swaybg} --mode fill --image "$AQUA_CONFIG_DIR/wallpaper.svg"'';
       aqua-polkit = run "polkit" "exec ${pkgs.polkit_gnome}/libexec/polkit-gnome-authentication-agent-1";
       aqua-notifications =
-        (run "notifications" ''exec ${pkgs.swaynotificationcenter}/bin/swaync --config "$AQUA_CONFIG_DIR/notifications.json" --style "$AQUA_CONFIG_DIR/notifications.css"'')
+        let
+          unit = run "notifications" ''exec ${pkgs.swaynotificationcenter}/bin/swaync --config "$AQUA_CONFIG_DIR/notifications.json" --style "$AQUA_CONFIG_DIR/notifications.css"'';
+        in
+        unit
         // {
-          serviceConfig = service.serviceConfig // {
+          serviceConfig = unit.serviceConfig // {
             Type = "dbus";
             # The control API is registered after the notification API. Wait
             # for it before Waybar starts its swaync-client subscription.
             BusName = "org.erikreider.swaync.cc";
-            ExecStart = pkgs.writeShellScript "aqua-notifications" ''
-              exec ${pkgs.swaynotificationcenter}/bin/swaync --config "$AQUA_CONFIG_DIR/notifications.json" --style "$AQUA_CONFIG_DIR/notifications.css"
-            '';
           };
         };
       aqua-clipboard =
@@ -101,6 +102,7 @@ in
           Type = "notify";
           NotifyAccess = "all";
           ExecStart = pkgs.writeShellScript "aqua-lock" ''
+            . ${cfg.desktopPackage}/share/aqua/session-path.sh
             # Foreground, single-instance locker. READY follows the compositor's
             # lock acknowledgement; before-sleep must wait for that, not a fork.
             exec ${lib.getExe pkgs.swaylock} --config "$AQUA_CONFIG_DIR/swaylock.conf" --ready-fd 3 \

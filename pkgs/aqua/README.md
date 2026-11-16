@@ -15,6 +15,7 @@ are enabled system-wide; Aqua's appearance and shell processes are session-local
 | `pkgs/aqua/settings.nix` | Typed settings: workspaces, font, keybindings, windowRules, dock, idle |
 | `pkgs/aqua/rc.nix` | labwc `rc.xml` generator |
 | `pkgs/aqua/commands.nix` | `aqua-control` helper app (launcher/terminal/…/screenshots) |
+| `pkgs/aqua/session-path.sh` | Restore login/user-profile executable lookup inside Aqua services |
 | `pkgs/aqua/windows.{c,nix}`, `switcher.css` | App operations, MRU switcher and window overview (`aqua-windows`); no PID killing |
 | `pkgs/aqua/sfwbar-fallback-icon.patch` | Aqua-only dock fixes: task sizing, fallback icons, multi-window clicks and safe popup handling |
 | `pkgs/aqua/theme.nix` | Store-built red/yellow/green SVG titlebar buttons |
@@ -37,7 +38,7 @@ store defaults.
 ## Components
 
 - **labwc 0.20** — compositor; server-side decorations and workspaces
-- **SFWBar** — layer-shell dock (bottom, auto-hide)
+- **SFWBar** — floating bottom dock, visible by default; optional auto-hide
 - **aqua-windows** — GTK3/layer-shell app switcher and window overview, app-aware close/hide/focus operations
 - **Waybar** — top bar (active app at left, status icons and clock at right)
 - **SwayNC** — notifications + control center (`aqua-notifications`)
@@ -122,6 +123,10 @@ Maximize/Close Window rather than immediately closing a window. These actions
 target a member of that group, never an unrelated focused app. The context menu
 is pointer-oriented; use `Alt+Space` for the compositor's keyboard window menu.
 
+The dock stays visible by default and reserves bottom work area so maximized
+windows do not cover it. Set `lucy.aqua.settings.dock.hideDelay = 700;` to opt into
+auto-hide (milliseconds); an auto-hiding dock does not reserve permanent space.
+
 The app switcher remembers most-recently-used app/window order for this session.
 While Cmd is held, the order stays fixed: Tab/Shift+Tab or arrow keys move the
 selection; releasing Cmd activates it. Enter or a click also activates; Esc
@@ -154,6 +159,16 @@ are unavailable until it restarts. Diagnose it with
 `journalctl --user -u aqua-windows.service`.
 
 ## Fonts and icons
+
+The login wrapper also exports `AQUA_SESSION_PATH`, a copy of that session's
+`PATH`, and only this explicit variable is imported into the user manager.
+`session-path.sh` restores it inside every Aqua service, while preserving
+systemd's base executable paths. Older sessions fall back to the standard Nix
+user/system profile bins. This is necessary even for read-only app-name/icon
+lookup: GDesktopAppInfo rejects a desktop entry such as `Exec=firefox` when the
+service cannot find `firefox`, although the desktop file exists. It also lets
+launcher actions find user-installed programs. No unrelated environment
+variables, shell startup files or credentials are imported.
 
 `FONTCONFIG_FILE=$AQUA_CONFIG_DIR/fonts.conf` is exported to labwc, applications,
 D-Bus and Aqua's user services. It includes the shipped UI/symbol/emoji fonts,
@@ -207,6 +222,9 @@ Right-click the desktop for the root menu. Extra keys go into
 - GTK uses WhiteSur-Dark; Qt 6 uses qgnomeplatform. This does not guarantee a
   matching appearance for Qt 5, libadwaita, sandboxed apps or apps with their
   own themes/decorations. Apple fonts and proprietary assets are not installed.
+- Client-owned titlebars (for example Firefox's tabs-in-titlebar UI) are not
+  labwc decorations. Aqua does not overwrite Firefox profile preferences or add
+  a duplicate server titlebar to an already client-decorated browser.
 - Waybar is GTK3; its styling in `shell.css` follows waybar's own class names.
 - Aqua does not touch Home Manager: user theming (stylix) stays in charge of
   the cursor theme and per-user GTK/font defaults outside Aqua's session-local
@@ -226,7 +244,10 @@ and cancellation, selected-window close/minimize/fullscreen actions, dock
 run-or-raise, actual pointer clicks on multi-window groups and their context
 menus, grouped hiding, private IPC validation, stale-socket restart and native
 fallback. It resolves the real packaged fonts and verifies a rendered app icon
-whose desktop filename differs from its `StartupWMClass`.
+whose desktop filename differs from its `StartupWMClass`. Shell clients run with
+a deliberately minimal systemd-style PATH, restored through the same shipped
+prelude as the real units; desktop metadata uses an unqualified Exec command.
+The test also double-clicks a titlebar to maximize and checks reserved dock space.
 Dock auto-hide is disabled there; Waybar's hardware/system-bus modules
 (network/audio/Bluetooth/battery) are excluded
 because those backends are absent in the sandbox. Its output contains logs and
