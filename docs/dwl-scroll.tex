@@ -287,6 +287,38 @@ Use \passthrough{\lstinline!lib.mkForce!} on \passthrough{\lstinline!keybinds!} 
 it. \passthrough{\lstinline!logo!} is dwl\textquotesingle s name for Super. Rebuild to apply changes; there is no runtime
 keybinding reload.
 
+\subsection{Floating calculator without a border}
+
+p53 starts the \passthrough{\lstinline!ms120bm!} main window floating and borderless:
+
+\begin{lstlisting}
+lucy.dwlScroll.settings.rules = [
+  {
+    app_id = "ms120bm";
+    title = "MS-120BM · Desktop Calculator";
+    floating = true;
+    borderless = true;
+  }
+];
+\end{lstlisting}
+
+Rules use dwl's substring matching; both fields must match. The title scopes this
+rule to the main calculator, not its tax/help dialogs. The optional
+\passthrough{\lstinline!borderless!} boolean defaults to false; existing rules and other
+windows retain their borders. The last matching rule selects floating/borderless
+state, while matching tag masks accumulate. Fullscreen temporarily removes all
+borders and restores the per-client setting on exit. Raw C \passthrough{\lstinline!Rule!} rows
+accept a trailing sixth \passthrough{\lstinline!borderless!} field (0 or 1); omitted fields
+remain zero-initialized.
+
+The calculator itself must also be frameless with a transparent background.
+Use \textbf{Super+left drag} to move and \textbf{Super+right drag} to resize;
+upstream dwl 0.9 does not handle client-requested move/resize or minimization.
+Rebuild the configured system and start a new dwl-scroll session to activate
+compiled rules; nothing reloads or restarts the current desktop automatically.
+The settings check compares ordinary/borderless floating clients on an isolated
+headless output, including fullscreen round trips.
+
 \subsection{Terminal: native Wayland st}\label{docs--dwl-scroll-terminal-native-wayland-st}
 
 dwl-scroll defaults to \passthrough{\lstinline!st!}, built from the pinned

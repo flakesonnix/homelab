@@ -151,6 +151,14 @@ assert custom.lucy.dwlScroll.settings.scroll.width == 0.55;
 assert custom.lucy.dwlScroll.settings.colors.fullscreenBg == "123456";
 assert enabled.lucy.dwlScroll.settings.modkey.logo;
 assert !enabled.lucy.dwlScroll.settings.modkey.alt;
+assert lib.any (
+  rule:
+  rule.app_id == "ms120bm"
+  && rule.title == "MS-120BM · Desktop Calculator"
+  && rule.floating
+  && rule.borderless
+) enabled.lucy.dwlScroll.settings.rules;
+assert rejectsSettings { rules = [ { borderless = "not-a-boolean"; } ]; };
 assert !custom.lucy.dwlScroll.settings.discordRpc.enable;
 assert enabled.lucy.dwlScroll.settings.discordRpc.enable;
 assert enabled.lucy.dwlScroll.settings.discordRpc.showApp;

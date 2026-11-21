@@ -70,6 +70,7 @@ in
       ./patches/0002-management-and-wheel.patch
       ./patches/0003-builtin-launcher.patch
       ./patches/0004-discord-rpc.patch
+      ./patches/0005-borderless-rules.patch
     ];
     patchFlags = [
       "-p1"

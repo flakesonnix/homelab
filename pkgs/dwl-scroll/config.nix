@@ -940,6 +940,11 @@ rec {
               default = false;
               description = "Start the client floating.";
             };
+            borderless = mkOption {
+              type = bool;
+              default = false;
+              description = "Hide the compositor border for matching clients, including after leaving fullscreen.";
+            };
             monitor = mkOption {
               type = int;
               default = -1;
@@ -948,7 +953,7 @@ rec {
           };
         });
         default = defaults.rules;
-        description = "Client rules in dwl's positional order: app_id, title, tags, floating, monitor.";
+        description = "Client rules: app_id, title, tags, floating, monitor, borderless (optional, defaults to false).";
       };
       scroll = mkOption {
         type = submodule {
@@ -1583,11 +1588,12 @@ rec {
             tags = 0;
             floating = false;
             monitor = -1;
+            borderless = false;
           }
           // rawR;
           str = k: v: if v == null then "NULL" else cStr "rules[].${k}" v;
         in
-        "\t{ ${str "app_id" r.app_id}, ${str "title" r.title}, ${toString r.tags}, ${cBool "rules[].floating" r.floating}, ${toString r.monitor} },";
+        "\t{ ${str "app_id" r.app_id}, ${str "title" r.title}, ${toString r.tags}, ${cBool "rules[].floating" r.floating}, ${toString r.monitor}, ${cBool "rules[].borderless" r.borderless} },";
 
       layoutRow =
         rawL:
@@ -1658,7 +1664,7 @@ rec {
 
       ruleBlock =
         if s.rules == [ ] then
-          "\t{ NULL, NULL, 0, 0, -1 }," # inert no-op rule
+          "\t{ NULL, NULL, 0, 0, -1, 0 }," # inert no-op rule
         else
           concatStringsSep "\n" (map ruleRow s.rules);
 

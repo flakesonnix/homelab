@@ -36,6 +36,29 @@ let
       };
     };
   };
+  borderlessSettings = lib.recursiveUpdate niri {
+    colors = {
+      root = "112233";
+      focus = "445566";
+    };
+    rules = [
+      {
+        app_id = "dwl-borderless-test";
+        floating = true;
+      }
+      {
+        app_id = "dwl-borderless-test";
+        title = "Borderless calculator";
+        floating = true;
+        borderless = true;
+      }
+      {
+        app_id = "dwl-bordered-test";
+        floating = true;
+      }
+    ];
+  };
+  borderlessPackage = pkgs.callPackage ../pkgs/dwl-scroll { settings = borderlessSettings; };
   bindings = niri.keybinds ++ niri.extraKeybinds;
   signature =
     b:
@@ -112,6 +135,11 @@ assert lib.all (key: hasBind [ ] key "spawn") [
 assert lib.hasInfix "#define MODKEY WLR_MODIFIER_LOGO\n" rendered;
 assert lib.hasInfix "static const float fullscreen_bg[] = COLOR(0x000000ff);" rendered;
 assert !renderer.defaults.discordRpc.enable && !renderer.defaults.discordRpc.showApp;
+assert lib.hasInfix "\"dwl-borderless-test\", \"Borderless calculator\", 0, 1, -1, 1" (
+  renderer.render borderlessSettings
+);
+assert lib.hasInfix "\"dwl-bordered-test\", NULL, 0, 1, -1, 0" (renderer.render borderlessSettings);
+assert lib.hasInfix "{ NULL, NULL, 0, 0, -1, 0 }," (renderer.render (filled // { rules = [ ]; }));
 assert !(builtins.tryEval (renderer.render { discordRpc.enable = true; })).success;
 assert
   !(builtins.tryEval (renderer.render { discordRpc.clientId = "not-an-application-id"; })).success;
@@ -147,5 +175,6 @@ pkgs.runCommand "dwl-scroll-settings"
     fc-match -f '%{family}' 'Iosevka,Symbols Nerd Font Mono:size=10:charset=f035b' | grep -F 'Symbols Nerd Font'
     python3 ${../pkgs/dwl-scroll/smoke.py} ${package}
     DWL_TEST_DISCORD_RPC="${rpcTestId}" python3 ${../pkgs/dwl-scroll/smoke.py} ${niriPackage} niri ${lib.getExe bar} ${lib.getExe tray}
+    python3 ${../pkgs/dwl-scroll/borderless-smoke.py} ${borderlessPackage}
     touch "$out"
   ''

@@ -29,6 +29,14 @@
         terminal = null;
       })
       {
+        rules = [
+          {
+            app_id = "ms120bm";
+            title = "MS-120BM · Desktop Calculator";
+            floating = true;
+            borderless = true;
+          }
+        ];
         discordRpc = {
           enable = true;
           clientId = "1566412441414410262";

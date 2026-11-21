@@ -20,8 +20,8 @@ static int log_level = WLR_ERROR;
 #define DISCORD_RPC_SHOW_APP 0
 
 static const Rule rules[] = {
-	/* app_id, title, tags mask (0=current), floating, monitor (-1=current) */
-	{ NULL, NULL, 0, 0, -1 },
+	/* app_id, title, tags mask (0=current), floating, monitor (-1=current), borderless */
+	{ NULL, NULL, 0, 0, -1, 0 },
 };
 
 /* Widths are fractions of the padded usable area, not the window count. */
