@@ -49,6 +49,9 @@ assert
     "lo"
   ];
 assert !lib.any oldWarning warnings;
+assert lib.assertMsg (
+  !home.stylix.targets.wayprompt.enable && lib.all (a: a.assertion) home.assertions
+) "Stylix must not configure Wayprompt after its Home Manager module was removed";
 assert opencode.enable && opencode.mutableSettings && opencode.tui == { };
 assert opencode.cli.theme.name == "stylix";
 assert opencode.validateFiles.cli;
