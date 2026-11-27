@@ -112,6 +112,12 @@
   };
   programs.virt-manager.enable = true;
 
+  # Podman rootless für lucy; Container können sich per Namen auflösen.
+  virtualisation.podman = {
+    enable = true;
+    defaultNetwork.settings.dns_enabled = true;
+  };
+
   # OBS Studio für Streaming unter Sway: Bild via xdg-desktop-portal-wlr
   # (ScreenCast=wlr, kommt aus programs.sway), Ton via PipeWire
   # (wireplumber läuft, siehe profiles/desktop.nix). Virtuelle Kamera
