@@ -22,6 +22,13 @@
   # System runtime for the existing Home Manager Flatpak/Flathub configuration.
   services.flatpak.enable = true;
 
+  # Tailnet access. The official curl|sh installer refuses NixOS, so use the
+  # module; openFirewall allows inbound SSH etc. from the tailnet.
+  services.tailscale = {
+    enable = true;
+    openFirewall = true;
+  };
+
   hq.audio.streamTo = "";
 
   # Scraped by the grafana microvm on mireo (10.8.0.2)
