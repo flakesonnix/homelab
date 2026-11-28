@@ -432,52 +432,6 @@ Option & Type & Description \\
 
 \begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
 
-\subsection{\texorpdfstring{\texttt{nixfleet.nix} (M1 --- Sep 2026, mireo runtime control plane)}{nixfleet.nix (M1 --- Sep 2026, mireo runtime control plane)}}\label{docs--modules-nixfleetnix-m1--sep-2026-mireo-runtime-control-plane}
-
-Options namespace: \passthrough{\lstinline!lucy.nixfleet.*!}
-
-\begin{longtable}[]{@{}p{0.029\linewidth}p{0.238\linewidth}p{0.067\linewidth}p{0.637\linewidth}@{}}
-\toprule\noalign{}
-Option & Type & Default & Description \\
-\midrule\noalign{}
-\endhead
-\bottomrule\noalign{}
-\endlastfoot
-\passthrough{\lstinline!enable!} & bool & \passthrough{\lstinline!false!} & Enable nixfleet control plane (both API and agent services become available when their packages are set) \\
-\passthrough{\lstinline!role!} & enum \passthrough{\lstinline!api!}/\hspace{0pt}\passthrough{\lstinline!agent!}/\hspace{0pt}\passthrough{\lstinline!cli!} & required when \passthrough{\lstinline!enable!} & Declarative role --- used by \passthrough{\lstinline!nixfleet/manifest.nix!} to compute \passthrough{\lstinline!apiHost!} and \passthrough{\lstinline!plugins!}; \textbf{service creation is now package-gated, not role-gated} (M1 fix): any host with \passthrough{\lstinline!enable!} + \passthrough{\lstinline!api.package!} runs \passthrough{\lstinline!nixfleet-api!}, any with \passthrough{\lstinline!enable!} + \passthrough{\lstinline!agent.package!} runs \passthrough{\lstinline!nixfleet-agent!}, so \passthrough{\lstinline!mireo!} as \passthrough{\lstinline!role = "api"!} can also run the agent \\
-\passthrough{\lstinline!api.package!} & \passthrough{\lstinline!nullOr package!} & \passthrough{\lstinline!null!} (set in each host's \passthrough{\lstinline!configuration.nix!} with \passthrough{\lstinline!lib.mkDefault nixfleetPkgs.api!}) & \passthrough{\lstinline!nixfleet-api!} binary \\
-\passthrough{\lstinline!api.port!} & port & \passthrough{\lstinline!8443!} & API listen port (mireo firewall \passthrough{\lstinline!br0!} now allows \passthrough{\lstinline!8443!}) \\
-\passthrough{\lstinline!api.artifactsDir!} & path or package & required & Directory with \passthrough{\lstinline!manifest.json!} + \passthrough{\lstinline!ui.json!}; mireo copies committed artifacts into a \passthrough{\lstinline!nixfleet-artifacts!} derivation so they survive source GC \\
-\passthrough{\lstinline!api.webDir!} & \passthrough{\lstinline!nullOr path!} & \passthrough{\lstinline!null!} & Built \passthrough{\lstinline!nixfleet-web!} SPA dir served at \passthrough{\lstinline!/!} with SPA fallback to \passthrough{\lstinline!index.html!}; currently unset on mireo, frontend built separately as \passthrough{\lstinline!nixfleet-web!} \\
-\passthrough{\lstinline!api.proxy!} & \passthrough{\lstinline!attrsOf \{target: str, subPath: bool\}!} & \passthrough{\lstinline!\{\}!} & Reverse-proxy routes at \passthrough{\lstinline!/apps/<name>!} \\
-\passthrough{\lstinline!agent.package!} & \passthrough{\lstinline!nullOr package!} & \passthrough{\lstinline!null!} (\passthrough{\lstinline!nixfleetPkgs.agent!}) & \passthrough{\lstinline!nixfleet-agent!} binary \\
-\passthrough{\lstinline!agent.endpoint!} & str & \passthrough{\lstinline!"wss://nixfleet.lan:8443/api/v1/ws"!} & API WS endpoint (future) \\
-\passthrough{\lstinline!agent.tokenFile!} & \passthrough{\lstinline!nullOr path!} & \passthrough{\lstinline!null!} & Bearer token file (sops, \passthrough{\lstinline!0600!}) \\
-\passthrough{\lstinline!agent.plugins!} & \passthrough{\lstinline!listOf str!} & \passthrough{\lstinline!["systemd" "journal" "metrics"]!} & Enabled agent plugins (mireo: same) \\
-\passthrough{\lstinline!agent.filesRoots!} & \passthrough{\lstinline!listOf path!} & \passthrough{\lstinline![]!} & Allowlist for files plugin \\
-\passthrough{\lstinline!agent.terminalUser!} & str & \passthrough{\lstinline!"lucy"!} & User for browser terminal \\
-\passthrough{\lstinline!ui.navigation!} & \passthrough{\lstinline!listOf \{label, path, page\}!} & \passthrough{\lstinline![]!} & Extra nav entries merged into \passthrough{\lstinline!ui.json!} \\
-\passthrough{\lstinline!ui.dashboardWidgets!} & \passthrough{\lstinline!listOf \{type, host, dataSource, refreshMs, config\}!} & \passthrough{\lstinline![]!} & Extra dashboard widgets \\
-\passthrough{\lstinline!ui.pages!} & \passthrough{\lstinline!attrsOf \{enabled: bool\}!} & \passthrough{\lstinline!\{\}!} & Per-page feature toggles \\
-\passthrough{\lstinline!rbac!} & \passthrough{\lstinline!listOf \{role, action, resource\}!} & \passthrough{\lstinline![]!} (defaults to \passthrough{\lstinline!admin * *!}) & Permission policy \\
-\end{longtable}
-
-When \passthrough{\lstinline!enable!}:
-
-\begin{itemize}
-\tightlist
-\item
-  \passthrough{\lstinline!systemd.services.nixfleet-api!} (if \passthrough{\lstinline!api.package!} set): \passthrough{\lstinline!ExecStart = $\{api.package\}/bin/nixfleet-api --manifest $\{artifactsDir\}/manifest.json --ui $\{artifactsDir\}/ui.json [--web $\{webDir\}]!}, \passthrough{\lstinline!DynamicUser!}, \passthrough{\lstinline!StateDirectory=nixfleet!}, \passthrough{\lstinline!wantedBy multi-user, after network.target!}
-\item
-  \passthrough{\lstinline!systemd.services.nixfleet-agent!} (if \passthrough{\lstinline!agent.package!} set): \passthrough{\lstinline!ExecStart = $\{agent.package\}/bin/nixfleet-agent!}, \passthrough{\lstinline!DynamicUser!}, \passthrough{\lstinline!after network-online.target!}, stays alive with 30s heartbeat (\passthrough{\lstinline!runtime.CollectSystem!})
-\end{itemize}
-
-Enabled on \passthrough{\lstinline!mireo!} via \passthrough{\lstinline!data/hosts/mireo/settings.nix!} (\passthrough{\lstinline!enable = true; role = "api"; api.port = 8443;!} store-backed \passthrough{\lstinline!artifactsDir!}) + \passthrough{\lstinline!hosts/mireo/configuration.nix!} \passthrough{\lstinline!nixfleetPkgs.*!} defaults. \passthrough{\lstinline!p53!} not enabled.
-
-\textbf{M1 API (DONE, 7a05039, Sep 2026)}: \passthrough{\lstinline!GET /api/v1/hosts!}, \passthrough{\lstinline!/:host/health!} (\passthrough{\lstinline!healthy|degraded|critical|unknown!}, \passthrough{\lstinline!failedUnits!}), \passthrough{\lstinline!/:host/resources!} (\passthrough{\lstinline!/proc!} \textrightarrow{} cpu/\hspace{0pt}ram/\hspace{0pt}swap/\hspace{0pt}load/\hspace{0pt}disk/\hspace{0pt}procs), \passthrough{\lstinline!/:host/network!} (\passthrough{\lstinline!ip -j addr/link!} \textrightarrow{} interfaces/\hspace{0pt}addrs/\hspace{0pt}state), \passthrough{\lstinline!/:host/vms!} (merged \passthrough{\lstinline!configured!} from manifest + \passthrough{\lstinline!runtime!} via \passthrough{\lstinline!systemctl is-active microvm@<name>!} validated \textrightarrow{} state/\hspace{0pt}mem/\hspace{0pt}vcpu/\hspace{0pt}ip/\hspace{0pt}ports), \passthrough{\lstinline!/:host/systemd/failed!} (\passthrough{\lstinline!systemctl --failed!} \textrightarrow{} unit list). Typed Go structs (\passthrough{\lstinline!nixfleet/api/manifest!}, \passthrough{\lstinline!nixfleet/api/runtime!}), \passthrough{\lstinline!404!} for unknown host/\hspace{0pt}vm, \passthrough{\lstinline!503!} when agent not local (mireo observability only --- no WS yet).
-
-\textbf{Frontend (M1)}: \passthrough{\lstinline!HostOverview!} (health + failed units), \passthrough{\lstinline!VMTable!} (VMs from the committed manifest, columns: Name\textbar IP\textbar State\textbar vCPU\textbar RAM\textbar Health\textbar Ports), \passthrough{\lstinline!SystemdFailed!} table on dashboard. Pages: \passthrough{\lstinline!/vms!} (list + state), \passthrough{\lstinline!/network!} (interfaces table). Dark dense monospace styling. Regenerate artifacts after VM changes; mireo currently configures 17 VMs. See \passthrough{\lstinline!nixfleet/api/runtime!} and \passthrough{\lstinline!nixfleet/docs/architecture.md!}.
-
 \subsection{\texorpdfstring{\texttt{topology.nix}}{topology.nix}}\label{docs--modules-topologynix}
 
 Reads \passthrough{\lstinline!lucy.topology.*!} (set in host data) and forwards it to nix-topology\textquotesingle s \passthrough{\lstinline!topology.self!} for diagram rendering.

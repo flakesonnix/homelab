@@ -21,7 +21,7 @@ just new-vm myvm       # -> hosts/mireo/<name>-microvm.nix, 10.8.0.x
 \item[$\square$]
   Check the generated registration in \passthrough{\lstinline!flake/hosts.nix!}; add \passthrough{\lstinline!deploy.nodes.<name>!} in \passthrough{\lstinline!flake/deploy.nix!} and an app/menu entry in \passthrough{\lstinline!flake/apps.nix!} if needed
 \item[$\square$]
-  Check \passthrough{\lstinline!topology.nix!} + \hyperref[wiki--50-NixFleet-Manifest-API]{Manifest} (exclude live ISO if applicable)
+  Check \passthrough{\lstinline!topology.nix!} (exclude live ISO if applicable)
 \item[$\square$]
   \passthrough{\lstinline!nix run .\#check-light!} \textrightarrow{} \passthrough{\lstinline!nixos-rebuild build --flake .\#<name>!}
 \item[$\square$]
@@ -42,8 +42,6 @@ just new-vm myvm       # -> hosts/mireo/<name>-microvm.nix, 10.8.0.x
   Merge \passthrough{\lstinline!microvm.vms.<name>!} into the mireo host, check firewall/\hspace{0pt}bridge
 \item[$\square$]
   \passthrough{\lstinline!nix run .\#deploy-mireo!} \textrightarrow{} \passthrough{\lstinline!systemctl status microvm@<name>!}
-\item[$\square$]
-  \hyperref[wiki--50-NixFleet-Manifest-API]{Manifest} lists the VM (hasVms via \passthrough{\lstinline!attrNames!})
 \end{itemize}
 
 Template: \hyperref[wiki--99-Meta-Templates-Host-Template]{Host template}.

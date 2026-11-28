@@ -7,8 +7,8 @@ All via \passthrough{\lstinline!microvm.nixosModules.host!}, tap\textrightarrow{
 
 \section{Enabled specs (17)}\label{wiki--10-Hosts-MicroVMs-enabled-specs-17}
 
-Configuration membership is not proof that a VM is running; check systemd or
-NixFleet for runtime state. All guests receive the shared public CA via
+Configuration membership is not proof that a VM is running; check systemd for
+runtime state. All guests receive the shared public CA via
 \passthrough{\lstinline!modules/nixos/lucy-ca.nix!}.
 
 \begin{longtable}[]{@{}p{0.114\linewidth}p{0.064\linewidth}p{0.036\linewidth}p{0.029\linewidth}p{0.078\linewidth}p{0.649\linewidth}@{}}
@@ -55,8 +55,6 @@ systemctl status microvm@cups
 systemctl restart microvm@grafana
 journalctl -u microvm@monerod -f
 \end{lstlisting}
-
-NixFleet: \passthrough{\lstinline!GET /api/v1/hosts/mireo/vms!} merges \passthrough{\lstinline!configured!} (manifest) + \passthrough{\lstinline!runtime!} (\passthrough{\lstinline!systemctl is-active!}). See \hyperref[wiki--50-NixFleet-Manifest-API]{Manifest \& API}.
 
 New VM: \hyperref[wiki--40-Guides-New-Host-VM]{New host / VM} (\passthrough{\lstinline!just new-vm!}, then register the IP in \passthrough{\lstinline!vm-ips.nix!}).
 

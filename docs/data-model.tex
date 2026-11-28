@@ -265,60 +265,6 @@ File & Purpose \\
 
 \begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
 
-\section{NixFleet Manifest (M1 --- Sep 2026)}\label{docs--data-model-nixfleet-manifest-m1--sep-2026}
-
-\passthrough{\lstinline!nixfleet/manifest.nix!} is the \textbf{build-time source of truth} for the control plane. It is pure Nix (like \passthrough{\lstinline!lib/topology.nix!}): \passthrough{\lstinline!flake/nixfleet.nix!} imports it with \passthrough{\lstinline!configurations = self.nixosConfigurations!} and \passthrough{\lstinline!deployNodes = self.deploy.nodes!}; \passthrough{\lstinline!flake/packages.nix!} exposes \passthrough{\lstinline!packages.nixfleet-manifest = writeText manifest.json!} + \passthrough{\lstinline!packages.nixfleet-ui = writeText ui.json!} \textrightarrow{} committed to \passthrough{\lstinline!nixfleet/artifacts/!} and served by \passthrough{\lstinline!nixfleet-api!} (\passthrough{\lstinline!GET /api/v1/meta!} forwards them verbatim as \passthrough{\lstinline!any!}; Go never invents hosts/\hspace{0pt}VMs).
-
-\passthrough{\lstinline!manifest.json!} (\passthrough{\lstinline!version: 1!}):
-
-\begin{itemize}
-\tightlist
-\item
-  \passthrough{\lstinline!hosts: \{ <name>: \{ hostname, roles, bundles, presets, moduleFlags, packageTags, packages: \{tag->[pkg]\} \} \}!} --- \passthrough{\lstinline!roles!} from \passthrough{\lstinline!data/hosts/<host>/roles.nix!} (see below), \passthrough{\lstinline!bundles/presets/packageTags!} derived via \passthrough{\lstinline!roles -> host/home!} payloads, \passthrough{\lstinline!moduleFlags!} merged.
-\item
-  \passthrough{\lstinline!vms: \{ <vm>: \{ host: "mireo", ip, mem, vcpu, autostart, tcpPorts, udpPorts, volumes: [\{mountPoint,size\}] \} \}!} --- extracted from \passthrough{\lstinline!microvm.vms!} (\passthrough{\lstinline!systemd.network.networks."20-lan".address!}, \passthrough{\lstinline!microvm.\{mem,vcpu,volumes\}!}, firewall ports).
-\item
-  \passthrough{\lstinline!deployNodes: \{ <host>: \{hostname, sshUser\} \}!}, \passthrough{\lstinline!proxy!}, \passthrough{\lstinline!plugins!} (\passthrough{\lstinline!lucy.nixfleet.agent.plugins!} when \passthrough{\lstinline!enable!}), \passthrough{\lstinline!catalog!} (roles/\hspace{0pt}bundles/\hspace{0pt}presets metadata + package registries).
-\end{itemize}
-
-\passthrough{\lstinline!ui.json!}:
-
-\begin{itemize}
-\tightlist
-\item
-  \passthrough{\lstinline!navigation!} --- default \passthrough{\lstinline!Dashboard, Hosts, Journal, Terminal, Deploy, (VMs if hasVms), NixOS, Git, GitHub, Monitoring, Network, Settings!} + \passthrough{\lstinline!ui.navigation!} from \passthrough{\lstinline!lucy.nixfleet.ui!} when \passthrough{\lstinline!apiHost!} set.
-\item
-  \passthrough{\lstinline!dashboard.widgets!} --- one \passthrough{\lstinline!host-summary!} per host + \passthrough{\lstinline!dashboardWidgets!}, \passthrough{\lstinline!featureFlags!} (\passthrough{\lstinline!terminal!}, \passthrough{\lstinline!files!}, \passthrough{\lstinline!containers!}, \passthrough{\lstinline!tailscale!}, \passthrough{\lstinline!proxy!}), \passthrough{\lstinline!rbac!} (default \passthrough{\lstinline!admin * *!}).
-\end{itemize}
-
-\textbf{M1 fixes (7a05039):}
-
-\begin{itemize}
-\tightlist
-\item
-  \passthrough{\lstinline!hasVms!} was \passthrough{\lstinline!vmCatalog.hostsVms!} (always missing, \passthrough{\lstinline!false!}) \textrightarrow{} now \passthrough{\lstinline!attrNames vmCatalog!} --- \passthrough{\lstinline!/vms!} navigation appears whenever the manifest contains VMs.
-\item
-  \passthrough{\lstinline!hostRoles!} check was \passthrough{\lstinline!dir.value ? roles.nix!} (invalid Nix --- \passthrough{\lstinline!roles.nix!} is not a valid identifier, so always false) \textrightarrow{} now \passthrough{\lstinline!hasAttr "roles.nix" dir.value!} --- \passthrough{\lstinline!p53!} now correctly shows \passthrough{\lstinline!roles [desktop dev gaming]!}, \passthrough{\lstinline!bundles [desktop dev]!}, \passthrough{\lstinline!presets [gaming-*]!}.
-\item
-  \passthrough{\lstinline!mireo!} intentionally has no \passthrough{\lstinline!roles.nix!} (server profile, \passthrough{\lstinline!roles: []!}, \passthrough{\lstinline!bundles: []!}, \passthrough{\lstinline!presets: []!}), not a bug --- declarative config comes from \passthrough{\lstinline!settings.nix!} directly; roles remain Nix-originated for \passthrough{\lstinline!p53!}/\hspace{0pt}\passthrough{\lstinline!home!}.
-\end{itemize}
-
-\textbf{M1 API (7a05039):}
-
-\begin{itemize}
-\tightlist
-\item
-  Runtime: \passthrough{\lstinline!GET /api/v1/hosts!}, \passthrough{\lstinline!/:host/health!} (\passthrough{\lstinline!healthy|degraded|critical|unknown!}, \passthrough{\lstinline!failedUnits!}), \passthrough{\lstinline!/:host/resources!} (\passthrough{\lstinline!/proc!}), \passthrough{\lstinline!/:host/network!} (\passthrough{\lstinline!ip -j!}), \passthrough{\lstinline!/:host/vms!} (merged \passthrough{\lstinline!configured!} from manifest + \passthrough{\lstinline!runtime!} via \passthrough{\lstinline!systemctl is-active microvm@<name>!} validated), \passthrough{\lstinline!/:host/systemd/failed!} (\passthrough{\lstinline!systemctl --failed!}).
-\item
-  Typed Go structs (\passthrough{\lstinline!nixfleet/api/manifest!}, \passthrough{\lstinline!nixfleet/api/runtime!}), \passthrough{\lstinline!404!} for unknown host/\hspace{0pt}vm, \passthrough{\lstinline!503!} when agent not local (mireo observability only), no shell strings.
-\item
-  Frontend: \passthrough{\lstinline!HostOverview!} + \passthrough{\lstinline!VMTable!} (manifest-driven, columns: Name\textbar IP\textbar State\textbar vCPU\textbar RAM\textbar Health\textbar Ports) + \passthrough{\lstinline!SystemdFailed!} on dashboard, \passthrough{\lstinline!/vms!} + \passthrough{\lstinline!/network!} pages (dark dense monospace). The current mireo configuration has 17 VMs; committed artifacts must be regenerated after VM changes.
-\item
-  No WebSocket/\hspace{0pt}auth/\hspace{0pt}SQLite yet --- observability first.
-\end{itemize}
-
-\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
-
 \section{Per-user data}\label{docs--data-model-per-user-data}
 
 Files in \passthrough{\lstinline!data/home/lucy/!} are loaded by \passthrough{\lstinline!loadHomeDirectory!}:

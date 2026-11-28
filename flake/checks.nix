@@ -5,7 +5,6 @@
     let
       dotfilesLib = import ../lib pkgs;
       formatting = import ../lib/formatting.nix { inherit pkgs; };
-      nixfleetPkgs = import ../nixfleet { inherit pkgs; };
       # Framework template checks for components this repo doesn't ship stay
       # outside the aggregate CI bundle.
       frameworkChecks =
@@ -53,8 +52,7 @@
       };
     in
     {
-      checks =
-        dotfilesChecks // dwlScrollChecks // aquaChecks // { nixfleet-tests = nixfleetPkgs.tests; };
+      checks = dotfilesChecks // dwlScrollChecks // aquaChecks;
 
       packages.full-ci-checks = dotfilesLib.ciScripts.mkCiCheckBundle {
         checks = frameworkChecks // deployChecks // dotfilesChecks // dwlScrollChecks // aquaChecks;

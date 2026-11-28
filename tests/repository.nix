@@ -2,7 +2,6 @@
 let
   inherit (pkgs) lib;
   formatting = import ../lib/formatting.nix { inherit pkgs; };
-  fleet = import ../nixfleet { inherit pkgs; };
   serviceData = import ../data/services { inherit lib pkgs; };
   storageData = import ../data/storage { inherit lib pkgs; };
   services = import ../lib/services.nix { inherit lib pkgs; };
@@ -37,8 +36,6 @@ let
     "deploy-p53"
     "docs-pdf"
     "menu"
-    "nixfleet"
-    "nixfleet-manifest"
     "rebuild"
     "setup-sops"
     "update"
@@ -53,6 +50,7 @@ assert
 assert builtins.attrNames self.apps.${pkgs.stdenv.hostPlatform.system} == appNames;
 assert
   builtins.attrNames self.nixosModules == [
+    "aqua"
     "dwl-scroll"
     "home"
     "lucy-ca"
@@ -71,12 +69,6 @@ assert
     "dwl-scroll"
     "full-ci-checks"
     "lucy-ca"
-    "nixfleet"
-    "nixfleet-agent"
-    "nixfleet-api"
-    "nixfleet-manifest"
-    "nixfleet-ui"
-    "nixfleet-web"
     "pxe-desktop-boot"
     "st-wayland"
     "topology"
@@ -139,11 +131,6 @@ assert generatedDocs.frontend.fixture.hardware.info == "Fixture hardware";
 assert
   docs.jsonRender.renderDocument generatedDocs.docs.fixture
   == builtins.removeAttrs generatedDocs.docs.fixture [ "_type" ];
-assert lib.all (p: p.tests.unit.drvPath == fleet.tests.drvPath) [
-  fleet.api
-  fleet.agent
-  fleet.cli
-];
 pkgs.runCommand "repository-tooling"
   {
     nativeBuildInputs = [
@@ -159,14 +146,6 @@ pkgs.runCommand "repository-tooling"
     statix check --config ${../statix.toml} ${self}
     shellcheck ${../scripts/format-nix.sh}
     shellcheck ${../scripts/new-host.sh}
-
-    # Go packages only carry Go source, not unrelated frontend/docs/artifacts.
-    test -e ${fleet.api.src}/go.mod
-    test -e ${fleet.api.src}/api/main.go
-    test ! -e ${fleet.api.src}/docs
-    test ! -e ${fleet.api.src}/artifacts
-    test ! -e ${fleet.api.src}/web
-    test ! -e ${fleet.api.src}/default.nix
 
     export HOME="$TMPDIR/home"
     mkdir -p "$HOME" fixture/nested fixture/untracked fixture/.sops

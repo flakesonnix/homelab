@@ -62,23 +62,6 @@ sops host="p53":
 topology:
     nix build .#topology
 
-# nixfleet CLI (status, health)
-nixfleet:
-    nix run .#nixfleet
-
-# NixFleet docs framework
-docs-generate:
-    nix run .#nixfleet -- docs generate
-
-docs-check:
-    nix run .#nixfleet -- docs check
-
-docs-build:
-    nix run .#nixfleet -- docs build
-
-docs-serve:
-    nix run .#nixfleet -- docs serve
-
 # Repo documentation (LaTeX books, pdfLaTeX via latexmk)
 docs-pdf:
     nix run .#docs-pdf

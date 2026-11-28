@@ -29,13 +29,6 @@
       }
     },
     {
-      "query": "tag:#nixfleet",
-      "color": {
-        "a": 1,
-        "rgb": 224
-      }
-    },
-    {
       "query": "tag:#network",
       "color": {
         "a": 1,

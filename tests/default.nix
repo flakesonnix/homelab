@@ -210,30 +210,6 @@ let
         "deploy-mireo"
       ]
   );
-  _nixfleetDeps = {
-    nixfleetApi = depAttr "nixfleet-api" self.packages.${pkgs.stdenv.hostPlatform.system}.nixfleet-api;
-    nixfleetAgent =
-      depAttr "nixfleet-agent"
-        self.packages.${pkgs.stdenv.hostPlatform.system}.nixfleet-agent;
-    nixfleetCli = depAttr "nixfleet" self.packages.${pkgs.stdenv.hostPlatform.system}.nixfleet;
-    nixfleetWeb = depAttr "nixfleet-web" self.packages.${pkgs.stdenv.hostPlatform.system}.nixfleet-web;
-    nixfleetManifest =
-      let
-        d = self.packages.${pkgs.stdenv.hostPlatform.system}.nixfleet-manifest;
-      in
-      builtins.seq d d.outPath;
-    nixfleetUi =
-      let
-        d = self.packages.${pkgs.stdenv.hostPlatform.system}.nixfleet-ui;
-      in
-      builtins.seq d d.outPath;
-  };
-  _nixfleetCheckDep = {
-    nixfleetTests =
-      depAttr "nixfleet-tests"
-        self.checks.${pkgs.stdenv.hostPlatform.system}.nixfleet-tests;
-  };
-
   dotfilesLib = import ../lib/default.nix pkgs;
   fixerScripts = dotfilesLib.topologyScripts;
 
@@ -314,7 +290,6 @@ let
     pkgs.runCommand "dotfiles-tests"
       (
         {
-          buildInputs = [ pkgs.jq ];
           formattingCheck = (import ../lib/formatting.nix { inherit pkgs; }).check self;
           dataModelValid = _evaluateDataModel;
         }
@@ -322,8 +297,6 @@ let
         // _formatterDep
         // _devShellDeps
         // _appDeps
-        // _nixfleetDeps
-        // _nixfleetCheckDep
       )
       ''
         set -euo pipefail
@@ -336,16 +309,7 @@ let
 
         echo ""
         echo "=== Build dependency verification ==="
-        echo "  hosts, formatter, devShells, apps, nixfleet: built as dependencies"
-
-        echo ""
-        echo "=== nixfleet artifacts ==="
-        manifest="$nixfleetManifest"
-        ui="$nixfleetUi"
-        jq -e '.hosts.p53.hostname and (.hosts | has("mireo"))' "$manifest" >/dev/null
-        jq -e '.vms | has("cups")' "$manifest" >/dev/null
-        jq -e '.navigation | any(.page == "dashboard")' "$ui" >/dev/null
-        echo "  manifest.json and ui.json valid"
+        echo "  hosts, formatter, devShells, apps: built as dependencies"
 
         echo ""
         echo "=== Formatting ==="

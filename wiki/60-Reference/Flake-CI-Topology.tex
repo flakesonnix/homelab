@@ -7,13 +7,13 @@
 
 \passthrough{\lstinline!nixpkgs/nixos-unstable!}, \passthrough{\lstinline!home-manager/master!}, \passthrough{\lstinline!stylix!}, \passthrough{\lstinline!wrappers/lassulus!}, \passthrough{\lstinline!nix-flatpak!}, \passthrough{\lstinline!sops-nix!}, \passthrough{\lstinline!flake-parts!}, \passthrough{\lstinline!nixos-hardware!}, \passthrough{\lstinline!nixGaming/fufexan!}, \passthrough{\lstinline!lanzaboote!}, \passthrough{\lstinline!run0-sudo-shim!}, \passthrough{\lstinline!yammat/gitea.c3d2!}, \passthrough{\lstinline!deploy-rs!}, \passthrough{\lstinline!microvm.nix!}, \passthrough{\lstinline!nix-topology/oddlama!} and the pinned \passthrough{\lstinline!ewm!} tarball. EWM keeps its own nixpkgs; the other follows relationships are defined in \passthrough{\lstinline!flake.nix!}. nix-topology is unpatched; label overlap is handled by \passthrough{\lstinline!fix-network-svg!} post-processing in \passthrough{\lstinline!packages.topology!}.
 
-Custom outputs (the warning is expected and fine): \passthrough{\lstinline!deploy!}, \passthrough{\lstinline!topology!}, \passthrough{\lstinline!nixfleetArtifacts!}.
+Custom outputs (the warning is expected and fine): \passthrough{\lstinline!deploy!} and \passthrough{\lstinline!topology!}.
 
 \section{Configurations}\label{wiki--60-Reference-Flake-CI-Topology-configurations}
 
 \passthrough{\lstinline!flake.nix!} declares inputs and loads \passthrough{\lstinline!flake/default.nix!}.
 Focused flake-parts modules under \passthrough{\lstinline!flake/!} own host registration,
-packages, checks, development tools, topology, deployment and NixFleet metadata.
+packages, checks, development tools, topology and deployment.
 Each \passthrough{\lstinline!hosts/<name>/configuration.nix!} selects the complete host module stack.
 
 The root flake exports only \passthrough{\lstinline!nixosConfigurations.p53!} (desktop + Lanzaboote +
@@ -26,7 +26,7 @@ experimental flake with its own lockfile; see \passthrough{\lstinline!nixbsd/REA
 perSystem: \passthrough{\lstinline!formatter!} wraps RFC 166 \passthrough{\lstinline!nixfmt!} for tracked non-generated source;
 devShell includes nixfmt/\hspace{0pt}statix/\hspace{0pt}nix-tree/\hspace{0pt}go/\hspace{0pt}nodejs\_22/\hspace{0pt}just/\hspace{0pt}fzf.
 \passthrough{\lstinline!topology.modules=[topology.nix]!}; packages: \passthrough{\lstinline!full-ci-checks!}, \passthrough{\lstinline!topology!},
-\passthrough{\lstinline!nixfleet-api/agent/web/manifest/ui!}, \passthrough{\lstinline!nixfleet!} CLI, \passthrough{\lstinline!dwl-scroll!}, \passthrough{\lstinline!lucy-ca!},
+\passthrough{\lstinline!dwl-scroll!}, \passthrough{\lstinline!lucy-ca!},
 \passthrough{\lstinline!pxe-desktop-boot!}. App names are unchanged; their definitions live in
 \passthrough{\lstinline!flake/apps.nix!}. The optional PXE build is in \passthrough{\lstinline!hosts/pxe-desktop/boot.nix!}.
 See \passthrough{\lstinline!CONTRIBUTING.md!} for RFC scope and repository conventions.
@@ -35,7 +35,7 @@ Exported NixOS modules: \passthrough{\lstinline!nixos!}, \passthrough{\lstinline
 cover the default/\hspace{0pt}no-Xwayland packages, opt-in module behavior, headless runtime
 and typed settings/\hspace{0pt}keymaps. They are included in \passthrough{\lstinline!full-ci-checks!}.
 
-\section{\texorpdfstring{CI (\texttt{.github/workflows/ci.yml}, 6 jobs, push to master + PR, cancel-in-progress)}{CI (.github/workflows/ci.yml, 6 jobs, push to master + PR, cancel-in-progress)}}\label{wiki--60-Reference-Flake-CI-Topology-ci-githubworkflowsciyml-6-jobs-push-to-master--pr-cancel-in-progress}
+\section{\texorpdfstring{CI (\texttt{.github/workflows/ci.yml}, 4 jobs, push to master + PR, cancel-in-progress)}{CI (.github/workflows/ci.yml, 4 jobs, push to master + PR, cancel-in-progress)}}\label{wiki--60-Reference-Flake-CI-Topology-ci-githubworkflowsciyml-4-jobs-push-to-master--pr-cancel-in-progress}
 
 \begin{itemize}
 \tightlist
@@ -45,10 +45,6 @@ and typed settings/\hspace{0pt}keymaps. They are included in \passthrough{\lstin
   \passthrough{\lstinline!check-full!} --- \passthrough{\lstinline!nix build .\#full-ci-checks!}
 \item
   \passthrough{\lstinline!eval!} --- p53 toplevel eval
-\item
-  \passthrough{\lstinline!nixfleet!} --- Go + frontend tests
-\item
-  \passthrough{\lstinline!nixfleet-manifest!} --- master only, commits \passthrough{\lstinline!artifacts/\{manifest,ui\}.json!}
 \item
   \passthrough{\lstinline!topology!} --- master only, commits \passthrough{\lstinline!docs/topology/\{main,network\}.svg!}
 \end{itemize}

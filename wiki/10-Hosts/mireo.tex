@@ -4,10 +4,10 @@
 \begin{quote}
 {[}!info{]} Profile
 \textbf{Role:} router/\hspace{0pt}server · \textbf{LAN:} \passthrough{\lstinline!10.8.0.1/24!} + \passthrough{\lstinline!fd00:cafe:1::1/64!} (br0) · \textbf{WAN:} \passthrough{\lstinline!192.168.178.25!}
-\textbf{Deploy:} \passthrough{\lstinline!nix run .\#deploy-mireo!} · \textbf{NixFleet:} API+agent \passthrough{\lstinline!:8443!}
+\textbf{Deploy:} \passthrough{\lstinline!nix run .\#deploy-mireo!}
 \end{quote}
 
-\hyperref[wiki--10-Hosts-Hosts-MOC]{\textleftarrow{} Hosts} · \hyperref[wiki--10-Hosts-MicroVMs]{MicroVMs} · \hyperref[wiki--10-Hosts-Network]{Network} · \hyperref[wiki--50-NixFleet-NixFleet-MOC]{NixFleet}
+\hyperref[wiki--10-Hosts-Hosts-MOC]{\textleftarrow{} Hosts} · \hyperref[wiki--10-Hosts-MicroVMs]{MicroVMs} · \hyperref[wiki--10-Hosts-Network]{Network}
 
 \section{Features}\label{wiki--10-Hosts-mireo-features}
 
@@ -32,10 +32,6 @@
 \item
   \passthrough{\lstinline!lucy.base.isServer = true!} (no desktop)
 \end{itemize}
-
-\section{NixFleet M1 (Sep 2026)}\label{wiki--10-Hosts-mireo-nixfleet-m1-sep-2026}
-
-\passthrough{\lstinline!lucy.nixfleet.enable=true; role="api"!} in \passthrough{\lstinline!data/hosts/mireo/settings.nix!} --- API on 8443 (\passthrough{\lstinline!DynamicUser!}, \passthrough{\lstinline!StateDirectory=nixfleet!}) + agent (\passthrough{\lstinline!systemd!}+\passthrough{\lstinline!journal!}+\passthrough{\lstinline!metrics!}). Firewall on br0 allows 8443. \passthrough{\lstinline!artifactsDir!} is a store-backed derivation copying the committed JSON files, so source GC does not remove runtime inputs. \passthrough{\lstinline!webDir!} is unset; \passthrough{\lstinline!nixfleet-web!} is built separately as a package.
 
 \section{Reverse proxy (Caddy :80)}\label{wiki--10-Hosts-mireo-reverse-proxy-caddy-80}
 
@@ -89,7 +85,7 @@ verification. Full desktop/\hspace{0pt}Android instructions: \href{../docs/main.
 \begin{itemize}
 \tightlist
 \item
-  \passthrough{\lstinline!data/hosts/mireo/settings.nix!} --- network, NAT, dnsmasq, NFS, Avahi, nixfleet
+  \passthrough{\lstinline!data/hosts/mireo/settings.nix!} --- network, NAT, dnsmasq, NFS, Avahi, Caddy
 \item
   \passthrough{\lstinline!hosts/mireo/host.nix!} --- applyHost
 \item

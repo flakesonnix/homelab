@@ -2,7 +2,6 @@
   pkgs,
   system,
   deploy-rs,
-  nixfleetPkgs,
   dotfilesLib,
 }:
 let
@@ -76,13 +75,6 @@ let
         exec latexmk -pdf -interaction=nonstopmode -halt-on-error main.tex
       '';
     };
-  manifest = dotfilesLib.ciScripts.mkCheckApp {
-    name = "nixfleet-manifest";
-    buildTargets = [
-      ".#packages.x86_64-linux.nixfleet-manifest"
-      ".#packages.x86_64-linux.nixfleet-ui"
-    ];
-  };
   # Labels for the existing interactive launcher, not a second command registry.
   menuEntries = {
     rebuild = "Rebuild local p53 via nh";
@@ -94,7 +86,6 @@ let
     update = "Update flake inputs";
     setup-sops = "Generate sops-nix age key pair";
     topology = "Build network/host topology SVGs";
-    nixfleet = "nixfleet CLI (status, health)";
     docs-pdf = "Build docs LaTeX book PDF";
     wiki-pdf = "Build wiki LaTeX book PDF";
   };
@@ -123,8 +114,6 @@ in
   setup-sops =
     mkApp "Generate sops-nix age key pair" (dotfilesLib.mkSetupSops "setup-sops")
       "setup-sops";
-  nixfleet = mkApp "nixfleet CLI (status, health)" nixfleetPkgs.cli "nixfleet";
-  nixfleet-manifest = mkApp "Evaluate the nixfleet artifacts" manifest "nixfleet-manifest";
   docs-pdf = mkApp "Build the docs LaTeX book (PDF)" (mkPdf "docs") "docs-pdf";
   wiki-pdf = mkApp "Build the wiki LaTeX book (PDF)" (mkPdf "wiki") "wiki-pdf";
   menu = mkApp "Interactive command launcher (fzf)" menu "menu";

@@ -25,8 +25,6 @@ Command & What happens \\
 \passthrough{\lstinline!just sops [host]!} & Generate \passthrough{\lstinline!.sops/keys.txt!}; install the private key on the target separately \\
 \passthrough{\lstinline!just topology!} & \passthrough{\lstinline!nix build .\#topology!} \textrightarrow{} \passthrough{\lstinline!result/\{main,network\}.svg!}; CI updates \passthrough{\lstinline!docs/topology/!} \\
 \passthrough{\lstinline!just pxe-boot!} & Build optional Xfce installer; normal PXE uses Pixiecore/\hspace{0pt}netboot.xyz \\
-\passthrough{\lstinline!just nixfleet!} & \passthrough{\lstinline!nix run .\#nixfleet!} CLI \\
-\passthrough{\lstinline!just docs-generate/check/build/serve!} & NixFleet docs framework \\
 \passthrough{\lstinline!just new-host <name>!} & \passthrough{\lstinline!scripts/new-host.sh host <name>!} \\
 \passthrough{\lstinline!just new-vm <name>!} & \passthrough{\lstinline!scripts/new-host.sh vm <name>!} (+ register IP in \passthrough{\lstinline!vm-ips.nix!}) \\
 \end{longtable}
@@ -37,7 +35,4 @@ SwayFX (also the retained Niri layout): \passthrough{\lstinline!Alt+Enter!} st �
 
 dwl-scroll: \passthrough{\lstinline!Super+Enter!} st (native Wayland) · \passthrough{\lstinline!Super+D!} built-in launcher · \passthrough{\lstinline!Super+W!} close · \passthrough{\lstinline!Super+F!} maximize column · \passthrough{\lstinline!Super+Shift+F!} fullscreen · \passthrough{\lstinline!Super+Ctrl+Esc!} manual lock. No idle locker is configured in dwl-scroll. Full keymap: \href{../docs/main.pdf}{\texttt{docs/dwl-scroll}}.
 
-\section{NixFleet endpoints (mireo :8443)}\label{wiki--00-Start-Just-Cheatsheet-nixfleet-endpoints-mireo-8443}
-
-\passthrough{\lstinline!GET /api/v1/hosts!}, \passthrough{\lstinline!/:host/\{health,resources,network,vms,systemd/failed\}!} --- details \hyperref[wiki--50-NixFleet-Manifest-API]{Manifest \& API}.
 

@@ -1,4 +1,4 @@
-{ inputs, nixfleetPkgs, ... }:
+{ inputs, ... }:
 {
   imports = [
     ../../nix-settings.nix
@@ -38,11 +38,6 @@
     ../../modules/nixos/hm-base.nix
     ../../modules/nixos/deskflow.nix
     ../../modules/nixos/waydroid.nix
-    ../../modules/nixos/nixfleet.nix
     inputs.run0-sudo-shim.nixosModules.default
-    ({ lib, ... }: {
-      lucy.nixfleet.api.package = lib.mkDefault nixfleetPkgs.api;
-      lucy.nixfleet.agent.package = lib.mkDefault nixfleetPkgs.agent;
-    })
   ];
 }

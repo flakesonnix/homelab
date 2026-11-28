@@ -11,7 +11,6 @@ let
     yammat
     ;
   frameworkLib = import ../lib/framework;
-  nixfleetPkgs = import ../nixfleet { pkgs = import nixpkgs { system = "x86_64-linux"; }; };
   mkHost =
     {
       modules,
@@ -21,7 +20,7 @@ let
       system = "x86_64-linux";
       inherit modules;
       specialArgs = {
-        inherit inputs nixfleetPkgs;
+        inherit inputs;
       }
       // specialArgs;
     };

@@ -15,8 +15,6 @@ Bundle & Home Manager slice (\passthrough{\lstinline!data/bundles/*.nix!}): \pas
 Preset & Host flag set (\passthrough{\lstinline!data/presets/*.nix!}): \passthrough{\lstinline!gaming-base/-performance/-steam!} & \hyperref[wiki--30-Data-Model-Roles-Bundles-Presets]{Roles} \\
 Module flag & \passthrough{\lstinline!lucy.*!} / \passthrough{\lstinline!hq.*!} option, e.g. \passthrough{\lstinline!lucy.gaming.enable!} & \hyperref[wiki--20-Modules-NixOS-Modules]{NixOS modules} \\
 applyHost / applyHome & Framework functions (\passthrough{\lstinline!lib/framework!}) \textrightarrow{} merge \passthrough{\lstinline!data/!} into NixOS/\hspace{0pt}HM & \hyperref[wiki--60-Reference-Directory-Structure]{Directory structure} \\
-Manifest & \passthrough{\lstinline!nixfleet/artifacts/manifest.json!} --- pure-Nix host/\hspace{0pt}VM catalog & \hyperref[wiki--50-NixFleet-Manifest-API]{Manifest \& API} \\
-ui.json & Navigation/\hspace{0pt}widgets/\hspace{0pt}RBAC generated from Nix & \hyperref[wiki--50-NixFleet-Manifest-API]{Manifest \& API} \\
 deploy-rs & Deployment (\passthrough{\lstinline!flake.deploy.nodes!}) with custom activate + NIX\_PATH stub & \hyperref[wiki--40-Guides-Deploy-Rebuild]{Deploy} \\
 lanzaboote & Secure Boot (\passthrough{\lstinline!/var/lib/sbctl!}) & \hyperref[wiki--10-Hosts-p53]{p53} \\
 sops-nix / age & Secrets (\passthrough{\lstinline!/etc/sops/age/keys.txt!}, \passthrough{\lstinline!.sops.yaml!}) & \hyperref[wiki--40-Guides-Secrets-Guide]{Secrets} \\

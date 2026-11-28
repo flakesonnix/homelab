@@ -39,13 +39,6 @@ WHERE type = "guide"
 SORT file.name ASC
 \end{lstlisting}
 
-\section{By tag (graph companion)}\label{wiki--99-Meta-Dataview-Queries-by-tag-graph-companion}
-
-\begin{lstlisting}
-LIST FROM #nixfleet
-SORT file.name ASC
-\end{lstlisting}
-
 \begin{lstlisting}
 TASK FROM "wiki" WHERE !completed GROUP BY file.link LIMIT 20
 \end{lstlisting}

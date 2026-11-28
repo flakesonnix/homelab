@@ -111,7 +111,7 @@ mireo bridges microvms onto br0 via tap interfaces. NAT masquerade on \passthrou
 
 \subsection{Special modules loaded}\label{docs--hosts-special-modules-loaded}
 
-The shared module set supplies \passthrough{\lstinline!dwl-scroll!} and \passthrough{\lstinline!lucy-ca!}. \passthrough{\lstinline!hosts/p53/configuration.nix!} also loads \passthrough{\lstinline!audio-stream!}, \passthrough{\lstinline!fonts!}, \passthrough{\lstinline!gaming!}, \passthrough{\lstinline!gnome!}, \passthrough{\lstinline!gnome-extensions!}, \passthrough{\lstinline!plasma!}, \passthrough{\lstinline!sunshine!}, \passthrough{\lstinline!nvidia!}, \passthrough{\lstinline!nvidia-resume!}, \passthrough{\lstinline!niri!}, \passthrough{\lstinline!ewm!}, \passthrough{\lstinline!serial-getty!}, \passthrough{\lstinline!sops!}, \passthrough{\lstinline!waybar!}, \passthrough{\lstinline!hm-base!}, \passthrough{\lstinline!deskflow!}, \passthrough{\lstinline!waydroid!}, \passthrough{\lstinline!nixfleet!} and Lanzaboote integration. Importing a module does not enable it: Niri, Deskflow and NixFleet are disabled on p53; Plasma is enabled as an additional GDM session. The Asterisk/\hspace{0pt}VoIP stack lives on mireo.
+The shared module set supplies \passthrough{\lstinline!dwl-scroll!} and \passthrough{\lstinline!lucy-ca!}. \passthrough{\lstinline!hosts/p53/configuration.nix!} also loads \passthrough{\lstinline!audio-stream!}, \passthrough{\lstinline!fonts!}, \passthrough{\lstinline!gaming!}, \passthrough{\lstinline!gnome!}, \passthrough{\lstinline!gnome-extensions!}, \passthrough{\lstinline!plasma!}, \passthrough{\lstinline!sunshine!}, \passthrough{\lstinline!nvidia!}, \passthrough{\lstinline!nvidia-resume!}, \passthrough{\lstinline!niri!}, \passthrough{\lstinline!ewm!}, \passthrough{\lstinline!serial-getty!}, \passthrough{\lstinline!sops!}, \passthrough{\lstinline!waybar!}, \passthrough{\lstinline!hm-base!}, \passthrough{\lstinline!deskflow!}, \passthrough{\lstinline!waydroid!} and Lanzaboote integration. Importing a module does not enable it: Niri and Deskflow are disabled on p53; Plasma is enabled as an additional GDM session. The Asterisk/\hspace{0pt}VoIP stack lives on mireo.
 
 \subsection{SwayFX alongside GNOME}\label{docs--hosts-swayfx-alongside-gnome}
 
@@ -237,7 +237,7 @@ nix run .#deploy-mireo  # SSH to 10.8.0.1
 \item
   Avahi mDNS advertising NFS share (\passthrough{\lstinline!\_nfs.\_tcp!}) for Nautilus autodiscovery
 \item
-  Metrics via Grafana/\hspace{0pt}Prometheus + uptime-kuma alerting + nixfleet agent (netdata dropped 2026-09-16)
+  Metrics via Grafana/\hspace{0pt}Prometheus + uptime-kuma alerting (netdata dropped 2026-09-16)
 \item
   Caddy reverse proxy on \passthrough{\lstinline!:80!} --- web UIs as \passthrough{\lstinline!http://<name>.home.arpa!} (grafana, prometheus, yammat, cups, sshkeys, uptime-kuma, jellyfin, lldap, pocket-id, dash, adguard, music) + \passthrough{\lstinline!http://status.home.arpa!} (302 \textrightarrow{} Uptime Kuma status page). Firefox Sync is the exception: \passthrough{\lstinline!https://fxsync.home.arpa!} uses Caddy\textquotesingle s internal CA and a LAN source allowlist.
 \item
@@ -245,7 +245,7 @@ nix run .#deploy-mireo  # SSH to 10.8.0.1
 \item
   AdGuard Home (dns VM) as filtering-only DNS frontend (blocklists); dnsmasq on the host stays authoritative for DHCP + LAN DNS (advertises \passthrough{\lstinline!.30!} first, \passthrough{\lstinline!.1!} fallback)
 \item
-  17 microVMs configured on br0 (single \passthrough{\lstinline!mk-microvm.nix!} spec pattern, stable per-VM SSH host keys; actual running state is reported by systemd/\hspace{0pt}NixFleet). Nine more stub specs are commented out in \passthrough{\lstinline!hosts/mireo/default.nix!}; their IPs/\hspace{0pt}DNS remain reserved in \passthrough{\lstinline!vm-ips.nix!}:
+  17 microVMs configured on br0 (single \passthrough{\lstinline!mk-microvm.nix!} spec pattern, stable per-VM SSH host keys; actual running state is reported by systemd). Nine more stub specs are commented out in \passthrough{\lstinline!hosts/mireo/default.nix!}; their IPs/\hspace{0pt}DNS remain reserved in \passthrough{\lstinline!vm-ips.nix!}:
 
   \begin{itemize}
   \tightlist
@@ -347,32 +347,16 @@ Caddy uses \passthrough{\lstinline!tls internal!} (no public ACME) and permits o
 TCP/\hspace{0pt}5000 is not a client endpoint: the guest firewall admits only mireo
 (\passthrough{\lstinline!10.8.0.1!} / \passthrough{\lstinline!fd00:cafe:1::1!}). Guest SSH remains on \passthrough{\lstinline!10.8.0.31:22!}.
 
-\subsection{NixFleet (M1 --- mireo runtime control plane)}\label{docs--hosts-nixfleet-m1--mireo-runtime-control-plane}
-
-\begin{itemize}
-\tightlist
-\item
-  \passthrough{\lstinline!lucy.nixfleet.enable = true; role = "api"!} in \passthrough{\lstinline!data/hosts/mireo/settings.nix!} --- both \passthrough{\lstinline!nixfleet-api!} (8443, \passthrough{\lstinline!DynamicUser!}, \passthrough{\lstinline!StateDirectory=nixfleet!}) and \passthrough{\lstinline!nixfleet-agent!} (\passthrough{\lstinline!systemd!}+\passthrough{\lstinline!journal!}+\passthrough{\lstinline!metrics!}) run on mireo; module no longer gates on \passthrough{\lstinline!role!}, so \passthrough{\lstinline!api!} host also runs agent.
-\item
-  \passthrough{\lstinline!api.artifactsDir!} is a store-backed \passthrough{\lstinline!nixfleet-artifacts!} derivation containing the committed \passthrough{\lstinline!manifest.json!}/\hspace{0pt}\passthrough{\lstinline!ui.json!}, so runtime files survive garbage collection of the flake source. \passthrough{\lstinline!api.webDir!} is currently \passthrough{\lstinline!null!}; the frontend is available separately as \passthrough{\lstinline!nixfleet-web!}. Firewall \passthrough{\lstinline!br0!} allows \passthrough{\lstinline!8443!}.
-\item
-  \textbf{M1 API (DONE, 7a05039, Sep 2026)}: \passthrough{\lstinline!GET /api/v1/hosts!}, \passthrough{\lstinline!/:host/health!} (\passthrough{\lstinline!healthy|degraded|critical|unknown!}, \passthrough{\lstinline!failedUnits!}), \passthrough{\lstinline!/:host/resources!} (\passthrough{\lstinline!/proc!}), \passthrough{\lstinline!/:host/network!} (\passthrough{\lstinline!ip -j!}), \passthrough{\lstinline!/:host/vms!} (merged \passthrough{\lstinline!configured!} from manifest + \passthrough{\lstinline!runtime!} via \passthrough{\lstinline!systemctl is-active microvm@<name>!} validated), \passthrough{\lstinline!/:host/systemd/failed!} --- typed Go structs, \passthrough{\lstinline!404!} for unknown host/\hspace{0pt}vm, \passthrough{\lstinline!503!} for non-local host (M1 collects only where API runs).
-\item
-  \textbf{Frontend}: \passthrough{\lstinline!HostOverview!} + \passthrough{\lstinline!VMTable!} + \passthrough{\lstinline!SystemdFailed!} on dashboard; \passthrough{\lstinline!/vms!} lists the VMs in the committed manifest with \passthrough{\lstinline!Name|IP|State|vCPU|RAM|Health|Ports!}, network table shows \passthrough{\lstinline!br0!} + VM taps. Regenerate artifacts after changing VM imports; the current configuration contains 17 VMs. Dark dense monospace styling.
-\item
-  No WebSocket/\hspace{0pt}auth/\hspace{0pt}SQLite yet --- observability first. M1-full will add agent WS protocol + full multi-host support.
-\end{itemize}
-
 \subsection{Roles}\label{docs--hosts-roles-1}
 
-None (server profile, framework data in \passthrough{\lstinline!data/hosts/mireo/!} --- \passthrough{\lstinline!roles.nix!} intentionally absent, manifest \passthrough{\lstinline!roles: []!})
+None (server profile, framework data in \passthrough{\lstinline!data/hosts/mireo/!} --- \passthrough{\lstinline!roles.nix!} intentionally absent)
 
 \subsection{Config files}\label{docs--hosts-config-files-1}
 
 \begin{itemize}
 \tightlist
 \item
-  \passthrough{\lstinline!data/hosts/mireo/settings.nix!} --- hostname, network, NAT, dnsmasq, Pixiecore/\hspace{0pt}netboot.xyz, NFS, Avahi, Caddy and \textbf{nixfleet M1} (\passthrough{\lstinline!lucy.nixfleet.*!}, firewall 8443)
+  \passthrough{\lstinline!data/hosts/mireo/settings.nix!} --- hostname, network, NAT, dnsmasq, Pixiecore/\hspace{0pt}netboot.xyz, NFS, Avahi and Caddy
 \item
   \passthrough{\lstinline!data/hosts/mireo/services.nix!} --- Asterisk/\hspace{0pt}VoIP/\hspace{0pt}fax, Minecraft, Mopidy and monitor declarations
 \item

@@ -98,20 +98,6 @@ Verified 2026-09-14, so you don\textquotesingle t chase ghosts:
   agent session is active.
 \end{itemize}
 
-\section{NixFleet :8443 empty / 503}\label{wiki--40-Guides-Troubleshooting-nixfleet-8443-empty--503}
-
-\begin{itemize}
-\tightlist
-\item
-  M1 is mireo-local only (no WS/\hspace{0pt}multi-host yet). \passthrough{\lstinline!503!} = non-local host \textrightarrow{} expected.
-\item
-  Are \passthrough{\lstinline!manifest.json!}/\hspace{0pt}\passthrough{\lstinline!ui.json!} committed? (\passthrough{\lstinline!nix run .\#nixfleet-manifest!}, CI job on master only)
-\item
-  \passthrough{\lstinline!systemctl status nixfleet-api nixfleet-agent!}, \passthrough{\lstinline!journalctl -u nixfleet-api -f!}
-\item
-  Details \hyperref[wiki--50-NixFleet-Manifest-API]{Manifest \& API}.
-\end{itemize}
-
 \section{Audio latency / gaming stutter}\label{wiki--40-Guides-Troubleshooting-audio-latency--gaming-stutter}
 
 See \href{../docs/main.pdf}{\texttt{docs/audio-latency}} + \hyperref[wiki--20-Modules-Gaming-Stack]{Gaming} + \hyperref[wiki--40-Guides-Audio-Latency]{Audio latency}: governor \passthrough{\lstinline!performance!}? power-profiles-daemon off? Using \passthrough{\lstinline!MANGOHUD=1!}, \passthrough{\lstinline!gamemoderun!}?

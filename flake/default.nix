@@ -7,7 +7,6 @@
     ./development.nix
     ./topology.nix
     ./deploy.nix
-    ./nixfleet.nix
   ];
 
   systems = [ "x86_64-linux" ];
@@ -18,7 +17,6 @@
       apps = import ./apps.nix {
         inherit pkgs system;
         inherit (inputs) deploy-rs;
-        nixfleetPkgs = import ../nixfleet { inherit pkgs; };
         dotfilesLib = import ../lib pkgs;
       };
     };

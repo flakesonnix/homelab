@@ -619,7 +619,7 @@
   };
 
   # netdata dropped 2026-09-16 (replaced by Grafana/Prometheus +
-  # uptime-kuma + nixfleet agent). See git history for the old block.
+  # uptime-kuma). See git history for the old block.
   services.netdata.enable = false;
 
   # --- Tailscale network unit (mark as unmanaged) ---
@@ -637,30 +637,5 @@
     deviceType = "router";
     icon = "devices.router";
     hardware.info = "Mini-PC · 4-port NIC";
-  };
-
-  # --- nixfleet control plane (M1: mireo runtime) ---
-  lucy.nixfleet = {
-    enable = true;
-    role = "api";
-    api = {
-      port = 8443;
-      # Copy to a GC-rooted derivation so the path survives after the
-      # flake source is garbage-collected (direct flake-source references
-      # like ../../../nixfleet/artifacts are build-time only and break at
-      # runtime once `nix store gc` removes the source).
-      artifactsDir = pkgs.runCommand "nixfleet-artifacts" { } ''
-        mkdir -p $out
-        cp ${../../../nixfleet/artifacts/manifest.json} $out/manifest.json
-        cp ${../../../nixfleet/artifacts/ui.json} $out/ui.json
-      '';
-    };
-    agent = {
-      plugins = [
-        "systemd"
-        "journal"
-        "metrics"
-      ];
-    };
   };
 }

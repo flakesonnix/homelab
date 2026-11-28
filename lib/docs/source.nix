@@ -60,7 +60,6 @@ let
       roles = [ ];
       services = [
         "dnsmasq"
-        "nixfleet"
         "nfs"
         "avahi"
         "podman"
@@ -170,9 +169,6 @@ let
     };
     dnsmasq = {
       description = "DHCP/DNS/RA for LAN";
-    };
-    nixfleet = {
-      description = "NixFleet control plane (API+agent)";
     };
     cups = {
       description = "CUPS print server";

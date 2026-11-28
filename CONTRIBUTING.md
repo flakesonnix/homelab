@@ -3,8 +3,8 @@
 ## Layout
 
 - `flake.nix` declares inputs and loads `flake/default.nix`. The `flake/` modules
-  own host registration, packages, checks, development tools, topology, deployment
-  and NixFleet metadata. CLI app definitions remain in `flake/apps.nix`.
+  own host registration, packages, checks, development tools, topology and
+  deployment. CLI app definitions remain in `flake/apps.nix`.
 - `hosts/<name>/configuration.nix` selects the complete NixOS module stack,
   including external input modules; `default.nix` retains the local hardware,
   host settings and microVM imports. `profiles/` composes shared NixOS settings;
@@ -14,7 +14,6 @@
 - `modules/` defines configurable features; `lib/` contains reusable helpers.
 - `pkgs/<name>/` keeps local package code and support files together.
 - `tests/` contains repository/module/integration checks.
-- `nixfleet/` owns its Go API/agent/CLI, frontend, packaging and generated metadata.
 - `nixbsd/` is an independent experimental flake. Keep its inputs/lockfile isolated
   and follow its [disk-safety instructions](nixbsd/README.md).
 - `docs/` and `wiki/` are LaTeX books; build the PDFs with `just docs-pdf` / `just wiki-pdf`.
@@ -49,16 +48,14 @@ private or untracked build/vendor directories. Stage new source paths with
 
 Following the opt-in package testing convention in accepted
 [RFC 119](https://github.com/NixOS/rfcs/blob/master/rfcs/0119-testing-conventions.md),
-NixFleet's Go packages expose the shared unit suite as `passthru.tests.unit`:
+packages expose their unit suite as `passthru.tests.unit` where applicable:
 
 ```sh
-nix build .#nixfleet-api.tests.unit
-nix build .#nixfleet-web
 just check-full
 ```
 
 Keep cheap package tests in `checkPhase`; expose downstream/integration checks
-separately when appropriate. `checks` remains the flake's CI entry point.
+separately when applicable. `checks` remains the flake's CI entry point.
 Add regression coverage for functional changes, not just successful evaluation.
 
 [RFC 140](https://github.com/NixOS/rfcs/blob/master/rfcs/0140-simple-package-paths.md)
@@ -74,7 +71,7 @@ The layout above is a repository convention, not an RFC requirement.
 - Preserve public flake output names and existing uncommitted work during cleanup.
 - Never commit private keys or plaintext credentials. Public CA certificates and
   SSH public keys are not private keys; see [secrets](docs/secrets.tex).
-- Change the Nix sources for NixFleet metadata and topology diagrams, not their
-  generated JSON/SVG copies. CI refreshes those artifacts.
+- Change the Nix sources for topology diagrams, not their generated SVG copies.
+  CI refreshes those artifacts.
 - Keep build products outside source directories or ignored; do not delete
   unfamiliar files merely because they are untracked.
