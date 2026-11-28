@@ -42,15 +42,6 @@
     };
   };
 
-  # --- Monerod VM: manual service (tor auto-detected, monerod is not) ---
-  nodes.monerod = {
-    deviceType = "nixos";
-    services.monerod = {
-      name = "Monerod";
-      info = "10.8.0.4:18080 (pruned)";
-    };
-  };
-
   # --- Uptime Kuma VM: manual service (uptime-kuma is not auto-detected) ---
   nodes.uptime-kuma = {
     deviceType = "nixos";

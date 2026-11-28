@@ -6,7 +6,6 @@
     ./optional-data.nix
     ../../modules/nixos/lucy-services.nix
     ./cups-microvm.nix
-    ./monerod-microvm.nix
     ./network-services-microvm.nix
     ./sshkeys-microvm.nix
     ./yammat-microvm.nix

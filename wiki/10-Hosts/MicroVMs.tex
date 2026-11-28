@@ -5,7 +5,7 @@
 
 All via \passthrough{\lstinline!microvm.nixosModules.host!}, tap\textrightarrow{}br0, MAC derived from IP, units \passthrough{\lstinline!microvm@<name>!}. IPv4 via dnsmasq DHCP reservation from the same \passthrough{\lstinline!vm-ips.nix!} (no on-guest static); ULA stays static.
 
-\section{Enabled specs (17)}\label{wiki--10-Hosts-MicroVMs-enabled-specs-17}
+\section{Enabled specs (16)}\label{wiki--10-Hosts-MicroVMs-enabled-specs-16}
 
 Configuration membership is not proof that a VM is running; check systemd for
 runtime state. All guests receive the shared public CA via
@@ -20,7 +20,6 @@ VM & IP & RAM & vCPU & Storage & Service \\
 \endlastfoot
 grafana & 10.8.0.2 & 768M & 2 & 1G+1G & Prometheus + Grafana with mireo-router dashboard \\
 network-services & 10.8.0.3 & 384M & 1 & --- & bridge tap stub, no services \\
-monerod & 10.8.0.4 & 2304M & 2 & 350G chain & Pruned Monero node + Tor relay \passthrough{\lstinline!mireoMoneroRelay!}, 9001/\hspace{0pt}tcp WAN\textrightarrow{}VM \\
 yammat & 10.8.0.5 & 2304M & 2 & 8G pg +128M & YAMMAT event management :3000 \\
 cups & 10.8.0.6 & 512M & 1 & 256M & CUPS IPP print server, Epson ET-2860 + Lexmark --- \hyperref[wiki--40-Guides-Printing]{printing guide} \\
 sshkeys & 10.8.0.7 & 256M & 1 & --- & Nginx serving SSH public keys \\
@@ -45,15 +44,15 @@ Nine stub specs are commented out in \passthrough{\lstinline!hosts/mireo/default
 but they do not allocate guest RAM or run services. The enabled \passthrough{\lstinline!network-services!}
 VM is itself a service-less bridge stub; DHCP/\hspace{0pt}DNS/\hspace{0pt}PXE run on the host.
 
-Retired: \passthrough{\lstinline!aptcache!} .8 (2026-10-05) and the \passthrough{\lstinline!kodi!} music-box VM (replaced by
-host-side Mopidy). Full resource table, including disabled specs: \href{../docs/main.pdf}{\texttt{docs/hosts}}.
+Retired: \passthrough{\lstinline!aptcache!} .8 (2026-10-05), the \passthrough{\lstinline!kodi!} music-box VM (replaced by
+host-side Mopidy) and \passthrough{\lstinline!monerod!} .4 (2026-11-28; its IP was released). Full resource table, including disabled specs: \href{../docs/main.pdf}{\texttt{docs/hosts}}.
 
 \section{Ops}\label{wiki--10-Hosts-MicroVMs-ops}
 
 \begin{lstlisting}[language=bash]
 systemctl status microvm@cups
 systemctl restart microvm@grafana
-journalctl -u microvm@monerod -f
+journalctl -u microvm@dns -f
 \end{lstlisting}
 
 New VM: \hyperref[wiki--40-Guides-New-Host-VM]{New host / VM} (\passthrough{\lstinline!just new-vm!}, then register the IP in \passthrough{\lstinline!vm-ips.nix!}).

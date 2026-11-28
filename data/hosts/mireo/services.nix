@@ -323,25 +323,6 @@
         group = "Apps";
         tags.role = "keys";
       };
-      monero-orport = {
-        type = "port";
-        target = "10.8.0.4";
-        port = 9001;
-        group = "Apps";
-        tags.role = "crypto";
-      };
-      monero-rpc = {
-        type = "http";
-        target = "http://10.8.0.4:18081/get_info";
-        group = "Apps";
-        tags.role = "crypto";
-      };
-      monerod = {
-        type = "ping";
-        target = "10.8.0.4";
-        group = "Apps";
-        tags.role = "crypto";
-      };
       minecraft = {
         type = "port";
         target = "10.8.0.1";

@@ -12,7 +12,6 @@ Internet (IPv4 + IPv6 via FritzBox)
     | 10.8.0.1/24 + fd00:cafe:1::1/64 (br0)
     |---- 10.8.0.2  grafana microvm     (Prometheus + Grafana)
     |---- 10.8.0.3  network-services vm (bridge stub)
-    |---- 10.8.0.4  monerod microvm     (Monero node + Tor relay)
     |---- 10.8.0.5  yammat microvm      (YAMMAT event management)
     |---- 10.8.0.6  cups microvm        (CUPS print server)
     |---- 10.8.0.7  sshkeys microvm     (SSH public key web)
@@ -245,7 +244,7 @@ nix run .#deploy-mireo  # SSH to 10.8.0.1
 \item
   AdGuard Home (dns VM) as filtering-only DNS frontend (blocklists); dnsmasq on the host stays authoritative for DHCP + LAN DNS (advertises \passthrough{\lstinline!.30!} first, \passthrough{\lstinline!.1!} fallback)
 \item
-  17 microVMs configured on br0 (single \passthrough{\lstinline!mk-microvm.nix!} spec pattern, stable per-VM SSH host keys; actual running state is reported by systemd). Nine more stub specs are commented out in \passthrough{\lstinline!hosts/mireo/default.nix!}; their IPs/\hspace{0pt}DNS remain reserved in \passthrough{\lstinline!vm-ips.nix!}:
+  16 microVMs configured on br0 (single \passthrough{\lstinline!mk-microvm.nix!} spec pattern, stable per-VM SSH host keys; actual running state is reported by systemd). Nine more stub specs are commented out in \passthrough{\lstinline!hosts/mireo/default.nix!}; their IPs/\hspace{0pt}DNS remain reserved in \passthrough{\lstinline!vm-ips.nix!}:
 
   \begin{itemize}
   \tightlist
@@ -253,8 +252,6 @@ nix run .#deploy-mireo  # SSH to 10.8.0.1
     \textbf{grafana} (10.8.0.2): Prometheus scraping router + all hosts, Grafana with mireo-router dashboard
   \item
     \textbf{network-services} (10.8.0.3): reserved stub (no services; host dnsmasq provides DHCP/\hspace{0pt}DNS, Pixiecore provides PXE)
-  \item
-    \textbf{monerod} (10.8.0.4): Pruned Monero node + Tor relay (nickname \passthrough{\lstinline!mireoMoneroRelay!})
   \item
     \textbf{yammat} (10.8.0.5): YAMMAT event management (C3D2 matemat, port 3000)
   \item
@@ -288,7 +285,7 @@ nix run .#deploy-mireo  # SSH to 10.8.0.1
   \item
     (deaktiviert, nur reservierte IPs/\hspace{0pt}DNS: \textbf{cloud} .14 Nextcloud, \textbf{devops} .17 Hydra+Woodpecker, \textbf{media} .21 Immich, \textbf{documents} .22 Paperless, \textbf{sync} .26 Syncthing, \textbf{maps} .27 unfinished OSM stack, \textbf{postgres} .28 PostgreSQL, \textbf{identity} .29 OpenLDAP+Keycloak)
   \item
-    (retired: \textbf{aptcache} 10.8.0.8 decommissioned 2026-10-05, \textbf{kodi} music-box replaced by Mopidy)
+    (retired: \textbf{aptcache} 10.8.0.8 decommissioned 2026-10-05, \textbf{kodi} music-box replaced by Mopidy, \textbf{monerod} 10.8.0.4 decommissioned 2026-11-28)
   \end{itemize}
 \item
   No desktop (\passthrough{\lstinline!lucy.base.isServer = true!})
@@ -370,8 +367,6 @@ None (server profile, framework data in \passthrough{\lstinline!data/hosts/mireo
 \item
   \passthrough{\lstinline!hosts/mireo/grafana-microvm.nix!} --- grafana + prometheus microvm
 \item
-  \passthrough{\lstinline!hosts/mireo/monerod-microvm.nix!} --- monerod + Tor microvm
-\item
   \texttt{hosts/mireo/\allowbreak{}network-serv\allowbreak{}ices-microvm\allowbreak{}.nix} --- network-services bridge tap stub
 \item
   \passthrough{\lstinline!hosts/mireo/yammat-microvm.nix!} --- YAMMAT microvm
@@ -400,7 +395,6 @@ VM & IP & Memory & vCPUs & Storage \\
 \endlastfoot
 grafana & 10.8.0.2 & 768 MB & 2 & 1 GB grafana + 1 GB prometheus \\
 network-services & 10.8.0.3 & 384 MB & 1 & --- \\
-monerod & 10.8.0.4 & 2304 MB & 2 & 350 GB blockchain \\
 yammat & 10.8.0.5 & 2304 MB & 2 & 8 GB postgres + 128 MB state \\
 cups & 10.8.0.6 & 512 MB & 1 & 256 MB cups config \\
 sshkeys & 10.8.0.7 & 256 MB & 1 & --- \\
@@ -425,10 +419,6 @@ dns & 10.8.0.30 & 384 MB & 1 & 512 MB AdGuard data \\
 fxsync & 10.8.0.31 & 1024 MB & 1 & 2 GB sync data \\
 dash & 10.8.0.32 & 1024 MB & 1 & 512 MB state \\
 \end{longtable}
-
-\subsection{Monero port forwarding}\label{docs--hosts-monero-port-forwarding}
-
-Port 9001/\hspace{0pt}tcp (Tor ORPort) forwarded from WAN to monerod VM.
 
 \subsection{Deploy}\label{docs--hosts-deploy-1}
 

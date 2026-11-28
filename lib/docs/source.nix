@@ -67,7 +67,6 @@ let
       microvms = [
         "grafana"
         "network-services"
-        "monerod"
         "yammat"
         "cups"
         "sshkeys"
@@ -110,17 +109,6 @@ let
       vcpu = 1;
       services = [ ];
       description = "Bridge stub";
-    };
-    monerod = {
-      host = "mireo";
-      ip = "10.8.0.4";
-      mem = 2304;
-      vcpu = 2;
-      services = [
-        "monerod"
-        "tor"
-      ];
-      description = "Monero + Tor";
     };
     yammat = {
       host = "mireo";

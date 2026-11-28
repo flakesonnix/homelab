@@ -10,7 +10,6 @@ mireo (router)
   | 10.8.0.1/24 + fd00:cafe:1::1/64 br0
   |---- 10.8.0.2  grafana
   |---- 10.8.0.3  network-services
-  |---- 10.8.0.4  monerod (9001/tcp WAN forward, Tor ORPort)
   |---- 10.8.0.5  yammat :3000
   |---- 10.8.0.6  cups :631
   |---- 10.8.0.7  sshkeys :80
@@ -51,7 +50,7 @@ ip -j addr | jq
 ss -tulpn
 \end{lstlisting}
 
-Topology extras: \passthrough{\lstinline!topology.nix!} (NFS, YAMMAT, CUPS, sshkeys, monerod manual entries, mireo=router).
+Topology extras: \passthrough{\lstinline!topology.nix!} (NFS, YAMMAT, CUPS, sshkeys manual entries, mireo=router).
 
 \section{External connectivity}\label{wiki--10-Hosts-Network-external-connectivity}
 

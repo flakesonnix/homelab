@@ -6,7 +6,6 @@
 let
   host = self.nixosConfigurations.mireo.config;
   vm = name: host.microvm.vms.${name}.config.config;
-  monero = (vm "monerod").services.monero;
   dns = (vm "dns").services.adguardhome.settings;
   dnsHosts = (vm "dns").networking.hosts;
   serviceNames = {
@@ -16,6 +15,7 @@ let
   };
 in
 assert !(host.microvm.vms ? maps);
+assert !(host.microvm.vms ? monerod);
 assert !(vm "communication").services.matrix-synapse.enable;
 assert lib.all (volume: volume.image != "matrix-data.img") (vm "communication").microvm.volumes;
 assert (vm "communication").services.ntfy-sh.enable;
@@ -37,9 +37,6 @@ assert lib.any (
 assert (vm "artifacts").services.dockerRegistry.listenAddress == "0.0.0.0";
 assert (vm "artifacts").services.dockerRegistry.storagePath == "/data/registry";
 assert !(builtins.elem "postgresql.service" (vm "artifacts").systemd.services.atticd.requires);
-assert monero.rpc.restricted && monero.prune;
-assert !(lib.hasInfix "rpc-bind-ip=" monero.extraConfig);
-assert !(lib.hasInfix "rpc-bind-port=" monero.extraConfig);
 assert (vm "remote").services.rustdesk-server.enable;
 assert builtins.elem 21117 (vm "remote").networking.firewall.allowedTCPPorts;
 assert builtins.elem 21116 (vm "remote").networking.firewall.allowedUDPPorts;
@@ -58,8 +55,6 @@ assert lib.all (name: host.services.caddy.virtualHosts ? "http://${name}.home.ar
   "registry"
   "attic"
 ];
-assert
-  host.services.uptime-kuma-sync.monitors.monero-rpc.target == "http://10.8.0.4:18081/get_info";
 assert builtins.elem 25565 host.networking.firewall.interfaces."tailscale0".allowedTCPPorts;
 assert builtins.elem 19132 host.networking.firewall.interfaces."tailscale0".allowedUDPPorts;
 assert lib.hasInfix "-R ':25565:127.0.0.1:25565' root@gelbetasse.org"
@@ -166,11 +161,6 @@ pkgs.testers.runNixOSTest {
     # production. Separate loopback IPs keep this single-node fixture small.
     services.atticd.settings.listen = lib.mkForce "127.0.0.1:80";
     services.ntfy-sh.settings.listen-http = lib.mkForce "127.0.0.2:80";
-    services.monero = {
-      enable = true;
-      inherit (monero) rpc prune;
-      extraConfig = monero.extraConfig + "\noffline=1\n";
-    };
     # Exercise the host's real readiness command against a delayed backend.
     systemd.services.mopidy-backend-readiness = {
       wantedBy = [ "multi-user.target" ];
@@ -215,16 +205,15 @@ pkgs.testers.runNixOSTest {
     machine.start()
     for unit in [
         "atticd.service", "docker-registry.service", "ntfy-sh.service",
-        "rustdesk-signal.service", "rustdesk-relay.service", "monero.service", "cups.service",
+        "rustdesk-signal.service", "rustdesk-relay.service", "cups.service",
         "mopidy-backend-readiness.service", "dnsmasq.service", "adguardhome.service",
         "prometheus-node-exporter.service"
     ]:
         machine.wait_for_unit(unit)
-    for port in [80, 631, 5000, 18081, 21116, 21117]:
+    for port in [80, 631, 5000, 21116, 21117]:
         machine.wait_for_open_port(port)
     machine.wait_until_succeeds("curl -fsS http://127.0.0.2/v1/health")
     machine.succeed("curl -fsS http://127.0.0.1:5000/v2/")
-    machine.succeed("curl -fsS http://127.0.0.1:18081/get_info")
     machine.succeed("${pkgs.cups}/bin/lpstat -p offline-printer")
     machine.succeed("curl -fsS -H 'Host: cups.home.arpa' http://127.0.0.1:631/")
     machine.succeed("curl -fsS http://127.0.0.1:9100/metrics -o /tmp/node-metrics")
