@@ -265,6 +265,8 @@
           "prometheus.home.arpa,grafana.home.arpa"
           "media.home.arpa,jellyfin.home.arpa"
           "adguard.home.arpa,dns.home.arpa"
+          # Startpage alias for the Homepage dashboard (dash VM, .32).
+          "start.home.arpa,dash.home.arpa"
         ];
         # NOTE (dropped 2026-09-16): UCS/AD is gone (libvirt domain ucs5.0
         # retired, no replacement). The AD SRV records lived here; if a new
@@ -509,8 +511,9 @@
         # Kodi music box web UI (Chorus) + JSON-RPC over HTTP.
         # Mopidy web client (Iris on localhost, LAN-only via Caddy).
         music = "127.0.0.1:6680";
-        # Homelab dashboard (Homepage).
+        # Homelab dashboard (Homepage) + startpage alias.
         dash = "${(import ../../../hosts/mireo/vm-ips.nix).dash}:8082";
+        start = "${(import ../../../hosts/mireo/vm-ips.nix).dash}:8082";
         # AdGuard Home (filtering + stats UI; DHCP/DNS authoritative: dnsmasq).
         adguard = "${(import ../../../hosts/mireo/vm-ips.nix).dns}:3000";
         # Network inventory (IPAM) + monitoring — both nginx vhosts inside

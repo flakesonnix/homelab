@@ -264,6 +264,10 @@
         type = "http";
         target = "http://10.8.0.32:8082/";
       };
+      dash-start = {
+        type = "http";
+        target = "http://start.home.arpa/";
+      };
       # Network inventory + monitoring (management microVM, .15).
       netbox = {
         type = "http";

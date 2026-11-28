@@ -284,7 +284,7 @@ nix run .#deploy-mireo  # SSH to 10.8.0.1
   \item
     \textbf{management} (10.8.0.15): NetBox IPAM + LibreNMS (two nginx vhosts on :80, via \passthrough{\lstinline!http://netbox.home.arpa!} and \passthrough{\lstinline!http://librenms.home.arpa!}; local Postgres/Redis/MySQL)
   \item
-    \textbf{dash} (10.8.0.32): Homepage dashboard (:8082, via \passthrough{\lstinline!http://dash.home.arpa!})
+    \textbf{dash} (10.8.0.32): Homepage startpage (:8082, via \passthrough{\lstinline!http://dash.home.arpa!} / \passthrough{\lstinline!http://start.home.arpa!}; CNAME alias, includes a LAN IP/hostname tile group)
   \item
     (deaktiviert, nur reservierte IPs/\hspace{0pt}DNS: \textbf{cloud} .14 Nextcloud, \textbf{devops} .17 Hydra+Woodpecker, \textbf{media} .21 Immich, \textbf{documents} .22 Paperless, \textbf{sync} .26 Syncthing, \textbf{maps} .27 unfinished OSM stack, \textbf{postgres} .28 PostgreSQL, \textbf{identity} .29 OpenLDAP+Keycloak)
   \item

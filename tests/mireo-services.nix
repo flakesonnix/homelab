@@ -68,6 +68,11 @@ assert lib.hasInfix "/api/ipam/ip-addresses/"
   (vm "management").systemd.services.netbox-reconcile.script;
 assert lib.hasInfix "http://librenms.home.arpa"
   (vm "management").systemd.services.librenms-reconcile.script;
+# Homepage startpage: start.home.arpa alias + generated LAN address tiles.
+assert host.services.caddy.virtualHosts ? "http://start.home.arpa";
+assert lib.elem "start.home.arpa,dash.home.arpa" host.services.dnsmasq.settings.cname;
+assert lib.hasInfix "start.home.arpa" (vm "dash").services.homepage-dashboard.allowedHosts;
+assert lib.any (group: group ? "LAN addresses") (vm "dash").services.homepage-dashboard.services;
 pkgs.testers.runNixOSTest {
   name = "mireo-services";
   nodes.machine = { lib, pkgs, ... }: {
