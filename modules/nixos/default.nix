@@ -27,6 +27,7 @@
     ./netbox.nix
     ./librenms.nix
     ./matrix.nix
+    ./tailscale.nix
     ./ntfy.nix
     ./rustdesk.nix
     ./minecraft.nix

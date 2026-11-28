@@ -22,11 +22,10 @@
   # System runtime for the existing Home Manager Flatpak/Flathub configuration.
   services.flatpak.enable = true;
 
-  # Tailnet access. The official curl|sh installer refuses NixOS, so use the
-  # module; openFirewall allows inbound SSH etc. from the tailnet.
-  services.tailscale = {
+  # Tailnet access via the shared module; the auth key is a sops secret.
+  lucy.tailscale = {
     enable = true;
-    openFirewall = true;
+    authKeySecret = "tailscale/auth-key";
   };
 
   hq.audio.streamTo = "";
