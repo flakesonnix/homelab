@@ -72,7 +72,9 @@ in
       serviceConfig = {
         Type = "simple";
         User = cfg.user;
-        ExecStart = "${pkgs.openssh}/bin/ssh -N -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -o StrictHostKeyChecking=yes -R 0.0.0.0:25565:127.0.0.1:25565 ${cfg.tailscaleForwardUser}@${cfg.tailscaleForwardHost}";
+        # Empty bind address = wildcard with GatewayPorts clientspecified.
+        # An explicit `0.0.0.0` is treated as loopback by OpenSSH 10 here.
+        ExecStart = "${pkgs.openssh}/bin/ssh -N -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -o StrictHostKeyChecking=yes -R ':25565:127.0.0.1:25565' ${cfg.tailscaleForwardUser}@${cfg.tailscaleForwardHost}";
         Restart = "always";
         RestartSec = "10s";
       };

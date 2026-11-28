@@ -53,7 +53,7 @@ assert
   host.services.uptime-kuma-sync.monitors.monero-rpc.target == "http://10.8.0.4:18081/get_info";
 assert builtins.elem 25565 host.networking.firewall.interfaces."tailscale0".allowedTCPPorts;
 assert builtins.elem 19132 host.networking.firewall.interfaces."tailscale0".allowedUDPPorts;
-assert lib.hasInfix "-R 0.0.0.0:25565:127.0.0.1:25565 root@gelbetasse.org"
+assert lib.hasInfix "-R ':25565:127.0.0.1:25565' root@gelbetasse.org"
   host.systemd.services."minecraft-tailscale-forward".serviceConfig.ExecStart;
 assert !(host.services.uptime-kuma-sync.monitors ? network-services-http);
 assert host.services.uptime-kuma-sync.monitors.ntfy.target == "http://ntfy.home.arpa/v1/health";

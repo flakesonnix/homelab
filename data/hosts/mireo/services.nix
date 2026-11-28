@@ -99,7 +99,8 @@
     tailscale = true;
     # Public players connect to gelbetasse.org:25565; an SSH reverse tunnel
     # from mireo carries that port to the local server. Requires SSH key auth
-    # as root there and `GatewayPorts clientspecified` in the VPS sshd.
+    # as root there, `GatewayPorts clientspecified` in the VPS sshd, and the
+    # VPS provider's firewall/security group to allow TCP 25565.
     tailscaleForwardHost = "gelbetasse.org";
   };
 
