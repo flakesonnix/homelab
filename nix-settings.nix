@@ -49,6 +49,12 @@ _: {
       qemu_full = prev.qemu_full.override {
         cephSupport = false;
       };
+
+      # Upstream 0.16 utils test references a stale bashInteractive store path
+      # and fails under the pinned nixpkgs. The bar itself is fine; skip tests.
+      waybar = prev.waybar.override {
+        runTests = false;
+      };
     })
   ];
 }
