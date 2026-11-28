@@ -523,6 +523,22 @@
               type = lib.types.nonEmptyStr;
               default = "6G";
             };
+            # Open the Java port (and Geyser's Bedrock port) on tailscale0.
+            tailscale = lib.mkOption {
+              type = lib.types.bool;
+              default = false;
+            };
+            # Public SSH reverse tunnel target: <user>@<host>:25565 on the
+            # remote side is forwarded to the local Minecraft port. null
+            # disables the tunnel.
+            tailscaleForwardHost = lib.mkOption {
+              type = lib.types.nullOr lib.types.nonEmptyStr;
+              default = null;
+            };
+            tailscaleForwardUser = lib.mkOption {
+              type = lib.types.nonEmptyStr;
+              default = "root";
+            };
             javaPackage = lib.mkOption {
               type = lib.types.package;
               # Paper 26.x needs Java 25 (class file 69.0); Temurin 21 dies

@@ -42,6 +42,42 @@ in
       };
     };
 
+    # Tailnet access: Paper listens on all interfaces by default, so only
+    # the firewall needs opening. This merges with other tailscale0 ports
+    # (e.g. Akkoma's 4000) instead of replacing them.
+    networking.firewall.interfaces."tailscale0" = lib.mkIf cfg.tailscale {
+      allowedTCPPorts = [ 25565 ];
+      # Geyser runs as a plugin in the same JVM and listens for Bedrock
+      # clients on UDP 19132.
+      allowedUDPPorts = [ 19132 ];
+    };
+
+    # Public endpoint: SSH reverse tunnel from mireo to the remote host.
+    # The remote sshd needs `GatewayPorts clientspecified` so 0.0.0.0 binds
+    # are accepted; cfg.user's SSH key must be in the remote authorized_keys
+    # and the host key in ~cfg.user/.ssh/known_hosts. Nothing here touches
+    # the tailnet interface: traffic arrives at the VPS and is tunnelled
+    # directly to Minecraft's loopback port on this machine.
+    systemd.services."minecraft-tailscale-forward" = lib.mkIf (cfg.tailscaleForwardHost != null) {
+      description = "Forward ${cfg.tailscaleForwardHost}:25565 to local Minecraft";
+      wantedBy = [ "multi-user.target" ];
+      after = [
+        "network-online.target"
+        "minecraft.service"
+      ];
+      wants = [
+        "network-online.target"
+        "minecraft.service"
+      ];
+      serviceConfig = {
+        Type = "simple";
+        User = cfg.user;
+        ExecStart = "${pkgs.openssh}/bin/ssh -N -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -o StrictHostKeyChecking=yes -R 0.0.0.0:25565:127.0.0.1:25565 ${cfg.tailscaleForwardUser}@${cfg.tailscaleForwardHost}";
+        Restart = "always";
+        RestartSec = "10s";
+      };
+    };
+
     # cfg.user manages the unit without root password (start/stop/restart;
     # same pattern as the libvirt rule in data/hosts/mireo/settings.nix).
     security.polkit.extraConfig = ''

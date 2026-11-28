@@ -95,6 +95,12 @@
   # (polkit): systemctl start/stop/restart/status minecraft.
   lucy.services.minecraft = {
     enable = true;
+    # Tailnet players connect to the mireo Tailscale IP on :25565.
+    tailscale = true;
+    # Public players connect to gelbetasse.org:25565; an SSH reverse tunnel
+    # from mireo carries that port to the local server. Requires SSH key auth
+    # as root there and `GatewayPorts clientspecified` in the VPS sshd.
+    tailscaleForwardHost = "gelbetasse.org";
   };
 
   # --- Mopidy music server (host ALSA -> USB mixer, no VM) ---
