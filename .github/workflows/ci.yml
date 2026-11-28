@@ -55,6 +55,32 @@ jobs:
       - run: nix eval .#nixosConfigurations.p53.config.system.build.toplevel.outPath --raw
         name: Evaluate NixOS config
 
+  cache-deploy:
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/master' && github.event_name == 'push'
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-nix
+      - uses: cachix/cachix-action@v15
+        with:
+          name: meow
+          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
+      - name: Build generations and deploy spec
+        id: build
+        run: |
+          p53=$(nix build .#nixosConfigurations.p53.config.system.build.toplevel --no-link --print-out-paths)
+          mireo=$(nix build .#nixosConfigurations.mireo.config.system.build.toplevel --no-link --print-out-paths)
+          spec=$(nix build .#cachix-deploy --print-out-paths)
+          cachix push meow "$p53" "$mireo" "$spec"
+          echo "spec=$spec" >> "$GITHUB_OUTPUT"
+      - name: Activate Cachix Deploy agents
+        env:
+          CACHIX_ACTIVATE_TOKEN: ${{ secrets.CACHIX_ACTIVATE_TOKEN }}
+        run: cachix deploy activate "${{ steps.build.outputs.spec }}"
+
   topology:
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/master' && github.event_name == 'push'

@@ -3,9 +3,13 @@
 
   nixConfig = {
     accept-flake-config = true;
-    extra-substituters = [ "https://nix-gaming.cachix.org" ];
+    extra-substituters = [
+      "https://nix-gaming.cachix.org"
+      "https://meow.cachix.org"
+    ];
     extra-trusted-public-keys = [
       "nix-gaming.cachix.org-1:nbjlureqMbRAxR1gJ/f3hxemL9svXaZF/Ees8vCUUs4="
+      "meow.cachix.org-1:rpU7Nkyd/gfCE/fkEZ10tno08XvdvlnVq2ut3RMoC/g="
     ];
     warn-dirty = false;
   };

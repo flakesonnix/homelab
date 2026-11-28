@@ -10,6 +10,7 @@ _: {
         "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
         "nix-gaming.cachix.org-1:nbjlureqMbRAxR1gJ/f3hxemL9svXaZF/Ees8vCUUs4="
         "ollama.cachix.org-1:+8gHyhs2wZvI/0A7kujPWiPM4LlgFjEKhcOvl5n9jss="
+        "meow.cachix.org-1:rpU7Nkyd/gfCE/fkEZ10tno08XvdvlnVq2ut3RMoC/g="
         "cache.nixos-cuda.org:74DUi4Ye579gUqzH4ziL9IyiJBlDpMRn9MBN8oNan9M="
       ];
       # No hard dependency on any single cache: cache.nixos.org is always first
@@ -21,6 +22,7 @@ _: {
         "https://cache.nixos.org"
         "https://nix-gaming.cachix.org"
         "https://ollama.cachix.org"
+        "https://meow.cachix.org"
         "https://cache.nixos-cuda.org"
       ];
       connect-timeout = 5;

@@ -28,6 +28,14 @@
     authKeySecret = "tailscale/auth-key";
   };
 
+  # Cachix Deploy pulls new generations from the meow binary cache.
+  # /etc/cachix-agent.token must contain CACHIX_AGENT_TOKEN=... (sops).
+  services.cachix-agent = {
+    enable = true;
+    credentialsFile = "/run/secrets/cachix/agent-token";
+  };
+  sops.secrets."cachix/agent-token" = { };
+
   hq.audio.streamTo = "";
 
   # Scraped by the grafana microvm on mireo (10.8.0.2)

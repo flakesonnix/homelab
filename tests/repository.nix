@@ -66,6 +66,7 @@ assert self.deploy.nodes.mireo.hostname == "10.8.0.1";
 assert self.deploy.nodes.p53.hostname == "localhost";
 assert
   builtins.attrNames self.packages.${pkgs.stdenv.hostPlatform.system} == [
+    "cachix-deploy"
     "dwl-scroll"
     "full-ci-checks"
     "lucy-ca"
