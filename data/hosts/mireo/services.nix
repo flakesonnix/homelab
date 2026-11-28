@@ -127,190 +127,274 @@
     username = "lucy";
     passwordFile = "/run/secrets/uptime-kuma/admin-password";
     statusPage.enable = true; # public page /status/homelab (+ status.home.arpa)
+    # Groups: Homelab (host/network) / Platform (identity, management,
+    # observability, devops) / Apps (user-facing) / Internet / Remote.
+    # Disabled stub VMs (identity, postgres, devops, cloud, sync, media,
+    # documents, maps) are deliberately NOT monitored — no false DOWNs.
     monitors = {
-      grafana = {
-        type = "http";
-        target = "http://10.8.0.2:3000/";
-      };
-      prometheus = {
-        type = "http";
-        target = "http://10.8.0.2:9090/";
-      };
-      yammat = {
-        type = "http";
-        target = "http://10.8.0.5:3000/";
-      };
-      cups = {
-        type = "http";
-        target = "http://10.8.0.6:631/";
-      };
-      cups-vhost = {
-        type = "http";
-        target = "http://cups.home.arpa/";
-      };
-      sshkeys = {
-        type = "http";
-        target = "http://10.8.0.7/";
-      };
-      jellyfin = {
-        type = "http";
-        target = "http://10.8.0.10:8096/";
-      };
-      uptime-self = {
-        type = "http";
-        target = "http://10.8.0.9:3001/";
-      };
-      # NOTE: targets the app port directly, not the vhost: a VM can never
-      # reach a Caddy vhost that resolves to its own IP (bridge hairpin
-      # bypasses the :80 redirect, SYN dies locally). Caddy itself is
-      # covered by every other vhost monitor.
-      uptime-kuma-app = {
-        type = "http";
-        target = "http://10.8.0.9:3001/";
-      };
-      grafana-vhost = {
-        type = "http";
-        target = "http://grafana.home.arpa/";
-      };
-      monero-orport = {
-        type = "port";
-        target = "10.8.0.4";
-        port = 9001;
-      };
-      monero-rpc = {
-        type = "http";
-        target = "http://10.8.0.4:18081/get_info";
-      };
-      minecraft = {
-        type = "port";
+      # --- Homelab: host, network, storage ---
+      mireo = {
+        type = "ping";
         target = "10.8.0.1";
-        port = 25565;
-      };
-      nfs = {
-        type = "port";
-        target = "10.8.0.1";
-        port = 2049;
+        tags.role = "host";
       };
       ssh-mireo = {
         type = "port";
         target = "10.8.0.1";
         port = 22;
+        tags.role = "host";
       };
-      mireo = {
-        type = "ping";
+      nfs = {
+        type = "port";
         target = "10.8.0.1";
+        port = 2049;
+        tags.role = "storage";
+      };
+      mireo-metrics = {
+        type = "http";
+        target = "http://10.8.0.1:9100/metrics";
+        tags.role = "metrics";
       };
       network-services = {
         type = "ping";
         target = "10.8.0.3";
-      };
-      monerod = {
-        type = "ping";
-        target = "10.8.0.4";
+        tags.role = "network";
       };
       ntp = {
         type = "ping";
         target = "10.8.0.11";
+        tags.role = "network";
       };
       fritzbox = {
         type = "ping";
         target = "192.168.178.1";
+        tags.role = "network";
       };
       ff-bb = {
         type = "ping";
         target = "10.8.0.193";
+        tags.role = "network";
       };
-      internet = {
+      dns-host = {
         type = "ping";
-        target = "9.9.9.9";
-        group = "Internet";
+        target = "10.8.0.30";
+        tags.role = "network";
       };
       lan-dns = {
         type = "dns";
         target = "grafana.home.arpa";
+        tags.role = "network";
+      };
+      lan-dns-adguard = {
+        type = "dns";
+        target = "music.home.arpa";
+        dnsServer = "10.8.0.30";
+        tags.role = "network";
+      };
+      adguard = {
+        type = "http";
+        target = "http://10.8.0.30:3000/";
+        tags.role = "network";
+      };
+      adguard-dns-port = {
+        type = "port";
+        target = "10.8.0.30";
+        port = 53;
+        tags.role = "network";
+      };
+      # Kuma self-check on the app port (not the vhost: a VM cannot reach a
+      # Caddy vhost resolving to its own IP — bridge hairpin kills the SYN).
+      uptime-self = {
+        type = "http";
+        target = "http://10.8.0.9:3001/";
+        tags.role = "monitoring";
+      };
+      uptime-kuma-app = {
+        type = "http";
+        target = "http://10.8.0.9:3001/";
+        tags.role = "monitoring";
+      };
+
+      # --- Platform: identity, observability, management, devops ---
+      grafana = {
+        type = "http";
+        target = "http://10.8.0.2:3000/";
+        group = "Platform";
+        tags.role = "metrics";
+      };
+      grafana-vhost = {
+        type = "http";
+        target = "http://grafana.home.arpa/";
+        group = "Platform";
+        tags.role = "metrics";
+      };
+      prometheus = {
+        type = "http";
+        target = "http://10.8.0.2:9090/";
+        group = "Platform";
+        tags.role = "metrics";
+      };
+      # Network inventory + monitoring (management microVM, .15).
+      netbox = {
+        type = "http";
+        target = "http://netbox.home.arpa/";
+        group = "Platform";
+        tags.role = "ipam";
+      };
+      librenms = {
+        type = "http";
+        target = "http://librenms.home.arpa/";
+        group = "Platform";
+        tags.role = "nms";
+      };
+      lldap-ui = {
+        type = "http";
+        target = "http://10.8.0.12:17170/";
+        group = "Platform";
+        tags.role = "identity";
+      };
+      ldap-port = {
+        type = "port";
+        target = "10.8.0.12";
+        port = 3890;
+        group = "Platform";
+        tags.role = "identity";
+      };
+      pocket-id = {
+        type = "http";
+        target = "http://10.8.0.13:1411/";
+        group = "Platform";
+        tags.role = "identity";
+      };
+      pocket-id-port = {
+        type = "port";
+        target = "10.8.0.13";
+        port = 1411;
+        group = "Platform";
+        tags.role = "identity";
+      };
+      ntfy = {
+        type = "http";
+        target = "http://ntfy.home.arpa/v1/health";
+        group = "Platform";
+        tags.role = "notifications";
+      };
+      registry = {
+        type = "http";
+        target = "http://10.8.0.20:5000/v2/";
+        group = "Platform";
+        tags.role = "devops";
+      };
+      attic = {
+        type = "http";
+        target = "http://attic.home.arpa/";
+        group = "Platform";
+        tags.role = "artifacts";
+      };
+
+      # --- Apps: media, gaming, documents, dashboards ---
+      yammat = {
+        type = "http";
+        target = "http://10.8.0.5:3000/";
+        group = "Apps";
+        tags.role = "chat";
+      };
+      jellyfin = {
+        type = "http";
+        target = "http://10.8.0.10:8096/";
+        group = "Apps";
+        tags.role = "media";
+      };
+      cups = {
+        type = "http";
+        target = "http://10.8.0.6:631/";
+        group = "Apps";
+        tags.role = "printing";
+      };
+      cups-vhost = {
+        type = "http";
+        target = "http://cups.home.arpa/";
+        group = "Apps";
+        tags.role = "printing";
+      };
+      sshkeys = {
+        type = "http";
+        target = "http://10.8.0.7/";
+        group = "Apps";
+        tags.role = "keys";
+      };
+      monero-orport = {
+        type = "port";
+        target = "10.8.0.4";
+        port = 9001;
+        group = "Apps";
+        tags.role = "crypto";
+      };
+      monero-rpc = {
+        type = "http";
+        target = "http://10.8.0.4:18081/get_info";
+        group = "Apps";
+        tags.role = "crypto";
+      };
+      monerod = {
+        type = "ping";
+        target = "10.8.0.4";
+        group = "Apps";
+        tags.role = "crypto";
+      };
+      minecraft = {
+        type = "port";
+        target = "10.8.0.1";
+        port = 25565;
+        group = "Apps";
+        tags.role = "gaming";
+      };
+      dash = {
+        type = "http";
+        target = "http://10.8.0.32:8082/";
+        group = "Apps";
+        tags.role = "dashboard";
+      };
+      dash-start = {
+        type = "http";
+        target = "http://start.home.arpa/";
+        group = "Apps";
+        tags.role = "dashboard";
+      };
+      mpd = {
+        type = "port";
+        target = "10.8.0.1";
+        port = 6600;
+        group = "Apps";
+        tags.role = "media";
+      };
+      music = {
+        type = "http";
+        target = "http://music.home.arpa/";
+        group = "Apps";
+        tags.role = "media";
+      };
+
+      # --- Internet / Remote ---
+      internet = {
+        type = "ping";
+        target = "9.9.9.9";
+        group = "Internet";
+        tags.role = "uplink";
       };
       uplink-dns = {
         type = "dns";
         target = "google.com";
         dnsServer = "9.9.9.9";
         group = "Internet";
-      };
-      lldap-ui = {
-        type = "http";
-        target = "http://10.8.0.12:17170/";
-      };
-      pocket-id = {
-        type = "http";
-        target = "http://10.8.0.13:1411/";
-      };
-      pocket-id-port = {
-        type = "port";
-        target = "10.8.0.13";
-        port = 1411;
-      };
-      ldap-port = {
-        type = "port";
-        target = "10.8.0.12";
-        port = 3890;
-      };
-      adguard = {
-        type = "http";
-        target = "http://10.8.0.30:3000/";
-      };
-      adguard-dns-port = {
-        type = "port";
-        target = "10.8.0.30";
-        port = 53;
-      };
-      lan-dns-adguard = {
-        type = "dns";
-        target = "music.home.arpa";
-        dnsServer = "10.8.0.30";
-      };
-      dash = {
-        type = "http";
-        target = "http://10.8.0.32:8082/";
-      };
-      dash-start = {
-        type = "http";
-        target = "http://start.home.arpa/";
-      };
-      # Network inventory + monitoring (management microVM, .15).
-      netbox = {
-        type = "http";
-        target = "http://netbox.home.arpa/";
-      };
-      librenms = {
-        type = "http";
-        target = "http://librenms.home.arpa/";
-      };
-      mpd = {
-        type = "port";
-        target = "10.8.0.1";
-        port = 6600;
-        group = "Services";
-      };
-      music = {
-        type = "http";
-        target = "http://music.home.arpa/";
-        group = "Services";
-      };
-      ntfy = {
-        type = "http";
-        target = "http://ntfy.home.arpa/v1/health";
-      };
-      registry = {
-        type = "http";
-        target = "http://10.8.0.20:5000/v2/";
+        tags.role = "uplink";
       };
       rustdesk-relay = {
         type = "port";
         target = "10.8.0.25";
         port = 21117;
-      };
-      dns-host = {
-        type = "ping";
-        target = "10.8.0.30";
+        group = "Remote";
+        tags.role = "remote-access";
       };
     };
   };

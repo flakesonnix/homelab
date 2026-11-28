@@ -44,7 +44,7 @@ Module & Namespace & Purpose \\
 \passthrough{\lstinline!comfyui!} & \passthrough{\lstinline!lucy.comfyui.*!} & Stable Diffusion web UI \passthrough{\lstinline!:8188!}, \passthrough{\lstinline!gpuSupport none/cuda/rocm!} \\
 \passthrough{\lstinline!audio-stream!} & \passthrough{\lstinline!hq.audio.streamTo!} & PipeWire tunnel sink \textrightarrow{} \passthrough{\lstinline!$\{streamTo\}:4713!} \\
 \passthrough{\lstinline!asterisk!} & \passthrough{\lstinline!services.asteriskLocal.*!} & SIP PBX via PJSIP, phones/\hspace{0pt}ext 100 hello-world, \passthrough{\lstinline!*1/*2/*3/\#72/\#74/*0!}, sops templates \\
-\passthrough{\lstinline!uptime-kuma-sync!} & \passthrough{\lstinline!services.uptime-kuma-sync.*!} & Declarative monitors via API (authoritative), timer-driven (boot + daily, never blocks switch), passwordFile \\
+\passthrough{\lstinline!uptime-kuma-sync!} & \passthrough{\lstinline!services.uptime-kuma-sync.*!} & Declarative monitors via \passthrough{\lstinline!uptime-kuma-api2!} (authoritative), site groups + tags, dark status page, timer-driven (boot + daily, never blocks switch), passwordFile \\
 \passthrough{\lstinline!deskflow!} & \passthrough{\lstinline!hq.deskflow.*!} & Keyboard/\hspace{0pt}mouse sharing server/\hspace{0pt}client, \passthrough{\lstinline!settings.ini!}+\passthrough{\lstinline!server.conf!}, user service lucy \\
 \passthrough{\lstinline!waydroid!} & \passthrough{\lstinline!lucy.waydroid.*!} & \passthrough{\lstinline!waydroid-nftables!} package, \passthrough{\lstinline!gapps=true!}, oneshot \passthrough{\lstinline!waydroid init -s GAPPS!}; no legacy \passthrough{\lstinline!ip\_tables!} requirement \\
 \end{longtable}

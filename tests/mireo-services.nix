@@ -57,6 +57,17 @@ assert lib.hasInfix "-R ':25565:127.0.0.1:25565' root@gelbetasse.org"
   host.systemd.services."minecraft-tailscale-forward".serviceConfig.ExecStart;
 assert !(host.services.uptime-kuma-sync.monitors ? network-services-http);
 assert host.services.uptime-kuma-sync.monitors.ntfy.target == "http://ntfy.home.arpa/v1/health";
+# Homelab monitor set: more coverage + meaningful site groups/tags.
+assert host.services.uptime-kuma-sync.monitors.attic.target == "http://attic.home.arpa/";
+assert
+  host.services.uptime-kuma-sync.monitors."mireo-metrics".target == "http://10.8.0.1:9100/metrics";
+assert host.services.uptime-kuma-sync.monitors."mireo-metrics".tags.role == "metrics";
+assert host.services.uptime-kuma-sync.monitors.netbox.group == "Platform";
+assert host.services.uptime-kuma-sync.monitors.jellyfin.group == "Apps";
+assert host.services.uptime-kuma-sync.monitors.internet.group == "Internet";
+assert host.services.uptime-kuma-sync.monitors.rustdesk-relay.group == "Remote";
+assert host.services.uptime-kuma-sync.statusPage.theme == "dark";
+assert host.services.uptime-kuma-sync.statusPage.showTags;
 # Management VM: real NetBox/LibreNMS services, not the old empty stubs.
 assert (vm "management").services.netbox.enable;
 assert (vm "management").services.librenms.enable;

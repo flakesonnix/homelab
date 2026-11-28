@@ -843,10 +843,9 @@ let
     }
   ];
   kumaDisabled = nixosEval [ ../modules/nixos/uptime-kuma-sync.nix ];
-  # Runtime test for the kuma>=2.1 status-page save backport: runs the real
-  # sync function against a stubbed API serving Kuma 2.x shapes (plural
-  # `incidents`). Would have caught the NameError that broke saves live.
-  kumaSyncPy = pkgs.python3.withPackages (ps: [ ps.uptime-kuma-api ]);
+  # Runtime test for the status-page sync: runs the real function against a
+  # stubbed api2 client (v2 save is native in the lib — no more backport).
+  kumaSyncPy = pkgs.python3.withPackages (ps: [ (ps.callPackage ../pkgs/uptime-kuma-api2 { }) ]);
   kumaSyncSrc = pkgs.runCommand "uptime-kuma-sync-src" { nativeBuildInputs = [ pkgs.python3 ]; } ''
     python3 - ${../modules/nixos/uptime-kuma-sync.nix} "$out" <<'PY'
     import pathlib
@@ -860,49 +859,28 @@ let
     PY
   '';
   kumaStatusPageTest = pkgs.writeText "kuma-status-page-test.py" ''
-    import json
     import sys
-    import urllib.request
-    from unittest.mock import patch
-    from uptime_kuma_api import Event, UptimeKumaApi
+    import uptime_kuma_api
 
     with open(sys.argv[1]) as f:
         src = f.read()
     g = {"__name__": "kuma_sync_test"}
     exec(compile(src, "uptime-kuma-sync.py", "exec"), g)
 
-    # Kuma >= 2.1 shape: plural incidents, no singular incident key.
-    R2 = {
-        "config": {"id": 7, "title": "Old", "theme": "auto",
-                   "showCertificateExpiry": False},
-        "incidents": [],
-        "publicGroupList": [],
-        "maintenanceList": [],
-    }
-
-    class FakeResp:
-        def __enter__(self):
-            return self
-        def __exit__(self, *a):
-            return False
-        def read(self):
-            return json.dumps(R2).encode()
-
-    # version is a read-only property on the real class: drive its real
-    # builder with a version-carrying namespace instead of subclassing.
-    import types
-    _versioned = types.SimpleNamespace(version="2.4.0")
-
     class FakeApi:
         def __init__(self):
             self.calls = []
             self.tag_ids = {}
-            self._event_data = {Event.STATUS_PAGE_LIST: {
-                "7": {"slug": "homelab", "id": 7}}}
-        def _build_status_page_data(self, **kwargs):
-            return UptimeKumaApi._build_status_page_data(_versioned, **kwargs)
+            self.pages = [{"slug": "homelab", "id": 7}]
         def get_status_pages(self):
-            return list(self._event_data[Event.STATUS_PAGE_LIST].values())
+            return list(self.pages)
+        def add_status_page(self, slug, title):
+            self.calls.append(("addStatusPage", (slug, title)))
+            self.pages.append({"slug": slug, "id": 7})
+        def save_status_page(self, slug, **kwargs):
+            self.calls.append(("saveStatusPage", (slug, kwargs)))
+        def delete_status_page(self, slug):
+            self.calls.append(("deleteStatusPage", (slug,)))
         def get_tags(self):
             return [{"id": i, "name": n} for n, i in self.tag_ids.items()]
         def add_tag(self, **kwargs):
@@ -911,40 +889,31 @@ let
             return {"id": self.tag_ids[kwargs["name"]],
                     "name": kwargs["name"]}
         def add_monitor_tag(self, tag_id, monitor_id, value=""):
-            self.calls.append(("addMonitorTag", (tag_id, monitor_id,
-                                                 value)))
+            self.calls.append(("addMonitorTag", (tag_id, monitor_id, value)))
             return {"msg": "Added Successfully."}
-        def _call(self, method, *args):
-            self.calls.append((method, args))
-            if method == "getStatusPage":
-                return {"config": {"id": 7, "slug": "homelab"}}
-            if method == "saveStatusPage":
-                return {"msg": "OK"}
-            raise AssertionError(f"unexpected api call: {method}")
 
     page = {"slug": "homelab", "title": "Homelab Status",
-            "description": "d", "monitors": ["a", "b", "ghost"]}
+            "description": "d", "theme": "dark", "showTags": True,
+            "footerText": "Homelab", "monitors": ["a", "b", "ghost"]}
     live = {"a": 10, "b": 20}
     existing = {"a": {"tags": []}, "b": {"tags": []}}
     desired = {"a": {"group": "Remote", "target": "10.8.0.9",
                      "tags": {"role": "metrics"}},
-               "b": {"target": "http://10.8.0.2:3000/"}}
+               "b": {"group": "Platform", "target": "http://10.8.0.2:3000/"}}
 
     api = FakeApi()
-    with patch.object(urllib.request, "urlopen", return_value=FakeResp()):
-        g["sync_status_page"](api, "http://10.8.0.9:3001", page, live,
-                              desired, False)
+    g["sync_status_page"](api, page, live, desired, False)
     saved = [c for c in api.calls if c[0] == "saveStatusPage"]
     assert len(saved) == 1, f"expected one save, got: {api.calls}"
-    slug_, config, icon, groups = saved[0][1][0]
-    assert slug_ == "homelab", slug_
-    assert config["id"] == 7, config
-    assert config["title"] == "Homelab Status", config
-    assert config["analyticsType"] is None, config
-    assert groups == [{"name": "Homelab", "weight": 1,
-                       "monitorList": [{"id": 20}]},
-                      {"name": "Remote", "weight": 2,
-                       "monitorList": [{"id": 10}]}], groups
+    slug_, kw = saved[0][1]
+    assert slug_ == "homelab" and kw["id"] == 7, kw
+    assert kw["title"] == "Homelab Status" and kw["published"] is True, kw
+    assert kw["theme"] == "dark" and kw["showTags"] is True, kw
+    assert kw["footerText"] == "Homelab", kw
+    assert kw["publicGroupList"] == [
+        {"name": "Platform", "weight": 1, "monitorList": [{"id": 20}]},
+        {"name": "Remote", "weight": 2, "monitorList": [{"id": 10}]},
+    ], kw["publicGroupList"]
     g["sync_monitor_tags"](api, desired, live, existing, False)
     assert api.tag_ids == {"target": 100, "role": 101}, api.tag_ids
     assigned = {(c[1][0], c[1][1], c[1][2]) for c in api.calls
@@ -953,13 +922,11 @@ let
                         (100, 20, "http://10.8.0.2:3000/")}, assigned
 
     dry = FakeApi()
-    with patch.object(urllib.request, "urlopen", return_value=FakeResp()):
-        g["sync_status_page"](dry, "http://10.8.0.9:3001", page, live,
-                              desired, True)
+    g["sync_status_page"](dry, page, live, desired, True)
     assert not [c for c in dry.calls if c[0] == "saveStatusPage"], dry.calls
     g["sync_monitor_tags"](dry, desired, live, existing, True)
     assert not [c for c in dry.calls if c[0] in ("addTag", "addMonitorTag")], dry.calls
-    print("kuma status page v2 save: OK")
+    print("kuma status page sync (api2): OK")
   '';
   checkKuma =
     forceB (kumaDisabled.services.uptime-kuma-sync.enable == false) "kuma: must be disabled by default"
@@ -1295,9 +1262,9 @@ let
         MAKO_FIXTURE="$two" bash counter-custom.sh | grep -q '"text":"A 2"'
         echo "  OK: custom icons"
 
-        echo "=== kuma status page save (v2 backport) ==="
+        echo "=== kuma status page sync (api2, native v2) ==="
         ${kumaSyncPy}/bin/python3 ${kumaStatusPageTest} ${kumaSyncSrc}
-        echo "  OK: incidents-tolerant save with analyticsType, dry-run clean"
+        echo "  OK: grouped save with theme/tags/footer, dry-run clean"
 
         echo "=== ci check app ==="
         grep -rq 'nix eval --option warn-dirty false a --raw >/dev/null' ${testCheckApp}/

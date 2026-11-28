@@ -3,7 +3,7 @@
   *
   * The nixpkgs module only covers server knobs (HOST/PORT via settings);
   * monitors/users/notifications live in SQLite. This module reconciles the
-  * monitor set over the HTTP API (python3Packages.uptime-kuma-api):
+  * monitor set over the Socket.IO API (uptime-kuma-api2, local package):
   * Nix is authoritative — missing monitors are created, drifted ones are
   * updated, extras are DELETED. UI edits between syncs get overwritten.
   *
@@ -30,7 +30,8 @@
 let
   cfg = config.services.uptime-kuma-sync;
 
-  py = pkgs.python3.withPackages (ps: [ ps.uptime-kuma-api ]);
+  # Maintained fork with native Kuma 2.x support (same import name).
+  py = pkgs.python3.withPackages (ps: [ (ps.callPackage ../../pkgs/uptime-kuma-api2 { }) ]);
 
   # Store-safe JSON (names/targets/groups/tags only, no secrets).
   desiredJson = pkgs.writeText "uptime-kuma-monitors.json" (
@@ -57,7 +58,14 @@ let
     builtins.toJSON (
       if cfg.statusPage.enable then
         {
-          inherit (cfg.statusPage) slug title description;
+          inherit (cfg.statusPage)
+            slug
+            title
+            description
+            theme
+            showTags
+            footerText
+            ;
           monitors = builtins.attrNames cfg.monitors;
         }
       else
@@ -74,71 +82,11 @@ let
       import argparse
       import json
       import sys
-      import urllib.request
 
-      from uptime_kuma_api import Event, MonitorType, UptimeKumaApi
-      from uptime_kuma_api.api import _check_arguments_monitor, _convert_monitor_input
+      from uptime_kuma_api import MonitorType, UptimeKumaApi
 
-
-      def api_add_monitor(api, **kwargs):
-          """add_monitor backport for kuma>=2.0: lib 1.2.1 omits the NOT
-          NULL `conditions` column -> SQLITE_CONSTRAINT on INSERT.
-          edit_monitor is unaffected (merges the server object which
-          already carries conditions). Remove once nixpkgs ships
-          uptime-kuma-api with conditions support."""
-          data = api._build_monitor_data(**kwargs)
-          data["conditions"] = []
-          _convert_monitor_input(data)
-          _check_arguments_monitor(data)
-          with api.wait_for_event(Event.MONITOR_LIST):
-              return api._call("add", data)
-
-
-      # lib 1.2.1 _build_status_page_data params (pinned: extra server keys
-      # must not reach it as **kwargs, and analyticsType isn't one of them).
-      _STATUS_PAGE_PARAMS = {
-          "slug", "id", "title", "description", "theme", "published",
-          "showTags", "domainNameList", "googleAnalyticsId", "customCSS",
-          "footerText", "showPoweredBy", "showCertificateExpiry", "icon",
-          "publicGroupList",
-      }
-
-
-      def save_status_page_v2(api, api_url, slug, **kwargs):
-          """save_status_page backport for kuma>=2.1: lib 1.2.1 crashes in
-          get_status_page (`incident` renamed to `incidents`, KeyError) and
-          omits analyticsType (v2 rejects the save with "Invalid analytics
-          type"). Mirrors the lib's save path with raw calls. Remove once
-          nixpkgs ships a v2-capable lib (upstream is unmaintained; the
-          maintained fork is uptime-kuma-api2)."""
-          r1 = api._call("getStatusPage", slug)
-          with urllib.request.urlopen(f"{api_url}/api/status-page/{slug}",
-                                       timeout=15) as resp:
-              r2 = json.load(resp)
-          config = r1["config"]
-          config.update(r2["config"])
-          status_page = {
-              **config,
-              "publicGroupList": r2["publicGroupList"],
-              "maintenanceList": r2.get("maintenanceList", []),
-          }
-          status_page.pop("incident", None)
-          status_page.pop("incidents", None)
-          status_page.pop("maintenanceList")
-          status_page.update(kwargs)
-          # slug travels as our own argument (don't rely on the server
-          # echoing it inside config).
-          status_page["slug"] = slug
-          params = {k: v for k, v in status_page.items()
-                    if k in _STATUS_PAGE_PARAMS}
-          _slug, config, icon, groups = api._build_status_page_data(**params)
-          # v2 requires analyticsType present (null = no analytics).
-          config["analyticsType"] = status_page.get("analyticsType")
-          r = api._call("saveStatusPage", (_slug, config, icon, groups))
-          # refresh cached list like the lib does (it misses save events)
-          cache = api._event_data.setdefault(Event.STATUS_PAGE_LIST, {})
-          cache[str(config["id"])] = api._call("getStatusPage", slug)["config"]
-          return r
+      # uptime-kuma-api2 handles Kuma 2.x natively (conditions on add,
+      # incidents/analyticsType on status-page save) — no backports here.
 
       TYPES = {
           "http": MonitorType.HTTP,
@@ -244,7 +192,7 @@ let
                   if have is None:
                       log(f"+ create {spec['type']} {name}")
                       if not args.dry_run:
-                          res = api_add_monitor(api, **kuma_kwargs(name, spec)) or {}
+                          res = api.add_monitor(**kuma_kwargs(name, spec)) or {}
                           # Track the id locally: the lib caches the monitor
                           # list, a refetch here would still miss the newborn.
                           if res.get("monitorID") is not None:
@@ -286,7 +234,7 @@ let
                   # it the deploy): monitors are the contract, the page is
                   # presentation. Loud log, next run retries.
                   try:
-                      sync_status_page(api, args.api_url, page, live, desired, args.dry_run)
+                      sync_status_page(api, page, live, desired, args.dry_run)
                   except Exception as e:  # noqa: BLE001
                       log(f"status page failed, monitors are in sync: {e}")
               return 0
@@ -296,7 +244,7 @@ let
 
       # Display order of the status page categories = sites (groups not
       # listed here sort in alphabetically after the known ones).
-      GROUP_ORDER = ["Homelab", "Internet", "Remote"]
+      GROUP_ORDER = ["Homelab", "Platform", "Apps", "Internet", "Remote"]
 
 
       def sync_monitor_tags(api, desired, live, existing, dry_run):
@@ -338,12 +286,12 @@ let
                   api.add_monitor_tag(tid, live[name], value)
 
 
-      def sync_status_page(api, api_url, page, live, desired, dry_run):
+      def sync_status_page(api, page, live, desired, dry_run):
           """Reconcile the single public status page (Nix monitors grouped
-          into categories). Other slugs are deleted (authoritative). Never
-          uses get_status_page: it crashes on incident parsing in lib
-          1.2.1, so existence comes from the list and the save is
-          unconditional (idempotent) instead of drift-compared."""
+          into categories). Other slugs are deleted (authoritative).
+          Existence comes from the page list; the save is unconditional
+          (idempotent) instead of drift-compared. Page failures are loud but
+          never fail the monitor sync (presentation, not contract)."""
           slug = page["slug"]
           grouped = {}
           for name in page["monitors"]:
@@ -369,11 +317,11 @@ let
           total = sum(len(ids) for ids in grouped.values())
           log(f"~ save status page /status/{slug} ({total} monitors, "
               f"{len(ordered)} groups)")
-          save_status_page_v2(
-              api, api_url,
+          api.save_status_page(
               slug, id=slugs[slug]["id"], title=page["title"],
               description=page["description"], published=True,
-              publicGroupList=want_groups)
+              theme=page["theme"], showTags=page["showTags"],
+              footerText=page["footerText"], publicGroupList=want_groups)
           for other in api.get_status_pages():
               if other.get("slug") != slug:
                   log(f"- delete status page /status/{other.get('slug')} (not in Nix)")
@@ -497,8 +445,30 @@ in
 
       description = lib.mkOption {
         type = lib.types.str;
-        default = "Homelab services (declarative monitors, see services.uptime-kuma-sync).";
+        default = "Self-hosted homelab on mireo: network, identity, apps and internet uplinks. Declarative via Nix.";
         description = "Page subtitle.";
+      };
+
+      theme = lib.mkOption {
+        type = lib.types.enum [
+          "auto"
+          "light"
+          "dark"
+        ];
+        default = "dark";
+        description = "Status page theme (cyberdeck dark by default).";
+      };
+
+      showTags = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = "Show monitor tags on the public status page (address + role).";
+      };
+
+      footerText = lib.mkOption {
+        type = lib.types.str;
+        default = "Homelab / mireo / declarative via Nix";
+        description = "Custom status page footer.";
       };
     };
   };
