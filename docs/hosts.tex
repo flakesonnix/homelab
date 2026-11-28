@@ -22,8 +22,8 @@ Internet (IPv4 + IPv6 via FritzBox)
     |---- 10.8.0.12 lldap microvm       (LDAP directory)
     |---- 10.8.0.13 pocket-id microvm   (OIDC provider)
     |---- 10.8.0.14 cloud microvm       (Nextcloud, stub)
-    |---- 10.8.0.15 management microvm  (NetBox + LibreNMS, stub)
-    |---- 10.8.0.16 --                   (reserved: librenms, unassigned)
+    |---- 10.8.0.15 management microvm  (NetBox IPAM + LibreNMS, :80)
+    |---- 10.8.0.16 --                   (reserved; librenms shares .15)
     |---- 10.8.0.17 devops microvm       (Hydra + Woodpecker CI, stub)
     |---- 10.8.0.18 --                   (reserved: hydra, unassigned)
     |---- 10.8.0.19 --                   (reserved: registry, unassigned)
@@ -282,9 +282,11 @@ nix run .#deploy-mireo  # SSH to 10.8.0.1
   \item
     \textbf{fxsync} (10.8.0.31): Firefox Sync storage (syncstorage-rs single-node :5000, mireo-only backend; clients use \passthrough{\lstinline!https://fxsync.home.arpa!} on mireo)
   \item
+    \textbf{management} (10.8.0.15): NetBox IPAM + LibreNMS (two nginx vhosts on :80, via \passthrough{\lstinline!http://netbox.home.arpa!} and \passthrough{\lstinline!http://librenms.home.arpa!}; local Postgres/Redis/MySQL)
+  \item
     \textbf{dash} (10.8.0.32): Homepage dashboard (:8082, via \passthrough{\lstinline!http://dash.home.arpa!})
   \item
-    (deaktiviert, nur reservierte IPs/\hspace{0pt}DNS: \textbf{cloud} .14 Nextcloud, \textbf{management} .15 NetBox+LibreNMS, \textbf{devops} .17 Hydra+Woodpecker, \textbf{media} .21 Immich, \textbf{documents} .22 Paperless, \textbf{sync} .26 Syncthing, \textbf{maps} .27 unfinished OSM stack, \textbf{postgres} .28 PostgreSQL, \textbf{identity} .29 OpenLDAP+Keycloak)
+    (deaktiviert, nur reservierte IPs/\hspace{0pt}DNS: \textbf{cloud} .14 Nextcloud, \textbf{devops} .17 Hydra+Woodpecker, \textbf{media} .21 Immich, \textbf{documents} .22 Paperless, \textbf{sync} .26 Syncthing, \textbf{maps} .27 unfinished OSM stack, \textbf{postgres} .28 PostgreSQL, \textbf{identity} .29 OpenLDAP+Keycloak)
   \item
     (retired: \textbf{aptcache} 10.8.0.8 decommissioned 2026-10-05, \textbf{kodi} music-box replaced by Mopidy)
   \end{itemize}
@@ -385,7 +387,7 @@ None (server profile, framework data in \passthrough{\lstinline!data/hosts/mireo
 
 \subsection{Microvm resource allocation}\label{docs--hosts-microvm-resource-allocation}
 
-This table includes the eight \textbf{disabled} specs (\passthrough{\lstinline!cloud!}, \passthrough{\lstinline!management!},
+This table includes the seven \textbf{disabled} specs (\passthrough{\lstinline!cloud!},
 \passthrough{\lstinline!devops!}, \passthrough{\lstinline!media!}, \passthrough{\lstinline!documents!}, \passthrough{\lstinline!sync!}, \passthrough{\lstinline!postgres!}, \passthrough{\lstinline!identity!}) for reference;
 their resources are not allocated by the current configuration.
 
@@ -408,7 +410,7 @@ ntp & 10.8.0.11 & 256 MB & 1 & --- (stateless, drift re-learns) \\
 lldap & 10.8.0.12 & 512 MB & 1 & 512 MB state \\
 pocket-id & 10.8.0.13 & 512 MB & 1 & 512 MB state \\
 cloud & 10.8.0.14 & 2304 MB & 4 & 8 GB state \\
-management & 10.8.0.15 & 1024 MB & 2 & 1 GB netbox + 1 GB librenms \\
+management & 10.8.0.15 & 2304 MB & 2 & 2 GB netbox + 2 GB librenms \\
 devops & 10.8.0.17 & 2048 MB & 4 & 1 GB woodpecker + 2 GB hydra \\
 artifacts & 10.8.0.20 & 1024 MB & 2 & 4 GB attic + 4 GB registry \\
 media & 10.8.0.21 & 4096 MB & 4 & 8 GB state \\

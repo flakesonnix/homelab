@@ -264,6 +264,15 @@
         type = "http";
         target = "http://10.8.0.32:8082/";
       };
+      # Network inventory + monitoring (management microVM, .15).
+      netbox = {
+        type = "http";
+        target = "http://netbox.home.arpa/";
+      };
+      librenms = {
+        type = "http";
+        target = "http://librenms.home.arpa/";
+      };
       mpd = {
         type = "port";
         target = "10.8.0.1";

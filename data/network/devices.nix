@@ -42,4 +42,32 @@ in
       snmpCommunity = null;
     };
   };
+
+  # Every reserved LAN address, generated from the same single source of
+  # truth as dnsmasq (hosts/mireo/vm-ips.nix) plus the aliases declared in
+  # data/hosts/mireo/settings.nix. The reconcile units in
+  # modules/nixos/{netbox,librenms}.nix turn these into NetBox IPAM records
+  # and LibreNMS devices, so "which IP has which hostname" is answerable.
+  addresses =
+    let
+      vmIps = import ../../hosts/mireo/vm-ips.nix;
+      aliases = {
+        mireo = "10.8.0.1";
+        # TLS terminates on the host, not on the .31/.28/.20 guests.
+        fxsync = "10.8.0.1";
+        music = "10.8.0.1";
+        ntfy = vmIps.matrix;
+        registry = vmIps.attic;
+        status = vmIps.uptime-kuma;
+        # NOTE: the old ff-bb Freifunk reservation (10.8.0.193) is not
+        # currently deployed, so it is deliberately not inventoried.
+      };
+      hosts = vmIps // aliases;
+    in
+    lib.mapAttrs (name: ip: {
+      name = "${name}.home.arpa";
+      dns_name = "${name}.home.arpa";
+      address = "${ip}/24";
+      ip = ip;
+    }) hosts;
 }

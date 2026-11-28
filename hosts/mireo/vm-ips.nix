@@ -18,7 +18,9 @@
   dns = "10.8.0.30";
   nextcloud = "10.8.0.14";
   netbox = "10.8.0.15";
-  librenms = "10.8.0.16";
+  # LibreNMS shares the management microVM (two nginx vhosts on .15);
+  # .16 stays reserved so no second VM is needed.
+  librenms = "10.8.0.15";
   woodpecker = "10.8.0.17";
   hydra = "10.8.0.18";
   registry = "10.8.0.19";

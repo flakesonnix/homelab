@@ -513,6 +513,10 @@
         dash = "${(import ../../../hosts/mireo/vm-ips.nix).dash}:8082";
         # AdGuard Home (filtering + stats UI; DHCP/DNS authoritative: dnsmasq).
         adguard = "${(import ../../../hosts/mireo/vm-ips.nix).dns}:3000";
+        # Network inventory (IPAM) + monitoring — both nginx vhosts inside
+        # the management microVM share 10.8.0.15:80.
+        netbox = "${(import ../../../hosts/mireo/vm-ips.nix).netbox}:80";
+        librenms = "${(import ../../../hosts/mireo/vm-ips.nix).librenms}:80";
         ntfy = "${(import ../../../hosts/mireo/vm-ips.nix).matrix}:80";
         attic = "${(import ../../../hosts/mireo/vm-ips.nix).attic}:80";
         registry = "${(import ../../../hosts/mireo/vm-ips.nix).attic}:5000";

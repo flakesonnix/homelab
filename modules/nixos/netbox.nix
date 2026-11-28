@@ -9,21 +9,11 @@ let
   domain = if config.networking.domain == null then "home.arpa" else config.networking.domain;
 in
 {
+  # The NetBox service itself comes from nixpkgs' services.netbox module in
+  # the management microVM; this module only keeps the Nix -> NetBox sync.
   config = lib.mkIf cfg.enable {
-    networking.firewall.allowedTCPPorts = [ 443 ];
-    networking.firewall.interfaces."vm-management" = {
-      allowedTCPPorts = [ 443 ];
-    };
-    systemd.services.netbox = {
-      description = "NetBox network inventory";
-      wantedBy = [ "multi-user.target" ];
-      after = [ "postgresql.service" ];
-      serviceConfig = {
-        Type = "simple";
-      };
-    };
     systemd.services.netbox-reconcile = {
-      description = "Reconcile NetBox inventory from Nix data (idempotent)";
+      description = "Reconcile NetBox IPAM addresses from Nix data (idempotent)";
       after = [ "netbox.service" ];
       requires = [ "netbox.service" ];
       wantedBy = [ "multi-user.target" ];
@@ -31,7 +21,8 @@ in
         Type = "oneshot";
         RemainAfterExit = true;
       };
-      environment.NETBOX_URL = "https://netbox.${domain}";
+      # Caddy serves plain HTTP on the LAN (no public CA for .home.arpa).
+      environment.NETBOX_URL = "http://netbox.${domain}";
       # Per-VM secrets dir (least privilege); key: management/netbox-api-token.
       environment.NETBOX_TOKEN_FILE = "/run/secrets/management/netbox-api-token";
       path = with pkgs; [
@@ -41,17 +32,28 @@ in
       script = ''
         set -eu
         token=$(cat "$NETBOX_TOKEN_FILE")
-        devices='${builtins.toJSON (import ../../data/network/devices.nix { inherit lib; }).devices}'
-        echo "$devices" | jq -c '.[]' | while read -r device; do
-          name=$(jq -r '.name' <<<"$device")
-          curl -sf -X PUT "https://netbox.${domain}/api/dcim/devices/" \
+        addresses='${
+          builtins.toJSON (lib.attrValues (import ../../data/network/devices.nix { inherit lib; }).addresses)
+        }'
+        echo "$addresses" | jq -c '.[]' | while read -r record; do
+          address=$(jq -r '.address' <<<"$record")
+          dnsName=$(jq -r '.dns_name' <<<"$record")
+          # Idempotent: patch an existing IPAM entry instead of creating
+          # duplicates on every run (Nix state wins for the DNS name).
+          id=$(curl -sf -G "$NETBOX_URL/api/ipam/ip-addresses/" \
             -H "Authorization: Token $token" \
-            -H "Content-Type: application/json" \
-            -d "$device" || \
-          curl -sf -X POST "https://netbox.${domain}/api/dcim/devices/" \
-            -H "Authorization: Token $token" \
-            -H "Content-Type: application/json" \
-            -d "$device" || true
+            --data-urlencode "address=$address" | jq -r '.results[0].id // empty')
+          if [ -n "$id" ]; then
+            curl -sf -X PATCH "$NETBOX_URL/api/ipam/ip-addresses/$id/" \
+              -H "Authorization: Token $token" \
+              -H "Content-Type: application/json" \
+              -d "{\"dns_name\":\"$dnsName\"}" || true
+          else
+            curl -sf -X POST "$NETBOX_URL/api/ipam/ip-addresses/" \
+              -H "Authorization: Token $token" \
+              -H "Content-Type: application/json" \
+              -d "{\"address\":\"$address\",\"dns_name\":\"$dnsName\",\"status\":\"active\"}" || true
+          fi
         done
       '';
     };

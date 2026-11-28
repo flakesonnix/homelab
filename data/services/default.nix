@@ -175,21 +175,22 @@ rec {
     netbox = {
       name = "netbox";
       ip = "10.8.0.15";
-      ports = [ 443 ];
+      ports = [ 80 ];
       public = false;
       vpnOnly = true;
-      dependencies = [ "postgres" ];
-      sopsSecrets = [ "database/netbox" ];
+      dependencies = [ ];
+      sopsSecrets = [ "management/netbox-api-token" ];
     };
 
+    # Shares the management microVM with NetBox; nginx vhost on the same IP.
     librenms = {
       name = "librenms";
-      ip = "10.8.0.16";
-      ports = [ 443 ];
+      ip = "10.8.0.15";
+      ports = [ 80 ];
       public = false;
       vpnOnly = true;
-      dependencies = [ "postgres" ];
-      sopsSecrets = [ "database/librenms" ];
+      dependencies = [ ];
+      sopsSecrets = [ "management/librenms-api-key" ];
     };
 
     # Application services

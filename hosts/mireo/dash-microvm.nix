@@ -179,8 +179,13 @@
                 {
                   NetBox = {
                     icon = "netbox";
-                    href = "https://10.8.0.15";
-                    description = "Inventar";
+                    href = "http://netbox.home.arpa";
+                    description = "IP inventory";
+                  };
+                  LibreNMS = {
+                    icon = "librenms";
+                    href = "http://librenms.home.arpa";
+                    description = "Network monitoring";
                   };
                 }
                 {

@@ -20,13 +20,14 @@
     ./communication-microvm.nix
     ./remote-microvm.nix
     ./dash-microvm.nix
-    # DEAKTIVIERT (Stub-VMs ohne echte Dienste, fressen nur RAM/Build-Zeit;
-    # zum Reaktivieren einkommentieren — IPs/DNS in vm-ips.nix bleiben
-    # reserviert, daher kein Adress-Konflikt):
+    # NetBox + LibreNMS (IPAM/monitoring; local DBs inside the VM).
+    ./management-microvm.nix
+    # DISABLED (stub VMs without real services, they only cost RAM/build time;
+    # uncomment to activate — IPs/DNS stay reserved in vm-ips.nix, so there is
+    # no address conflict):
     # ./identity-microvm.nix
     # ./postgres-microvm.nix
     # ./devops-microvm.nix
-    # ./management-microvm.nix
     # ./cloud-microvm.nix
     # ./sync-microvm.nix
     # ./media-microvm.nix

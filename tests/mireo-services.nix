@@ -53,6 +53,21 @@ assert
   host.services.uptime-kuma-sync.monitors.monero-rpc.target == "http://10.8.0.4:18081/get_info";
 assert !(host.services.uptime-kuma-sync.monitors ? network-services-http);
 assert host.services.uptime-kuma-sync.monitors.ntfy.target == "http://ntfy.home.arpa/v1/health";
+# Management VM: real NetBox/LibreNMS services, not the old empty stubs.
+assert (vm "management").services.netbox.enable;
+assert (vm "management").services.librenms.enable;
+assert lib.getName (vm "management").services.netbox.package == "netbox";
+assert (vm "management").services.netbox.nginx.hostname == "netbox.home.arpa";
+assert (vm "management").services.librenms.hostname == "librenms.home.arpa";
+assert host.services.caddy.virtualHosts ? "http://netbox.home.arpa";
+assert host.services.caddy.virtualHosts ? "http://librenms.home.arpa";
+assert lib.any (
+  r: lib.hasPrefix "librenms.home.arpa," r
+) host.services.dnsmasq.settings.host-record;
+assert lib.hasInfix "/api/ipam/ip-addresses/"
+  (vm "management").systemd.services.netbox-reconcile.script;
+assert lib.hasInfix "http://librenms.home.arpa"
+  (vm "management").systemd.services.librenms-reconcile.script;
 pkgs.testers.runNixOSTest {
   name = "mireo-services";
   nodes.machine = { lib, pkgs, ... }: {
