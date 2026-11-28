@@ -25,6 +25,15 @@ assert
     builtins.attrNames (vm "communication").networking.firewall.interfaces
   ));
 assert dns.querylog.interval == "24h" && !(dns.dns ? querylog);
+# DNS blocklists: baseline + curated additions, all enabled with unique ids.
+assert builtins.length dns.dns.filters == 5;
+assert lib.all (f: f.enabled) dns.dns.filters;
+assert lib.all (f: f.id != null) dns.dns.filters;
+assert lib.any (f: f.name == "Hagezi Multi (ads + trackers + malware)") dns.dns.filters;
+assert lib.any (f: f.url == "https://small.oisd.nl/") dns.dns.filters;
+assert lib.any (
+  f: f.url == "https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts"
+) dns.dns.filters;
 assert (vm "artifacts").services.dockerRegistry.listenAddress == "0.0.0.0";
 assert (vm "artifacts").services.dockerRegistry.storagePath == "/data/registry";
 assert !(builtins.elem "postgresql.service" (vm "artifacts").systemd.services.atticd.requires);

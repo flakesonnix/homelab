@@ -173,6 +173,28 @@ in
                   name = "AdAway Default Blocklist";
                   id = 2;
                 }
+                # Ads/trackers/malware/phishing in one maintained list.
+                {
+                  enabled = true;
+                  url = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/multi.txt";
+                  name = "Hagezi Multi (ads + trackers + malware)";
+                  id = 3;
+                }
+                # Low-false-positive ads companion; OISD big (~220k rules)
+                # overlaps Hagezi and costs memory in this 384 MB guest.
+                {
+                  enabled = true;
+                  url = "https://small.oisd.nl/";
+                  name = "OISD Small (ads, low false positives)";
+                  id = 4;
+                }
+                # Classic baseline hosts file (ads + known bad hosts).
+                {
+                  enabled = true;
+                  url = "https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts";
+                  name = "StevenBlack Unified Hosts";
+                  id = 5;
+                }
               ];
             };
             # NOTE: no dhcp section on purpose — host dnsmasq owns DHCP.
