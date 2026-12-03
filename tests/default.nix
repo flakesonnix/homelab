@@ -1177,6 +1177,7 @@ in
   topology-unit = topologyUnit;
   builders-unit = buildersUnit;
   mireo-services = import ./mireo-services.nix { inherit pkgs lib self; };
+  flaresolverr = import ./flaresolverr.nix { inherit pkgs self; };
   matrix = import ./matrix.nix { inherit pkgs self; };
   ldap-login = import ./ldap-login.nix { inherit pkgs lib self; };
   jellyfin-ldap = import ./jellyfin-ldap.nix { inherit pkgs; };

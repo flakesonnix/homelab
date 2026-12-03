@@ -226,6 +226,17 @@ assert lib.all (s: (vm "nixarr").nixarr.${s}.enable) [
   "qbittorrent"
 ];
 assert (vm "nixarr").nixarr.vpn.enable;
+assert (vm "nixarr").services.flaresolverr.enable;
+assert !(vm "nixarr").services.flaresolverr.openFirewall;
+assert (vm "nixarr").services.flaresolverr.port == 8191;
+assert (vm "nixarr").systemd.services.flaresolverr.environment.HOST == "127.0.0.1";
+assert (vm "nixarr").systemd.services.flaresolverr.vpnConfinement.enable;
+assert
+  (vm "nixarr").systemd.services.flaresolverr.serviceConfig.NetworkNamespacePath == (vm "nixarr")
+  .systemd.services.prowlarr.serviceConfig.NetworkNamespacePath;
+assert !(builtins.elem 8191 (vm "nixarr").networking.firewall.allowedTCPPorts);
+assert lib.all (mapping: mapping.from != 8191 && mapping.to != 8191)
+  (vm "nixarr").vpnNamespaces.wg.portMappings;
 assert lib.all (s: (vm "nixarr").nixarr.${s}.vpn.enable) [
   "prowlarr"
   "sonarr"

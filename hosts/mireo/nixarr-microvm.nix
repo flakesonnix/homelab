@@ -1,6 +1,6 @@
 # nixarr media stack microVM (br0, behind Caddy on mireo).
-# Prowlarr/Sonarr/Radarr/Bazarr + qBittorrent. Media and app state live in
-# dedicated microVM volumes, so the VM does not depend on /data at all.
+# Prowlarr/Sonarr/Radarr/Bazarr + qBittorrent + FlareSolverr. Media and app
+# state live in dedicated microVM volumes, independent of /data.
 # Jellyfin playback itself stays in jellyfin-microvm.nix.
 #
 # VPN: all services run in nixarr's WireGuard namespace. Mullvad discontinued
@@ -79,6 +79,16 @@ in
         services.sonarr.settings.auth.method = "External";
         services.radarr.settings.auth.method = "External";
         services.prowlarr.settings.auth.method = "External";
+        # Prowlarr reaches FlareSolverr over loopback inside the shared VPN
+        # namespace. No LAN port mapping or reverse proxy for its unauthed API.
+        services.flaresolverr.enable = true;
+        systemd.services.flaresolverr = {
+          environment.HOST = "127.0.0.1";
+          vpnConfinement = {
+            enable = true;
+            vpnNamespace = "wg";
+          };
+        };
         # nixarr supplies its own Bazarr unit, so the nixpkgs settings option
         # is not used. Dynaconf's environment override also beats old UI state.
         systemd.services.bazarr.environment.DYNACONF_AUTH__TYPE = "@none None";
