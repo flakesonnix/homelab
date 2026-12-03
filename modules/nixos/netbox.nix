@@ -30,6 +30,11 @@ in
       ];
       script = ''
         set -euo pipefail
+        # netbox.service is considered started before gunicorn listens.
+        # Retry connection failures without hiding authentication/API errors.
+        curl -sS --retry 30 --retry-connrefused --retry-delay 2 \
+          --retry-max-time 120 --max-time 5 -o /dev/null \
+          -H "Host: netbox.home.arpa" "$NETBOX_URL/api/"
         token=$(cat "$NETBOX_TOKEN_FILE")
         addresses='${
           builtins.toJSON (lib.attrValues (import ../../data/network/devices.nix { inherit lib; }).addresses)
