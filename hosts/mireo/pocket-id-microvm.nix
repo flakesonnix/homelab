@@ -20,6 +20,12 @@
 #    http://grafana.home.arpa/login/generic_oauth, copy the client secret
 #    into sops: sops set hosts/mireo/secrets.yaml '["grafana"]["oidc-client-secret"]' '<secret>'
 # 4. redeploy mireo, log into Grafana via "Sign in with Pocket ID".
+# 5. create a second OIDC client `homelab` (callback
+#    https://netbox.home.arpa/oauth2/callback (and the librenms / uptime-kuma
+#    equivalents), scopes openid/email/profile/groups)
+#    for modules/nixos/sso.nix; put its secret into sops
+#    sso/oauth2-proxy-client-secret, redeploy, then log in once via any
+#    protected vhost (Kuma / NetBox / LibreNMS).
 {
   config,
   pkgs,
@@ -37,6 +43,12 @@ in
   # /run/secrets/rendered/pocket-id/ldap-bind-password (shared below).
   sops.templates."pocket-id/ldap-bind-password" = {
     content = config.sops.placeholder."lldap/admin-password";
+  };
+  # STATIC_API_KEY is only supported as a plain env var in Pocket ID 2.19
+  # (no _FILE variant), so render a tiny env file via sops instead of putting
+  # the key in the Nix store; used to create the `homelab` OIDC client by API.
+  sops.templates."pocket-id/environment" = {
+    content = "STATIC_API_KEY=${config.sops.placeholder."pocket-id/static-api-key"}\n";
   };
   imports = [
     (import ./mk-microvm.nix {
@@ -96,12 +108,18 @@ in
             mkdir -p /run/pocket-id
             install -D -o pocket-id -g pocket-id -m0400 \
               /run/secrets/pocket-id/ldap-bind-password /run/pocket-id/ldap-bind-password
+            install -D -o pocket-id -g pocket-id -m0400 \
+              /run/secrets/pocket-id/environment /run/pocket-id/environment
           '';
         };
         services.pocket-id = {
           enable = true;
+          environmentFile = "/run/pocket-id/environment";
           settings = {
-            APP_URL = "http://pocket-id.home.arpa";
+            # Public issuer domain (VPS reverse-proxies helianthus.jetzt here).
+            # Mastodon's native OIDC login on cuddles.jetzt uses this URL;
+            # pocket-id.home.arpa stays as a LAN alias for the UI.
+            APP_URL = "https://id.helianthus.jetzt";
             TRUST_PROXY = true;
             ANALYTICS_DISABLED = true;
             UI_CONFIG_DISABLED = true;

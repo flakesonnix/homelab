@@ -30,7 +30,9 @@ pkgs.testers.runNixOSTest {
         let
           dataModule = import ../hosts/mireo/optional-data.nix { inherit config lib pkgs; };
         in
-        dataModule // { fileSystems = lib.mkVMOverride dataModule.fileSystems; }
+        # /data is currently disabled in optional-data.nix (offline disk), so
+        # the module may not define fileSystems at all.
+        dataModule // { fileSystems = lib.mkVMOverride (dataModule.fileSystems or { }); }
       )
     ];
 

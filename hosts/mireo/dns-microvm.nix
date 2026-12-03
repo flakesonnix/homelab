@@ -6,10 +6,14 @@
 { lib, ... }:
 let
   vmIps = import ./vm-ips.nix;
+  web = import ../../data/network/ldap-web.nix;
+  loginHosts = lib.genAttrs (map (host: lib.removeSuffix ".home.arpa" host) (
+    lib.attrNames (web.gateway // web.native)
+  )) (_: "10.8.0.1");
   lastOctetOf = ip: lib.last (lib.splitString "." ip);
   # CNAME-equivalents as extra hosts names (AdGuard rewrites serve A, so
   # aliases ride on the target's lines — same answers, no CNAME needed).
-  aliases = {
+  aliases = lib.filterAttrs (name: _: !(loginHosts ? ${name})) {
     prometheus = "grafana";
     media = "jellyfin";
     status = "uptime-kuma";
@@ -53,7 +57,10 @@ in
         }
       ];
       config = {
-        imports = [ (import ../../modules/nixos/dns-adguard.nix) ];
+        imports = [
+          (import ../../modules/nixos/dns-adguard.nix)
+          (import ./ldap-web-guard.nix [ 3000 ])
+        ];
         lucy.services.dns = {
           enable = true;
           domain = "home.arpa";
@@ -87,8 +94,13 @@ in
                 "ntfy"
                 "registry"
               ]
+              // loginHosts
               // {
                 mireo = "10.8.0.1";
+                auth = "10.8.0.1";
+                sso = "10.8.0.1";
+                netbox-ldap = "10.8.0.1";
+                pocket-id = "10.8.0.1"; # retired endpoint
               };
             namesFor =
               name:
@@ -99,10 +111,12 @@ in
                 ]
                 ++ aliasNamesFor name
               );
-            v4 = lib.mapAttrs' (name: ip: lib.nameValuePair ip (namesFor name)) base;
-            v6 = lib.mapAttrs' (
-              name: ip: lib.nameValuePair "fd00:cafe:1::${lastOctetOf ip}" (namesFor name)
-            ) base;
+            # Several app names resolve to Caddy's one address. Group first:
+            # mapAttrs' keyed by IP would silently keep only the last name.
+            v4 = lib.mapAttrs (_: names: lib.concatMap namesFor names) (
+              lib.groupBy (name: base.${name}) (lib.attrNames base)
+            );
+            v6 = lib.mapAttrs' (ip: names: lib.nameValuePair "fd00:cafe:1::${lastOctetOf ip}" names) v4;
           in
           v4 // v6;
         # Static IPv4 (DHCP would be circular for DNS infra; dnsmasq hands
@@ -128,6 +142,7 @@ in
         services.adguardhome = {
           enable = true;
           settings = {
+            users = lib.mkForce [ ];
             # These are top-level AdGuard settings, not children of dns.
             # Keep query history bounded on the small persistent volume.
             querylog = {

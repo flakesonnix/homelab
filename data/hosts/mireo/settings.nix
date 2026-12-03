@@ -3,6 +3,9 @@
   pkgs,
   ...
 }:
+let
+  certs = import ../../../lib/certs.nix;
+in
 {
   lucy.base.enable = true;
   lucy.base.isServer = true;
@@ -26,6 +29,9 @@
     enable = true;
     sopsFile = ../../../hosts/mireo/secrets.yaml;
   };
+
+  # Wildcard TLS (home.arpa + *.home.arpa) signed by the existing CA.
+  lucy.wildcard.enable = true;
 
   networking.hostName = "mireo";
   networking.networkmanager.enable = lib.mkForce false;
@@ -229,15 +235,44 @@
   services.dnsmasq =
     let
       lanDomain = "home.arpa";
-      staticHosts = (import ../../../hosts/mireo/vm-ips.nix) // {
-        mireo = "10.8.0.1";
-        # TLS terminates on the host, not on the Sync guest (.31).
-        fxsync = "10.8.0.1";
-        music = "10.8.0.1";
-        # These services share guests; their reserved standalone IPs are unused.
-        ntfy = (import ../../../hosts/mireo/vm-ips.nix).matrix;
-        registry = (import ../../../hosts/mireo/vm-ips.nix).attic;
-      };
+      vmIps = import ../../../hosts/mireo/vm-ips.nix;
+      nixarrIp = vmIps.nixarr;
+      staticHosts =
+        vmIps
+        // {
+          mireo = "10.8.0.1";
+          # LDAP login portal (host service, not a VM).
+          auth = "10.8.0.1";
+          # Native LDAP entry points and the old portal aliases.
+          "uptime-kuma" = "10.8.0.1";
+          netbox = "10.8.0.1";
+          # Old LDAP fallback name now redirects to the sole NetBox login.
+          "netbox-ldap" = "10.8.0.1";
+          # Central LDAP login directory.
+          sso = "10.8.0.1";
+          librenms = "10.8.0.1";
+          # TLS terminates on the host, not on the Sync guest (.31).
+          fxsync = "10.8.0.1";
+          music = "10.8.0.1";
+          # These services share guests; their reserved standalone IPs are unused.
+          ntfy = (import ../../../hosts/mireo/vm-ips.nix).matrix;
+          registry = (import ../../../hosts/mireo/vm-ips.nix).attic;
+          # nixarr apps share one guest; give each WebUI its own name so mireo's
+          # Caddy can route by host header instead of fragile URL subpaths.
+          pocket-id = "10.8.0.1"; # retired endpoint returns 410, never a login
+          nixarr = nixarrIp;
+          prowlarr = nixarrIp;
+          sonarr = nixarrIp;
+          radarr = nixarrIp;
+          bazarr = nixarrIp;
+          qbittorrent = nixarrIp;
+        }
+        // lib.genAttrs (map (host: lib.removeSuffix ".home.arpa" host) (
+          let
+            web = import ../../network/ldap-web.nix;
+          in
+          lib.attrNames (web.gateway // web.native)
+        )) (_: "10.8.0.1");
     in
     {
       enable = true;
@@ -262,11 +297,7 @@
         # Service aliases (CNAME; target must be known to dnsmasq, so it
         # follows automatically if the target IP ever moves).
         cname = [
-          "prometheus.home.arpa,grafana.home.arpa"
-          "media.home.arpa,jellyfin.home.arpa"
-          "adguard.home.arpa,dns.home.arpa"
           # Startpage alias for the Homepage dashboard (dash VM, .32).
-          "start.home.arpa,dash.home.arpa"
         ];
         # NOTE (dropped 2026-09-16): UCS/AD is gone (libvirt domain ucs5.0
         # retired, no replacement). The AD SRV records lived here; if a new
@@ -310,33 +341,44 @@
         # Reservations live outside the dynamic pool (10.8.0.100-.199), so no
         # collisions. (UCS reservation dropped with UCS itself, 2026-09-16.)
         dhcp-host =
-          lib.mapAttrsToList (
-            name: ip:
+          let
+            vmIps = import ../../../hosts/mireo/vm-ips.nix;
+            # NetBox + LibreNMS share the management VM and therefore .15.
+            # dnsmasq rejects two dhcp-host entries with the same IP
+            # ("duplicate dhcp-host IP address") and the whole daemon dies —
+            # taking LAN DNS down with it. One reservation per IP; both names
+            # remain in host-record below (multiple A records for one IP are
+            # fine), so both vhosts still resolve.
+            firstServiceFor = ip: lib.head (lib.attrNames (lib.filterAttrs (_: v: v == ip) vmIps));
+            hex =
+              n:
+              builtins.elemAt [
+                "0"
+                "1"
+                "2"
+                "3"
+                "4"
+                "5"
+                "6"
+                "7"
+                "8"
+                "9"
+                "a"
+                "b"
+                "c"
+                "d"
+                "e"
+                "f"
+              ] n;
+          in
+          map (
+            ip:
             let
+              name = firstServiceFor ip;
               lastOctet = lib.toInt (lib.last (lib.splitString "." ip));
-              hex =
-                n:
-                builtins.elemAt [
-                  "0"
-                  "1"
-                  "2"
-                  "3"
-                  "4"
-                  "5"
-                  "6"
-                  "7"
-                  "8"
-                  "9"
-                  "a"
-                  "b"
-                  "c"
-                  "d"
-                  "e"
-                  "f"
-                ] n;
             in
             "02:00:00:10:08:${hex (builtins.div lastOctet 16)}${hex (lib.mod lastOctet 16)},${ip},${name}"
-          ) (import ../../../hosts/mireo/vm-ips.nix)
+          ) (lib.unique (lib.attrValues vmIps))
           # Freifunk box (real hardware, not a microVM): pins its current .193
           # so monitoring/DNS stay stable. Named ff-bb — its own hostname is
           # "mireo", which collides with ours (seen 2026-10-04 in leases).
@@ -357,6 +399,8 @@
           ) staticHosts
           # Freifunk box as ff-bb (v4 only — no known ULA; see dhcp-host).
           ++ [ "ff-bb.${lanDomain},ff-bb,10.8.0.193" ]
+          # Do not override id.helianthus.jetzt: its public TLS certificate
+          # lives on the VPS, while mireo only serves that host over HTTP.
           # Status page vanity name (points at the uptime-kuma VM; the
           # transparent :80 redirect + Caddy redir below route it to
           # /status/homelab — same pattern as the other webUIs).
@@ -487,6 +531,21 @@
     bindsTo = [ "sys-devices-virtual-net-br0.device" ];
   };
 
+  environment.etc."homelab-portal/index.html".text =
+    let
+      web = import ../../network/ldap-web.nix;
+    in
+    ''
+      <!doctype html>
+      <html lang="de"><head><meta charset="utf-8"><title>Homelab – LDAP</title></head>
+      <body><h1>Homelab</h1><p>Anmeldung nur mit deinem LLDAP-Benutzernamen und Passwort.</p>
+      <ul>
+      ${lib.concatMapStringsSep "\n" (host: ''<li><a href="https://${host}/">${host}</a></li>'') (
+        lib.attrNames (web.gateway // web.native)
+      )}
+      </ul></body></html>
+    '';
+
   # --- Caddy: name-based reverse proxy on port 80 for all LAN web UIs ---
   # One entrypoint: http://<name>.home.arpa (DNS from dnsmasq above).
   # The http:// prefix disables Caddy's automatic HTTPS — no public CA
@@ -495,35 +554,39 @@
   # Direct ports (CUPS :631 IPP, …) keep working untouched.
   services.caddy =
     let
-      webUIs = {
-        grafana = "10.8.0.2:3000";
-        prometheus = "10.8.0.2:9090";
-        yammat = "10.8.0.5:3000";
-        cups = "10.8.0.6:631";
-        sshkeys = "10.8.0.7:80";
-        # IP from vm-ips.nix (single source) instead of a literal like above.
-        uptime-kuma = "${(import ../../../hosts/mireo/vm-ips.nix).uptime-kuma}:3001";
-        jellyfin = "${(import ../../../hosts/mireo/vm-ips.nix).jellyfin}:8096";
-        lldap = "${(import ../../../hosts/mireo/vm-ips.nix).lldap}:17170";
-        pocket-id = "${(import ../../../hosts/mireo/vm-ips.nix).pocket-id}:1411";
-        # Alias vhost (same target as jellyfin; DNS CNAME above).
-        media = "${(import ../../../hosts/mireo/vm-ips.nix).jellyfin}:8096";
-        # Kodi music box web UI (Chorus) + JSON-RPC over HTTP.
-        # Mopidy web client (Iris on localhost, LAN-only via Caddy).
-        music = "127.0.0.1:6680";
-        # Homelab dashboard (Homepage) + startpage alias.
-        dash = "${(import ../../../hosts/mireo/vm-ips.nix).dash}:8082";
-        start = "${(import ../../../hosts/mireo/vm-ips.nix).dash}:8082";
-        # AdGuard Home (filtering + stats UI; DHCP/DNS authoritative: dnsmasq).
-        adguard = "${(import ../../../hosts/mireo/vm-ips.nix).dns}:3000";
-        # Network inventory (IPAM) + monitoring — both nginx vhosts inside
-        # the management microVM share 10.8.0.15:80.
-        netbox = "${(import ../../../hosts/mireo/vm-ips.nix).netbox}:80";
-        librenms = "${(import ../../../hosts/mireo/vm-ips.nix).librenms}:80";
-        ntfy = "${(import ../../../hosts/mireo/vm-ips.nix).matrix}:80";
-        attic = "${(import ../../../hosts/mireo/vm-ips.nix).attic}:80";
-        registry = "${(import ../../../hosts/mireo/vm-ips.nix).attic}:5000";
-      };
+      nixarrIp = (import ../../../hosts/mireo/vm-ips.nix).nixarr;
+      web = import ../../network/ldap-web.nix;
+      webUIs =
+        lib.filterAttrs (name: _: !(web.gateway ? "${name}.home.arpa" || web.native ? "${name}.home.arpa"))
+          {
+            grafana = "10.8.0.2:3000";
+            prometheus = "10.8.0.2:9090";
+            cups = "10.8.0.6:631";
+            sshkeys = "10.8.0.7:80";
+            # IP from vm-ips.nix (single source) instead of a literal like above.
+            jellyfin = "${(import ../../../hosts/mireo/vm-ips.nix).jellyfin}:8096";
+            lldap = "${(import ../../../hosts/mireo/vm-ips.nix).lldap}:17170";
+            # Alias vhost (same target as jellyfin; DNS CNAME above).
+            media = "${(import ../../../hosts/mireo/vm-ips.nix).jellyfin}:8096";
+            # Kodi music box web UI (Chorus) + JSON-RPC over HTTP.
+            # Mopidy web client (Iris on localhost, LAN-only via Caddy).
+            music = "127.0.0.1:6680";
+            # Homelab dashboard (Homepage) + startpage alias.
+            dash = "${(import ../../../hosts/mireo/vm-ips.nix).dash}:8082";
+            start = "${(import ../../../hosts/mireo/vm-ips.nix).dash}:8082";
+            # AdGuard Home (filtering + stats UI; DHCP/DNS authoritative: dnsmasq).
+            adguard = "${(import ../../../hosts/mireo/vm-ips.nix).dns}:3000";
+            # NetBox/LibreNMS/Kuma SSO vhosts are defined explicitly below.
+            ntfy = "${(import ../../../hosts/mireo/vm-ips.nix).matrix}:80";
+            attic = "${(import ../../../hosts/mireo/vm-ips.nix).attic}:80";
+            registry = "${(import ../../../hosts/mireo/vm-ips.nix).attic}:5000";
+            # nixarr VM: one host per app, all on the same guest address.
+            prowlarr = "${nixarrIp}:9696";
+            sonarr = "${nixarrIp}:8989";
+            radarr = "${nixarrIp}:7878";
+            bazarr = "${nixarrIp}:6767";
+            qbittorrent = "${nixarrIp}:5252";
+          };
       # Vanity URL for the declarative status page (302 to the real path so
       # the page's relative /api calls keep working — a rewrite would break
       # them). DNS: status.home.arpa host-record above.
@@ -547,6 +610,12 @@
     in
     {
       enable = true;
+      # Every HTTPS site declares its cert explicitly (wildcard or ACME on
+      # the VPS). Auto-HTTPS would redirect plain-HTTP proxy targets like
+      # http://helianthus.jetzt (TLS terminates on the VPS) into a loop.
+      globalConfig = ''
+        auto_https off
+      '';
       virtualHosts =
         lib.mapAttrs' (
           name: target:
@@ -556,9 +625,79 @@
         ) webUIs
         // lib.mapAttrs' (name: cfg: lib.nameValuePair name { extraConfig = cfg; }) statusRedir
         // lib.mapAttrs' (name: cfg: lib.nameValuePair name { extraConfig = cfg; }) pxeBoot
+        // lib.mapAttrs' (
+          host: hc:
+          lib.nameValuePair "https://${host}" {
+            extraConfig = ''
+              tls ${certs.wildcardCertPath} ${certs.wildcardKeyPath}
+              reverse_proxy ${hc.upstream} {
+                header_up Host ${host}
+                header_up -Remote-User
+                header_up -X-Forwarded-User
+                header_up -X-Auth-Request-User
+              }
+            '';
+          }
+        ) web.native
+        // lib.mapAttrs' (
+          host: _:
+          lib.nameValuePair "http://${host}" {
+            extraConfig = "redir https://${host}{uri} 308";
+          }
+        ) web.native
         // {
+          # Cuddles (Mastodon Glitch Edition): the public VPS terminates TLS
+          # and proxies here over Tailscale on plain HTTP. Keep the Host
+          # header; static media comes from disk and streaming from the
+          # Mastodon unix socket. Everything else goes to Puma on :3000.
+          "http://cuddles.jetzt".extraConfig = ''
+            handle /system/* {
+              uri strip_prefix /system
+              root * /var/lib/mastodon/public-system
+              file_server
+            }
+            handle /api/v1/streaming* {
+              reverse_proxy unix//run/mastodon-streaming/streaming-1.socket
+            }
+            handle {
+              reverse_proxy 127.0.0.1:3000 {
+                header_up X-Forwarded-Proto https
+                header_up X-Forwarded-Host cuddles.jetzt
+                header_up X-Real-IP {remote_host}
+              }
+            }
+          '';
+          "http://id.helianthus.jetzt".extraConfig = ''
+            respond "OIDC retired; use your application's LDAP login." 410
+          '';
+          # The central login portal owns the public root now.
+          "http://helianthus.jetzt".extraConfig = ''
+            root * /etc/homelab-portal
+            file_server
+          '';
+          "http://pocket-id.home.arpa".extraConfig = ''
+            respond "Pocket ID retired." 410
+          '';
+          "https://pocket-id.home.arpa".extraConfig = ''
+            tls ${certs.wildcardCertPath} ${certs.wildcardKeyPath}
+            respond "Pocket ID retired." 410
+          '';
+          # Compatibility URLs now offer only the LDAP entry points.
+          "https://sso.home.arpa".extraConfig = ''
+            tls ${certs.wildcardCertPath} ${certs.wildcardKeyPath}
+            root * /etc/homelab-portal
+            file_server
+          '';
+          "https://netbox-ldap.home.arpa".extraConfig = ''
+            tls ${certs.wildcardCertPath} ${certs.wildcardKeyPath}
+            redir https://netbox.home.arpa{uri} 308
+          '';
+          "https://auth.home.arpa".extraConfig = ''
+            tls ${certs.wildcardCertPath} ${certs.wildcardKeyPath}
+            redir https://sso.home.arpa/ 302
+          '';
           "https://fxsync.home.arpa".extraConfig = ''
-            tls internal
+            tls ${certs.wildcardCertPath} ${certs.wildcardKeyPath}
             # Check the socket peer, never a caller-supplied forwarded address.
             @lan remote_ip 127.0.0.1 ::1 10.8.0.0/24 fd00:cafe:1::/64
             handle @lan {
@@ -568,17 +707,20 @@
               respond 403
             }
           '';
+          # Catch-all: every other *.home.arpa name pointing at mireo gets the
+          # same wildcard cert instead of a per-host internal CA leaf.
+          "https://*.home.arpa".extraConfig = ''
+            tls ${certs.wildcardCertPath} ${certs.wildcardKeyPath}
+            respond 404
+          '';
         };
     };
 
-  fileSystems."/data" = {
-    device = "/dev/disk/by-uuid/ee576a43-066a-4e85-901d-2f03d618bea8";
-    fsType = "ext4";
-    options = [
-      "defaults"
-      "nofail"
-    ];
-  };
+  # TEMP 2026-11-28: the 7 TB SAS disk holding /data is offline (state=offline,
+  # /dev/sda1 unopenable). The mount makes switch-to-configuration fail the
+  # whole deploy, so it is removed here and in hosts/mireo/optional-data.nix
+  # until the disk is back. Consumers stay guarded by ConditionPathIsMountPoint
+  # and simply skip meanwhile. Re-add both blocks when the disk is restored.
 
   systemd.tmpfiles.rules = [
     "Z /data 0755 lucy users - -"

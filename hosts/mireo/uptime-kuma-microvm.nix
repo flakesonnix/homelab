@@ -30,6 +30,7 @@
         }
       ];
       config = {
+        imports = [ (import ./ldap-web-guard.nix [ 3001 ]) ];
         users.users.uptime-kuma = {
           isSystemUser = true;
           group = "uptime-kuma";

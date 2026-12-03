@@ -15,15 +15,6 @@
     };
   };
 
-  # --- Yammat VM: manual service (no extractor) ---
-  nodes.yammat = {
-    deviceType = "nixos";
-    services.yammat = {
-      name = "YAMMAT";
-      info = "10.8.0.5:3000";
-    };
-  };
-
   # --- CUPS VM: manual service (no extractor) ---
   nodes.cups = {
     deviceType = "nixos";

@@ -67,11 +67,6 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    yammat = {
-      url = "git+https://gitea.c3d2.de/c3d2/yammat?ref=master";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-
     deploy-rs = {
       url = "github:serokell/deploy-rs";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -80,6 +75,13 @@
     microvm = {
       url = "github:microvm-nix/microvm.nix";
       inputs.nixpkgs.follows = "nixpkgs";
+    };
+
+    # *arr media stack (Sonarr/Radarr/Prowlarr/...), imported into the nixarr
+    # microVM below. Keep nixarr's own nixpkgs pin: its module is evaluated
+    # with mireo's pkgs, but its checks/devShell rely on the locked 25.11.
+    nixarr = {
+      url = "github:nix-media-server/nixarr";
     };
 
     nix-topology = {

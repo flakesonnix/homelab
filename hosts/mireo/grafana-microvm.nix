@@ -1,5 +1,40 @@
-{ pkgs, ... }:
+{ config, pkgs, ... }:
 let
+  ldapConfig = (pkgs.formats.toml { }).generate "grafana-ldap.toml" {
+    servers = [
+      {
+        host = "10.8.0.12";
+        port = 3890;
+        use_ssl = false;
+        start_tls = false;
+        bind_dn = "uid=admin,ou=people,dc=home,dc=arpa";
+        bind_password = "@LDAP_BIND_PASSWORD@";
+        search_filter = "(uid=%s)";
+        search_base_dns = [ "ou=people,dc=home,dc=arpa" ];
+        group_search_filter = "(member=%s)";
+        group_search_filter_user_attribute = "dn";
+        group_search_base_dns = [ "ou=groups,dc=home,dc=arpa" ];
+        attributes = {
+          name = "givenName";
+          surname = "sn";
+          username = "uid";
+          member_of = "memberOf";
+          email = "mail";
+        };
+        group_mappings = [
+          {
+            group_dn = "cn=admins,ou=groups,dc=home,dc=arpa";
+            org_role = "Admin";
+            grafana_admin = true;
+          }
+          {
+            group_dn = "cn=users,ou=groups,dc=home,dc=arpa";
+            org_role = "Viewer";
+          }
+        ];
+      }
+    ];
+  };
   inherit (import ../../lib/secret-keys.nix pkgs) mkKeyGenService;
   dashboard = builtins.toJSON {
     annotations.list = [ ];
@@ -525,6 +560,8 @@ let
   };
 in
 {
+  sops.templates."grafana/ldap-bind-password".content =
+    config.sops.placeholder."lldap/admin-password";
   imports = [
     (import ./mk-microvm.nix {
       name = "grafana";
@@ -555,13 +592,17 @@ in
       shares = [
         {
           tag = "grafana-secrets";
-          source = "/run/secrets/grafana";
+          source = "/run/secrets/rendered/grafana";
           mountPoint = "/run/secrets/grafana";
           readOnly = true;
         }
       ];
       config = {
         imports = [
+          (import ./ldap-web-guard.nix [
+            3000
+            9090
+          ])
           (mkKeyGenService {
             serviceName = "grafana";
             secretFile = "/var/lib/grafana/secret.key";
@@ -574,7 +615,7 @@ in
             extraCommands = "chown grafana:grafana /var/lib/grafana/secret.key";
           })
         ];
-        # Stage the host-shared OIDC client secret into guest tmpfs
+        # Render the LDAP bind password only at runtime, never in the store.
         # (same EOPNOTSUPP-safe pattern as lldap-secrets-setup: guest root
         # stages once, grafana only ever reads /run/grafana).
         systemd.services.grafana-secrets-setup = {
@@ -589,8 +630,18 @@ in
           script = ''
             set -eu
             mkdir -p /run/grafana
-            install -D -o grafana -g grafana -m0400 \
-              /run/secrets/grafana/oidc-client-secret /run/grafana/oidc-client-secret
+            umask 077
+            ${pkgs.python3}/bin/python3 - <<'PY'
+            import json
+            from pathlib import Path
+            password = Path("/run/secrets/grafana/ldap-bind-password").read_text().strip()
+            template = Path("${ldapConfig}").read_text()
+            Path("/run/grafana/ldap.toml").write_text(
+                template.replace('"@LDAP_BIND_PASSWORD@"', json.dumps(password))
+            )
+            PY
+            chown grafana:grafana /run/grafana/ldap.toml
+            chmod 0400 /run/grafana/ldap.toml
           '';
         };
 
@@ -640,52 +691,31 @@ in
             server = {
               http_addr = "0.0.0.0";
               http_port = 3000;
-              # LAN name (via Caddy + dnsmasq). OIDC redirect_uri is built
-              # from root_url, so this must be the URL users log in through.
               domain = "grafana.home.arpa";
-              root_url = "http://grafana.home.arpa/";
+              root_url = "https://grafana.home.arpa/";
             };
             users = {
               default_theme = "dark";
               viewers_can_edit = false;
             };
-            # Anonymous Viewer stays ON during the SSO migration: the Pocket
-            # ID login button works in parallel, so a broken/missing OIDC
-            # secret can never lock anyone out. Disable (enabled = false)
-            # only after "Sign in with Pocket ID" is verified.
             "auth.anonymous" = {
-              enabled = true;
-              org_role = "Viewer";
+              enabled = false;
             };
-            # SSO via Pocket ID (OIDC). Client `grafana` is registered in
-            # the Pocket ID UI (callback http://grafana.home.arpa/login/generic_oauth);
-            # its secret lands in sops grafana/oidc-client-secret.
-            # Endpoints are split on purpose: the browser goes through Caddy
-            # (auth_url), Grafana server-side calls Pocket ID directly
-            # (token/api via IP:port — the VM has nothing on :80).
-            # Verify against http://pocket-id.home.arpa/.well-known/openid-configuration
-            # at bootstrap. Role mapping is fail-safe: unknown/missing
-            # groups claim falls through to Viewer, never Admin.
-            "auth.generic_oauth" = {
+            # disable_login disables Grafana's local password backend, not
+            # the LDAP client. Keep the form enabled for LDAP credentials.
+            auth.disable_login = true;
+            "auth.basic".enabled = false;
+            "auth.generic_oauth".enabled = false;
+            "auth.ldap" = {
               enabled = true;
-              name = "Pocket ID";
               allow_sign_up = true;
-              auto_login = false;
-              client_id = "grafana";
-              client_secret = "$__file{/run/grafana/oidc-client-secret}";
-              scopes = "openid email profile groups";
-              login_attribute_path = "preferred_username";
-              name_attribute_path = "name";
-              email_attribute_path = "email";
-              auth_url = "http://pocket-id.home.arpa/authorize";
-              token_url = "http://10.8.0.13:1411/api/oidc/token";
-              api_url = "http://10.8.0.13:1411/api/oidc/userinfo";
-              role_attribute_path = "contains(groups[*], 'admins') && 'Admin' || 'Viewer'";
+              config_file = "/run/grafana/ldap.toml";
             };
             security = {
               # File provider: key generated at activation (grafana-secret-key.service)
               secret_key = "$__file{/var/lib/grafana/secret.key}";
-              disable_initial_admin_creation = false;
+              disable_initial_admin_creation = true;
+              cookie_secure = true;
             };
           };
           provision = {

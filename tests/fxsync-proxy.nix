@@ -8,6 +8,20 @@ let
   host = self.nixosConfigurations.mireo.config;
   guest = host.microvm.vms.fxsync.config.config;
   vhosts = host.services.caddy.virtualHosts;
+  certs = import ../lib/certs.nix;
+  # The VM fixture is secretless: swap the sops-backed wildcard cert for
+  # Caddy's throwaway internal CA. The real wildcard wiring is checked by
+  # tests/lucy-wildcard.nix; this test covers the proxy/allowlist behaviour.
+  fixtureVhost =
+    let
+      vhost = vhosts."https://fxsync.home.arpa";
+    in
+    vhost
+    // {
+      extraConfig =
+        lib.replaceStrings [ "tls ${certs.wildcardCertPath} ${certs.wildcardKeyPath}" ] [ "tls internal" ]
+          vhost.extraConfig;
+    };
   backend = pkgs.writeText "fxsync-backend.py" ''
     import json
     from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -28,6 +42,7 @@ let
   '';
 in
 assert !(vhosts ? "http://fxsync.home.arpa");
+assert lib.hasInfix "tls internal" fixtureVhost.extraConfig;
 assert guest.services.firefox-syncserver.singleNode.url == "https://fxsync.home.arpa";
 assert guest.services.firefox-syncserver.database.type == "mysql";
 assert guest.services.firefox-syncserver.database.createLocally;
@@ -92,7 +107,7 @@ pkgs.testers.runNixOSTest {
       };
       services.caddy = {
         enable = true;
-        virtualHosts."https://fxsync.home.arpa" = vhosts."https://fxsync.home.arpa";
+        virtualHosts."https://fxsync.home.arpa" = fixtureVhost;
       };
       systemd.services.fxsync-backend = {
         wantedBy = [ "multi-user.target" ];

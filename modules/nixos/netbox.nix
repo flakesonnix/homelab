@@ -6,7 +6,6 @@
 }:
 let
   cfg = config.lucy.services.netbox;
-  domain = if config.networking.domain == null then "home.arpa" else config.networking.domain;
 in
 {
   # The NetBox service itself comes from nixpkgs' services.netbox module in
@@ -21,8 +20,9 @@ in
         Type = "oneshot";
         RemainAfterExit = true;
       };
-      # Caddy serves plain HTTP on the LAN (no public CA for .home.arpa).
-      environment.NETBOX_URL = "http://netbox.${domain}";
+      # Loopback avoids guest DNS entirely (AdGuard has no .home.arpa zone):
+      # NetBox binds 0.0.0.0:8000 in the management VM, so this always resolves.
+      environment.NETBOX_URL = "http://127.0.0.1:8000";
       # Per-VM secrets dir (least privilege); key: management/netbox-api-token.
       environment.NETBOX_TOKEN_FILE = "/run/secrets/management/netbox-api-token";
       path = with pkgs; [

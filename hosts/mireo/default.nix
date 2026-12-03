@@ -8,12 +8,11 @@
     ./cups-microvm.nix
     ./network-services-microvm.nix
     ./sshkeys-microvm.nix
-    ./yammat-microvm.nix
     ./uptime-kuma-microvm.nix
     ./jellyfin-microvm.nix
+    ./nixarr-microvm.nix
     ./ntp-microvm.nix
     ./lldap-microvm.nix
-    ./pocket-id-microvm.nix
     ./dns-microvm.nix
     ./artifacts-microvm.nix
     ./communication-microvm.nix

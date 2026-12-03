@@ -29,6 +29,7 @@
 }:
 let
   cfg = config.services.uptime-kuma-sync;
+  localAuthArg = if cfg.disableLocalAuth then " --disable-local-auth" else " --enable-local-auth";
 
   # Maintained fork with native Kuma 2.x support (same import name).
   py = pkgs.python3.withPackages (ps: [ (ps.callPackage ../../pkgs/uptime-kuma-api2 { }) ]);
@@ -83,7 +84,13 @@ let
       import json
       import sys
 
+      from engineio.payload import Payload
       from uptime_kuma_api import MonitorType, UptimeKumaApi
+
+      # Polling batches one startup event per monitor/heartbeat. The default
+      # 16-packet decoder limit drops busy logins before their ACK arrives.
+      # Keep a finite bound while supporting the homelab's monitor inventory.
+      Payload.max_decode_packets = 1024
 
       # uptime-kuma-api2 handles Kuma 2.x natively (conditions on add,
       # incidents/analyticsType on status-page save) — no backports here.
@@ -163,6 +170,8 @@ let
           ap.add_argument("--password-file", required=True)
           ap.add_argument("--monitors", required=True)
           ap.add_argument("--status-page", required=True)
+          ap.add_argument("--disable-local-auth", action="store_true")
+          ap.add_argument("--enable-local-auth", action="store_true")
           ap.add_argument("--dry-run", action="store_true")
           args = ap.parse_args()
 
@@ -179,9 +188,45 @@ let
           api = UptimeKumaApi(args.api_url, timeout=15)
           try:
               api.login(args.username, password)
-          except Exception as e:  # noqa: BLE001 - surface any auth/conn error
+          except Exception as e:  # noqa: BLE001 - stale disableAuth or bad credentials
               log(f"login as {args.username} failed: {e}")
-              return 1
+              if args.disable_local_auth and not args.dry_run:
+                  # With disableAuth=true Kuma authenticates every socket via
+                  # autoLogin. The event is cached by the library at connect,
+                  # so a no-argument login returns immediately here.
+                  try:
+                      api.login()
+                      log("Kuma auth disabled; using automatic admin session")
+                  except Exception as e2:  # noqa: BLE001 - wrong password or outage
+                      log(f"auto-login failed: {e2}; skipping this sync run")
+                      return 1
+              elif args.enable_local_auth and not args.dry_run:
+                  try:
+                      # With disableAuth=true Kuma auto-logs in every socket,
+                      # but the library's auto-login event races the connect.
+                      # Talk to the socket directly and re-enable auth.
+                      import socketio
+                      repair = socketio.Client()
+                      repair.connect(args.api_url, transports=["polling"])
+                      repair.call("setSettings", ({"disableAuth": False}, ""))
+                      repair.disconnect()
+                      log("re-enabled Kuma local login (stale disableAuth)")
+                      api.login(args.username, password)
+                  except Exception as e2:  # noqa: BLE001 - never block a switch
+                      log(f"auth repair failed: {e2}; skipping this sync run")
+                      return 0
+              else:
+                  return 0
+          # Reconcile Kuma's local-login setting with the Nix decision. Pass
+          # the full settings object back (setSettings replaces provided keys
+          # only) so unrelated settings are not reset to library defaults.
+          if (args.disable_local_auth or args.enable_local_auth) and not args.dry_run:
+              settings = api.get_settings()
+              want = args.disable_local_auth
+              if bool(settings.get("disableAuth")) != want:
+                  settings["disableAuth"] = want
+                  api._call("setSettings", (settings, password))
+                  log(f"Kuma local login {'disabled (SSO only)' if want else 'enabled (fallback)'}")
           try:
               existing = {m["name"]: m for m in api.get_monitors()}
               live = {m["name"]: m["id"] for m in existing.values()}
@@ -347,6 +392,17 @@ in
       type = lib.types.str;
       default = "lucy";
       description = "Admin username for API login.";
+    };
+
+    disableLocalAuth = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = ''
+        Set Uptime Kuma's `disableAuth` setting so the built-in login screen
+        is not shown. Use only when a reverse proxy enforces SSO in front of
+        Kuma; the sync still reaches the VM IP via password login or, once
+        `disableAuth` is active, Kuma's automatic admin session.
+      '';
     };
 
     passwordFile = lib.mkOption {
@@ -526,7 +582,7 @@ in
           --username "${cfg.username}" \
           --password-file "${cfg.passwordFile}" \
           --monitors "${desiredJson}" \
-          --status-page "${statusPageJson}"
+          --status-page "${statusPageJson}"${localAuthArg}
       '';
     };
 
@@ -552,7 +608,7 @@ in
           --password-file "${cfg.passwordFile}" \
           --monitors "${desiredJson}" \
           --status-page "${statusPageJson}" \
-          --dry-run
+          --dry-run${localAuthArg}
       '';
     };
   };

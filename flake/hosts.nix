@@ -8,7 +8,6 @@ let
     nixos-hardware
     nixGaming
     ewm
-    yammat
     ;
   frameworkLib = import ../lib/framework;
   mkHost =
@@ -38,7 +37,6 @@ let
   mireoSpecialArgs = {
     inherit
       wrappers
-      yammat
       nixpkgs
       frameworkLib
       ;

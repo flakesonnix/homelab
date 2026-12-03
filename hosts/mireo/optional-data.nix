@@ -17,8 +17,6 @@ let
   consumers = [
     "nfs-server"
     "nfs-mountd"
-    "asterisk"
-    "fax-poller"
     "mopidy"
     "mopidy-scan"
   ]
@@ -45,13 +43,11 @@ let
   '';
 in
 {
-  fileSystems."/data" = {
-    neededForBoot = false;
-    options = [
-      "x-systemd.device-timeout=10s"
-      "x-systemd.mount-timeout=30s"
-    ];
-  };
+  # TEMP 2026-11-28: /data disk offline; mount removed so deploy can activate.
+  # Everything below stays in place — each consumer is gated on
+  # ConditionPathIsMountPoint=/data, so it is skipped while the disk is gone.
+  # Re-add the fileSystem here and in data/hosts/mireo/settings.nix when the
+  # disk is restored.
 
   systemd.services = {
     # Exclude all /data rules, including structured rules from microvm.nix.
@@ -90,7 +86,6 @@ in
         (builtins.elem name [
           "nfs-server"
           "nfs-mountd"
-          "fax-poller"
           "mopidy-scan"
         ])
         {

@@ -1,13 +1,14 @@
-{
+{ pkgs, ... }: {
   # --- Voice stack (Asterisk PJSIP + services.voip abstraction) ---
-  # Lives on mireo (always-on server). asteriskLocal + voip are ENABLED:
-  # the next deploy starts Asterisk and registers 4309 at Eventphone.
-  # Secrets: only sops KEY NAMES are referenced here; passwords live
-  # encrypted in hosts/mireo/secrets.yaml and decrypted in /run/secrets
-  # (tmpfs, never in the Nix store). See docs/secrets.tex ("VoIP secrets").
+  # DISABLED for now: not used in prod, and building Asterisk from source
+  # (incl. spandsp for fax) blocks the mireo deploy for many minutes.
+  # The full config below is kept so re-enabling is a one-line flip of both
+  # `enable` flags. Secrets: only sops KEY NAMES are referenced here;
+  # passwords live encrypted in hosts/mireo/secrets.yaml and decrypted in
+  # /run/secrets (tmpfs, never in the Nix store). See docs/secrets.tex.
   # No firewall changes: br0 is trusted, SIP/RTP are outbound-initiated.
   services.asteriskLocal = {
-    enable = true;
+    enable = false;
     secrets.enable = true; # sops-template rendering (passwords stay out of the store)
 
     # Local SIP phones (softphones/IP phones register here, then dial
@@ -41,7 +42,7 @@
   # Password rotation: update sops, then
   #   systemctl restart voip-render-trunks && asterisk -rx 'core reload'
   services.voip = {
-    enable = true;
+    enable = false; # follows asteriskLocal; see note above
     localTest.enable = true; # dial 999 from any internal phone
     # clients.easybell-main = {
     #   provider = "easybell";
@@ -112,8 +113,7 @@
   lucy.services.mopidy = {
     enable = true;
   };
-  # Jellyfin password for the mopidy backend user. Bootstrap: create user
-  # `mopidy` on Jellyfin (10.8.0.10), then replace the placeholder:
+  # Password for the seeded LDAP mopidy account used by Jellyfin:
   #   sops set hosts/mireo/secrets.yaml '["mopidy"]["jellyfin-password"]' '"<pw>"'
   # Until then the jellyfin backend logs auth errors (others keep working).
   sops.secrets."mopidy/jellyfin-password" = { };
@@ -126,6 +126,9 @@
     apiUrl = "http://10.8.0.9:3001";
     username = "lucy";
     passwordFile = "/run/secrets/uptime-kuma/admin-password";
+    # Browser login is exclusively LDAP at Caddy. The technical API account
+    # remains for reconciliation; direct browser access is firewalled.
+    disableLocalAuth = true;
     statusPage.enable = true; # public page /status/homelab (+ status.home.arpa)
     # Groups: Homelab (host/network) / Platform (identity, management,
     # observability, devops) / Apps (user-facing) / Internet / Remote.
@@ -191,9 +194,11 @@
         dnsServer = "10.8.0.30";
         tags.role = "network";
       };
+      # Unprotected browser ports accept mireo only. Kuma checks the TLS
+      # entry/login pages rather than bypassing LDAP from another guest.
       adguard = {
         type = "http";
-        target = "http://10.8.0.30:3000/";
+        target = "https://adguard.home.arpa/ldap/";
         tags.role = "network";
       };
       adguard-dns-port = {
@@ -218,7 +223,7 @@
       # --- Platform: identity, observability, management, devops ---
       grafana = {
         type = "http";
-        target = "http://10.8.0.2:3000/";
+        target = "https://grafana.home.arpa/login";
         group = "Platform";
         tags.role = "metrics";
       };
@@ -230,7 +235,7 @@
       };
       prometheus = {
         type = "http";
-        target = "http://10.8.0.2:9090/";
+        target = "https://prometheus.home.arpa/ldap/";
         group = "Platform";
         tags.role = "metrics";
       };
@@ -249,7 +254,7 @@
       };
       lldap-ui = {
         type = "http";
-        target = "http://10.8.0.12:17170/";
+        target = "https://lldap.home.arpa/";
         group = "Platform";
         tags.role = "identity";
       };
@@ -257,19 +262,6 @@
         type = "port";
         target = "10.8.0.12";
         port = 3890;
-        group = "Platform";
-        tags.role = "identity";
-      };
-      pocket-id = {
-        type = "http";
-        target = "http://10.8.0.13:1411/";
-        group = "Platform";
-        tags.role = "identity";
-      };
-      pocket-id-port = {
-        type = "port";
-        target = "10.8.0.13";
-        port = 1411;
         group = "Platform";
         tags.role = "identity";
       };
@@ -293,12 +285,6 @@
       };
 
       # --- Apps: media, gaming, documents, dashboards ---
-      yammat = {
-        type = "http";
-        target = "http://10.8.0.5:3000/";
-        group = "Apps";
-        tags.role = "chat";
-      };
       jellyfin = {
         type = "http";
         target = "http://10.8.0.10:8096/";
@@ -332,7 +318,7 @@
       };
       dash = {
         type = "http";
-        target = "http://10.8.0.32:8082/";
+        target = "https://dash.home.arpa/ldap/";
         group = "Apps";
         tags.role = "dashboard";
       };
@@ -388,12 +374,79 @@
   # Per-user passwords for the declarative seed (lldap-microvm.nix).
   sops.secrets."lldap/users/lucy" = { };
   sops.secrets."lldap/users/test" = { };
-  # OIDC client secret for Grafana (created in the Pocket ID UI, step 3 of
-  # hosts/mireo/pocket-id-microvm.nix bootstrap). Placeholder first:
-  #   sops set hosts/mireo/secrets.yaml '["grafana"]["oidc-client-secret"]' '"CHANGEME"'
-  # then the real secret after the OIDC client exists. Grafana keeps
-  # anonymous Viewer access until then — no lockout while bootstrapping.
-  sops.secrets."grafana/oidc-client-secret" = { };
+  # One password source: LLDAP. Apps without LDAP support use Caddy's
+  # LDAP-backed gateway; native clients use the same directory directly.
+  lucy.services.sso = {
+    enable = true;
+    protectedHosts = (import ../../network/ldap-web.nix).gateway;
+  };
+
+  # --- Cuddles (Mastodon GLITCH EDITION, cuddles.jetzt) ---
+  # Backend lives on mireo; public TLS terminates on the gelbetasse.org VPS
+  # (Caddy + Let's Encrypt), which reverse-proxies here over Tailscale to
+  # mireo's Caddy vhost `http://cuddles.jetzt` (Host header preserved). That
+  # vhost serves /system/ media from disk, streams from the unix socket and
+  # proxies everything else to Mastodon's web process on 127.0.0.1:3000.
+  #
+  # VPS steps (outside this repo):
+  #   cuddles.jetzt  -> <mireo tailnet IP>:80   (Host header unchanged)
+  # After the first LDAP login, promote that account with:
+  #   mastodon-tootctl accounts modify <user> --role Owner
+  lucy.tailscale = {
+    enable = true;
+    authKeySecret = "tailscale/auth-key";
+  };
+  # :80 for VPS-terminated public web UIs, 25565/19132 for Minecraft.
+  networking.firewall.interfaces."tailscale0".allowedTCPPorts = [
+    80
+  ];
+  # Caddy needs read access to /var/lib/mastodon/public-system (0750).
+  users.groups.mastodon.members = [ "caddy" ];
+
+  # Cachix Deploy pulls new generations from the meow binary cache.
+  # /etc/cachix-agent.token must contain CACHIX_AGENT_TOKEN=... (sops).
+  services.cachix-agent = {
+    enable = true;
+    credentialsFile = "/run/secrets/cachix/agent-token";
+  };
+  sops.secrets."cachix/agent-token" = { };
+
+  services.postgresql.enable = true;
+
+  services.mastodon = {
+    enable = true;
+    # LDAP failure must terminate authentication, not try a local password.
+    package = pkgs.mastodon-glitch.overrideAttrs (old: {
+      patches = (old.patches or [ ]) ++ [ ../../../patches/mastodon-ldap-only.patch ];
+    });
+    localDomain = "cuddles.jetzt";
+    configureNginx = false; # Caddy on mireo owns :80; VPS terminates TLS
+    enableUnixSocket = false; # web reachable via TCP from local Caddy
+    webPort = 3000;
+    webProcesses = 2;
+    webThreads = 5;
+    streamingProcesses = 1;
+    smtp.fromAddress = "mastodon@cuddles.jetzt";
+    extraEnvFiles = [ "/run/secrets/rendered/mastodon/ldap-env" ];
+    extraConfig = {
+      BIND = "0.0.0.0";
+      # Glitch Edition: 10k chars instead of Mastodon's 500/5000 default.
+      MAX_TOOT_CHARS = "10000";
+      LDAP_ENABLED = "true";
+      LDAP_HOST = "10.8.0.12";
+      LDAP_PORT = "3890";
+      LDAP_METHOD = "plain";
+      LDAP_BASE = "ou=people,dc=home,dc=arpa";
+      LDAP_BIND_DN = "uid=admin,ou=people,dc=home,dc=arpa";
+      LDAP_UID = "uid";
+      LDAP_MAIL = "mail";
+      LDAP_SEARCH_FILTER = "(&(objectClass=person)(|(uid=%<email>s)(mail=%<email>s)))";
+      OIDC_ENABLED = "false";
+      ONE_CLICK_SSO_LOGIN = "false";
+      OMNIAUTH_ONLY = "false"; # LDAP uses the normal username/password form
+      SINGLE_USER_MODE = "true"; # no public signups
+    };
+  };
 
   # ── Homelab platform secrets ──────────────────────
   # LDAP

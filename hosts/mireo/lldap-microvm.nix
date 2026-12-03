@@ -12,6 +12,7 @@
 # DynamicUser upstream, which fails on a mounted volume (same exit 238
 # trap as uptime-kuma) — static system user + forced off, like there.
 {
+  config,
   lib,
   pkgs,
   ...
@@ -22,6 +23,14 @@ let
   # New person: append entry + add sops key lldap/users/<id> on a machine
   # with the age key (sops set hosts/mireo/secrets.yaml '["lldap"]["users"]["<id>"]' '"<pw>"').
   seedUsers = [
+    {
+      id = "mopidy";
+      email = "mopidy@home.arpa";
+      displayName = "Mopidy service";
+      firstName = "Mopidy";
+      lastName = "";
+      passwordFile = "/run/lldap/users/mopidy";
+    }
     {
       id = "lucy";
       email = "lucy@home.arpa";
@@ -39,14 +48,18 @@ let
       passwordFile = "/run/lldap/users/test";
     }
   ];
-  # Declarative groups. `admins` maps to Grafana Admin via
-  # auth.generic_oauth role_attribute_path; `users` is the default pool
-  # for future members (SSO login works for any synced user, role Viewer).
+  # Shared LDAP groups: admins grants app administration; users grants
+  # normal access. No OIDC sync or alternate identity provider.
   seedGroups = [
+    "media"
     "admins"
     "users"
   ];
   seedMemberships = [
+    {
+      user = "mopidy";
+      group = "media";
+    }
     {
       user = "lucy";
       group = "admins";
@@ -67,6 +80,7 @@ let
   );
 in
 {
+  sops.templates."lldap/mopidy-password".content = config.sops.placeholder."mopidy/jellyfin-password";
   imports = [
     (import ./mk-microvm.nix {
       name = "lldap";
@@ -89,6 +103,12 @@ in
       ];
       shares = [
         {
+          tag = "lldap-rendered";
+          source = "/run/secrets/rendered/lldap";
+          mountPoint = "/run/secrets/lldap-rendered";
+          readOnly = true;
+        }
+        {
           tag = "lldap-secrets";
           source = "/run/secrets/lldap";
           mountPoint = "/run/secrets/lldap";
@@ -96,6 +116,7 @@ in
         }
       ];
       config = {
+        imports = [ (import ./ldap-web-guard.nix [ 17170 ]) ];
         users.users.lldap = {
           isSystemUser = true;
           group = "lldap";
@@ -125,6 +146,8 @@ in
             find . -type f -print0 | while IFS= read -r -d "" f; do
               install -D -o lldap -g lldap -m0400 "$f" "/run/lldap/$f"
             done
+            install -D -o lldap -g lldap -m0400 /run/secrets/lldap-rendered/mopidy-password \
+              /run/lldap/users/mopidy
           '';
         };
         services.lldap = {
@@ -136,7 +159,7 @@ in
             ldap_user_email = "admin@home.arpa";
             ldap_user_pass_file = "/run/lldap/admin-password";
             force_ldap_user_pass_reset = false;
-            http_url = "http://lldap.home.arpa";
+            http_url = "https://lldap.home.arpa";
           };
         };
         # Declarative user seed via GraphQL (subset of upstream

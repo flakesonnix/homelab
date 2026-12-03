@@ -7,6 +7,7 @@
   imports = [
     ./base.nix
     ./lucy-ca.nix
+    ./lucy-wildcard.nix
     ./dwl-scroll.nix
     ./aqua.nix
     ./packages.nix
@@ -16,6 +17,8 @@
     ./identity-keycloak.nix
     ./dns-adguard.nix
     ./reverse-proxy.nix
+    ./sso.nix
+    ./mastodon.nix
     ./nextcloud.nix
     ./syncthing.nix
     ./immich.nix

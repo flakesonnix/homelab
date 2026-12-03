@@ -447,15 +447,15 @@ let
   keygenRawScript =
     (nixosEval [
       (mkKeyGenService {
-        serviceName = "yammat";
-        secretFile = "/var/lib/yammat/client_session_key.aes";
-        user = "yammat";
-        group = "yammat";
+        serviceName = "fixture-app";
+        secretFile = "/var/lib/fixture-app/client_session_key.aes";
+        user = "fixture-app";
+        group = "fixture-app";
         bytes = 96;
       })
-    ]).systemd.services."yammat-secret-key".script;
+    ]).systemd.services."fixture-app-secret-key".script;
   checkKeygenRaw =
-    forceB (lib.hasInfix "head -c 96 /dev/urandom > \"/var/lib/yammat/client_session_key.aes\"" keygenRawScript) "mkKeyGenService: raw generation"
+    forceB (lib.hasInfix "head -c 96 /dev/urandom > \"/var/lib/fixture-app/client_session_key.aes\"" keygenRawScript) "mkKeyGenService: raw generation"
     && forceB (!lib.hasInfix "base64" keygenRawScript) "mkKeyGenService: raw must not base64-encode";
 
   _evaluateBuilders =
@@ -471,7 +471,8 @@ let
     && checkMicrovmWait
     && checkEpg
     && checkOllama
-    && checkMireoOptionalData;
+    && checkMireoOptionalData
+    && checkMireoVoiceDisabled;
 
   ollamaCfg = self.nixosConfigurations.p53.config;
   checkOllama =
@@ -505,27 +506,29 @@ let
   mireoDataUnits = [
     "nfs-server"
     "nfs-mountd"
-    "asterisk"
-    "fax-poller"
     "mopidy"
     "mopidy-scan"
     "microvm@jellyfin"
     "microvm-virtiofsd@jellyfin"
   ];
+  # Asterisk/voip are parked until the voice stack is back in prod; keep this
+  # pinned so a re-enable is deliberate (and updates both lists above).
+  checkMireoVoiceDisabled =
+    forceB (
+      !mireoCfg.services.asteriskLocal.enable && !mireoCfg.services.voip.enable
+    ) "mireo: asteriskLocal and voip disabled"
+    && forceB (!mireoCfg.services.asterisk.enable) "mireo: nixpkgs asterisk service disabled"
+    && forceB (
+      !(mireoCfg.systemd.services ? asterisk) && !(mireoCfg.systemd.services ? fax-poller)
+    ) "mireo: no asterisk/fax units";
   checkMireoOptionalData =
     let
-      fs = mireoCfg.fileSystems."/data";
       setup = mireoCfg.systemd.services.mireo-data-setup;
       tmpfiles = mireoCfg.systemd.services;
     in
-    forceB (
-      !fs.neededForBoot
-      && lib.all (option: lib.elem option fs.options) [
-        "nofail"
-        "x-systemd.device-timeout=10s"
-        "x-systemd.mount-timeout=30s"
-      ]
-    ) "mireo: data disk optional with bounded mount waits"
+    # TEMP 2026-11-28: disk offline, mount removed so deploy can activate.
+    # Keep this pinned so re-adding the mount is an explicit decision.
+    forceB (!(mireoCfg.fileSystems ? "/data")) "mireo: /data mount removed while disk is offline"
     && forceB (lib.hasInfix "insecure,mountpoint)" mireoCfg.services.nfs.server.exports) "mireo: NFS never exports the root filesystem fallback"
     && forceB (
       !(mireoCfg.services.dnsmasq.settings ? enable-tftp)
@@ -745,6 +748,15 @@ let
         src = f.read()
     g = {"__name__": "kuma_sync_test"}
     exec(compile(src, "uptime-kuma-sync.py", "exec"), g)
+
+    from engineio.payload import Payload
+    assert len(Payload(encoded_payload="\x1e".join(["4fixture"] * 32)).packets) == 32
+    try:
+        Payload(encoded_payload="\x1e".join(["4fixture"] * 1025))
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Kuma polling decoder must remain bounded")
 
     class FakeApi:
         def __init__(self):
@@ -1166,6 +1178,10 @@ in
   topology-unit = topologyUnit;
   builders-unit = buildersUnit;
   mireo-services = import ./mireo-services.nix { inherit pkgs lib self; };
+  ldap-login = import ./ldap-login.nix { inherit pkgs lib self; };
+  jellyfin-ldap = import ./jellyfin-ldap.nix { inherit pkgs; };
+  mastodon-ldap = import ./mastodon-ldap.nix { inherit pkgs self; };
+  mastodon-proxy = import ./mastodon-proxy.nix { inherit pkgs lib self; };
   mireo-optional-data-vm = import ./mireo-optional-data.nix {
     inherit pkgs;
     pixiecore = mireoCfg.services.pixiecore;
@@ -1176,6 +1192,8 @@ in
   podman = import ./podman.nix { inherit pkgs lib self; };
   config-deprecations = import ./config-deprecations.nix { inherit pkgs lib self; };
   lucy-ca = import ./lucy-ca.nix { inherit pkgs lib self; };
+  lucy-wildcard = import ./lucy-wildcard.nix { inherit pkgs lib self; };
+  lucy-ca-packages = import ./lucy-ca-packages.nix { inherit pkgs self; };
   fxsync-proxy = import ./fxsync-proxy.nix { inherit pkgs lib self; };
   ssh-activation = import ./ssh-activation.nix { inherit pkgs lib self; };
   netboot-xyz =

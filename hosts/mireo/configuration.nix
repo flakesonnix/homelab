@@ -5,12 +5,14 @@
     ../../profiles/base.nix
     inputs.microvm.nixosModules.host
     ./default.nix
+    ./mullvad-wg.nix # sops-backed Mullvad wg.conf for the nixarr VM
     ./grafana-microvm.nix
     ../../modules/nixos/cups.nix
     ../../modules/nixos/asterisk.nix
     ../../modules/nixos/voip.nix # services.voip SIP abstraction (eventphone 4309 live)
     ../../modules/nixos/uptime-kuma-sync.nix # services.uptime-kuma-sync declarative monitors
     ../../modules/nixos/sops.nix
+    ../../modules/nixos/mastodon.nix # renders the sops-backed OIDC secret for cuddles
     # Homelab platform modules.
     ../../modules/nixos/postgres.nix
     ../../modules/nixos/identity-openldap.nix

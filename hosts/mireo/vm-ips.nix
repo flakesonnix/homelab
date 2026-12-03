@@ -4,7 +4,6 @@
 {
   grafana = "10.8.0.2";
   network-services = "10.8.0.3";
-  yammat = "10.8.0.5";
   cups = "10.8.0.6";
   sshkeys = "10.8.0.7";
   uptime-kuma = "10.8.0.9";
@@ -33,4 +32,5 @@
   osm = "10.8.0.27";
   dash = "10.8.0.32";
   fxsync = "10.8.0.31";
+  nixarr = "10.8.0.33";
 }

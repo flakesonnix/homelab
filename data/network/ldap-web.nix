@@ -1,0 +1,38 @@
+# Browser entry points. DNS (both resolvers) sends these names to Caddy,
+# never straight to guests. Protocol/API endpoints keep their own tokens.
+let
+  ips = import ../../hosts/mireo/vm-ips.nix;
+in
+{
+  gateway = {
+    "prowlarr.home.arpa".upstream = "http://${ips.nixarr}:9696";
+    "sonarr.home.arpa".upstream = "http://${ips.nixarr}:8989";
+    "radarr.home.arpa".upstream = "http://${ips.nixarr}:7878";
+    "bazarr.home.arpa".upstream = "http://${ips.nixarr}:6767";
+    "qbittorrent.home.arpa".upstream = "http://${ips.nixarr}:5252";
+    "prometheus.home.arpa".upstream = "http://${ips.grafana}:9090";
+    "adguard.home.arpa".upstream = "http://${ips.dns}:3000";
+    "dash.home.arpa".upstream = "http://${ips.dash}:8082";
+    "start.home.arpa".upstream = "http://${ips.dash}:8082";
+    "music.home.arpa".upstream = "http://127.0.0.1:6680";
+    "uptime-kuma.home.arpa" = {
+      upstream = "http://${ips.uptime-kuma}:3001";
+      publicPaths = [
+        "/status/*"
+        "/api/badge/*"
+        "/api/status-page/*"
+        "/assets/*"
+        "/icon.svg"
+        "/manifest.json"
+      ];
+    };
+  };
+  native = {
+    "grafana.home.arpa".upstream = "http://${ips.grafana}:3000";
+    "netbox.home.arpa".upstream = "http://${ips.netbox}:80";
+    "librenms.home.arpa".upstream = "http://${ips.librenms}:80";
+    "jellyfin.home.arpa".upstream = "http://${ips.jellyfin}:8096";
+    "media.home.arpa".upstream = "http://${ips.jellyfin}:8096";
+    "lldap.home.arpa".upstream = "http://${ips.lldap}:17170";
+  };
+}

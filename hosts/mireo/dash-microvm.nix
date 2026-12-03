@@ -1,17 +1,31 @@
 # Dashboard microVM (br0, behind Caddy on mireo).
 # Homepage (gethomepage.dev): declarative tiles/widgets as YAML in the store.
-# Reachable at http://dash.home.arpa and http://start.home.arpa.
+# Reachable at https://dash.home.arpa and https://start.home.arpa (LDAP).
 { lib, ... }:
 let
   # Same reserved-address source as dnsmasq and the NetBox/LibreNMS sync,
   # so the "LAN addresses" tiles always match the current DNS/IP plan.
   lanAddresses = (import ../../data/network/devices.nix { inherit lib; }).addresses;
+  web = import ../../data/network/ldap-web.nix;
+  lanWebLinks =
+    lib.genAttrs (lib.attrNames (web.gateway // web.native)) (host: "https://${host}/")
+    // {
+      "cups.home.arpa" = "http://cups.home.arpa/";
+      "sshkeys.home.arpa" = "http://sshkeys.home.arpa/";
+      "ntfy.home.arpa" = "http://ntfy.home.arpa/";
+      "attic.home.arpa" = "http://attic.home.arpa/";
+      "registry.home.arpa" = "http://registry.home.arpa/";
+    };
+  # Reservations without a WebUI are inventory, not guessed HTTP links.
+  # Keep the retired Pocket ID reservation in DNS, but not on the dashboard.
   lanTiles = lib.mapAttrsToList (_: addr: {
     "${addr.dns_name}" = {
-      href = "http://${addr.dns_name}";
       description = "${addr.ip} / fd00:cafe:1::${lib.last (lib.splitString "." addr.ip)}";
+    }
+    // lib.optionalAttrs (builtins.hasAttr addr.dns_name lanWebLinks) {
+      href = lanWebLinks.${addr.dns_name};
     };
-  }) lanAddresses;
+  }) (builtins.removeAttrs lanAddresses [ "pocket-id" ]);
 in
 {
   imports = [
@@ -34,6 +48,7 @@ in
         }
       ];
       config = {
+        imports = [ (import ./ldap-web-guard.nix [ 8082 ]) ];
         users.users.dash = {
           isSystemUser = true;
           group = "dash";
@@ -53,7 +68,7 @@ in
           allowedHosts = "localhost:8082,127.0.0.1:8082,dash.home.arpa,start.home.arpa,10.8.0.32:8082";
           settings = {
             title = "Homelab";
-            description = "Homelab startpage";
+            description = "Services, downloads and LAN inventory";
             theme = "dark";
             color = "slate";
           };
@@ -78,22 +93,54 @@ in
                 {
                   Jellyfin = {
                     icon = "jellyfin";
-                    href = "http://jellyfin.home.arpa";
-                    description = "Movies and series";
+                    href = "https://jellyfin.home.arpa/";
+                    description = "Movies and series (requires /data)";
                   };
                 }
                 {
                   Music = {
                     icon = "musicbrainz";
-                    href = "http://music.home.arpa";
-                    description = "MPD + Behringer mixer";
+                    href = "https://music.home.arpa/";
+                    description = "MPD + Behringer mixer (requires /data)";
+                  };
+                }
+              ];
+            }
+            {
+              Downloads = [
+                {
+                  Sonarr = {
+                    icon = "sonarr";
+                    href = "https://sonarr.home.arpa/";
+                    description = "Series · Mullvad VPN";
                   };
                 }
                 {
-                  Immich = {
-                    icon = "immich";
-                    href = "https://10.8.0.21";
-                    description = "Photos";
+                  Radarr = {
+                    icon = "radarr";
+                    href = "https://radarr.home.arpa/";
+                    description = "Movies · Mullvad VPN";
+                  };
+                }
+                {
+                  Prowlarr = {
+                    icon = "prowlarr";
+                    href = "https://prowlarr.home.arpa/";
+                    description = "Indexers · Mullvad VPN";
+                  };
+                }
+                {
+                  Bazarr = {
+                    icon = "bazarr";
+                    href = "https://bazarr.home.arpa/";
+                    description = "Subtitles · Mullvad VPN";
+                  };
+                }
+                {
+                  qBittorrent = {
+                    icon = "qbittorrent";
+                    href = "https://qbittorrent.home.arpa/";
+                    description = "qui web UI · Mullvad VPN";
                   };
                 }
               ];
@@ -103,28 +150,28 @@ in
                 {
                   Grafana = {
                     icon = "grafana";
-                    href = "http://grafana.home.arpa";
+                    href = "https://grafana.home.arpa/";
                     description = "Metrics and dashboards";
                   };
                 }
                 {
                   Prometheus = {
                     icon = "prometheus";
-                    href = "http://prometheus.home.arpa";
+                    href = "https://prometheus.home.arpa/";
                     description = "Metrics backend";
                   };
                 }
                 {
                   Uptime-Kuma = {
                     icon = "uptime-kuma";
-                    href = "http://uptime-kuma.home.arpa";
+                    href = "https://uptime-kuma.home.arpa/";
                     description = "Status and monitors";
                   };
                 }
                 {
                   Status = {
                     icon = "uptime-kuma";
-                    href = "http://status.home.arpa";
+                    href = "https://uptime-kuma.home.arpa/status/homelab";
                     description = "Public status page";
                   };
                 }
@@ -135,21 +182,21 @@ in
                 {
                   NetBox = {
                     icon = "netbox";
-                    href = "http://netbox.home.arpa";
+                    href = "https://netbox.home.arpa/";
                     description = "IPAM / DCIM inventory";
                   };
                 }
                 {
                   LibreNMS = {
                     icon = "librenms";
-                    href = "http://librenms.home.arpa";
+                    href = "https://librenms.home.arpa/";
                     description = "Network monitoring";
                   };
                 }
                 {
                   AdGuard = {
                     icon = "adguard-home";
-                    href = "http://adguard.home.arpa";
+                    href = "https://adguard.home.arpa/";
                     description = "DNS filtering";
                   };
                 }
@@ -160,61 +207,33 @@ in
                 {
                   LLDAP = {
                     icon = "lldap";
-                    href = "http://lldap.home.arpa";
+                    href = "https://lldap.home.arpa/";
                     description = "LDAP directory";
                   };
                 }
                 {
-                  Pocket-ID = {
-                    icon = "keycloak";
-                    href = "http://pocket-id.home.arpa";
-                    description = "SSO login";
+                  LDAP-Login = {
+                    icon = "lldap";
+                    href = "https://helianthus.jetzt/";
+                    description = "LDAP-only app logins";
                   };
                 }
               ];
             }
             {
-              Apps = [
+              Communication = [
                 {
-                  Nextcloud = {
-                    icon = "nextcloud";
-                    href = "https://10.8.0.14";
-                    description = "Files";
-                  };
-                }
-                {
-                  Paperless = {
-                    icon = "paperless-ngx";
-                    href = "http://10.8.0.22";
-                    description = "Documents";
+                  Mastodon = {
+                    icon = "mastodon";
+                    href = "https://cuddles.jetzt/";
+                    description = "Cuddles · LDAP login";
                   };
                 }
                 {
                   ntfy = {
                     icon = "ntfy";
-                    href = "http://ntfy.home.arpa";
+                    href = "http://ntfy.home.arpa/";
                     description = "Push notifications";
-                  };
-                }
-                {
-                  Syncthing = {
-                    icon = "syncthing";
-                    href = "http://10.8.0.26:8384";
-                    description = "File sync";
-                  };
-                }
-                {
-                  Woodpecker = {
-                    icon = "woodpecker-ci";
-                    href = "http://10.8.0.17";
-                    description = "CI";
-                  };
-                }
-                {
-                  Yammat = {
-                    icon = "calendar";
-                    href = "http://yammat.home.arpa";
-                    description = "Events";
                   };
                 }
               ];

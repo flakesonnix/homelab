@@ -67,7 +67,6 @@ let
       microvms = [
         "grafana"
         "network-services"
-        "yammat"
         "cups"
         "sshkeys"
       ];
@@ -109,17 +108,6 @@ let
       vcpu = 1;
       services = [ ];
       description = "Bridge stub";
-    };
-    yammat = {
-      host = "mireo";
-      ip = "10.8.0.5";
-      mem = 2304;
-      vcpu = 2;
-      services = [
-        "yammat"
-        "postgres"
-      ];
-      description = "YAMMAT";
     };
     cups = {
       host = "mireo";

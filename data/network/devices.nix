@@ -62,12 +62,16 @@ in
         # NOTE: the old ff-bb Freifunk reservation (10.8.0.193) is not
         # currently deployed, so it is deliberately not inventoried.
       };
-      hosts = vmIps // aliases;
+      web = import ./ldap-web.nix;
+      loginHosts = lib.genAttrs (map (host: lib.removeSuffix ".home.arpa" host) (
+        lib.attrNames (web.gateway // web.native)
+      )) (_: "10.8.0.1");
+      hosts = vmIps // aliases // loginHosts;
     in
     lib.mapAttrs (name: ip: {
       name = "${name}.home.arpa";
       dns_name = "${name}.home.arpa";
       address = "${ip}/24";
-      ip = ip;
+      inherit ip;
     }) hosts;
 }

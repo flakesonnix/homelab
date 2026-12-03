@@ -17,19 +17,26 @@ in
         22
         80
       ];
-      config = {
-        services.nginx = {
-          enable = true;
-          virtualHosts."_" = {
-            root = pkgs.runCommand "ssh-public-keys" { } ''
-              mkdir -p $out
-              cp ${../../keys}/*.pub $out/
-              chmod 644 $out/*
-            '';
-            locations."/".extraConfig = "autoindex on;";
+      config =
+        let
+          keyDir = pkgs.runCommand "ssh-public-keys" { } ''
+            mkdir -p $out
+            cp ${../../keys}/*.pub $out/
+            chmod 644 $out/*
+          '';
+        in
+        {
+          # Caddy-only homelab: no nginx in this VM either.
+          services.caddy = {
+            enable = true;
+            virtualHosts."http://sshkeys.home.arpa" = {
+              extraConfig = ''
+                root * ${keyDir}
+                file_server browse
+              '';
+            };
           };
         };
-      };
     })
   ];
 }

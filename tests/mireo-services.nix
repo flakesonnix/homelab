@@ -8,11 +8,45 @@ let
   vm = name: host.microvm.vms.${name}.config.config;
   dns = (vm "dns").services.adguardhome.settings;
   dnsHosts = (vm "dns").networking.hosts;
+  dashboard = (vm "dash").services.homepage-dashboard;
+  dashboardGroups = lib.foldl' (groups: group: groups // group) { } dashboard.services;
+  dashboardTiles = lib.foldl' (tiles: tile: tiles // tile) { } (
+    lib.concatLists (lib.attrValues dashboardGroups)
+  );
+  dashboardLinks = lib.filter (tile: tile ? href) (lib.attrValues dashboardTiles);
+  ldapWeb = import ../data/network/ldap-web.nix;
   serviceNames = {
     music = "10.8.0.1";
     ntfy = "10.8.0.23";
     registry = "10.8.0.20";
   };
+  portalPage =
+    pkgs.writeText "homelab-portal.html"
+      host.environment.etc."homelab-portal/index.html".text;
+  portalTest = pkgs.writeText "ldap-portal-test.js" ''
+    const assert = require('node:assert/strict');
+    const fs = require('node:fs');
+    const html = fs.readFileSync(process.argv[2], 'utf8');
+    assert.match(html, /LLDAP/);
+    assert.doesNotMatch(html, /Pocket ID|Passkey|Login-Code|oauth2|Lokaler Login/);
+    for (const app of ['netbox', 'librenms', 'uptime-kuma', 'sonarr', 'qbittorrent', 'grafana']) {
+      assert.ok(html.includes('href="https://' + app + '.home.arpa/"'));
+    }
+    console.log('LDAP-only portal verified');
+  '';
+  ssoBackend = pkgs.writeText "sso-backend.py" ''
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            body = ("sso-fixture-backend:" + self.path).encode()
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+    HTTPServer(("127.0.0.1", 8097), Handler).serve_forever()
+  '';
 in
 assert !(host.microvm.vms ? maps);
 assert !(host.microvm.vms ? monerod);
@@ -50,6 +84,17 @@ assert lib.all (name: builtins.elem "${name}.home.arpa" dnsHosts.${serviceNames.
 );
 assert builtins.elem "mireo.home.arpa" dnsHosts."10.8.0.1";
 assert builtins.elem "fxsync.home.arpa" dnsHosts."10.8.0.1";
+# NetBox and LibreNMS share .15: dnsmasq must emit one DHCP reservation per
+# IP (it aborts on duplicate dhcp-host IPs, taking LAN DNS down).
+assert
+  let
+    reservations = host.services.dnsmasq.settings.dhcp-host;
+    ips = map (r: builtins.elemAt (lib.splitString "," r) 1) reservations;
+  in
+  builtins.length (lib.unique ips) == builtins.length ips;
+assert lib.any (
+  r: lib.elem "10.8.0.15" (lib.splitString "," r)
+) host.services.dnsmasq.settings.dhcp-host;
 assert lib.all (name: host.services.caddy.virtualHosts ? "http://${name}.home.arpa") [
   "ntfy"
   "registry"
@@ -57,6 +102,26 @@ assert lib.all (name: host.services.caddy.virtualHosts ? "http://${name}.home.ar
 ];
 assert builtins.elem 25565 host.networking.firewall.interfaces."tailscale0".allowedTCPPorts;
 assert builtins.elem 19132 host.networking.firewall.interfaces."tailscale0".allowedUDPPorts;
+# Cuddles: native LDAP login (Akkoma and OIDC retired).
+assert host.services.mastodon.enable;
+assert !host.services.akkoma.enable;
+assert host.services.mastodon.localDomain == "cuddles.jetzt";
+assert host.services.mastodon.package.pname == "mastodon-glitch";
+assert host.services.mastodon.extraConfig.MAX_TOOT_CHARS == "10000";
+assert host.services.mastodon.extraConfig.LDAP_ENABLED == "true";
+assert host.services.mastodon.extraConfig.LDAP_UID == "uid";
+assert host.services.mastodon.extraConfig.OIDC_ENABLED == "false";
+assert host.sops.templates ? "mastodon/ldap-env";
+assert host.services.caddy.virtualHosts ? "http://cuddles.jetzt";
+assert builtins.elem 80 host.networking.firewall.interfaces."tailscale0".allowedTCPPorts;
+assert !(host.microvm.vms ? pocket-id);
+assert !(host.microvm.vms ? yammat);
+assert !(self.inputs ? yammat);
+assert !(host.lucy.services.sso.protectedHosts ? "yammat.home.arpa");
+assert
+  !lib.any (
+    r: lib.elem "id.helianthus.jetzt" (lib.splitString "," r)
+  ) host.services.dnsmasq.settings.host-record;
 assert lib.hasInfix "-R ':25565:127.0.0.1:25565' root@gelbetasse.org"
   host.systemd.services."minecraft-tailscale-forward".serviceConfig.ExecStart;
 assert !(host.services.uptime-kuma-sync.monitors ? network-services-http);
@@ -76,142 +141,362 @@ assert host.services.uptime-kuma-sync.statusPage.showTags;
 assert (vm "management").services.netbox.enable;
 assert (vm "management").services.librenms.enable;
 assert lib.getName (vm "management").services.netbox.package == "netbox";
-assert (vm "management").services.netbox.nginx.hostname == "netbox.home.arpa";
+# Caddy-only: no nginx anywhere, NetBox on :8000, host Caddy is the entry point.
+assert !(vm "management").services.netbox.nginx.enable;
+assert !(vm "management").services.nginx.enable;
+assert (vm "management").services.netbox.bind == "0.0.0.0:8000";
+assert (vm "management").services.caddy.enable;
+# Caddy only: no nginx in the management VM, and a repair unit forces NetBox
+# migrations when a fresh postgres volume is paired with a stale version file.
+assert !(vm "management").services.nginx.enable;
+# nixarr VM: full *arr stack in one guest, media/state on local volumes,
+# all services confined to the Mullvad VPN; independent of optional /data.
+assert (vm "nixarr").nixarr.enable;
+assert (vm "nixarr").nixarr.mediaDir == "/media";
+assert (vm "nixarr").nixarr.stateDir == "/var/lib/nixarr";
+assert lib.all (s: (vm "nixarr").nixarr.${s}.enable) [
+  "prowlarr"
+  "sonarr"
+  "radarr"
+  "bazarr"
+  "qbittorrent"
+];
+assert (vm "nixarr").nixarr.vpn.enable;
+assert lib.all (s: (vm "nixarr").nixarr.${s}.vpn.enable) [
+  "prowlarr"
+  "sonarr"
+  "radarr"
+  "bazarr"
+  "qbittorrent"
+];
+# Caddy on mireo is the only reverse proxy: no nginx in the guest, no nixarr
+# per-service nginx vhosts (VPN port mappings expose the WebUIs directly).
+assert !(vm "nixarr").services.nginx.enable;
+assert lib.all (s: !(vm "nixarr").nixarr.${s}.vpn.configureNginx) [
+  "prowlarr"
+  "sonarr"
+  "radarr"
+  "bazarr"
+];
+# networkd must only claim the QEMU tap, never the VPN veth (it would detach
+# veth-wg-br from wg-br and silently break all DNATed WebUIs).
+assert
+  (vm "nixarr").systemd.network.networks."20-lan".matchConfig.MACAddress == "02:00:00:10:08:21";
+assert !(vm "nixarr").systemd.network.networks."20-lan".matchConfig ? Type;
+assert lib.hasInfix "veth-wg-br master wg-br" (
+  (vm "nixarr").systemd.services."wg-bridge-fix".script
+);
+# wgConf is a store symlink, not a copy of the runtime secret into the store.
+assert lib.hasSuffix "/wg.conf" (toString (vm "nixarr").nixarr.vpn.wgConf);
+assert !(builtins.isNull (vm "nixarr").nixarr.vpn.wgConf);
+# Mullvad discontinued port forwarding in 2023: no inbound ports requested.
+assert (vm "nixarr").nixarr.vpn.openTcpPorts == [ ];
+assert (vm "nixarr").nixarr.vpn.openUdpPorts == [ ];
+# Host-side provisioning reads the sops account; /data is optional, so no
+# mount condition on the provisioner or on the VM.
+assert host.sops.secrets ? "mullvad/account";
+assert !(host.systemd.services.mullvad-wg-conf.unitConfig ? ConditionPathIsMountPoint);
+assert lib.elem "mullvad-wg-conf.service" host.systemd.services."microvm@nixarr".requires;
+assert lib.hasInfix "api.mullvad.net/wg" host.systemd.services.mullvad-wg-conf.script;
+assert lib.any (
+  s: s.source == "/var/lib/microvms/nixarr/wg" && s.mountPoint == "/run/secrets/nixarr" && s.readOnly
+) (vm "nixarr").microvm.shares;
+assert lib.all (s: !lib.hasPrefix "/data/" s.source) (vm "nixarr").microvm.shares;
+assert lib.any (v: v.image == "nixarr-state.img" && v.mountPoint == "/var/lib/nixarr")
+  (vm "nixarr").microvm.volumes;
+assert lib.any (v: v.image == "nixarr-media.img" && v.mountPoint == "/media")
+  (vm "nixarr").microvm.volumes;
+assert lib.all (name: host.services.caddy.virtualHosts ? "http://${name}.home.arpa") [
+  "prowlarr"
+  "sonarr"
+  "radarr"
+  "bazarr"
+  "qbittorrent"
+];
+assert lib.hasInfix "users_token" (vm "management").systemd.services.netbox-migrate-repair.script;
+assert lib.hasInfix "librenms.cache"
+  (vm "management").systemd.services.librenms-migrate-repair.script;
+assert lib.hasInfix "/run/netbox/ldap-bind-password"
+  (vm "management").systemd.services.management-secrets-setup.script;
+assert lib.hasInfix "php_fastcgi"
+  (vm "management").services.caddy.virtualHosts."http://librenms.home.arpa".extraConfig;
+assert !((vm "sshkeys").services.nginx.enable or false);
+assert (vm "sshkeys").services.caddy.enable;
 assert (vm "management").services.librenms.hostname == "librenms.home.arpa";
-assert host.services.caddy.virtualHosts ? "http://netbox.home.arpa";
-assert host.services.caddy.virtualHosts ? "http://librenms.home.arpa";
+assert host.services.caddy.virtualHosts ? "https://netbox.home.arpa";
+assert host.services.caddy.virtualHosts ? "https://netbox-ldap.home.arpa";
+assert host.services.caddy.virtualHosts ? "https://sso.home.arpa";
+assert host.environment.etc ? "homelab-portal/index.html";
+assert host.services.caddy.virtualHosts ? "https://librenms.home.arpa";
+assert host.services.caddy.virtualHosts ? "https://uptime-kuma.home.arpa";
+
+assert lib.hasInfix "root * /var/lib/netbox"
+  (vm "management").services.caddy.virtualHosts."http://netbox.home.arpa".extraConfig;
 assert lib.any (
   r: lib.hasPrefix "librenms.home.arpa," r
 ) host.services.dnsmasq.settings.host-record;
 assert lib.hasInfix "/api/ipam/ip-addresses/"
   (vm "management").systemd.services.netbox-reconcile.script;
+assert
+  (vm "management").systemd.services.netbox-reconcile.environment.NETBOX_URL
+  == "http://127.0.0.1:8000";
 assert lib.hasInfix "http://librenms.home.arpa"
   (vm "management").systemd.services.librenms-reconcile.script;
+# LDAP is the only browser authentication source.
+assert host.lucy.services.sso.enable;
+assert host.services.authelia.instances.ldap.enable;
+assert !(host.services.authelia.instances.ldap.settings ? identity_providers);
+assert !lib.any (name: lib.hasPrefix "oauth2-proxy" name) (lib.attrNames host.systemd.services);
+assert !(host.sops.secrets ? "sso/oauth2-proxy-client-secret");
+assert !(host.sops.secrets ? "grafana/oidc-client-secret");
+assert (vm "grafana").services.grafana.settings.auth.disable_login;
+assert (vm "grafana").services.grafana.settings."auth.ldap".enabled;
+assert !(vm "grafana").services.grafana.settings."auth.anonymous".enabled;
+assert
+  (vm "management").services.netbox.settings.REMOTE_AUTH_BACKEND == [
+    "netbox.authentication.LDAPBackend"
+  ];
+assert (vm "management").services.netbox.ldapConfigFile != null;
+assert lib.hasInfix "ldap://10.8.0.12:3890" (
+  builtins.readFile (vm "management").services.netbox.ldapConfigFile
+);
+assert (vm "management").services.librenms.settings.auth_mechanism == "ldap";
+assert (vm "management").services.librenms.settings."auth_ldap_groups".admins.roles == [ "admin" ];
+assert host.sops.templates ? "management/lldap-bind-password";
+assert lib.any (
+  s:
+  s.source == "/run/secrets/rendered/management" && s.mountPoint == "/run/secrets/management-rendered"
+) (vm "management").microvm.shares;
+assert (vm "management").services.librenms.poolConfig.pm == "dynamic";
+assert lib.hasInfix "--disable-local-auth" host.systemd.services.uptime-kuma-sync.script;
+assert lib.any (r: lib.hasPrefix "auth.home.arpa," r) host.services.dnsmasq.settings.host-record;
+# SSO enforcement: these names must resolve to Caddy, not to the VM IPs.
+assert lib.all
+  (
+    name:
+    lib.any (
+      r: lib.hasPrefix "${name}.home.arpa,${name},10.8.0.1," r
+    ) host.services.dnsmasq.settings.host-record
+  )
+  [
+    "uptime-kuma"
+    "netbox"
+    "librenms"
+    "grafana"
+    "sonarr"
+    "qbittorrent"
+  ];
+assert lib.elem "netbox.home.arpa" (vm "management").services.netbox.settings.ALLOWED_HOSTS;
+assert !(vm "management").services.netbox.settings.REMOTE_AUTH_ENABLED;
+assert (vm "management").services.librenms.settings.auth_mechanism == "ldap";
 # Homepage startpage: start.home.arpa alias + generated LAN address tiles.
 assert host.services.caddy.virtualHosts ? "http://start.home.arpa";
-assert lib.elem "start.home.arpa,dash.home.arpa" host.services.dnsmasq.settings.cname;
 assert lib.hasInfix "start.home.arpa" (vm "dash").services.homepage-dashboard.allowedHosts;
 assert lib.any (group: group ? "LAN addresses") (vm "dash").services.homepage-dashboard.services;
+# Dashboard navigation follows the deployed stack, never disabled placeholder VMs.
+assert lib.all (name: dashboardTiles.${name}.href == "https://${lib.toLower name}.home.arpa/") [
+  "Sonarr"
+  "Radarr"
+  "Prowlarr"
+  "Bazarr"
+  "qBittorrent"
+];
+assert dashboardTiles.Mastodon.href == "https://cuddles.jetzt/";
+assert dashboardTiles.Status.href == "https://uptime-kuma.home.arpa/status/homelab";
+assert lib.all (name: !(builtins.hasAttr name dashboardTiles)) [
+  "Immich"
+  "Nextcloud"
+  "Paperless"
+  "Syncthing"
+  "Woodpecker"
+  "Pocket-ID"
+  "Yammat"
+  "pocket-id.home.arpa"
+];
+# LAN inventory keeps reserved IPs, but only real WebUIs have links.
+assert lib.all (name: !(dashboardTiles."${name}.home.arpa" ? href)) [
+  "ntp"
+  "nextcloud"
+  "paperless"
+  "syncthing"
+  "woodpecker"
+];
+assert lib.all (name: dashboardTiles.${name}.href == "https://${name}/") (
+  lib.attrNames (ldapWeb.gateway // ldapWeb.native)
+);
+assert lib.all (
+  tile:
+  !lib.any (name: lib.hasPrefix "http://${name}" tile.href) (
+    lib.attrNames (ldapWeb.gateway // ldapWeb.native)
+  )
+) dashboardLinks;
+assert
+  !lib.any (
+    tile: lib.hasPrefix "http://10.8." tile.href || lib.hasPrefix "https://10.8." tile.href
+  ) dashboardLinks;
 pkgs.testers.runNixOSTest {
   name = "mireo-services";
-  nodes.machine = { lib, pkgs, ... }: {
-    imports = [
-      ../modules/nixos/lucy-services.nix
-      ../modules/nixos/attic.nix
-      ../modules/nixos/registry.nix
-      ../modules/nixos/ntfy.nix
-      ../modules/nixos/rustdesk.nix
-      ../modules/nixos/cups.nix
-    ];
-    virtualisation.memorySize = 2048;
-    environment.systemPackages = [
-      pkgs.curl
-      pkgs.dig
-    ];
-    networking.hosts = dnsHosts;
-    services.dnsmasq = {
-      enable = true;
-      resolveLocalQueries = false;
-      settings = {
-        interface = "lo";
-        bind-interfaces = true;
-        no-hosts = true;
-        no-resolv = true;
-        inherit (host.services.dnsmasq.settings) host-record cname;
-      };
-    };
-    services.adguardhome = {
-      enable = true;
-      mutableSettings = false;
-      settings = {
-        http.address = "127.0.0.1:3000";
-        dns = {
-          bind_hosts = [ "127.0.0.2" ];
-          port = 53;
-          upstream_dns = [ "127.0.0.1" ];
-          bootstrap_dns = [ "127.0.0.1" ];
-          hostsfile_enabled = true;
+  nodes.machine =
+    {
+      lib,
+      pkgs,
+      ...
+    }:
+    {
+      imports = [
+        ../modules/nixos/lucy-services.nix
+        ../modules/nixos/attic.nix
+        ../modules/nixos/registry.nix
+        ../modules/nixos/ntfy.nix
+        ../modules/nixos/rustdesk.nix
+        ../modules/nixos/cups.nix
+      ];
+      virtualisation.memorySize = 2048;
+      environment.systemPackages = [
+        pkgs.curl
+        pkgs.dig
+      ];
+      networking.hosts = dnsHosts;
+      services.dnsmasq = {
+        enable = true;
+        resolveLocalQueries = false;
+        settings = {
+          interface = "lo";
+          bind-interfaces = true;
+          no-hosts = true;
+          no-resolv = true;
+          inherit (host.services.dnsmasq.settings) host-record cname;
         };
       };
-    };
-    services.prometheus.exporters.node = {
-      enable = true;
-      listenAddress = "127.0.0.1";
-      inherit (host.services.prometheus.exporters.node) enabledCollectors;
-    };
-    lucy.services = {
-      attic.enable = true;
-      registry.enable = true;
-      ntfy.enable = true;
-      rustdesk.enable = true;
-    };
-    lucy.cups = {
-      enable = true;
-      inherit ((vm "cups").lucy.cups) extraConf;
-      printers = [
-        {
-          name = "offline-printer";
-          deviceUri = "ipp://192.0.2.1/ipp/print";
-          model = "drv:///sample.drv/generic.ppd";
-          isDefault = true;
-        }
-      ];
-    };
-    # Exercise privileged port binding, as both services use port 80 in
-    # production. Separate loopback IPs keep this single-node fixture small.
-    services.atticd.settings.listen = lib.mkForce "127.0.0.1:80";
-    services.ntfy-sh.settings.listen-http = lib.mkForce "127.0.0.2:80";
-    # Exercise the host's real readiness command against a delayed backend.
-    systemd.services.mopidy-backend-readiness = {
-      wantedBy = [ "multi-user.target" ];
-      serviceConfig = {
-        Type = "oneshot";
-        RemainAfterExit = true;
+      services.adguardhome = {
+        enable = true;
+        mutableSettings = false;
+        settings = {
+          http.address = "127.0.0.1:3000";
+          dns = {
+            bind_hosts = [ "127.0.0.2" ];
+            port = 53;
+            upstream_dns = [ "127.0.0.1" ];
+            bootstrap_dns = [ "127.0.0.1" ];
+            hostsfile_enabled = true;
+          };
+        };
       };
-      script =
-        lib.replaceStrings
-          [ "http://${host.lucy.services.mopidy.jellyfinHost}/health" ]
-          [ "http://127.0.0.1:8096/health" ]
-          host.systemd.services.mopidy.preStart;
-    };
-    systemd.services.test-jellyfin-health = {
-      wantedBy = [ "multi-user.target" ];
-      script = ''
-        sleep 3
-        exec ${pkgs.python3}/bin/python3 -m http.server 8096 --bind 127.0.0.1 \
-          --directory ${pkgs.writeTextDir "health" "Healthy"}
-      '';
-    };
-    # Test-only signing key: exercise the legacy environment-variable migration
-    # without reading or replacing any production credentials.
-    systemd.services.test-attic-key = {
-      before = [ "attic-secrets-setup.service" ];
-      requiredBy = [ "attic-secrets-setup.service" ];
-      serviceConfig = {
-        Type = "oneshot";
-        RemainAfterExit = true;
-        UMask = "0077";
+      services.prometheus.exporters.node = {
+        enable = true;
+        listenAddress = "127.0.0.1";
+        inherit (host.services.prometheus.exporters.node) enabledCollectors;
       };
-      script = ''
-        mkdir -p /run/secrets/artifacts
-        printf 'ATTIC_SERVER_TOKEN_RS256_SECRET=' > /run/secrets/artifacts/attic-env
-        ${pkgs.openssl}/bin/openssl genrsa -traditional 2048 2>/dev/null \
-          | ${pkgs.coreutils}/bin/base64 -w0 >> /run/secrets/artifacts/attic-env
-        printf '\n' >> /run/secrets/artifacts/attic-env
-      '';
+      services.homepage-dashboard = {
+        enable = true;
+        inherit (dashboard)
+          allowedHosts
+          listenPort
+          settings
+          widgets
+          services
+          bookmarks
+          ;
+      };
+      lucy.services = {
+        attic.enable = true;
+        registry.enable = true;
+        ntfy.enable = true;
+        rustdesk.enable = true;
+      };
+      lucy.cups = {
+        enable = true;
+        inherit ((vm "cups").lucy.cups) extraConf;
+        printers = [
+          {
+            name = "offline-printer";
+            deviceUri = "ipp://192.0.2.1/ipp/print";
+            model = "drv:///sample.drv/generic.ppd";
+            isDefault = true;
+          }
+        ];
+      };
+      # Exercise privileged port binding, as both services use port 80 in
+      # production. Separate loopback IPs keep this single-node fixture small.
+      services.atticd.settings.listen = lib.mkForce "127.0.0.1:80";
+      services.ntfy-sh.settings.listen-http = lib.mkForce "127.0.0.2:80";
+      # Exercise the host's real readiness command against a delayed backend.
+      systemd.services.mopidy-backend-readiness = {
+        wantedBy = [ "multi-user.target" ];
+        serviceConfig = {
+          Type = "oneshot";
+          RemainAfterExit = true;
+        };
+        script =
+          lib.replaceStrings
+            [ "http://${host.lucy.services.mopidy.jellyfinHost}/health" ]
+            [ "http://127.0.0.1:8096/health" ]
+            host.systemd.services.mopidy.preStart;
+      };
+      systemd.services.test-jellyfin-health = {
+        wantedBy = [ "multi-user.target" ];
+        script = ''
+          sleep 3
+          exec ${pkgs.python3}/bin/python3 -m http.server 8096 --bind 127.0.0.1 \
+            --directory ${pkgs.writeTextDir "health" "Healthy"}
+        '';
+      };
+      systemd.services.test-sso-backend = {
+        wantedBy = [ "multi-user.target" ];
+        serviceConfig.ExecStart = "${pkgs.python3}/bin/python3 ${ssoBackend}";
+      };
+      # Test-only signing key: exercise the legacy environment-variable migration
+      # without reading or replacing any production credentials.
+      systemd.services.test-attic-key = {
+        before = [ "attic-secrets-setup.service" ];
+        requiredBy = [ "attic-secrets-setup.service" ];
+        serviceConfig = {
+          Type = "oneshot";
+          RemainAfterExit = true;
+          UMask = "0077";
+        };
+        script = ''
+          mkdir -p /run/secrets/artifacts
+          printf 'ATTIC_SERVER_TOKEN_RS256_SECRET=' > /run/secrets/artifacts/attic-env
+          ${pkgs.openssl}/bin/openssl genrsa -traditional 2048 2>/dev/null \
+            | ${pkgs.coreutils}/bin/base64 -w0 >> /run/secrets/artifacts/attic-env
+          printf '\n' >> /run/secrets/artifacts/attic-env
+        '';
+      };
     };
-  };
   testScript = ''
     machine.start()
     for unit in [
         "atticd.service", "docker-registry.service", "ntfy-sh.service",
         "rustdesk-signal.service", "rustdesk-relay.service", "cups.service",
         "mopidy-backend-readiness.service", "dnsmasq.service", "adguardhome.service",
-        "prometheus-node-exporter.service"
+        "prometheus-node-exporter.service", "test-sso-backend.service",
+        "homepage-dashboard.service"
     ]:
         machine.wait_for_unit(unit)
-    for port in [80, 631, 5000, 21116, 21117]:
+    for port in [80, 631, 5000, 8082, 8097, 21116, 21117]:
         machine.wait_for_open_port(port)
+    with subtest("portal offers LDAP only"):
+        machine.succeed("${pkgs.nodejs}/bin/node ${portalTest} ${portalPage}")
+
+    with subtest("dashboard serves current navigation"):
+        import json
+        machine.wait_until_succeeds("curl -fsS http://127.0.0.1:8082/api/services >/dev/null")
+        groups = json.loads(machine.succeed("curl -fsS http://127.0.0.1:8082/api/services"))
+        tiles = {tile["name"]: tile for group in groups for tile in group["services"]}
+        for name in ["Sonarr", "Radarr", "Prowlarr", "Bazarr", "qBittorrent"]:
+            assert tiles[name]["href"] == f"https://{name.lower()}.home.arpa/"
+        assert tiles["Mastodon"]["href"] == "https://cuddles.jetzt/"
+        assert tiles["Status"]["href"] == "https://uptime-kuma.home.arpa/status/homelab"
+        assert not any(name in tiles for name in [
+            "Immich", "Nextcloud", "Paperless", "Syncthing", "Woodpecker",
+            "Pocket-ID", "Yammat", "pocket-id.home.arpa",
+        ])
+        for host in ${builtins.toJSON (lib.attrNames (ldapWeb.gateway // ldapWeb.native))}:
+            assert tiles[host]["href"] == f"https://{host}/"
+        for name in ["ntp", "nextcloud", "paperless", "syncthing", "woodpecker"]:
+            assert not tiles[f"{name}.home.arpa"].get("href")
+
     machine.wait_until_succeeds("curl -fsS http://127.0.0.2/v1/health")
     machine.succeed("curl -fsS http://127.0.0.1:5000/v2/")
     machine.succeed("${pkgs.cups}/bin/lpstat -p offline-printer")

@@ -247,10 +247,10 @@ pkgs.runCommand "repository-tooling"
     cp original-hosts.nix flake/hosts.nix
     bash ${../scripts/new-host.sh} vm fixture-vm
     grep -F './fixture-vm-microvm.nix' hosts/mireo/default.nix
-    grep -F 'ip = "10.8.0.8";' hosts/mireo/fixture-vm-microvm.nix
+    grep -F 'ip = "10.8.0.4";' hosts/mireo/fixture-vm-microvm.nix
     nix-instantiate --parse hosts/mireo/default.nix >/dev/null
     bash ${../scripts/new-host.sh} vm another-vm
-    grep -F 'ip = "10.8.0.33";' hosts/mireo/another-vm-microvm.nix
+    grep -F 'ip = "10.8.0.5";' hosts/mireo/another-vm-microvm.nix
     nixfmt --check flake.nix flake/hosts.nix \
       hosts/{fixture-host,123-host}/{configuration,default,host}.nix \
       data/hosts/{fixture-host,123-host}/settings.nix \
