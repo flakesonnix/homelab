@@ -326,6 +326,9 @@ assert lib.hasInfix "Authorization: Bearer $token"
   (vm "management").systemd.services.netbox-reconcile.script;
 assert lib.hasInfix "--retry-connrefused"
   (vm "management").systemd.services.netbox-reconcile.script;
+assert lib.elem "dnsmasq.service" host.systemd.services.netbox-dhcp-sync.requires;
+assert host.systemd.timers.netbox-dhcp-sync.timerConfig.OnUnitInactiveSec == "1min";
+assert lib.hasInfix "dnsmasq.leases" host.systemd.services.netbox-dhcp-sync.serviceConfig.ExecStart;
 assert !(lib.hasInfix "|| true" (vm "management").systemd.services.netbox-reconcile.script);
 assert
   (vm "management").systemd.services.netbox-reconcile.environment.NETBOX_URL
@@ -582,6 +585,8 @@ pkgs.testers.runNixOSTest {
         machine.wait_for_open_port(port)
     with subtest("portal offers LDAP only"):
         machine.succeed("${pkgs.nodejs}/bin/node ${portalTest} ${portalPage}")
+    with subtest("DHCP lease reconciliation"):
+        machine.succeed("NETBOX_DHCP_SCRIPT=${../scripts/netbox-dhcp-sync.py} ${pkgs.python3}/bin/python3 ${./test_netbox_dhcp.py}")
 
     with subtest("dashboard serves current navigation"):
         import json

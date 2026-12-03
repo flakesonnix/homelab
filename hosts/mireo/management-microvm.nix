@@ -17,6 +17,7 @@
     content = config.sops.placeholder."lldap/admin-password";
   };
   imports = [
+    ./netbox-dhcp.nix
     (import ./mk-microvm.nix {
       name = "management";
       # NetBox and LibreNMS share one VM / one address; .16 stays reserved.
