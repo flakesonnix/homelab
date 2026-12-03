@@ -38,6 +38,7 @@ Internet (IPv4 + IPv6 via FritzBox)
     |---- 10.8.0.30 dns microvm         (AdGuard Home filtering :53/:3000)
     |---- 10.8.0.31 fxsync microvm      (Sync backend :5000, mireo only)
     |---- 10.8.0.32 dash microvm        (Homepage dashboard :8082)
+    |---- 10.8.0.34 i2p microvm         (HTTP proxy :4444, SOCKS5 :4447)
     |---- 10.8.0.193 ff-bb              (Freifunk box, DHCP reservation)
     `---- (DHCP)      p53 (dynamic, see below)
 \end{lstlisting}
@@ -45,6 +46,41 @@ Internet (IPv4 + IPv6 via FritzBox)
 mireo bridges microvms onto br0 via tap interfaces. NAT masquerade on \passthrough{\lstinline!enp4s0!} (WAN). IPv6 nativ via FritzBox (WAN-SLAAC, LAN per ULA+NAT66; PD angefragt --- bei Delegation kündigt dnsmasq das GUA per RA/\hspace{0pt}SLAAC via constructor:br0 automatisch an); dnsmasq assigns addresses via DHCPv6 (stateful ULA range). LAN clients (p53 etc.) get dynamic addresses; microVM IPv4 addresses are fixed by DHCP reservations from \passthrough{\lstinline!vm-ips.nix!}, while their ULA addresses and mireo\textquotesingle s LAN addresses are static.
 
 \begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\section{I2P gateway and eepsite}\label{docs--hosts-i2p}
+
+The \passthrough{\lstinline!i2p!} microVM on mireo runs i2pd with 512\,MiB RAM.
+LAN clients use \passthrough{\lstinline!10.8.0.34:4444!} as their HTTP proxy or
+\passthrough{\lstinline!10.8.0.34:4447!} as a SOCKS5 proxy with remote name resolution.
+Both listeners accept only \passthrough{\lstinline!10.8.0.0/24!} and
+\passthrough{\lstinline!fd00:cafe:1::/64!} sources. There is no clearnet outproxy;
+this is not a general Internet VPN. Use a separate I2P browser profile with remote
+proxy DNS enabled and DNS-over-HTTPS and WebRTC disabled; do not change the normal browser profile.
+Allow several minutes for initial reseeding and tunnel construction.
+
+The router console is loopback-only. Open it through SSH, not through the public
+eepsite or a LAN reverse proxy:
+\begin{lstlisting}
+ssh -N -L 7070:127.0.0.1:7070 root@10.8.0.34
+# Open http://localhost:7070/ and select "I2P tunnels".
+# The startpage tunnel shows the public <hash>.b32.i2p address.
+curl --proxy http://10.8.0.34:4444 http://<hash>.b32.i2p/
+\end{lstlisting}
+
+Only a separate static welcome page is published into I2P. Its Caddy backend
+listens on \passthrough{\lstinline!127.0.0.1:8080!} inside the guest, with no
+internal service links, remote resources or administrative routes. The tunnel
+uses three hops in each direction and a persistent
+\passthrough{\lstinline!/var/lib/i2pd/startpage-keys.dat!} identity. Back up
+\passthrough{\lstinline!/var/lib/microvms/i2p/i2p-data.img!} securely while the VM
+is stopped; losing it changes the eepsite address. Never publish its private keys.
+The image is on mireo's root disk, independent of the offline \passthrough{\lstinline!/data!}.
+
+No WAN forwarding or UPnP is enabled; I2P can operate behind NAT. Router bandwidth
+is limited to 256\,KB/s with at most 50\% shared for transit. The
+\passthrough{\lstinline!i2p-host-keys!} unit provisions the SSH host key before
+first boot. Configuration:
+\passthrough{\lstinline!hosts/mireo/i2p-{microvm,service}.nix!}.
 
 \section{p53}\label{docs--hosts-p53}
 
