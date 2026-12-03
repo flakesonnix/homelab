@@ -30,6 +30,20 @@
     SUBSYSTEM=="usb", ATTR{idVendor}=="08bb", ATTR{idProduct}=="2902", GROUP="kvm", MODE="0660"
   '';
 
+  # A device already plugged in when the udev rule is deployed retains its
+  # previous permissions. Reapply the rule and wait before QEMU opens it.
+  # If absent, the trigger is a no-op; normal udev rules handle later plugs.
+  systemd.services.musicbox-usb-permissions = {
+    description = "Apply Behringer USB permissions before starting musicbox";
+    before = [ "microvm@musicbox.service" ];
+    after = [ "systemd-udevd.service" ];
+    serviceConfig = {
+      Type = "oneshot";
+      ExecStart = "${pkgs.systemd}/bin/udevadm trigger --action=change --subsystem-match=usb --attr-match=idVendor=08bb --attr-match=idProduct=2902 --settle";
+    };
+  };
+  systemd.services."microvm@musicbox".requires = [ "musicbox-usb-permissions.service" ];
+
   systemd.services.musicbox-host-keys = {
     description = "Provision stable SSH host keys for musicbox";
     requiredBy = [ "microvm-virtiofsd@musicbox.service" ];

@@ -129,6 +129,13 @@ assert lib.hasInfix "10.8.0.35:8095"
   host.services.caddy.virtualHosts."https://music.home.arpa".extraConfig;
 assert lib.hasInfix ''ATTR{idVendor}=="08bb", ATTR{idProduct}=="2902"''
   host.services.udev.extraRules;
+assert builtins.elem "musicbox-usb-permissions.service"
+  host.systemd.services."microvm@musicbox".requires;
+assert builtins.elem "microvm@musicbox.service"
+  host.systemd.services.musicbox-usb-permissions.before;
+assert lib.hasInfix "--attr-match=idVendor=08bb --attr-match=idProduct=2902 --settle"
+  host.systemd.services.musicbox-usb-permissions.serviceConfig.ExecStart;
+assert !(host.systemd.services.musicbox-usb-permissions.serviceConfig.RemainAfterExit or false);
 assert host.services.prometheus.exporters.node.enable;
 assert host.services.prometheus.exporters.node.listenAddress == "10.8.0.1";
 assert lib.all (name: builtins.elem "${name}.home.arpa" dnsHosts.${serviceNames.${name}}) (
