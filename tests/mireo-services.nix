@@ -295,6 +295,14 @@ assert lib.hasInfix "/run/netbox/ldap-bind-password"
   (vm "management").systemd.services.management-secrets-setup.script;
 assert lib.hasInfix "php_fastcgi"
   (vm "management").services.caddy.virtualHosts."http://librenms.home.arpa".extraConfig;
+assert lib.hasInfix "env HTTPS on"
+  (vm "management").services.caddy.virtualHosts."http://librenms.home.arpa".extraConfig;
+assert lib.hasInfix
+  (builtins.unsafeDiscardStringContext "${(vm "management").services.librenms.finalPackage}/html")
+  (vm "management").services.caddy.virtualHosts."http://librenms.home.arpa".extraConfig;
+assert (vm "management").services.nginx.virtualHosts."librenms.home.arpa".forceSSL;
+assert lib.hasInfix "APP_URL=https://librenms.home.arpa/"
+  (vm "management").systemd.services.librenms-setup.script;
 assert !((vm "sshkeys").services.nginx.enable or false);
 assert (vm "sshkeys").services.caddy.enable;
 assert (vm "management").services.librenms.hostname == "librenms.home.arpa";
@@ -312,6 +320,9 @@ assert lib.any (
 ) host.services.dnsmasq.settings.host-record;
 assert lib.hasInfix "/api/ipam/ip-addresses/"
   (vm "management").systemd.services.netbox-reconcile.script;
+assert lib.hasInfix "Host: netbox.home.arpa"
+  (vm "management").systemd.services.netbox-reconcile.script;
+assert !(lib.hasInfix "|| true" (vm "management").systemd.services.netbox-reconcile.script);
 assert
   (vm "management").systemd.services.netbox-reconcile.environment.NETBOX_URL
   == "http://127.0.0.1:8000";

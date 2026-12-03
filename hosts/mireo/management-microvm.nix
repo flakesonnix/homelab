@@ -88,6 +88,17 @@
           # provided by nixpkgs' services.netbox / services.librenms below.
           (import ../../modules/nixos/netbox.nix)
           (import ../../modules/nixos/librenms.nix)
+          ({ config, ... }: {
+            services.caddy.virtualHosts."http://librenms.home.arpa".extraConfig = ''
+              root * ${config.services.librenms.finalPackage}/html
+              file_server
+              php_fastcgi unix//run/phpfpm/librenms.sock {
+                # Only mireo can reach the guest web port; its public vhost
+                # always terminates HTTPS before proxying to this HTTP vhost.
+                env HTTPS on
+              }
+            '';
+          })
         ];
 
         lucy.services.netbox = {
@@ -297,6 +308,9 @@
           };
         };
         services.nginx.enable = lib.mkForce false;
+        # The nixpkgs LibreNMS setup derives APP_URL from this flag even when
+        # nginx is disabled. Public TLS terminates at mireo's Caddy instead.
+        services.nginx.virtualHosts."librenms.home.arpa".forceSSL = lib.mkForce true;
         # Caddy serves NetBox's collected static files (nginx used to do this
         # before we went Caddy-only). It needs group access to STATIC_ROOT.
         users.users.caddy.extraGroups = [ "netbox" ];
@@ -315,13 +329,6 @@
               }
             }
           '';
-          virtualHosts."http://librenms.home.arpa" = {
-            extraConfig = ''
-              root * ${pkgs.librenms}/html
-              file_server
-              php_fastcgi unix//run/phpfpm/librenms.sock
-            '';
-          };
         };
 
         # Satisfy ConditionPathExists in microvm-pci-devices@.service.

@@ -20,8 +20,7 @@ in
         Type = "oneshot";
         RemainAfterExit = true;
       };
-      # Loopback avoids guest DNS entirely (AdGuard has no .home.arpa zone):
-      # NetBox binds 0.0.0.0:8000 in the management VM, so this always resolves.
+      # Loopback avoids guest DNS; Host must still match ALLOWED_HOSTS.
       environment.NETBOX_URL = "http://127.0.0.1:8000";
       # Per-VM secrets dir (least privilege); key: management/netbox-api-token.
       environment.NETBOX_TOKEN_FILE = "/run/secrets/management/netbox-api-token";
@@ -30,7 +29,7 @@ in
         jq
       ];
       script = ''
-        set -eu
+        set -euo pipefail
         token=$(cat "$NETBOX_TOKEN_FILE")
         addresses='${
           builtins.toJSON (lib.attrValues (import ../../data/network/devices.nix { inherit lib; }).addresses)
@@ -41,18 +40,21 @@ in
           # Idempotent: patch an existing IPAM entry instead of creating
           # duplicates on every run (Nix state wins for the DNS name).
           id=$(curl -sf -G "$NETBOX_URL/api/ipam/ip-addresses/" \
+            -H "Host: netbox.home.arpa" \
             -H "Authorization: Token $token" \
             --data-urlencode "address=$address" | jq -r '.results[0].id // empty')
           if [ -n "$id" ]; then
             curl -sf -X PATCH "$NETBOX_URL/api/ipam/ip-addresses/$id/" \
+              -H "Host: netbox.home.arpa" \
               -H "Authorization: Token $token" \
               -H "Content-Type: application/json" \
-              -d "{\"dns_name\":\"$dnsName\"}" || true
+              -d "{\"dns_name\":\"$dnsName\"}"
           else
             curl -sf -X POST "$NETBOX_URL/api/ipam/ip-addresses/" \
+              -H "Host: netbox.home.arpa" \
               -H "Authorization: Token $token" \
               -H "Content-Type: application/json" \
-              -d "{\"address\":\"$address\",\"dns_name\":\"$dnsName\",\"status\":\"active\"}" || true
+              -d "{\"address\":\"$address\",\"dns_name\":\"$dnsName\",\"status\":\"active\"}"
           fi
         done
       '';
