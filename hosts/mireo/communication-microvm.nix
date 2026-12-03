@@ -3,6 +3,10 @@
 { config, pkgs, ... }: {
   sops.templates."communication/lldap-bind-password".content =
     config.sops.placeholder."lldap/admin-password";
+  sops.secrets."matrix/turn_shared_secret" = { };
+  sops.templates."communication/turn.yaml".content = builtins.toJSON {
+    turn_shared_secret = config.sops.placeholder."matrix/turn_shared_secret";
+  };
   imports = [
     (import ./mk-microvm.nix {
       name = "communication";
@@ -61,7 +65,16 @@
         };
         services.matrix-synapse = {
           plugins = [ pkgs.matrix-synapse-plugins.matrix-synapse-ldap3 ];
+          extraConfigFiles = [ "/run/credentials/matrix-synapse.service/turn.yaml" ];
           settings = {
+            # Public coturn on gelbetasse; Caddy terminates TURN TLS on :443.
+            turn_uris = [
+              "turn:turn.nix2twink.gay:3478?transport=udp"
+              "turn:turn.nix2twink.gay:3478?transport=tcp"
+              "turns:turn.nix2twink.gay:443?transport=tcp"
+            ];
+            turn_user_lifetime = "1h";
+            turn_allow_guests = false;
             # Only directory passwords; no local-password fallback or SSO.
             password_config.localdb_enabled = false;
             modules = [
@@ -88,6 +101,7 @@
         };
         systemd.services.matrix-synapse.serviceConfig.LoadCredential = [
           "ldap-bind-password:/run/secrets/communication/lldap-bind-password"
+          "turn.yaml:/run/secrets/communication/turn.yaml"
         ];
         lucy.services.ntfy = {
           enable = true;

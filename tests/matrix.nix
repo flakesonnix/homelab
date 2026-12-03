@@ -2,6 +2,11 @@
 let
   host = self.nixosConfigurations.mireo.config;
   guest = host.microvm.vms.communication.config.config;
+  turnDenyRules = pkgs.lib.concatStringsSep "\n" (
+    pkgs.lib.filter (line: pkgs.lib.hasPrefix "denied-peer-ip=" line) (
+      pkgs.lib.splitString "\n" (builtins.readFile ../hosts/gelbetasse/matrix-turn.conf)
+    )
+  );
 in
 pkgs.testers.runNixOSTest {
   name = "matrix-nix2twink";
@@ -17,11 +22,39 @@ pkgs.testers.runNixOSTest {
       inherit (guest.lucy.services.matrix) enable serverName;
     };
     services.matrix-synapse = {
-      inherit (guest.services.matrix-synapse) plugins;
+      inherit (guest.services.matrix-synapse) plugins extraConfigFiles;
       settings = {
-        inherit (guest.services.matrix-synapse.settings) password_config modules;
+        inherit (guest.services.matrix-synapse.settings)
+          password_config
+          modules
+          turn_uris
+          turn_user_lifetime
+          turn_allow_guests
+          ;
       };
     };
+    networking.hosts."127.0.0.1" = [ "turn.nix2twink.gay" ];
+    services.coturn = {
+      enable = true;
+      realm = "turn.nix2twink.gay";
+      listening-ips = [ "127.0.0.1" ];
+      relay-ips = [ "192.0.2.10" ];
+      use-auth-secret = true;
+      static-auth-secret = "matrix-turn-test-secret";
+      no-tls = true;
+      no-dtls = true;
+      no-cli = true;
+      extraConfig = ''
+        ${turnDenyRules}
+        relay-threads=1
+      '';
+    };
+    networking.interfaces.lo.ipv4.addresses = [
+      {
+        address = "192.0.2.10";
+        prefixLength = 32;
+      }
+    ];
     # A fixture directory and bind password exercise credential loading without
     # putting production secrets into a Nix store path or the test output.
     services.lldap = {
@@ -50,6 +83,9 @@ pkgs.testers.runNixOSTest {
         install -d -m0700 /run/secrets/communication
         printf '%s' matrix-test-password > /run/secrets/communication/lldap-bind-password
         chmod 0400 /run/secrets/communication/lldap-bind-password
+        printf '%s' '{"turn_shared_secret":"matrix-turn-test-secret"}' \
+          > /run/secrets/communication/turn.yaml
+        chmod 0400 /run/secrets/communication/turn.yaml
       '';
     };
     systemd.services.matrix-synapse.serviceConfig.LoadCredential =
@@ -64,18 +100,23 @@ pkgs.testers.runNixOSTest {
   };
   testScript = ''
     import json
+    import base64
+    import hashlib
+    import hmac
     import re
     import shlex
 
     machine.start()
-    for unit in ["postgresql.service", "lldap.service", "matrix-synapse.service", "caddy.service"]:
+    for unit in ["postgresql.service", "lldap.service", "matrix-synapse.service", "caddy.service", "coturn.service"]:
         machine.wait_for_unit(unit)
     machine.wait_for_open_port(8008)
 
-    def request(path, data=None, hostname="nix2twink.gay"):
+    def request(path, data=None, hostname="nix2twink.gay", token=None):
         args = ""
+        if token is not None:
+            args += " -H " + shlex.quote("Authorization: Bearer " + token)
         if data is not None:
-            args = " -H 'Content-Type: application/json' --data " + shlex.quote(json.dumps(data))
+            args += " -H 'Content-Type: application/json' --data " + shlex.quote(json.dumps(data))
         return json.loads(machine.succeed(
             "curl --max-time 20 -fsS -H " + shlex.quote("Host: " + hostname)
             + args + " http://127.0.0.1" + path
@@ -137,6 +178,27 @@ pkgs.testers.runNixOSTest {
             "password": "matrix-test-password",
         })
         assert login["user_id"] == "@admin:nix2twink.gay"
+
+    with subtest("authenticated users get expiring TURN credentials that relay packets"):
+        turn = request("/_matrix/client/v3/voip/turnServer", token=login["access_token"])
+        assert turn["uris"] == ${builtins.toJSON guest.services.matrix-synapse.settings.turn_uris}
+        assert 0 < turn["ttl"] <= 3600
+        expected = base64.b64encode(hmac.new(
+            b"matrix-turn-test-secret", turn["username"].encode(), hashlib.sha1
+        ).digest()).decode()
+        assert hmac.compare_digest(turn["password"], expected)
+        machine.succeed("curl -sS -o /dev/null -w '%{http_code}' -H 'Host: nix2twink.gay' http://127.0.0.1/_matrix/client/v3/voip/turnServer | grep -Fx 401")
+        for transport in ["", "-t"]:
+            output = machine.succeed(
+                "timeout 20 ${pkgs.coturn}/bin/turnutils_uclient -y -c -m 1 -n 5 "
+                + transport + " -u " + shlex.quote(turn["username"])
+                + " -w " + shlex.quote(turn["password"]) + " turn.nix2twink.gay"
+            )
+            assert re.search(r"Total lost packets\s+0\b", output), output
+        machine.fail(
+            "timeout 10 ${pkgs.coturn}/bin/turnutils_uclient -y -c -m 1 -n 1 -u "
+            + shlex.quote(turn["username"]) + " -w invalid-credential turn.nix2twink.gay"
+        )
 
     with subtest("a valid local password cannot bypass directory authentication"):
         password_hash = machine.succeed(

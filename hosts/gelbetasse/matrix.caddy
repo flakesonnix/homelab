@@ -8,3 +8,9 @@ nix2twink.gay, chat.nix2twink.gay {
 		header_up X-Forwarded-Host {host}
 	}
 }
+
+# Declaring the hostname enables automatic certificate management for the
+# layer4 TURN-over-TLS route; application traffic does not use HTTP here.
+turn.nix2twink.gay {
+	respond "Matrix TURN server" 200
+}

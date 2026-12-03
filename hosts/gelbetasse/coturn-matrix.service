@@ -1,0 +1,29 @@
+[Unit]
+Description=Matrix authenticated TURN relay
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=turnserver
+Group=turnserver
+LoadCredential=turn-shared-secret:/etc/coturn-matrix/turn-shared-secret
+RuntimeDirectory=coturn-matrix
+RuntimeDirectoryMode=0700
+UMask=0077
+# Only Caddy may supply PROXY headers; never accept them from the public WAN.
+ExecStartPre=+/bin/sh -eu -c '/usr/sbin/iptables -C INPUT ! -i lo -p tcp --dport 3479 -j DROP 2>/dev/null || /usr/sbin/iptables -I INPUT ! -i lo -p tcp --dport 3479 -j DROP'
+ExecStartPre=+/bin/sh -eu -c '/usr/sbin/ip6tables -C INPUT ! -i lo -p tcp --dport 3479 -j DROP 2>/dev/null || /usr/sbin/ip6tables -I INPUT ! -i lo -p tcp --dport 3479 -j DROP'
+ExecStartPre=/bin/sh -eu -c 'cat /etc/coturn-matrix/turnserver.conf > /run/coturn-matrix/turnserver.conf; printf "\\nstatic-auth-secret=%%s\\n" "$(cat "$CREDENTIALS_DIRECTORY/turn-shared-secret")" >> /run/coturn-matrix/turnserver.conf'
+ExecStart=/usr/bin/turnserver -c /run/coturn-matrix/turnserver.conf --pidfile=
+Restart=on-failure
+RestartSec=5s
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+ExecStopPost=+/bin/sh -c '/usr/sbin/iptables -D INPUT ! -i lo -p tcp --dport 3479 -j DROP 2>/dev/null || true; /usr/sbin/ip6tables -D INPUT ! -i lo -p tcp --dport 3479 -j DROP 2>/dev/null || true'
+
+[Install]
+WantedBy=multi-user.target
