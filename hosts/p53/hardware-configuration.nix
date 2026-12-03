@@ -31,6 +31,13 @@
 
   swapDevices = [{device = "/dev/disk/by-uuid/fcd9218a-b52f-4550-be7f-fab90b56d504";}];
 
+  # Datengrab: 2TB-NVMe (nvme0n1p1, LUKS-Container "data", crypttab in default.nix)
+  fileSystems."/mnt/data" = {
+    device = "/dev/mapper/data";
+    fsType = "ext4";
+    options = ["nofail" "x-systemd.device-timeout=5s"];
+  };
+
   nixpkgs.hostPlatform = lib.mkDefault "x86_64-linux";
   hardware.cpu.intel.updateMicrocode = lib.mkDefault config.hardware.enableRedistributableFirmware;
 }

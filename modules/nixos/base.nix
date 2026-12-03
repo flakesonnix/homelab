@@ -4,9 +4,6 @@
   pkgs,
   ...
 }:
-let
-  systemScripts = import ../../lib/system-scripts.nix pkgs;
-in
 {
   options = {
     lucy.base = {
@@ -132,35 +129,5 @@ in
     security.polkit.persistentAuthentication = lib.mkDefault true;
 
     boot.loader.efi.canTouchEfiVariables = true;
-
-    fileSystems = lib.optionalAttrs (!config.lucy.base.isServer) {
-      "/mnt/mireo/data" = {
-        device = "10.8.0.1:/data";
-        fsType = "nfs";
-        # Mounted on demand by the NetworkManager dispatcher (mkMireoDataDispatcher)
-        # only while mireo's NFS server answers, so programs touching ~/data fail
-        # instantly instead of hanging on the automount when we're away from home.
-        # soft + short timeo still keep mid-session drops from blocking apps for
-        # the default hard-mount 90s.
-        options = [
-          "noauto"
-          "soft"
-          "timeo=50"
-          "retrans=2"
-        ];
-      };
-    };
-
-    systemd.tmpfiles.rules = lib.optionals (!config.lucy.base.isServer) [
-      "d /mnt/mireo/data 0700 lucy lucy - -"
-      "L /home/lucy/data - - - - /mnt/mireo/data"
-    ];
-
-    networking.networkmanager.dispatcherScripts = lib.mkIf (!config.lucy.base.isServer) [
-      {
-        source = systemScripts.mkMireoDataDispatcher;
-        type = "basic";
-      }
-    ];
   };
 }
