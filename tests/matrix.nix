@@ -30,6 +30,10 @@ pkgs.testers.runNixOSTest {
           turn_uris
           turn_user_lifetime
           turn_allow_guests
+          app_service_config_files
+          experimental_features
+          max_event_delay_duration
+          matrix_rtc
           ;
       };
     };
@@ -86,6 +90,10 @@ pkgs.testers.runNixOSTest {
         printf '%s' '{"turn_shared_secret":"matrix-turn-test-secret"}' \
           > /run/secrets/communication/turn.yaml
         chmod 0400 /run/secrets/communication/turn.yaml
+        cat > /run/secrets/communication/rtc-registration.yaml <<'EOF'
+        {"id":"matrixrtc","as_token":"fixture-as","hs_token":"fixture-hs","sender_localpart":"_matrixrtc","namespaces":{"users":[{"exclusive":false,"regex":".*"}]},"url":null,"io.element.msc4502.scopes":["urn:matrix:client:io.element.msc4502:rooms:is_joined"],"io.element.msc4512.proxy_prefix":"rtc/livekit","io.element.msc4512.proxy_url":"https://rtc.nix2twink.gay"}
+        EOF
+        chmod 0400 /run/secrets/communication/rtc-registration.yaml
       '';
     };
     systemd.services.matrix-synapse.serviceConfig.LoadCredential =
@@ -143,7 +151,9 @@ pkgs.testers.runNixOSTest {
 
     with subtest("client and federation discovery use public TLS on 443"):
         assert request("/.well-known/matrix/server") == {"m.server": "nix2twink.gay:443"}
-        assert request("/.well-known/matrix/client")["m.homeserver"]["base_url"] == "https://nix2twink.gay"
+        discovery = request("/.well-known/matrix/client")
+        assert discovery["m.homeserver"]["base_url"] == "https://nix2twink.gay"
+        assert discovery["org.matrix.msc4143.rtc_foci"][0]["livekit_service_url"] == "https://rtc.nix2twink.gay/livekit/jwt"
         machine.succeed("curl -fsSI -H 'Host: nix2twink.gay' http://127.0.0.1/.well-known/matrix/client | grep -i 'access-control-allow-origin: \\*'")
         assert "versions" in request("/_matrix/client/versions")
         assert request("/_matrix/federation/v1/version")["server"]["name"] == "Synapse"
@@ -179,9 +189,26 @@ pkgs.testers.runNixOSTest {
         })
         assert login["user_id"] == "@admin:nix2twink.gay"
 
+    with subtest("Element X password login supports native sliding sync"):
+        assert "m.login.password" in [flow["type"] for flow in request("/_matrix/client/v3/login")["flows"]]
+        versions = request("/_matrix/client/versions")
+        assert versions["unstable_features"]["org.matrix.simplified_msc3575"]
+        sync_path = "/_matrix/client/unstable/org.matrix.simplified_msc3575/sync"
+        sync_body = {
+            "lists": {"all": {"ranges": [[0, 19]], "required_state": [["m.room.name", ""]], "timeline_limit": 1}},
+            "extensions": {"to_device": {"enabled": True}, "e2ee": {"enabled": True}},
+        }
+        initial = request(sync_path, sync_body, token=login["access_token"])
+        assert initial["pos"] and "all" in initial["lists"]
+        incremental = request(sync_path + "?pos=" + initial["pos"], sync_body, token=login["access_token"])
+        assert incremental["pos"]
+        transports = request("/_matrix/client/unstable/org.matrix.msc4143/rtc/transports", token=login["access_token"])
+        assert transports["rtc_transports"][0]["livekit_service_url"] == "https://rtc.nix2twink.gay/livekit/jwt"
+
     with subtest("authenticated users get expiring TURN credentials that relay packets"):
         turn = request("/_matrix/client/v3/voip/turnServer", token=login["access_token"])
         assert turn["uris"] == ${builtins.toJSON guest.services.matrix-synapse.settings.turn_uris}
+        assert turn["uris"] == ["turns:turn.nix2twink.gay:443?transport=tcp"]
         assert 0 < turn["ttl"] <= 3600
         expected = base64.b64encode(hmac.new(
             b"matrix-turn-test-secret", turn["username"].encode(), hashlib.sha1

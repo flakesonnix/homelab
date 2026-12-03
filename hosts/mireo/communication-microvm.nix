@@ -4,8 +4,29 @@
   sops.templates."communication/lldap-bind-password".content =
     config.sops.placeholder."lldap/admin-password";
   sops.secrets."matrix/turn_shared_secret" = { };
+  sops.secrets."matrix/rtc_as_token" = { };
+  sops.secrets."matrix/rtc_hs_token" = { };
+  # LiveKit key and AS tokens must also be provisioned under /etc/matrixrtc
+  # on gelbetasse when created or rotated; neither belongs in the Nix store.
+  sops.secrets."matrix/rtc_livekit_secret" = { };
   sops.templates."communication/turn.yaml".content = builtins.toJSON {
     turn_shared_secret = config.sops.placeholder."matrix/turn_shared_secret";
+  };
+  sops.templates."communication/rtc-registration.yaml".content = builtins.toJSON {
+    id = "matrixrtc";
+    as_token = config.sops.placeholder."matrix/rtc_as_token";
+    hs_token = config.sops.placeholder."matrix/rtc_hs_token";
+    sender_localpart = "_matrixrtc";
+    namespaces.users = [
+      {
+        exclusive = false;
+        regex = ".*";
+      }
+    ];
+    url = null;
+    "io.element.msc4502.scopes" = [ "urn:matrix:client:io.element.msc4502:rooms:is_joined" ];
+    "io.element.msc4512.proxy_prefix" = "rtc/livekit";
+    "io.element.msc4512.proxy_url" = "https://rtc.nix2twink.gay";
   };
   imports = [
     (import ./mk-microvm.nix {
@@ -69,12 +90,33 @@
           settings = {
             # Public coturn on gelbetasse; Caddy terminates TURN TLS on :443.
             turn_uris = [
-              "turn:turn.nix2twink.gay:3478?transport=udp"
-              "turn:turn.nix2twink.gay:3478?transport=tcp"
               "turns:turn.nix2twink.gay:443?transport=tcp"
             ];
             turn_user_lifetime = "1h";
             turn_allow_guests = false;
+            app_service_config_files = [ "/run/credentials/matrix-synapse.service/rtc-registration.yaml" ];
+            experimental_features = {
+              msc3266_enabled = true;
+              msc4143_enabled = true;
+              msc4222_enabled = true;
+              msc4502_enabled = true;
+              msc4512_enabled = true;
+            };
+            max_event_delay_duration = "24h";
+            rc_message = {
+              per_second = 0.5;
+              burst_count = 30;
+            };
+            rc_delayed_event_mgmt = {
+              per_second = 1;
+              burst_count = 20;
+            };
+            matrix_rtc.transports = [
+              {
+                type = "livekit";
+                livekit_service_url = "https://rtc.nix2twink.gay/livekit/jwt";
+              }
+            ];
             # Only directory passwords; no local-password fallback or SSO.
             password_config.localdb_enabled = false;
             modules = [
@@ -102,6 +144,7 @@
         systemd.services.matrix-synapse.serviceConfig.LoadCredential = [
           "ldap-bind-password:/run/secrets/communication/lldap-bind-password"
           "turn.yaml:/run/secrets/communication/turn.yaml"
+          "rtc-registration.yaml:/run/secrets/communication/rtc-registration.yaml"
         ];
         lucy.services.ntfy = {
           enable = true;

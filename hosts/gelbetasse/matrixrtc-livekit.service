@@ -1,0 +1,20 @@
+[Unit]
+Description=MatrixRTC LiveKit SFU
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+DynamicUser=yes
+LoadCredential=livekit-keys:/etc/matrixrtc/livekit-keys
+LoadCredential=turn-secret:/etc/coturn-matrix/turn-shared-secret
+ExecStart=/nix/store/kf1avjhvla74g0iklylxsa2mfrnvx9jy-livekit-1.13.11/bin/livekit-server --config=/etc/matrixrtc/livekit.yaml --key-file=/run/credentials/matrixrtc-livekit.service/livekit-keys
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+
+[Install]
+WantedBy=multi-user.target

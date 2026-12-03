@@ -671,7 +671,7 @@ in
             handle /.well-known/matrix/client {
               header Content-Type application/json
               header Access-Control-Allow-Origin "*"
-              respond `{"m.homeserver":{"base_url":"https://nix2twink.gay"}}` 200
+              respond `{"m.homeserver":{"base_url":"https://nix2twink.gay"},"org.matrix.msc4143.rtc_foci":[{"type":"livekit","livekit_service_url":"https://rtc.nix2twink.gay/livekit/jwt"}]}` 200
             }
             @matrix path /_matrix/* /_synapse/client/*
             handle @matrix {
