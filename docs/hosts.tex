@@ -229,8 +229,7 @@ nix run .#deploy-mireo  # SSH to 10.8.0.1
 \item
   Caddy reverse proxy --- LDAP browser entry points use \passthrough{\lstinline!https://<name>.home.arpa!} (grafana, prometheus, uptime-kuma, jellyfin, lldap, dash, adguard, music and the *arr stack). Public protocol endpoints such as CUPS and sshkeys remain available over HTTP. \passthrough{\lstinline!http://status.home.arpa!} redirects to the public Kuma status page.
 \item
-  Music Assistant in the \passthrough{\lstinline!musicbox!} VM: Squeezelite outputs to the passed-through Behringer Xenyx 302USB; web UI via \passthrough{\lstinline!https://music.home.arpa!} behind LDAP. The guest has its own persistent disk and does not require \passthrough{\lstinline!/data!}.
-  After deployment, add the Squeezelite player provider in Music Assistant and select the Behringer player. Add SoundCloud under Music Sources with its client ID and OAuth token; add YouTube Music with a Premium account and login cookie, setting the PO token server URL to \passthrough{\lstinline!http://127.0.0.1:4416!} (provided locally by \passthrough{\lstinline!ytmusic-pot.service!}). Follow the \href{https://www.music-assistant.io/music-providers/soundcloud/}{SoundCloud} and \href{https://www.music-assistant.io/music-providers/youtube-music/}{YouTube Music} setup guides; never put tokens in Nix or Git. These unofficial integrations can break when providers change. Jellyfin can be added as another source when available. The old Mopidy/MPD setup and its playlists are not migrated.
+  The lightweight \passthrough{\lstinline!musicbox!} VM runs mpv and yt-dlp with a link-based web controller at \passthrough{\lstinline!https://music.home.arpa!}, protected by LDAP. Paste public YouTube or SoundCloud URLs to play or enqueue them; pause, skip, stop and volume are available. No account or API key is configured. Service changes or restrictions can prevent playback; check \passthrough{\lstinline!journalctl -u musicbox-player!} inside the guest. The queue is ephemeral and old Mopidy/MPD playlists are not migrated. Music Assistant's previous disk image, if created, is left on the host but no longer mounted.
 
   USB passthrough uses vendor/product ID \passthrough{\lstinline!08bb:2902!}. If the mixer is absent or replugged, restart \passthrough{\lstinline!microvm@musicbox!} on mireo; verify the guest sees the card as \passthrough{\lstinline!CODEC!} if playback fails.
 \item
@@ -273,7 +272,7 @@ nix run .#deploy-mireo  # SSH to 10.8.0.1
   \item
     \textbf{dash} (10.8.0.32): Homepage startpage (:8082, via \passthrough{\lstinline!http://dash.home.arpa!} / \passthrough{\lstinline!http://start.home.arpa!}; CNAME alias, includes a LAN IP/hostname tile group)
   \item
-    \textbf{musicbox} (10.8.0.35): Music Assistant and Squeezelite with Behringer USB passthrough
+    \textbf{musicbox} (10.8.0.35): mpv/yt-dlp web controller with Behringer USB passthrough
   \item
     (deaktiviert, nur reservierte IPs/\hspace{0pt}DNS: \textbf{cloud} .14 Nextcloud, \textbf{devops} .17 Hydra+Woodpecker, \textbf{media} .21 Immich, \textbf{documents} .22 Paperless, \textbf{sync} .26 Syncthing, \textbf{maps} .27 unfinished OSM stack, \textbf{postgres} .28 PostgreSQL, \textbf{identity} .29 OpenLDAP+Keycloak)
   \item

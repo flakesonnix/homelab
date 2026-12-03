@@ -1,23 +1,15 @@
-# Music Assistant and a local ALSA player, independent of the offline /data disk.
-{ lib, pkgs, ... }:
+# Lightweight web controller and local ALSA player, independent of /data.
+{ pkgs, ... }:
 {
   imports = [
     (import ./mk-microvm.nix {
       name = "musicbox";
       ip = (import ./vm-ips.nix).musicbox;
-      mem = 1536;
+      mem = 768;
       vcpu = 2;
       tcpPorts = [ 22 ];
-      volumes = [
-        {
-          image = "music-assistant-data.img";
-          mountPoint = "/var/lib/music-assistant";
-          size = 4096;
-          user = "music-assistant";
-          group = "music-assistant";
-        }
-      ];
       config = {
+        imports = [ (import ./musicbox-service.nix { }) ];
         networking.firewall.extraCommands = ''
           iptables -w -A nixos-fw -p tcp -s 10.8.0.1 --dport 8095 -j nixos-fw-accept
           ip6tables -w -A nixos-fw -p tcp -s fd00:cafe:1::1 --dport 8095 -j nixos-fw-accept
@@ -29,55 +21,6 @@
           }
         ];
         boot.kernelModules = [ "snd-usb-audio" ];
-        # The guest root is ephemeral; pin ownership of the persistent disk.
-        users.groups.music-assistant.gid = 2200;
-        users.users.music-assistant = {
-          isSystemUser = true;
-          group = "music-assistant";
-          uid = 2200;
-        };
-        services.music-assistant = {
-          enable = true;
-          providers = [
-            "ytmusic"
-            "soundcloud"
-            "squeezelite"
-            "jellyfin"
-          ];
-        };
-        # A persistent static identity allows the StateDirectory on the VM disk
-        # to survive reboots; the upstream DynamicUser default uses /var/lib/private.
-        systemd.services.music-assistant.serviceConfig = {
-          DynamicUser = lib.mkForce false;
-          User = "music-assistant";
-          Group = "music-assistant";
-        };
-        # The provider binds loopback only; its URL is configured in the UI.
-        systemd.services.ytmusic-pot = {
-          description = "YouTube Music proof-of-origin token server";
-          wantedBy = [ "multi-user.target" ];
-          after = [ "network-online.target" ];
-          wants = [ "network-online.target" ];
-          serviceConfig = {
-            DynamicUser = true;
-            ExecStart = "${lib.getExe pkgs.python314Packages.bgutil-ytdlp-pot-provider} --host 127.0.0.1";
-            Restart = "on-failure";
-            RestartSec = "5s";
-            NoNewPrivileges = true;
-            ProtectSystem = "strict";
-            ProtectHome = true;
-            PrivateTmp = true;
-          };
-        };
-        services.squeezelite = {
-          enable = true;
-          name = "Behringer";
-          extraArgs = "-s 127.0.0.1 -o plughw:CARD=CODEC,DEV=0";
-        };
-        systemd.services.squeezelite.serviceConfig = {
-          Restart = "always";
-          RestartSec = "5s";
-        };
       };
     })
   ];

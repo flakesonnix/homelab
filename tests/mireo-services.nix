@@ -105,19 +105,13 @@ assert (vm "remote").services.rustdesk-server.enable;
 assert builtins.elem 21117 (vm "remote").networking.firewall.allowedTCPPorts;
 assert builtins.elem 21116 (vm "remote").networking.firewall.allowedUDPPorts;
 assert !host.services.mopidy.enable;
-assert (vm "musicbox").services.music-assistant.enable;
-assert lib.all (provider: builtins.elem provider (vm "musicbox").services.music-assistant.providers)
-  [
-    "ytmusic"
-    "soundcloud"
-    "squeezelite"
-    "jellyfin"
-  ];
-assert (vm "musicbox").services.squeezelite.enable;
-assert lib.hasInfix "--host 127.0.0.1"
-  (vm "musicbox").systemd.services.ytmusic-pot.serviceConfig.ExecStart;
-assert lib.hasInfix "-s 127.0.0.1 -o plughw:CARD=CODEC,DEV=0"
-  (vm "musicbox").services.squeezelite.extraArgs;
+assert !(vm "musicbox").services.music-assistant.enable;
+assert (vm "musicbox").microvm.mem == 768;
+assert lib.hasInfix "--audio-device=alsa/plughw:CARD=CODEC,DEV=0"
+  (vm "musicbox").systemd.services.musicbox-player.serviceConfig.ExecStart;
+assert builtins.elem "musicbox-player.service"
+  (vm "musicbox").systemd.services.musicbox-web.requires;
+assert builtins.elem "audio" (vm "musicbox").users.users.musicbox.extraGroups;
 assert builtins.elem {
   bus = "usb";
   path = "vendorid=0x08bb,productid=0x2902";
@@ -127,8 +121,7 @@ assert builtins.elem {
     deviceExtraArgs = null;
   };
 } (vm "musicbox").microvm.devices;
-assert lib.any (volume: volume.mountPoint == "/var/lib/music-assistant")
-  (vm "musicbox").microvm.volumes;
+assert (vm "musicbox").microvm.volumes == [ ];
 assert lib.all (share: !(lib.hasPrefix "/data/" share.source)) (vm "musicbox").microvm.shares;
 assert !(builtins.elem 8095 (vm "musicbox").networking.firewall.allowedTCPPorts);
 assert lib.hasInfix "-s 10.8.0.1 --dport 8095" (vm "musicbox").networking.firewall.extraCommands;

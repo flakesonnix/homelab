@@ -1,55 +1,58 @@
 {
   pkgs,
-  lib,
   self,
+  ...
 }:
 let
   guest = self.nixosConfigurations.mireo.config.microvm.vms.musicbox.config.config;
+  createTone = pkgs.writeText "musicbox-create-tone.py" ''
+    import wave
+    with wave.open('/run/musicbox/tone.wav', 'wb') as tone:
+        tone.setparams((1, 2, 8000, 0, 'NONE', 'not compressed'))
+        tone.writeframes(b'\0\0' * 8000 * 20)
+  '';
+  fakeYtdlp = pkgs.writeShellScriptBin "yt-dlp" ''
+    touch /run/musicbox/extractor-called
+    printf '%s\n' '{"id":"test","title":"Test tone","url":"http://127.0.0.1:8123/tone.wav","ext":"wav","protocol":"http"}'
+  '';
 in
 pkgs.testers.runNixOSTest {
   name = "musicbox";
-  nodes.machine = { ... }: {
+  nodes.machine = { lib, ... }: {
+    imports = [ (import ../hosts/mireo/musicbox-service.nix { audioArgs = [ "--ao=null" ]; }) ];
     virtualisation.memorySize = guest.microvm.mem;
-    services.music-assistant = {
-      enable = true;
-      inherit (guest.services.music-assistant) providers;
-    };
-    users.groups.music-assistant.gid = guest.users.groups.music-assistant.gid;
-    users.users.music-assistant = {
-      isSystemUser = true;
-      group = "music-assistant";
-      uid = guest.users.users.music-assistant.uid;
-    };
-    systemd.services.music-assistant.serviceConfig =
-      guest.systemd.services.music-assistant.serviceConfig
-      // {
-        DynamicUser = lib.mkForce false;
-      };
-    systemd.services.ytmusic-pot = {
-      wantedBy = [ "multi-user.target" ];
-      inherit (guest.systemd.services.ytmusic-pot) serviceConfig;
-    };
-    services.squeezelite = {
-      enable = true;
-      name = "Behringer";
-      # Exercise the actual player without needing a USB device in the test VM.
-      extraArgs = "-s 127.0.0.1 -o null";
-    };
     environment.systemPackages = [ pkgs.curl ];
+    systemd.services.musicbox-player.path = lib.mkBefore [ fakeYtdlp ];
+    systemd.services.test-media = {
+      wantedBy = [ "multi-user.target" ];
+      after = [ "musicbox-player.service" ];
+      serviceConfig = {
+        User = "musicbox";
+        ExecStart = "${pkgs.python3}/bin/python3 -m http.server 8123 --bind 127.0.0.1 --directory /run/musicbox";
+      };
+    };
   };
   testScript = ''
-    machine.start(allow_reboot=True)
-    machine.wait_for_unit("music-assistant.service")
-    machine.wait_for_unit("ytmusic-pot.service")
-    machine.wait_for_unit("squeezelite.service")
+    machine.start()
+    machine.wait_for_unit("musicbox-player.service")
+    machine.wait_for_unit("musicbox-web.service")
     machine.wait_for_open_port(8095)
-    machine.wait_for_open_port(4416)
-    machine.succeed("curl --fail http://127.0.0.1:8095/ > /dev/null")
-    machine.succeed("curl --fail http://127.0.0.1:4416/ping")
-    machine.succeed("test -d /var/lib/music-assistant")
-    machine.succeed("install -o music-assistant -g music-assistant /dev/null /var/lib/music-assistant/ownership-test")
-    machine.reboot()
-    machine.wait_for_unit("music-assistant.service")
-    machine.succeed("test $(stat -c %u:%g /var/lib/music-assistant/ownership-test) = 2200:2200")
+    machine.wait_for_open_port(8123)
+    machine.succeed("curl --fail http://127.0.0.1:8095/ | grep Musicbox")
+    machine.wait_until_succeeds("test -S /run/musicbox/mpv.sock")
+    machine.succeed("runuser -u musicbox -- ${pkgs.python3}/bin/python3 ${createTone}")
+    machine.succeed("curl -fsS -X POST -H 'Content-Type: application/json' -H 'X-Musicbox: 1' -d '{\"action\":\"play\",\"url\":\"https://youtu.be/example\"}' http://127.0.0.1:8095/api/control")
+    machine.wait_until_succeeds("test -f /run/musicbox/extractor-called", timeout=30)
+    machine.wait_until_succeeds("curl -fsS http://127.0.0.1:8095/api/status | grep '\"idle\": false'", timeout=30)
+    machine.succeed("runuser -u musicbox -- rm /run/musicbox/extractor-called")
+    machine.succeed("curl -fsS -X POST -H 'Content-Type: application/json' -H 'X-Musicbox: 1' -d '{\"action\":\"play\",\"url\":\"https://soundcloud.com/artist/track\"}' http://127.0.0.1:8095/api/control")
+    machine.wait_until_succeeds("test -f /run/musicbox/extractor-called", timeout=30)
+    machine.wait_until_succeeds("curl -fsS http://127.0.0.1:8095/api/status | grep '\"idle\": false'", timeout=30)
+    machine.succeed("curl -fsS -X POST -H 'Content-Type: application/json' -H 'X-Musicbox: 1' -d '{\"action\":\"volume\",\"value\":42}' http://127.0.0.1:8095/api/control")
+    machine.wait_until_succeeds("curl -fsS http://127.0.0.1:8095/api/status | grep '\"volume\": 42'", timeout=30)
+    machine.succeed("test $(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{\"action\":\"stop\"}' http://127.0.0.1:8095/api/control) = 403")
+    machine.succeed("test $(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -H 'X-Musicbox: 1' -d '{\"action\":\"play\",\"url\":\"https://127.0.0.1/\"}' http://127.0.0.1:8095/api/control) = 400")
+    machine.succeed("curl -fsS -X POST -H 'Content-Type: application/json' -H 'X-Musicbox: 1' -d '{\"action\":\"stop\"}' http://127.0.0.1:8095/api/control")
+    machine.wait_until_succeeds("curl -fsS http://127.0.0.1:8095/api/status | grep '\"idle\": true'", timeout=30)
   '';
 }

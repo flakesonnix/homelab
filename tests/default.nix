@@ -1177,6 +1177,11 @@ in
   uptime-kuma = import ./uptime-kuma.nix { inherit pkgs lib self; };
   mireo-services = import ./mireo-services.nix { inherit pkgs lib self; };
   musicbox = import ./musicbox.nix { inherit pkgs lib self; };
+  musicbox-unit = pkgs.runCommand "musicbox-unit" { nativeBuildInputs = [ pkgs.python3 ]; } ''
+    export PYTHONDONTWRITEBYTECODE=1
+    python ${./test_musicbox.py} ${../scripts/musicbox.py}
+    touch "$out"
+  '';
   xmpp = import ./xmpp.nix { inherit pkgs lib self; };
   soju = import ./soju.nix { inherit pkgs lib self; };
   flaresolverr = import ./flaresolverr.nix { inherit pkgs self; };

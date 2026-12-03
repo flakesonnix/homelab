@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Musicbox</title>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #11151b; color: #e8edf2; }
+    main { max-width: 42rem; margin: 4rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.8rem; } p { color: #b6c1cc; }
+    input, button { font: inherit; border: 1px solid #526172; border-radius: .4rem; padding: .65rem; }
+    input[type=url] { width: 100%; box-sizing: border-box; background: #1b2530; color: white; }
+    button { background: #25384a; color: white; cursor: pointer; }
+    button:hover { background: #36546e; } .controls { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0; }
+    label { display: block; margin-top: 1.5rem; } input[type=range] { width: min(100%, 22rem); padding: 0; }
+    #message { min-height: 1.5em; color: #ffcb88; } #title { overflow-wrap: anywhere; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Musicbox</h1>
+  <p>Öffentlichen YouTube- oder SoundCloud-Link einfügen.</p>
+  <form id="form">
+    <input id="url" type="url" placeholder="https://…" aria-label="YouTube- oder SoundCloud-Link" required>
+    <div class="controls"><button type="submit">Abspielen</button><button type="button" id="queue">Zur Warteschlange</button></div>
+  </form>
+  <h2 id="title">Nichts wird abgespielt</h2>
+  <p id="status">Verbinde …</p>
+  <div class="controls">
+    <button id="pause" type="button">Pause / Fortsetzen</button>
+    <button id="next" type="button">Nächster Titel</button>
+    <button id="stop" type="button">Stoppen</button>
+  </div>
+  <label for="volume">Lautstärke</label><input id="volume" type="range" min="0" max="100" value="70">
+  <p id="message" role="status"></p>
+</main>
+<script>
+  const $ = id => document.getElementById(id);
+  async function send(action, extra = {}) {
+    try {
+      const response = await fetch('/api/control', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Musicbox': '1'}, body: JSON.stringify({action, ...extra})});
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error);
+      $('message').textContent = action === 'play' || action === 'queue' ? 'Link wird geladen. Bei Problemen das Player-Log prüfen.' : '';
+      await refresh();
+    } catch (error) { $('message').textContent = error.message || 'Anfrage fehlgeschlagen'; }
+  }
+  async function refresh() {
+    try {
+      const response = await fetch('/api/status');
+      if (!response.ok) throw new Error();
+      const state = await response.json();
+      $('title').textContent = state.idle ? 'Nichts wird abgespielt' : (state.title || 'Wird geladen …');
+      $('status').textContent = (state.paused ? 'Pausiert' : 'Bereit') + ' · Warteschlange: ' + (state.queue || 0);
+      if (state.volume !== null && document.activeElement !== $('volume')) $('volume').value = Math.round(state.volume);
+    } catch (_) { $('status').textContent = 'Player nicht erreichbar'; }
+  }
+  $('form').addEventListener('submit', event => { event.preventDefault(); send('play', {url: $('url').value.trim()}); });
+  $('queue').addEventListener('click', () => send('queue', {url: $('url').value.trim()}));
+  for (const action of ['pause', 'next', 'stop']) $(action).addEventListener('click', () => send(action));
+  $('volume').addEventListener('change', () => send('volume', {value: Number($('volume').value)}));
+  refresh(); setInterval(refresh, 3000);
+</script>
+</body>
+</html>
