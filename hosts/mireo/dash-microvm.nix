@@ -1,8 +1,10 @@
 # Dashboard microVM (br0, behind Caddy on mireo).
 # Homepage (gethomepage.dev): declarative tiles/widgets as YAML in the store.
 # Reachable at https://dash.home.arpa and https://start.home.arpa (LDAP).
-{ lib, ... }:
+{ config, lib, ... }:
 let
+  matrix = config.microvm.vms.communication.config.config.services.matrix-synapse;
+  mumble = config.services.murmur;
   # Same reserved-address source as dnsmasq and the NetBox/LibreNMS sync,
   # so the "LAN addresses" tiles always match the current DNS/IP plan.
   lanAddresses = (import ../../data/network/devices.nix { inherit lib; }).addresses;
@@ -243,7 +245,21 @@ in
                     description = "Push notifications";
                   };
                 }
-              ];
+              ]
+              ++ lib.optional matrix.enable {
+                Matrix = {
+                  icon = "matrix";
+                  href = matrix.settings.public_baseurl;
+                  description = "${matrix.settings.server_name} · LDAP homeserver";
+                };
+              }
+              ++ lib.optional mumble.enable {
+                Mumble = {
+                  icon = "mumble";
+                  href = "mumble://${config.networking.hostName}.home.arpa:${toString mumble.port}/";
+                  description = "Voice chat · LAN / Tailscale";
+                };
+              };
             }
             {
               System = [

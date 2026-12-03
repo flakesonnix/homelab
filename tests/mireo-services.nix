@@ -14,6 +14,13 @@ let
     lib.concatLists (lib.attrValues dashboardGroups)
   );
   dashboardLinks = lib.filter (tile: tile ? href) (lib.attrValues dashboardTiles);
+  communicationLinks =
+    lib.optionalAttrs (vm "communication").services.matrix-synapse.enable {
+      Matrix = (vm "communication").services.matrix-synapse.settings.public_baseurl;
+    }
+    // lib.optionalAttrs host.services.murmur.enable {
+      Mumble = "mumble://${host.networking.hostName}.home.arpa:${toString host.services.murmur.port}/";
+    };
   ldapWeb = import ../data/network/ldap-web.nix;
   serviceNames = {
     music = "10.8.0.1";
@@ -338,6 +345,19 @@ assert lib.all (name: dashboardTiles.${name}.href == "https://${lib.toLower name
 ];
 assert dashboardTiles.Mastodon.href == "https://cuddles.jetzt/";
 assert dashboardTiles.Jitsi.href == "https://radmobil.casa/";
+assert lib.all
+  (
+    name:
+    builtins.hasAttr name dashboardTiles == builtins.hasAttr name communicationLinks
+    && (
+      !(builtins.hasAttr name communicationLinks)
+      || dashboardTiles.${name}.href == communicationLinks.${name}
+    )
+  )
+  [
+    "Matrix"
+    "Mumble"
+  ];
 assert dashboardTiles.Status.href == "https://uptime-kuma.home.arpa/status/homelab";
 assert lib.all (name: !(builtins.hasAttr name dashboardTiles)) [
   "Immich"
@@ -524,6 +544,11 @@ pkgs.testers.runNixOSTest {
             assert tiles[name]["href"] == f"https://{name.lower()}.home.arpa/"
         assert tiles["Mastodon"]["href"] == "https://cuddles.jetzt/"
         assert tiles["Jitsi"]["href"] == "https://radmobil.casa/"
+        communication_links = ${builtins.toJSON communicationLinks}
+        for name in ["Matrix", "Mumble"]:
+            assert (name in tiles) == (name in communication_links)
+            if name in communication_links:
+                assert tiles[name]["href"] == communication_links[name]
         assert tiles["Status"]["href"] == "https://uptime-kuma.home.arpa/status/homelab"
         assert not any(name in tiles for name in [
             "Immich", "Nextcloud", "Paperless", "Syncthing", "Woodpecker",
