@@ -6,7 +6,6 @@
 }:
 let
   cfg = config.lucy.services.librenms;
-  domain = if config.networking.domain == null then "home.arpa" else config.networking.domain;
 in
 {
   # The LibreNMS web/poller stack comes from nixpkgs' services.librenms
@@ -14,40 +13,27 @@ in
   config = lib.mkIf cfg.enable {
     systemd.services.librenms-reconcile = {
       description = "Reconcile LibreNMS devices from Nix data (idempotent)";
-      # Upstream has no librenms.service: wait for setup + the web server.
+      # LibreNMS uses Caddy and PHP-FPM in the management VM, not nginx.
       after = [
         "librenms-setup.service"
-        "nginx.service"
+        "phpfpm-librenms.service"
+        "caddy.service"
       ];
       requires = [
         "librenms-setup.service"
-        "nginx.service"
+        "phpfpm-librenms.service"
+        "caddy.service"
       ];
       wantedBy = [ "multi-user.target" ];
       serviceConfig = {
         Type = "oneshot";
-        RemainAfterExit = true;
+        LoadCredential = [ "librenms-token:/run/secrets/management/librenms-api-key" ];
+        ExecStart = "${pkgs.python3}/bin/python3 ${../../scripts/librenms-reconcile.py} --devices /etc/librenms-managed-devices.json --token-file %d/librenms-token --url http://127.0.0.1 --host librenms.home.arpa";
+        NoNewPrivileges = true;
+        ProtectSystem = "strict";
+        ProtectHome = true;
+        PrivateTmp = true;
       };
-      environment.LIBRENMS_API_KEY_FILE = "/run/secrets/management/librenms-api-key";
-      path = with pkgs; [
-        curl
-        jq
-      ];
-      script = ''
-        set -eu
-        key=$(cat "$LIBRENMS_API_KEY_FILE")
-        addresses='${
-          builtins.toJSON (lib.attrValues (import ../../data/network/devices.nix { inherit lib; }).addresses)
-        }'
-        echo "$addresses" | jq -c '.[]' | while read -r record; do
-          # Add by IP: no dependency on DNS from inside the guest.
-          ip=$(jq -r '.ip' <<<"$record")
-          curl -sf -X POST "http://librenms.${domain}/api/v0/devices" \
-            -H "X-Auth-Token: $key" \
-            -H "Content-Type: application/json" \
-            -d "{\"hostname\": \"$ip\"}" || true
-        done
-      '';
     };
     systemd.timers.librenms-reconcile = {
       description = "Daily LibreNMS device convergence";

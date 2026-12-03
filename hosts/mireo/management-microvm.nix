@@ -10,6 +10,33 @@
   pkgs,
   ...
 }:
+let
+  reservations = map (entry: lib.splitString "," entry) config.services.dnsmasq.settings.dhcp-host;
+  enabledVms = lib.filterAttrs (_: vm: vm.autostart) config.microvm.vms;
+  vmDevice =
+    name: vm:
+    let
+      interfaces = vm.config.config.microvm.interfaces;
+      mac = (builtins.head interfaces).mac;
+      reservation = lib.findFirst (entry: builtins.head entry == mac) null reservations;
+    in
+    if interfaces == [ ] || reservation == null then
+      lib.warn "LibreNMS: no DHCP reservation for enabled VM ${name}; skipping" [ ]
+    else
+      [
+        {
+          hostname = builtins.elemAt reservation 1;
+          display_template = name;
+        }
+      ];
+  monitoredDevices = [
+    {
+      hostname = "10.8.0.1";
+      display_template = "mireo";
+    }
+  ]
+  ++ lib.concatLists (lib.mapAttrsToList vmDevice enabledVms);
+in
 {
   # Native LDAP login needs the LLDAP bind password inside the guest. The
   # existing read-only /run/secrets/management share covers this path.
@@ -110,6 +137,7 @@
           enable = true;
           dataDir = "/var/lib/librenms";
         };
+        environment.etc."librenms-managed-devices.json".text = builtins.toJSON monitoredDevices;
 
         # LibreNMS' NixOS module asserts a configured time zone.
         time.timeZone = "Europe/Berlin";

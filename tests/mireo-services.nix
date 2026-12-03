@@ -6,6 +6,9 @@
 let
   host = self.nixosConfigurations.mireo.config;
   vm = name: host.microvm.vms.${name}.config.config;
+  librenmsDevices =
+    builtins.fromJSON
+      (vm "management").environment.etc."librenms-managed-devices.json".text;
   dns = (vm "dns").services.adguardhome.settings;
   dnsHosts = (vm "dns").networking.hosts;
   dashboard = (vm "dash").services.homepage-dashboard;
@@ -333,8 +336,23 @@ assert !(lib.hasInfix "|| true" (vm "management").systemd.services.netbox-reconc
 assert
   (vm "management").systemd.services.netbox-reconcile.environment.NETBOX_URL
   == "http://127.0.0.1:8000";
-assert lib.hasInfix "http://librenms.home.arpa"
-  (vm "management").systemd.services.librenms-reconcile.script;
+assert lib.elem "caddy.service" (vm "management").systemd.services.librenms-reconcile.requires;
+assert lib.elem "phpfpm-librenms.service"
+  (vm "management").systemd.services.librenms-reconcile.requires;
+assert !(lib.elem "nginx.service" (vm "management").systemd.services.librenms-reconcile.requires);
+assert lib.hasInfix "http://127.0.0.1"
+  (vm "management").systemd.services.librenms-reconcile.serviceConfig.ExecStart;
+assert
+  !((vm "management").systemd.services.librenms-reconcile.serviceConfig.RemainAfterExit or false);
+assert
+  builtins.length librenmsDevices
+  == 1 + builtins.length (lib.attrNames (lib.filterAttrs (_: v: v.autostart) host.microvm.vms));
+assert
+  builtins.length librenmsDevices
+  == builtins.length (lib.unique (map (d: d.hostname) librenmsDevices));
+assert lib.any (d: d.display_template == "management" && d.hostname == "10.8.0.15") librenmsDevices;
+assert lib.any (d: d.display_template == "grafana" && d.hostname == "10.8.0.2") librenmsDevices;
+assert lib.any (d: d.display_template == "mireo" && d.hostname == "10.8.0.1") librenmsDevices;
 # LDAP is the only browser authentication source.
 assert host.lucy.services.sso.enable;
 assert host.services.authelia.instances.ldap.enable;
@@ -587,6 +605,8 @@ pkgs.testers.runNixOSTest {
         machine.succeed("${pkgs.nodejs}/bin/node ${portalTest} ${portalPage}")
     with subtest("DHCP lease reconciliation"):
         machine.succeed("NETBOX_DHCP_SCRIPT=${../scripts/netbox-dhcp-sync.py} ${pkgs.python3}/bin/python3 ${./test_netbox_dhcp.py}")
+    with subtest("LibreNMS device reconciliation"):
+        machine.succeed("LIBRENMS_RECONCILE_SCRIPT=${../scripts/librenms-reconcile.py} ${pkgs.python3}/bin/python3 ${./test_librenms_reconcile.py}")
 
     with subtest("dashboard serves current navigation"):
         import json
