@@ -1,12 +1,20 @@
 { pkgs, ... }:
 let
-  prosody = pkgs.prosody;
+  prosody = pkgs.prosody.override { withExtraLuaPackages = p: [ p.lualdap ]; };
   configFile = pkgs.writeText "prosody-xmpp.cfg.lua" ''
     pidfile = "/run/prosody-xmpp/prosody.pid"
     data_path = "/var/lib/prosody-xmpp"
     log = "*syslog"
     admins = { "lucy@nix2twink.gay" }
-    authentication = "internal_hashed"
+    authentication = "ldap"
+    ldap_server = "ldap://10.8.0.12:3890"
+    ldap_base = "ou=people,dc=home,dc=arpa"
+    ldap_rootdn = "uid=admin,ou=people,dc=home,dc=arpa"
+    ldap_filter = "(&(uid=$user)(memberOf=cn=users,ou=groups,dc=home,dc=arpa))"
+    ldap_mode = "bind"
+    local ldap_secret = assert(io.open("/run/credentials/prosody-xmpp.service/ldap-bind-password", "r"))
+    ldap_password = ldap_secret:read("*a"):gsub("[\r\n]+$", "")
+    ldap_secret:close()
     allow_registration = false
     c2s_require_encryption = true
     s2s_require_encryption = true
@@ -38,8 +46,8 @@ in
   # The existing apex and chat DNS records point to gelbetasse; without XMPP
   # SRV records clients/servers use ports 5222/5269 on those names. The VPS
   # needs GatewayPorts clientspecified and both ports open at its provider.
-  # After deployment, create the account interactively (no password in argv):
-  # sudo -u prosody prosodyctl --config /etc/prosody-xmpp.cfg.lua adduser lucy@nix2twink.gay
+  # Accounts in the LLDAP users group use their directory password. The bind
+  # credential is delivered by systemd, never written to the Nix store.
   # Back up /var/lib/prosody-xmpp; uploaded files are not configured.
   environment.etc."prosody-xmpp.cfg.lua".source = configFile;
 
@@ -115,6 +123,7 @@ in
       RuntimeDirectory = "prosody-xmpp";
       StateDirectory = "prosody-xmpp";
       Environment = "PROSODY_CONFIG=/etc/prosody-xmpp.cfg.lua";
+      LoadCredential = [ "ldap-bind-password:/run/secrets/lldap/admin-password" ];
       ExecStart = "${prosody}/bin/prosody -F";
       Restart = "on-failure";
       RestartSec = "30s";

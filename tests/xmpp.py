@@ -36,15 +36,36 @@ with tempfile.TemporaryDirectory() as tmp:
             "-out", str(root / "certs" / f"{domain}.crt"),
             "-days", "1", "-subj", f"/CN={domain}",
         ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    c2s, s2s = free_port(), free_port()
-    while s2s == c2s:
-        s2s = free_port()
+    ports = set()
+    while len(ports) < 3:
+        ports.add(free_port())
+    c2s, s2s, ldap_port = ports
+    ldap_password = root / "ldap-password"
+    ldap_password.write_text("fixture-admin-password\n")
+    (root / "ldap-data").mkdir()
+    ldap_config = root / "slapd.conf"
+    ldap_config.write_text(f'''
+include {os.environ["LDAP_SCHEMA"]}/core.schema
+include {os.environ["LDAP_SCHEMA"]}/cosine.schema
+include {os.environ["LDAP_SCHEMA"]}/inetorgperson.schema
+pidfile {root}/slapd.pid
+argsfile {root}/slapd.args
+database mdb
+maxsize 10485760
+suffix "dc=home,dc=arpa"
+rootdn "uid=admin,ou=people,dc=home,dc=arpa"
+rootpw fixture-admin-password
+directory {root}/ldap-data
+overlay memberof
+''')
     config = Path(sys.argv[1]).read_text()
     config = config.replace('/run/prosody-xmpp/prosody.pid', str(root / 'prosody.pid'))
     config = config.replace('/var/lib/prosody-xmpp-tls', str(root / 'certs'))
     config = config.replace('/var/lib/prosody-xmpp', str(root / 'data'))
     config = config.replace('c2s_ports = { 5223 }', f'c2s_ports = {{ {c2s} }}')
     config = config.replace('s2s_ports = { 5269 }', f's2s_ports = {{ {s2s} }}')
+    config = config.replace('ldap://10.8.0.12:3890', f'ldap://127.0.0.1:{ldap_port}')
+    config = config.replace('/run/credentials/prosody-xmpp.service/ldap-bind-password', str(ldap_password))
     config = config.replace('log = "*syslog"', 'log = "*console"')
     (root / "resolv.conf").write_text("nameserver 127.0.0.1\n")
     config = f'unbound = {{ resolvconf = "{root / "resolv.conf"}" }}\n' + config
@@ -52,13 +73,57 @@ with tempfile.TemporaryDirectory() as tmp:
     config_path.write_text(config)
     env = dict(os.environ, PROSODY_CONFIG=str(config_path))
     subprocess.run(["prosodyctl", "--config", str(config_path), "check", "config"], check=True, env=env)
-    subprocess.run(["prosodyctl", "--config", str(config_path), "register", "lucy", "nix2twink.gay", "fixture-password"], check=True, env=env)
     with (root / "log").open("w+") as log:
+        ldap = subprocess.Popen([os.environ["LDAP_SLAPD"], "-f", str(ldap_config), "-h", f"ldap://127.0.0.1:{ldap_port}", "-d", "0"], stdout=log, stderr=log)
+        for _ in range(100):
+            try:
+                with socket.create_connection(("127.0.0.1", ldap_port), timeout=1):
+                    break
+            except OSError:
+                time.sleep(0.1)
+        else:
+            raise AssertionError("LDAP did not start")
+        ldif = '''dn: dc=home,dc=arpa
+objectClass: domain
+dc: home
+
+dn: ou=people,dc=home,dc=arpa
+objectClass: organizationalUnit
+ou: people
+
+dn: ou=groups,dc=home,dc=arpa
+objectClass: organizationalUnit
+ou: groups
+
+dn: uid=lucy,ou=people,dc=home,dc=arpa
+objectClass: inetOrgPerson
+uid: lucy
+cn: Lucy
+sn: Test
+userPassword: fixture-password
+
+dn: uid=outsider,ou=people,dc=home,dc=arpa
+objectClass: inetOrgPerson
+uid: outsider
+cn: Outsider
+sn: Test
+userPassword: fixture-password
+
+dn: cn=users,ou=groups,dc=home,dc=arpa
+objectClass: groupOfNames
+cn: users
+member: uid=lucy,ou=people,dc=home,dc=arpa
+'''
+        subprocess.run(["ldapadd", "-x", "-H", f"ldap://127.0.0.1:{ldap_port}", "-D", "uid=admin,ou=people,dc=home,dc=arpa", "-w", "fixture-admin-password"], input=ldif, text=True, check=True, stdout=log, stderr=log)
         process = subprocess.Popen(["prosody", "-F"], env=env, stdout=log, stderr=log)
         try:
-            for port, namespace, domain in ((c2s, "client", "nix2twink.gay"),
-                                            (s2s, "server", "nix2twink.gay"),
-                                            (s2s, "server", "chat.nix2twink.gay")):
+            for port, namespace, domain, user, password, expected in (
+                (c2s, "client", "nix2twink.gay", "lucy", "fixture-password", b"success"),
+                (c2s, "client", "nix2twink.gay", "lucy", "wrong-password", b"failure"),
+                (c2s, "client", "nix2twink.gay", "outsider", "fixture-password", b"failure"),
+                (s2s, "server", "nix2twink.gay", None, None, None),
+                (s2s, "server", "chat.nix2twink.gay", None, None, None),
+            ):
                 for _ in range(100):
                     if process.poll() is not None:
                         log.seek(0)
@@ -87,9 +152,11 @@ with tempfile.TemporaryDirectory() as tmp:
                             tls.sendall(stream)
                             features = receive_until(tls, b"</stream:features>")
                             assert b"PLAIN" in features, features
-                            credentials = base64.b64encode(b"\0lucy\0fixture-password")
+                            credentials = base64.b64encode(f"\0{user}\0{password}".encode())
                             tls.sendall(b"<auth xmlns='urn:ietf:params:xml:ns:xmpp-sasl' mechanism='PLAIN'>" + credentials + b"</auth>")
-                            assert b"success" in receive_until(tls, b"success")
+                            assert expected in receive_until(tls, expected)
         finally:
             process.terminate()
             process.wait(timeout=10)
+            ldap.terminate()
+            ldap.wait(timeout=10)

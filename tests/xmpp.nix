@@ -11,6 +11,8 @@ in
 assert host.services.jitsi-meet.prosody.lockdown;
 assert host.services.prosody.enable;
 assert xmpp.serviceConfig.User == "prosody";
+assert builtins.elem "ldap-bind-password:/run/secrets/lldap/admin-password"
+  xmpp.serviceConfig.LoadCredential;
 assert lib.hasInfix ":5222:127.0.0.1:5223" forward;
 assert lib.hasInfix ":5269:127.0.0.1:5269" forward;
 assert !(builtins.elem 5222 host.networking.firewall.allowedTCPPorts);
@@ -19,11 +21,14 @@ pkgs.runCommand "xmpp-test"
   {
     nativeBuildInputs = [
       pkgs.openssl
+      pkgs.openldap
       pkgs.python3
-      pkgs.prosody
+      (pkgs.prosody.override { withExtraLuaPackages = p: [ p.lualdap ]; })
     ];
   }
   ''
-    python3 ${./xmpp.py} ${host.environment.etc."prosody-xmpp.cfg.lua".source}
+    LDAP_SLAPD=${pkgs.openldap}/libexec/slapd LDAP_SCHEMA=${pkgs.openldap}/etc/schema python3 ${./xmpp.py} ${
+      host.environment.etc."prosody-xmpp.cfg.lua".source
+    }
     touch "$out"
   ''
