@@ -34,8 +34,31 @@ with tempfile.TemporaryDirectory() as tmp:
             "openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes",
             "-keyout", str(root / "certs" / f"{domain}.key"),
             "-out", str(root / "certs" / f"{domain}.crt"),
-            "-days", "1", "-subj", f"/CN={domain}",
+            "-days", "2", "-subj", f"/CN={domain}",
         ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    mock_bin = root / "bin"
+    mock_bin.mkdir()
+    (mock_bin / "runuser").write_text('''#!/bin/sh
+for arg do remote="$arg"; done
+name=${remote##*/}
+cat "$CERT_FIXTURES/$name"
+''')
+    (mock_bin / "systemctl").write_text('''#!/bin/sh
+if [ "$1" = is-active ]; then exit 0; fi
+printf '%s\\n' "$*" >> "$SYSTEMCTL_LOG"
+''')
+    for executable in mock_bin.iterdir():
+        executable.chmod(0o755)
+    cert_script = Path(sys.argv[2]).read_text()
+    cert_script = cert_script.replace('/var/lib/prosody-xmpp-tls', str(root / 'synced'))
+    cert_script = cert_script.replace('-o root -g prosody ', '')
+    cert_env = dict(os.environ, PATH=f"{mock_bin}:{os.environ['PATH']}",
+                    CERT_FIXTURES=str(root / "certs"), SYSTEMCTL_LOG=str(root / "restarts"))
+    subprocess.run(["bash", "-c", cert_script], env=cert_env, check=True)
+    assert (root / "synced" / "nix2twink.gay.key").read_bytes() == (root / "certs" / "nix2twink.gay.key").read_bytes()
+    assert len((root / "restarts").read_text().splitlines()) == 1
+    subprocess.run(["bash", "-c", cert_script], env=cert_env, check=True)
+    assert len((root / "restarts").read_text().splitlines()) == 1
     ports = set()
     while len(ports) < 3:
         ports.add(free_port())

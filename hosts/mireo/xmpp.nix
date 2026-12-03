@@ -61,6 +61,7 @@ in
     };
     path = [
       pkgs.coreutils
+      pkgs.diffutils
       pkgs.openssl
       pkgs.util-linux
       pkgs.systemd
