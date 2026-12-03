@@ -8,6 +8,13 @@
 
   services.thermald.enable = true;
 
+  # throttled 0.13 subscribes to UPower over D-Bus, even without GNOME.
+  services.upower.enable = true;
+  systemd.services.throttled = {
+    requires = [ "upower.service" ];
+    after = [ "upower.service" ];
+  };
+
   powerManagement.enable = true;
 
   # Hibernate to the 16G swapfile on the encrypted root (≥ 15G RAM, and

@@ -39,6 +39,13 @@ assert lib.assertMsg (
   && homeCfg.dconf.settings."org/gnome/desktop/interface".font-name == "Iosevka 11"
   && homeCfg.dconf.settings."org/gnome/desktop/interface".monospace-font-name == "Iosevka 11"
 ) "Iosevka must be the desktop/app default, with icon and emoji fallbacks retained";
+assert lib.assertMsg (
+  cfg.services.throttled.enable
+  && cfg.services.upower.enable
+  && lib.elem cfg.services.upower.package cfg.services.dbus.packages
+  && lib.elem "upower.service" cfg.systemd.services.throttled.requires
+  && lib.elem "upower.service" cfg.systemd.services.throttled.after
+) "p53 throttled must have an activatable UPower D-Bus service and start after it";
 assert lib.assertMsg
   (
     homeCfg.programs.firefox.profiles.lucy.settings."identity.sync.tokenserver.uri"
