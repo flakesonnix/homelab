@@ -41,18 +41,18 @@ in
           # duplicates on every run (Nix state wins for the DNS name).
           id=$(curl -sf -G "$NETBOX_URL/api/ipam/ip-addresses/" \
             -H "Host: netbox.home.arpa" \
-            -H "Authorization: Token $token" \
+            -H "Authorization: Bearer $token" \
             --data-urlencode "address=$address" | jq -r '.results[0].id // empty')
           if [ -n "$id" ]; then
             curl -sf -X PATCH "$NETBOX_URL/api/ipam/ip-addresses/$id/" \
               -H "Host: netbox.home.arpa" \
-              -H "Authorization: Token $token" \
+              -H "Authorization: Bearer $token" \
               -H "Content-Type: application/json" \
               -d "{\"dns_name\":\"$dnsName\"}"
           else
             curl -sf -X POST "$NETBOX_URL/api/ipam/ip-addresses/" \
               -H "Host: netbox.home.arpa" \
-              -H "Authorization: Token $token" \
+              -H "Authorization: Bearer $token" \
               -H "Content-Type: application/json" \
               -d "{\"address\":\"$address\",\"dns_name\":\"$dnsName\",\"status\":\"active\"}"
           fi

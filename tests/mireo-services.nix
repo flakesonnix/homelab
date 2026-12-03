@@ -322,6 +322,8 @@ assert lib.hasInfix "/api/ipam/ip-addresses/"
   (vm "management").systemd.services.netbox-reconcile.script;
 assert lib.hasInfix "Host: netbox.home.arpa"
   (vm "management").systemd.services.netbox-reconcile.script;
+assert lib.hasInfix "Authorization: Bearer $token"
+  (vm "management").systemd.services.netbox-reconcile.script;
 assert !(lib.hasInfix "|| true" (vm "management").systemd.services.netbox-reconcile.script);
 assert
   (vm "management").systemd.services.netbox-reconcile.environment.NETBOX_URL
