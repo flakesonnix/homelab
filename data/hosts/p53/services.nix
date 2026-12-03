@@ -10,6 +10,14 @@
     sopsFile = ../../../hosts/p53/secrets.yaml;
   };
 
+  # Reuse Lucy's LLDAP password without placing plaintext in the Nix store.
+  sops.secrets."halloy/ldap-password" = {
+    sopsFile = ../../../hosts/mireo/secrets.yaml;
+    key = "lldap/users/lucy";
+    owner = "lucy";
+    mode = "0400";
+  };
+
   # Täglicher XMLTV-Guide für die Jellyfin-MicroVM (iptv-org/epg, host-seitig
   # gebaut, per SSH geschoben). API-Token liegt in hosts/p53/secrets.yaml
   # (jellyfin/epg-api-token), Key auf der VM als `epg-setup` angelegt.

@@ -36,6 +36,7 @@ in
     ./programs/thunderbird.nix
     ./programs/vesktop.nix
     ./programs/clementine.nix
+    ./programs/halloy.nix
     ./programs/virt-manager.nix
     ./programs/zathura
     ./programs/eww.nix

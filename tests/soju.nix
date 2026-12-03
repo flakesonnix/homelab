@@ -26,6 +26,30 @@ let
             response += data
         assert (b' 001 ' in response) == (expected == 'allow'), response
   '';
+  saslLogin = pkgs.writeText "soju-sasl-login.py" ''
+    import base64, socket, ssl
+    ctx = ssl.create_default_context(cafile="${cert}/cert.pem")
+    with ctx.wrap_socket(socket.create_connection(('127.0.0.1', 6697)), server_hostname='mireo.home.arpa') as client:
+        client.settimeout(10)
+        stream = client.makefile('rb')
+        def wait_for(token):
+            while True:
+                line = stream.readline()
+                assert line and b' ERROR ' not in line, line
+                if token in line:
+                    return
+        client.sendall(b'CAP LS 302\r\nNICK lucy\r\nUSER lucy 0 * :Test\r\n')
+        wait_for(b' CAP * LS ')
+        client.sendall(b'CAP REQ :sasl\r\n')
+        wait_for(b' ACK ')
+        client.sendall(b'AUTHENTICATE PLAIN\r\n')
+        wait_for(b'AUTHENTICATE +')
+        payload = base64.b64encode(b'\x00lucy\x00fixture-ldap-password')
+        client.sendall(b'AUTHENTICATE ' + payload + b'\r\n')
+        wait_for(b' 903 ')
+        client.sendall(b'CAP END\r\n')
+        wait_for(b' 001 ')
+  '';
 in
 assert host.services.soju.enable;
 assert host.services.soju.listen == [ ":6697" ];
@@ -145,6 +169,7 @@ pkgs.testers.runNixOSTest {
     machine.succeed("python3 ${login} lucy fixture-local-password deny")
     machine.succeed("python3 ${login} unknown fixture-ldap-password deny")
     machine.succeed("python3 ${login} lucy fixture-ldap-password allow")
+    machine.succeed("python3 ${saslLogin}")
     machine.succeed("python3 ${login} newuser fixture-new-password allow")
     machine.succeed("sojuctl user status newuser | grep -q newuser")
     machine.succeed("echo | openssl s_client -connect 127.0.0.1:6697 -servername mireo.home.arpa -verify_hostname mireo.home.arpa -verify_return_error -CAfile ${cert}/cert.pem")
