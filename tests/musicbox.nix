@@ -46,6 +46,15 @@ pkgs.testers.runNixOSTest {
     };
   };
   testScript = ''
+    import json
+
+    def control(action, **kwargs):
+        data = json.dumps({"action": action, **kwargs})
+        machine.succeed("curl -fsS -X POST -H 'Content-Type: application/json' -H 'X-Musicbox: 1' -d " + repr(data) + " http://127.0.0.1:8095/api/control")
+
+    def status():
+        return json.loads(machine.succeed("curl -fsS http://127.0.0.1:8095/api/status"))
+
     machine.start()
     machine.wait_for_unit("musicbox-player.service")
     machine.wait_for_unit("musicbox-web.service")
@@ -72,6 +81,24 @@ pkgs.testers.runNixOSTest {
     machine.wait_until_succeeds("test -f /run/musicbox/extractor-called", timeout=30)
     machine.wait_until_succeeds("curl -fsS http://127.0.0.1:8095/api/status | grep '\"idle\": false'", timeout=30)
     machine.wait_until_succeeds("curl -fsS http://127.0.0.1:8095/api/status | grep '\"paused\": false'", timeout=30)
+    control("queue", url="https://youtu.be/second")
+    control("queue", url="https://youtu.be/third")
+    items = status()["items"]
+    assert len(items) == 3, items
+    current, second, third = [item["id"] for item in items]
+    assert items[0]["current"]
+    control("move-down", id=second)
+    assert [item["id"] for item in status()["items"]] == [current, third, second]
+    control("move-up", id=second)
+    assert [item["id"] for item in status()["items"]] == [current, second, third]
+    control("remove-item", id=second)
+    assert [item["id"] for item in status()["items"]] == [current, third]
+    control("play-item", id=third)
+    machine.wait_until_succeeds(f"curl -fsS http://127.0.0.1:8095/api/status | ${pkgs.python3}/bin/python3 -c 'import json,sys; assert any(x[\"id\"] == {third} and x[\"current\"] for x in json.load(sys.stdin)[\"items\"])'", timeout=30)
+    assert next(item["id"] for item in status()["items"] if item["current"]) == third
+    control("queue", url="https://soundcloud.com/artist/another")
+    control("clear-queue")
+    assert [item["id"] for item in status()["items"]] == [current, third]
     machine.succeed("curl -fsS -X POST -H 'Content-Type: application/json' -H 'X-Musicbox: 1' -d '{\"action\":\"volume\",\"value\":42}' http://127.0.0.1:8095/api/control")
     machine.wait_until_succeeds("curl -fsS http://127.0.0.1:8095/api/status | grep '\"volume\": 42'", timeout=30)
     machine.succeed("test $(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{\"action\":\"stop\"}' http://127.0.0.1:8095/api/control) = 403")

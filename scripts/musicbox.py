@@ -3,10 +3,16 @@
 
 import argparse
 import json
+import math
 import socket
+import threading
+import time
+from collections import OrderedDict
+from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, unquote, urlencode, urlsplit
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 ALLOWED_HOSTS = {
     "youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com",
@@ -14,6 +20,75 @@ ALLOWED_HOSTS = {
     "m.soundcloud.com", "on.soundcloud.com",
 }
 MAX_BODY = 8192
+
+
+def fallback_title(url):
+    """Use a readable, query-free label until metadata is available."""
+    try:
+        parts = urlsplit(url)
+        if parts.hostname in {"youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com"}:
+            video = parse_qs(parts.query).get("v", [""])[0] or parts.path.rsplit("/", 1)[-1]
+            return f"YouTube · {video}" if video else "YouTube-Titel"
+        if parts.hostname in {"youtu.be", "www.youtu.be"}:
+            return f"YouTube · {parts.path.strip('/')}"
+        if parts.hostname and parts.hostname.endswith("soundcloud.com"):
+            path = unquote(parts.path.strip("/"))
+            return "SoundCloud · " + (path.replace("/", " – ").replace("-", " ") or "Titel")
+    except (ValueError, AttributeError):
+        pass
+    return "Unbekannter Titel"
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+class TitleResolver:
+    """Fetch public oEmbed titles in the background, without account tokens."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.cache = OrderedDict()
+        self.pending = set()
+        self.executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="musicbox-title")
+        self.opener = build_opener(NoRedirect())
+
+    def title(self, url):
+        if not valid_url(url):
+            return None
+        now = time.monotonic()
+        with self.lock:
+            cached = self.cache.get(url)
+            if cached and cached[0] > now:
+                self.cache.move_to_end(url)
+                return cached[1]
+            if url not in self.pending and len(self.pending) < 32:
+                self.pending.add(url)
+                self.executor.submit(self.resolve, url)
+        return None
+
+    def resolve(self, url):
+        title = None
+        try:
+            host = urlsplit(url).hostname
+            endpoint = "https://soundcloud.com/oembed" if host.endswith("soundcloud.com") else "https://www.youtube.com/oembed"
+            request = Request(endpoint + "?" + urlencode({"url": url, "format": "json"}), headers={"User-Agent": "musicbox/1.0"})
+            with self.opener.open(request, timeout=4) as response:
+                data = response.read(65537)
+            if len(data) <= 65536:
+                value = json.loads(data).get("title")
+                if isinstance(value, str):
+                    title = " ".join(value.split())[:300] or None
+        except (OSError, ValueError, UnicodeError, AttributeError):
+            pass
+        finally:
+            with self.lock:
+                self.pending.discard(url)
+                self.cache[url] = (time.monotonic() + (3600 if title else 120), title)
+                self.cache.move_to_end(url)
+                while len(self.cache) > 200:
+                    self.cache.popitem(last=False)
 
 
 def valid_url(value):
@@ -56,6 +131,9 @@ def mpv_command(socket_path, command):
 
 
 def make_handler(socket_path, html):
+    player_lock = threading.Lock()
+    titles = TitleResolver()
+
     class Handler(BaseHTTPRequestHandler):
         def setup(self):
             super().setup()
@@ -85,13 +163,32 @@ def make_handler(socket_path, html):
                     except ValueError:
                         return None
 
-                return self.respond(200, {
-                    "title": prop("media-title"),
-                    "paused": prop("pause"),
-                    "idle": prop("idle-active"),
-                    "volume": prop("volume"),
-                    "queue": prop("playlist-count"),
-                })
+                with player_lock:
+                    playlist = prop("playlist") or []
+                    current = next((i for i, item in enumerate(playlist) if item.get("current")), -1)
+                    state = {
+                        "title": prop("media-title"),
+                        "paused": prop("pause"),
+                        "idle": prop("idle-active"),
+                        "volume": prop("volume"),
+                        "position": prop("time-pos"),
+                        "duration": prop("duration"),
+                        "seekable": prop("seekable"),
+                        "queue": len(playlist),
+                        "can_previous": current > 0,
+                    }
+                state["items"] = [
+                    {
+                        "id": item["id"],
+                        "title": (state["title"] if item.get("current") and state["title"] else None)
+                        or item.get("title") or (titles.title(item.get("filename")) if current < 0 or index >= current else None)
+                        or fallback_title(item.get("filename")),
+                        "current": bool(item.get("current")),
+                        "played": current >= 0 and index < current,
+                    }
+                    for index, item in enumerate(playlist) if type(item.get("id")) is int
+                ]
+                return self.respond(200, state)
             except (OSError, json.JSONDecodeError):
                 return self.respond(503, {"error": "Player nicht erreichbar"})
 
@@ -120,17 +217,71 @@ def make_handler(socket_path, html):
                     command = ["stop"]
                 elif action == "next":
                     command = ["playlist-next", "force"]
+                elif action == "previous":
+                    command = ["playlist-prev", "weak"]
+                elif action == "clear-queue":
+                    command = None
                 elif action == "volume":
                     value = request.get("value")
                     if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 100:
                         raise ValueError("Ungültige Lautstärke")
                     command = ["set_property", "volume", value]
+                elif action in ("play-item", "remove-item", "move-up", "move-down", "seek"):
+                    command = None  # Validated against live player state under the lock below.
                 else:
                     raise ValueError("Unbekannte Aktion")
-                mpv_command(socket_path, command)
-                # mpv retains pause when loadfile replaces the current track.
-                if action == "play":
-                    mpv_command(socket_path, ["set_property", "pause", False])
+                with player_lock:
+                    was_idle = action == "queue" and mpv_command(socket_path, ["get_property", "idle-active"])
+                    if action == "clear-queue":
+                        playlist = mpv_command(socket_path, ["get_property", "playlist"])
+                        current = next((i for i, item in enumerate(playlist) if item.get("current")), -1)
+                        current_id = playlist[current]["id"] if current >= 0 else None
+                        targets = [item["id"] for item in playlist[current + 1:]]
+                        for item_id in reversed(targets):
+                            live = mpv_command(socket_path, ["get_property", "playlist"])
+                            live_current = next((item["id"] for item in live if item.get("current")), None)
+                            if live_current != current_id:
+                                raise ValueError("Wiedergabe geändert; bitte erneut versuchen")
+                            index = next((i for i, item in enumerate(live) if item.get("id") == item_id), None)
+                            if index is not None:
+                                mpv_command(socket_path, ["playlist-remove", index])
+                    elif action == "seek":
+                        value = request.get("value")
+                        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+                            raise ValueError("Ungültige Position")
+                        duration = mpv_command(socket_path, ["get_property", "duration"])
+                        seekable = mpv_command(socket_path, ["get_property", "seekable"])
+                        if not seekable or not isinstance(duration, (int, float)) or not math.isfinite(duration) or not 0 <= value <= duration:
+                            raise ValueError("Position nicht verfügbar")
+                        command = ["set_property", "time-pos", value]
+                    elif action in ("play-item", "remove-item", "move-up", "move-down"):
+                        item_id = request.get("id")
+                        if isinstance(item_id, bool) or not isinstance(item_id, int) or item_id < 0:
+                            raise ValueError("Ungültiger Titel")
+                        playlist = mpv_command(socket_path, ["get_property", "playlist"])
+                        index = next((i for i, item in enumerate(playlist) if item.get("id") == item_id), None)
+                        if index is None:
+                            raise ValueError("Titel nicht mehr in der Warteschlange")
+                        current = next((i for i, item in enumerate(playlist) if item.get("current")), -1)
+                        if action == "play-item":
+                            command = ["playlist-play-index", index]
+                        elif action == "remove-item":
+                            if index == current:
+                                raise ValueError("Der aktuelle Titel kann nicht entfernt werden")
+                            command = ["playlist-remove", index]
+                        elif action == "move-up":
+                            if index <= max(current + 1, 0):
+                                raise ValueError("Titel kann nicht weiter nach oben")
+                            command = ["playlist-move", index, index - 1]
+                        else:
+                            if index <= current or index + 1 >= len(playlist):
+                                raise ValueError("Titel kann nicht weiter nach unten")
+                            command = ["playlist-move", index + 1, index]
+                    if command is not None:
+                        mpv_command(socket_path, command)
+                    # mpv retains pause when playback is started explicitly.
+                    if action in ("play", "play-item", "previous") or was_idle:
+                        mpv_command(socket_path, ["set_property", "pause", False])
                 return self.respond(200, {"ok": True})
             except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as error:
                 return self.respond(400, {"error": str(error)})

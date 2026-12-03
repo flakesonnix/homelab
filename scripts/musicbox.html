@@ -7,6 +7,7 @@
   <style>
     :root { color-scheme: dark; font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; background: #101311; color: #f0f3ed; font-synthesis: none; }
     * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
     body { margin: 0; min-height: 100vh; background: radial-gradient(ellipse at 50% -20%, #23332a 0, transparent 55%), #101311; }
     main { width: min(100% - 40px, 760px); margin: 0 auto; padding: 36px 0 72px; }
     .topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 82px; }
@@ -32,11 +33,16 @@
     .track { min-width: 0; }
     #title { margin: 0 0 7px; overflow-wrap: anywhere; font-size: clamp(18px, 3vw, 23px); line-height: 1.25; letter-spacing: -.035em; font-weight: 650; }
     #status { color: #a2b1a6; font-size: 13px; line-height: 1.5; margin: 0; }
+    .timeline { margin: 0 0 20px; }
+    .time-labels { display: flex; justify-content: space-between; margin-top: 8px; color: #a2b1a6; font-size: 12px; font-variant-numeric: tabular-nums; }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
     .bottom { display: flex; gap: 24px; justify-content: space-between; align-items: center; padding-top: 20px; border-top: 1px solid #313a34; }
     .controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
     button, input { font: inherit; }
     button { display: inline-flex; justify-content: center; align-items: center; gap: 8px; border: 1px solid #3a473d; border-radius: 10px; padding: 11px 15px; background: #263029; color: #e7eee8; font-size: 13px; font-weight: 650; cursor: pointer; transition: background .15s, border-color .15s; }
     button:hover { background: #334138; border-color: #627568; }
+    button:disabled { opacity: .4; cursor: not-allowed; }
+    button:disabled:hover { background: #263029; border-color: #3a473d; }
     button:focus-visible, input:focus-visible { outline: 2px solid #a9dec0; outline-offset: 3px; }
     button svg { width: 16px; height: 16px; flex: none; }
     .primary { color: #17241b; background: #a9dec0; border-color: #a9dec0; }
@@ -45,12 +51,27 @@
     .volume { width: 205px; max-width: 100%; }
     .volume-head { display: flex; justify-content: space-between; color: #a2b1a6; font-size: 12px; margin-bottom: 8px; }
     input[type=range] { display: block; width: 100%; margin: 0; accent-color: #a9dec0; cursor: pointer; }
+    input[type=range]:disabled { opacity: .45; cursor: not-allowed; }
     .add { margin-top: 16px; padding: 23px 24px 24px; }
     .add h2 { font-size: 16px; margin: 0 0 5px; letter-spacing: -.02em; }
     .add p { color: #9eada1; font-size: 13px; line-height: 1.5; margin: 0 0 17px; }
     .link-row { display: flex; gap: 10px; }
     input[type=url] { min-width: 0; flex: 1; width: 100%; border: 1px solid #3a473d; border-radius: 10px; padding: 13px 15px; background: #141a16; color: #f0f3ed; font-size: 14px; }
     input[type=url]::placeholder { color: #738378; }
+    .queue-panel { margin-top: 16px; padding: 23px 24px; }
+    .queue-panel h2 { margin: 0; font-size: 16px; letter-spacing: -.02em; }
+    .queue-meta { margin: 5px 0 0; color: #9eada1; font-size: 13px; }
+    .quiet-button { padding: 8px 10px; background: transparent; }
+    .queue-list { list-style: none; margin: 16px 0 0; padding: 0; }
+    .queue-item { display: flex; gap: 12px; align-items: center; padding: 12px 0; border-top: 1px solid #313a34; }
+    .queue-index { flex: 0 0 24px; color: #8c9a8f; font-size: 12px; text-align: center; font-variant-numeric: tabular-nums; }
+    .queue-item[data-current=true] .queue-index { color: #a9dec0; }
+    .queue-info { min-width: 0; flex: 1; }
+    .queue-title { display: block; color: #e7eee8; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+    .queue-label { display: block; margin-top: 4px; color: #9eada1; font-size: 12px; }
+    .queue-actions { display: flex; gap: 5px; }
+    .queue-actions button { min-width: 36px; min-height: 36px; padding: 5px; font-size: 16px; }
+    .queue-empty { margin: 18px 0 0; color: #9eada1; font-size: 13px; line-height: 1.5; }
     #message { min-height: 1.5em; margin: 12px 2px 0; color: #d7d4a9; font-size: 13px; }
     .footer { margin-top: 28px; color: #748278; font-size: 12px; }
     dialog { width: min(440px, calc(100% - 32px)); max-width: none; color: #f0f3ed; background: #1d2720; border: 1px solid #46574a; border-radius: 18px; padding: 25px; box-shadow: 0 28px 80px #0008; }
@@ -62,12 +83,14 @@
     @media (max-width: 560px) {
       main { width: min(100% - 28px, 760px); padding-top: 24px; }
       .topbar { margin-bottom: 58px; }
-      .player, .add { padding: 19px; }
+      .player, .add, .queue-panel { padding: 19px; }
       .cover { flex-basis: 68px; width: 68px; height: 68px; }
       .bottom { align-items: stretch; flex-direction: column; }
       .volume { width: 100%; }
       .link-row { flex-direction: column; }
       .link-row button { min-height: 46px; }
+      .queue-item { flex-wrap: wrap; }
+      .queue-actions { margin-left: 36px; flex-basis: calc(100% - 36px); }
       dialog .controls { align-items: stretch; flex-direction: column; }
     }
     @media (prefers-reduced-motion: reduce) { button { transition: none; } }
@@ -86,10 +109,16 @@
       <div class="cover" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M5 13v6M10 9v14M15 5v22M20 10v12M25 13v6"/></svg></div>
       <div class="track" aria-live="polite"><h2 id="title">Nichts wird abgespielt</h2><p id="status">Verbinde …</p></div>
     </div>
+    <div class="timeline">
+      <label class="sr-only" for="seek">Wiedergabeposition</label>
+      <input id="seek" type="range" min="0" max="0" value="0" step="1" disabled>
+      <div class="time-labels"><span id="elapsed">–:––</span><span id="duration">–:––</span></div>
+    </div>
     <div class="bottom">
       <div class="controls">
+        <button id="previous" class="icon-button" type="button" aria-label="Vorheriger Titel" title="Vorheriger Titel" disabled><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 5v14l-9-7 9-7zM5 5h3v14H5z"/></svg></button>
         <button id="pause" class="primary" type="button"><svg id="pause-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h3v14H7zM14 5h3v14h-3z"/></svg><svg id="play-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" hidden><path d="M7 4v16l12-8z"/></svg><span id="pause-label">Pause / Fortsetzen</span></button>
-        <button id="next" class="icon-button" type="button" aria-label="Nächster Titel" title="Nächster Titel"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 5v14l9-7-9-7zm11 0h3v14h-3z"/></svg></button>
+        <button id="next" class="icon-button" type="button" aria-label="Nächster Titel" title="Nächster Titel" disabled><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 5v14l9-7-9-7zm11 0h3v14h-3z"/></svg></button>
         <button id="stop" class="icon-button" type="button" aria-label="Stoppen" title="Stoppen"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1"/></svg></button>
       </div>
       <div class="volume"><div class="volume-head"><label for="volume">Lautstärke</label><output id="volume-value" for="volume">70 %</output></div><input id="volume" type="range" min="0" max="100" value="70"></div>
@@ -101,6 +130,11 @@
       <input id="url" type="url" placeholder="https://…" aria-label="YouTube- oder SoundCloud-Link" required>
       <button class="primary" type="submit">Hinzufügen <span aria-hidden="true">↗</span></button>
     </form>
+  </section>
+  <section class="panel queue-panel" aria-labelledby="queue-title">
+    <div class="section-heading"><div><h2 id="queue-title">Warteschlange</h2><p id="queue-meta" class="queue-meta">Noch keine Titel</p></div><button id="queue-clear" class="quiet-button" type="button" disabled>Leeren</button></div>
+    <ol id="queue-list" class="queue-list" aria-label="Aktueller und nächste Titel"></ol>
+    <p id="queue-empty" class="queue-empty">Deine nächsten Titel erscheinen hier.</p>
   </section>
   <dialog id="choice" aria-labelledby="choice-title">
     <p class="eyebrow">Titel hinzufügen</p>
@@ -118,31 +152,113 @@
 </main>
 <script>
   const $ = id => document.getElementById(id);
+  let queueSignature = null;
+  let seeking = false;
+  let refreshing = false;
+  function formatTime(value) {
+    if (!Number.isFinite(value) || value < 0) return '–:––';
+    const seconds = Math.floor(value);
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor(seconds / 60) % 60;
+    const rest = String(seconds % 60).padStart(2, '0');
+    return hours ? hours + ':' + String(minutes).padStart(2, '0') + ':' + rest : minutes + ':' + rest;
+  }
+  function renderQueue(items) {
+    const visible = (Array.isArray(items) ? items : []).filter(item => !item.played && Number.isSafeInteger(item.id));
+    const signature = JSON.stringify(visible);
+    const upcoming = visible.filter(item => !item.current).length;
+    $('queue-meta').textContent = upcoming ? upcoming + ' Titel als Nächstes' : 'Keine weiteren Titel';
+    $('queue-clear').disabled = upcoming === 0;
+    $('next').disabled = upcoming === 0;
+    $('queue-empty').hidden = upcoming > 0;
+    $('queue-empty').textContent = visible.length ? 'Füge weitere Titel hinzu, um deine Warteschlange zu füllen.' : 'Deine nächsten Titel erscheinen hier.';
+    if (signature === queueSignature) return;
+    queueSignature = signature;
+    const list = $('queue-list');
+    list.replaceChildren();
+    const currentIndex = visible.findIndex(item => item.current);
+    function actionButton(label, symbol, action, id, disabled) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = symbol;
+      button.title = label;
+      button.setAttribute('aria-label', label);
+      button.disabled = disabled;
+      button.addEventListener('click', () => send(action, {id}));
+      return button;
+    }
+    visible.forEach((item, index) => {
+      const title = typeof item.title === 'string' && item.title ? item.title : 'Unbekannter Titel';
+      const row = document.createElement('li');
+      row.className = 'queue-item';
+      row.dataset.current = String(item.current);
+      const number = document.createElement('span');
+      number.className = 'queue-index';
+      number.textContent = item.current ? '♪' : String(index - (currentIndex >= 0 ? 0 : -1));
+      number.setAttribute('aria-hidden', 'true');
+      const info = document.createElement('div');
+      info.className = 'queue-info';
+      const name = document.createElement('span');
+      name.className = 'queue-title';
+      name.textContent = title;
+      const label = document.createElement('span');
+      label.className = 'queue-label';
+      label.textContent = item.current ? 'Aktueller Titel' : index === currentIndex + 1 ? 'Als Nächstes' : 'Wartet';
+      info.append(name, label);
+      row.append(number, info);
+      if (!item.current) {
+        const actions = document.createElement('div');
+        actions.className = 'queue-actions';
+        actions.append(
+          actionButton(title + ' abspielen', '▶', 'play-item', item.id, false),
+          actionButton(title + ' nach oben', '↑', 'move-up', item.id, index <= currentIndex + 1),
+          actionButton(title + ' nach unten', '↓', 'move-down', item.id, index === visible.length - 1),
+          actionButton(title + ' entfernen', '×', 'remove-item', item.id, false),
+        );
+        row.append(actions);
+      }
+      list.append(row);
+    });
+  }
   async function send(action, extra = {}) {
     try {
       const response = await fetch('/api/control', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Musicbox': '1'}, body: JSON.stringify({action, ...extra})});
       const result = await response.json();
       if (!response.ok) throw new Error(result.error);
-      $('message').textContent = action === 'play' || action === 'queue' ? 'Link wird geladen. Bei Problemen das Player-Log prüfen.' : '';
+      $('message').textContent = action === 'play' || action === 'queue' ? 'Titel wurde hinzugefügt.' : '';
+      if ((action === 'play' || action === 'queue') && $('url').value.trim() === extra.url) $('url').value = '';
       await refresh();
     } catch (error) { $('message').textContent = error.message || 'Anfrage fehlgeschlagen'; }
   }
   async function refresh() {
+    if (refreshing) return;
+    refreshing = true;
     try {
       const response = await fetch('/api/status');
       if (!response.ok) throw new Error();
       const state = await response.json();
       $('title').textContent = state.idle ? 'Nichts wird abgespielt' : (state.title || 'Wird geladen …');
-      $('status').textContent = (state.paused ? 'Pausiert' : state.idle ? 'Wartet auf Musik' : 'Wiedergabe läuft') + ' · Titel insgesamt: ' + (state.queue || 0);
+      $('status').textContent = state.paused ? 'Pausiert' : state.idle ? 'Wartet auf Musik' : 'Wiedergabe läuft';
       $('state-dot').dataset.state = state.paused ? 'paused' : state.idle ? 'idle' : 'playing';
       $('pause-label').textContent = state.paused ? 'Fortsetzen' : 'Pause';
       $('pause-icon').hidden = !!state.paused;
       $('play-icon').hidden = !state.paused;
+      $('previous').disabled = !state.can_previous;
+      const canSeek = state.seekable && Number.isFinite(state.duration) && state.duration > 0 && !state.idle;
+      $('seek').disabled = !canSeek;
+      $('seek').max = canSeek ? Math.floor(state.duration) : 0;
+      $('duration').textContent = canSeek ? formatTime(state.duration) : '–:––';
+      if (!seeking) {
+        $('seek').value = canSeek && Number.isFinite(state.position) ? Math.min(state.position, state.duration) : 0;
+        $('elapsed').textContent = canSeek ? formatTime(state.position) : '–:––';
+      }
+      renderQueue(state.items);
       if (state.volume !== null && document.activeElement !== $('volume')) {
         $('volume').value = Math.round(state.volume);
         $('volume-value').textContent = $('volume').value + ' %';
       }
     } catch (_) { $('status').textContent = 'Player nicht erreichbar'; $('state-dot').dataset.state = 'disconnected'; }
+    finally { refreshing = false; }
   }
   let pendingUrl = '';
   $('form').addEventListener('submit', event => {
@@ -154,7 +270,13 @@
   $('play-now').addEventListener('click', () => { $('choice').close(); send('play', {url: pendingUrl}); });
   $('queue').addEventListener('click', () => { $('choice').close(); send('queue', {url: pendingUrl}); });
   $('cancel').addEventListener('click', () => $('choice').close());
-  for (const action of ['pause', 'next', 'stop']) $(action).addEventListener('click', () => send(action));
+  for (const action of ['pause', 'previous', 'next', 'stop']) $(action).addEventListener('click', () => send(action));
+  $('queue-clear').addEventListener('click', () => {
+    if (confirm('Alle wartenden Titel entfernen? Der aktuelle Titel läuft weiter.')) send('clear-queue');
+  });
+  $('seek').addEventListener('input', () => { seeking = true; $('elapsed').textContent = formatTime(Number($('seek').value)); });
+  $('seek').addEventListener('change', () => { seeking = false; send('seek', {value: Number($('seek').value)}); });
+  $('seek').addEventListener('blur', () => { seeking = false; });
   $('volume').addEventListener('input', () => { $('volume-value').textContent = $('volume').value + ' %'; });
   $('volume').addEventListener('change', () => send('volume', {value: Number($('volume').value)}));
   refresh(); setInterval(refresh, 3000);
