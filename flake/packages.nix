@@ -16,6 +16,8 @@
             };
           }
         );
+        lucy-ca-deb = pkgs.callPackage ../pkgs/lucy-ca/deb.nix { };
+        lucy-ca-rpm = pkgs.callPackage ../pkgs/lucy-ca/rpm.nix { };
         uptime-kuma-api2 = pkgs.python3Packages.callPackage ../pkgs/uptime-kuma-api2 { };
         pxe-desktop-boot = import ../hosts/pxe-desktop/boot.nix {
           inherit pkgs;

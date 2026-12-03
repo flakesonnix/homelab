@@ -70,9 +70,12 @@ assert
     "dwl-scroll"
     "full-ci-checks"
     "lucy-ca"
+    "lucy-ca-deb"
+    "lucy-ca-rpm"
     "pxe-desktop-boot"
     "st-wayland"
     "topology"
+    "uptime-kuma-api2"
   ];
 assert serviceData.serviceNames == builtins.attrNames serviceData.services;
 assert (serviceData.getService "postgres").ip == "10.8.0.28";
