@@ -110,7 +110,19 @@ with tempfile.TemporaryDirectory() as temporary:
             tracking.hidden = false;
             const trackingDisplay = getComputedStyle(tracking).display;
             tracking.hidden = wasHidden;
+            const indicator = document.querySelector(
+              ".private-browsing-indicator-with-label, #private-browsing-indicator-with-label"
+            );
+            const indicatorStyle = getComputedStyle(indicator);
+            const indicatorRect = indicator.getBoundingClientRect();
+            const { PrivateBrowsingUtils } = ChromeUtils.importESModule(
+              "resource://gre/modules/PrivateBrowsingUtils.sys.mjs"
+            );
             return {
+              privateMode: PrivateBrowsingUtils.isWindowPrivate(window),
+              privateIndicatorVisible: indicatorStyle.display !== "none" &&
+                indicatorStyle.visibility === "visible" &&
+                indicatorRect.width > 0 && indicatorRect.height > 0,
               tabs: bounds("#TabsToolbar"),
               content: bounds("#browser"),
               viewport: window.innerHeight,
@@ -128,6 +140,8 @@ with tempfile.TemporaryDirectory() as temporary:
             """
         )
         print(json.dumps(result, indent=2))
+        assert not result["privateMode"], result
+        assert not result["privateIndicatorVisible"], result
         assert os.environ["expectedFont"] in result["font"], result
         assert result["background"] == rgb(os.environ["expectedBackground"]), result
         assert result["selected"] == rgb(os.environ["expectedText"]), result
@@ -139,6 +153,39 @@ with tempfile.TemporaryDirectory() as temporary:
         assert 26 <= result["tabs"]["height"] <= 30, result
         assert abs(result["tabs"]["bottom"] - result["viewport"]) <= 1, result
         assert result["content"]["bottom"] <= result["tabs"]["top"] + 1, result
+
+        # A genuine private window must still show the privacy marker.
+        private_window = browser.execute_async_script(
+            """
+            const done = arguments[arguments.length - 1];
+            const { PrivateBrowsingUtils } = ChromeUtils.importESModule(
+              "resource://gre/modules/PrivateBrowsingUtils.sys.mjs"
+            );
+            let privateWindow;
+            const ready = subject => {
+              if (subject !== privateWindow) return;
+              Services.obs.removeObserver(ready, "browser-delayed-startup-finished");
+              privateWindow.requestAnimationFrame(() => privateWindow.requestAnimationFrame(() => {
+                const indicator = privateWindow.document.querySelector(
+                  ".private-browsing-indicator-with-label, #private-browsing-indicator-with-label"
+                );
+                const style = privateWindow.getComputedStyle(indicator);
+                const rect = indicator.getBoundingClientRect();
+                const result = {
+                  privateMode: PrivateBrowsingUtils.isWindowPrivate(privateWindow),
+                  indicatorVisible: style.display !== "none" &&
+                    style.visibility === "visible" && rect.width > 0 && rect.height > 0,
+                };
+                privateWindow.close();
+                done(result);
+              }));
+            };
+            Services.obs.addObserver(ready, "browser-delayed-startup-finished");
+            privateWindow = OpenBrowserWindow({ private: true });
+            """
+        )
+        print("private window:", json.dumps(private_window))
+        assert private_window == {"privateMode": True, "indicatorVisible": True}, private_window
 
         # Ctrl+L's underlying focus action must reveal the auto-hidden toolbar.
         focused = browser.execute_script(

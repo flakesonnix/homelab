@@ -206,10 +206,15 @@ in
             font-family: var(--tab-font) !important;
           }
 
-          /* Keep Firefox's own visibility rules for private-window markers. */
+          /* Never show a private-window marker in a normal window. */
           .private-browsing-indicator-with-label,
           #private-browsing-indicator-with-label {
-            display: revert !important;
+            display: none !important;
+          }
+
+          :root[privatebrowsingmode] .private-browsing-indicator-with-label,
+          :root[privatebrowsingmode] #private-browsing-indicator-with-label {
+            display: flex !important;
           }
 
           #firefox-view-button {
