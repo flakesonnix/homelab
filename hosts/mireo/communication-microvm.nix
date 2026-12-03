@@ -1,6 +1,8 @@
-# Communication microVM: ntfy. Matrix is retired; its existing disk image
-# is deliberately left on the host, but no longer mounted or started.
-{ ... }: {
+# Communication microVM: ntfy + a fresh nix2twink.gay Matrix homeserver.
+# The retired matrix-data.img is deliberately never mounted or reused.
+{ config, pkgs, ... }: {
+  sops.templates."communication/lldap-bind-password".content =
+    config.sops.placeholder."lldap/admin-password";
   imports = [
     (import ./mk-microvm.nix {
       name = "communication";
@@ -12,8 +14,23 @@
       tcpPorts = [
         22
         80
+        8008
       ];
       volumes = [
+        {
+          image = "matrix-nix2twink-data.img";
+          mountPoint = "/data/matrix";
+          size = 8192;
+          user = "matrix-synapse";
+          group = "matrix-synapse";
+        }
+        {
+          image = "matrix-nix2twink-postgres.img";
+          mountPoint = "/var/lib/postgresql";
+          size = 4096;
+          user = "postgres";
+          group = "postgres";
+        }
         {
           image = "ntfy-data.img";
           mountPoint = "/data/ntfy";
@@ -22,18 +39,55 @@
           group = "ntfy";
         }
       ];
-      # NOTE: no communication-secrets share — the per-VM host secrets dir
-      # doesn't exist yet (no sops secrets). A virtiofs share with a
-      # missing source fails QEMU at start and breaks the whole switch
-      # (2026-10-04 incident). Land host sops secrets first, then re-add
-      # the share in that commit (and drop "communication" from
-      # secretlessVMs in tests/default.nix).
+      shares = [
+        {
+          tag = "communication-rendered-secrets";
+          source = "/run/secrets/rendered/communication";
+          mountPoint = "/run/secrets/communication";
+          readOnly = true;
+        }
+      ];
       tmpfiles = [
         "d /data/ntfy 0750 ntfy ntfy - -"
       ];
       config = {
         imports = [
           (import ../../modules/nixos/ntfy.nix)
+          (import ../../modules/nixos/matrix.nix)
+        ];
+        lucy.services.matrix = {
+          enable = true;
+          serverName = "nix2twink.gay";
+        };
+        services.matrix-synapse = {
+          plugins = [ pkgs.matrix-synapse-plugins.matrix-synapse-ldap3 ];
+          settings = {
+            # Only directory passwords; no local-password fallback or SSO.
+            password_config.localdb_enabled = false;
+            modules = [
+              {
+                module = "ldap_auth_provider.LdapAuthProviderModule";
+                config = {
+                  enabled = true;
+                  mode = "search";
+                  uri = "ldap://${(import ./vm-ips.nix).lldap}:3890";
+                  start_tls = false;
+                  base = "ou=people,dc=home,dc=arpa";
+                  bind_dn = "uid=admin,ou=people,dc=home,dc=arpa";
+                  bind_password_file = "/run/credentials/matrix-synapse.service/ldap-bind-password";
+                  filter = "(memberOf=cn=users,ou=groups,dc=home,dc=arpa)";
+                  attributes = {
+                    uid = "uid";
+                    mail = "mail";
+                    name = "displayName";
+                  };
+                };
+              }
+            ];
+          };
+        };
+        systemd.services.matrix-synapse.serviceConfig.LoadCredential = [
+          "ldap-bind-password:/run/secrets/communication/lldap-bind-password"
         ];
         lucy.services.ntfy = {
           enable = true;

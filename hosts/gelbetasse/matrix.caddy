@@ -1,0 +1,10 @@
+# Public TLS edge only; Synapse and PostgreSQL run on mireo.
+# Imported by /etc/caddy/Caddyfile on the Debian VPS.
+nix2twink.gay {
+	reverse_proxy mireo.tail8513b8.ts.net:80 {
+		header_up Host nix2twink.gay
+		header_up X-Real-IP {remote_host}
+		header_up X-Forwarded-Proto https
+		header_up X-Forwarded-Host nix2twink.gay
+	}
+}

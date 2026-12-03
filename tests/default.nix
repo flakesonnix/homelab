@@ -859,7 +859,6 @@ let
   # — then drop the name from this list.
   secretlessVMs = [
     "cloud"
-    "communication"
     "documents"
     "fxsync"
     "media"
@@ -1178,6 +1177,7 @@ in
   topology-unit = topologyUnit;
   builders-unit = buildersUnit;
   mireo-services = import ./mireo-services.nix { inherit pkgs lib self; };
+  matrix = import ./matrix.nix { inherit pkgs self; };
   ldap-login = import ./ldap-login.nix { inherit pkgs lib self; };
   jellyfin-ldap = import ./jellyfin-ldap.nix { inherit pkgs; };
   mastodon-ldap = import ./mastodon-ldap.nix { inherit pkgs self; };

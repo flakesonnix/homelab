@@ -646,6 +646,30 @@ in
           }
         ) web.native
         // {
+          # gelbetasse terminates TLS and preserves Host over Tailscale.
+          # Only Matrix client/federation paths are public, never Synapse admin.
+          "http://nix2twink.gay".extraConfig = ''
+            handle /.well-known/matrix/server {
+              header Content-Type application/json
+              respond `{"m.server":"nix2twink.gay:443"}` 200
+            }
+            handle /.well-known/matrix/client {
+              header Content-Type application/json
+              header Access-Control-Allow-Origin "*"
+              respond `{"m.homeserver":{"base_url":"https://nix2twink.gay"}}` 200
+            }
+            @matrix path /_matrix/* /_synapse/client/*
+            handle @matrix {
+              reverse_proxy ${(import ../../../hosts/mireo/vm-ips.nix).matrix}:8008 {
+                trusted_proxies 100.112.227.34/32
+                header_up X-Forwarded-Proto https
+                header_up X-Forwarded-Host nix2twink.gay
+              }
+            }
+            handle {
+              respond "Matrix homeserver: nix2twink.gay" 200
+            }
+          '';
           # Cuddles (Mastodon Glitch Edition): the public VPS terminates TLS
           # and proxies here over Tailscale on plain HTTP. Keep the Host
           # header; static media comes from disk and streaming from the

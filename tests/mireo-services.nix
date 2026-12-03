@@ -57,8 +57,28 @@ let
 in
 assert !(host.microvm.vms ? maps);
 assert !(host.microvm.vms ? monerod);
-assert !(vm "communication").services.matrix-synapse.enable;
+assert (vm "communication").services.matrix-synapse.enable;
+assert (vm "communication").services.matrix-synapse.settings.server_name == "nix2twink.gay";
+assert
+  (vm "communication").services.matrix-synapse.settings.public_baseurl == "https://nix2twink.gay/";
+assert !(vm "communication").services.matrix-synapse.settings.enable_registration;
+assert !(vm "communication").services.matrix-synapse.settings.password_config.localdb_enabled;
+assert (vm "communication").services.postgresql.enable;
+assert !(vm "communication").services.postgresql.enableTCPIP;
+assert lib.any (volume: volume.image == "matrix-nix2twink-data.img")
+  (vm "communication").microvm.volumes;
+assert lib.any (volume: volume.image == "matrix-nix2twink-postgres.img")
+  (vm "communication").microvm.volumes;
 assert lib.all (volume: volume.image != "matrix-data.img") (vm "communication").microvm.volumes;
+assert lib.any (
+  share: share.source == "/run/secrets/rendered/communication" && share.readOnly
+) (vm "communication").microvm.shares;
+assert host.sops.templates ? "communication/lldap-bind-password";
+assert builtins.elem 8008 (vm "communication").networking.firewall.allowedTCPPorts;
+assert !(builtins.elem 8448 (vm "communication").networking.firewall.allowedTCPPorts);
+assert !(builtins.elem 8008 host.networking.firewall.interfaces."tailscale0".allowedTCPPorts);
+assert lib.hasInfix "reverse_proxy 10.8.0.23:8008"
+  host.services.caddy.virtualHosts."http://nix2twink.gay".extraConfig;
 assert (vm "communication").services.ntfy-sh.enable;
 assert (vm "communication").services.ntfy-sh.settings.base-url == "http://ntfy.home.arpa";
 assert

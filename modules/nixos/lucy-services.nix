@@ -407,6 +407,10 @@
               type = lib.types.bool;
               default = false;
             };
+            serverName = lib.mkOption {
+              type = lib.types.nonEmptyStr;
+              description = "Permanent Matrix server name used in user and room IDs.";
+            };
             dataDir = lib.mkOption {
               type = lib.types.path;
               default = "/data/matrix";
