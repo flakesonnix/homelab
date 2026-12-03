@@ -150,9 +150,11 @@ assert host.services.jitsi-meet.hostName == "radmobil.casa";
 assert host.services.jitsi-meet.config.startWithAudioMuted == false;
 assert host.services.jitsi-meet.config.prejoinPageEnabled == false;
 assert host.services.jitsi-meet.config.p2p.enabled == false;
-assert
-  (builtins.elemAt host.services.jitsi-meet.config.externalServices 0).urls
-  == "turn:radmobil.casa:443?transport=tcp";
+assert !(host.services.jitsi-meet.config ? externalServices);
+assert lib.hasInfix
+  ''{ type = "turn", host = "radmobil.casa", port = 443, transport = "tcp", username = "unused", password = "unused" }''
+  host.services.prosody.virtualHosts."radmobil.casa".extraConfig;
+assert lib.elem "external_services" host.services.prosody.extraModules;
 assert host.services.jitsi-meet.caddy.enable;
 assert !host.services.jitsi-meet.nginx.enable;
 assert host.services.prosody.enable && host.services.jicofo.enable;

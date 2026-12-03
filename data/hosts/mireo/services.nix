@@ -174,13 +174,6 @@
       # Zwei Clients sollen nicht P2P über externen STUN versuchen, sondern
       # immer über den JVB (der Public-Pfad läuft über den VPS-DNAT).
       p2p.enabled = false;
-      # Media-Relay für Clients ohne erreichbaren UDP-Pfad: coturn auf dem VPS,
-      # per Caddy-L4 auf :443 gemultiplext (HTTPS bleibt TLS).
-      externalServices = [
-        {
-          urls = "turn:radmobil.casa:443?transport=tcp";
-        }
-      ];
       defaultLang = "de";
       # Kein Jibri auf mireo: UI-Buttons für Aufnahme/Streaming ausblenden.
       fileRecordingsEnabled = false;
@@ -191,6 +184,14 @@
       SHOW_WATERMARK_FOR_GUESTS = false;
     };
   };
+  # Jitsi discovers TURN through XMPP extdisco, not config.externalServices.
+  # coturn on the VPS is no-auth and restricted to the JVB peer. WebRTC still
+  # requires a username and credential in the RTCIceServer, so use placeholders.
+  services.prosody.virtualHosts."radmobil.casa".extraConfig = ''
+    external_services = {
+      { type = "turn", host = "radmobil.casa", port = 443, transport = "tcp", username = "unused", password = "unused" };
+    }
+  '';
   # Das Jitsi-Modul erzeugt den VHost ohne Scheme -> Caddy behandelt ihn als
   # HTTPS (:443). Der VPS proxyt aber auf :80, daher die Site-Adresse explizit
   # auf http:// setzen (extraConfig des Moduls bleibt erhalten).
