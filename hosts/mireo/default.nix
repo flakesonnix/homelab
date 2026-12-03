@@ -21,6 +21,7 @@
     ./remote-microvm.nix
     ./dash-microvm.nix
     ./i2p-microvm.nix
+    ./musicbox-microvm.nix
     # NetBox + LibreNMS (IPAM/monitoring; local DBs inside the VM).
     ./management-microvm.nix
     # DISABLED (stub VMs without real services, they only cost RAM/build time;

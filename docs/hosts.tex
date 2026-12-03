@@ -221,7 +221,7 @@ nix run .#deploy-mireo  # SSH to 10.8.0.1
 \item
   NFS export of \passthrough{\lstinline!/data!} to \passthrough{\lstinline!10.8.0.0/24!}
 \item
-  \passthrough{\lstinline!/data!} is optional at boot, with a 10-second missing-device timeout. NFS, Jellyfin and Mopidy require the mounted disk; SSH, DHCP/\hspace{0pt}DNS and unrelated VMs remain available. Asterisk/\hspace{0pt}fax would also need it when re-enabled. Directory setup never writes a fallback tree on the root filesystem. After reconnecting the disk, mount \passthrough{\lstinline!/data!} and explicitly start its consumers.
+  \passthrough{\lstinline!/data!} is optional at boot, with a 10-second missing-device timeout. NFS and Jellyfin require the mounted disk; SSH, DHCP/\hspace{0pt}DNS and unrelated VMs remain available. Asterisk/\hspace{0pt}fax would also need it when re-enabled. Directory setup never writes a fallback tree on the root filesystem. After reconnecting the disk, mount \passthrough{\lstinline!/data!} and explicitly start its consumers.
 \item
   Avahi mDNS advertising NFS share (\passthrough{\lstinline!\_nfs.\_tcp!}) for Nautilus autodiscovery
 \item
@@ -229,7 +229,10 @@ nix run .#deploy-mireo  # SSH to 10.8.0.1
 \item
   Caddy reverse proxy --- LDAP browser entry points use \passthrough{\lstinline!https://<name>.home.arpa!} (grafana, prometheus, uptime-kuma, jellyfin, lldap, dash, adguard, music and the *arr stack). Public protocol endpoints such as CUPS and sshkeys remain available over HTTP. \passthrough{\lstinline!http://status.home.arpa!} redirects to the public Kuma status page.
 \item
-  Mopidy music server on the host (no VM): \passthrough{\lstinline!/data/Jellyfin/Music!} + Jellyfin backend to the USB mixer (Behringer Xenyx 302USB) via ALSA; clients M.A.L.P./\hspace{0pt}mpc + Iris web UI via \passthrough{\lstinline!music.home.arpa!}
+  Music Assistant in the \passthrough{\lstinline!musicbox!} VM: Squeezelite outputs to the passed-through Behringer Xenyx 302USB; web UI via \passthrough{\lstinline!https://music.home.arpa!} behind LDAP. The guest has its own persistent disk and does not require \passthrough{\lstinline!/data!}.
+  After deployment, add the Squeezelite player provider in Music Assistant and select the Behringer player. Add SoundCloud under Music Sources with its client ID and OAuth token; add YouTube Music with a Premium account and login cookie, setting the PO token server URL to \passthrough{\lstinline!http://127.0.0.1:4416!} (provided locally by \passthrough{\lstinline!ytmusic-pot.service!}). Follow the \href{https://www.music-assistant.io/music-providers/soundcloud/}{SoundCloud} and \href{https://www.music-assistant.io/music-providers/youtube-music/}{YouTube Music} setup guides; never put tokens in Nix or Git. These unofficial integrations can break when providers change. Jellyfin can be added as another source when available. The old Mopidy/MPD setup and its playlists are not migrated.
+
+  USB passthrough uses vendor/product ID \passthrough{\lstinline!08bb:2902!}. If the mixer is absent or replugged, restart \passthrough{\lstinline!microvm@musicbox!} on mireo; verify the guest sees the card as \passthrough{\lstinline!CODEC!} if playback fails.
 \item
   AdGuard Home (dns VM) as filtering-only DNS frontend (blocklists); dnsmasq on the host stays authoritative for DHCP + LAN DNS (advertises \passthrough{\lstinline!.30!} first, \passthrough{\lstinline!.1!} fallback)
 \item
@@ -269,6 +272,8 @@ nix run .#deploy-mireo  # SSH to 10.8.0.1
     \textbf{management} (10.8.0.15): NetBox IPAM + LibreNMS (two nginx vhosts on :80, via \passthrough{\lstinline!http://netbox.home.arpa!} and \passthrough{\lstinline!http://librenms.home.arpa!}; local Postgres/Redis/MySQL)
   \item
     \textbf{dash} (10.8.0.32): Homepage startpage (:8082, via \passthrough{\lstinline!http://dash.home.arpa!} / \passthrough{\lstinline!http://start.home.arpa!}; CNAME alias, includes a LAN IP/hostname tile group)
+  \item
+    \textbf{musicbox} (10.8.0.35): Music Assistant and Squeezelite with Behringer USB passthrough
   \item
     (deaktiviert, nur reservierte IPs/\hspace{0pt}DNS: \textbf{cloud} .14 Nextcloud, \textbf{devops} .17 Hydra+Woodpecker, \textbf{media} .21 Immich, \textbf{documents} .22 Paperless, \textbf{sync} .26 Syncthing, \textbf{maps} .27 unfinished OSM stack, \textbf{postgres} .28 PostgreSQL, \textbf{identity} .29 OpenLDAP+Keycloak)
   \item
@@ -344,7 +349,7 @@ None (server profile, framework data in \passthrough{\lstinline!data/hosts/mireo
 \item
   \passthrough{\lstinline!data/hosts/mireo/settings.nix!} --- hostname, network, NAT, dnsmasq, Pixiecore/\hspace{0pt}netboot.xyz, NFS, Avahi and Caddy
 \item
-  \passthrough{\lstinline!data/hosts/mireo/services.nix!} --- Asterisk/\hspace{0pt}VoIP/\hspace{0pt}fax, Minecraft, Mopidy and monitor declarations
+  \passthrough{\lstinline!data/hosts/mireo/services.nix!} --- Asterisk/\hspace{0pt}VoIP/\hspace{0pt}fax, Minecraft and monitor declarations
 \item
   \passthrough{\lstinline!hosts/mireo/optional-data.nix!} --- bounded mount waits, mount-bound data services and guarded tmpfiles initialization
 \item

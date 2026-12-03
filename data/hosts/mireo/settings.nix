@@ -583,9 +583,8 @@ in
             lldap = "${(import ../../../hosts/mireo/vm-ips.nix).lldap}:17170";
             # Alias vhost (same target as jellyfin; DNS CNAME above).
             media = "${(import ../../../hosts/mireo/vm-ips.nix).jellyfin}:8096";
-            # Kodi music box web UI (Chorus) + JSON-RPC over HTTP.
-            # Mopidy web client (Iris on localhost, LAN-only via Caddy).
-            music = "127.0.0.1:6680";
+            # Music Assistant web UI in the musicbox VM.
+            music = "${(import ../../../hosts/mireo/vm-ips.nix).musicbox}:8095";
             # Homelab dashboard (Homepage) + startpage alias.
             dash = "${(import ../../../hosts/mireo/vm-ips.nix).dash}:8082";
             start = "${(import ../../../hosts/mireo/vm-ips.nix).dash}:8082";

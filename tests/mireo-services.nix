@@ -104,9 +104,38 @@ assert !(builtins.elem "postgresql.service" (vm "artifacts").systemd.services.at
 assert (vm "remote").services.rustdesk-server.enable;
 assert builtins.elem 21117 (vm "remote").networking.firewall.allowedTCPPorts;
 assert builtins.elem 21116 (vm "remote").networking.firewall.allowedUDPPorts;
-assert lib.hasInfix "--retry-all-errors --retry-max-time 90" host.systemd.services.mopidy.preStart;
-assert lib.hasInfix "/health" host.systemd.services.mopidy.preStart;
-assert builtins.elem "microvm@jellyfin.service" host.systemd.services.mopidy.wants;
+assert !host.services.mopidy.enable;
+assert (vm "musicbox").services.music-assistant.enable;
+assert lib.all (provider: builtins.elem provider (vm "musicbox").services.music-assistant.providers)
+  [
+    "ytmusic"
+    "soundcloud"
+    "squeezelite"
+    "jellyfin"
+  ];
+assert (vm "musicbox").services.squeezelite.enable;
+assert lib.hasInfix "--host 127.0.0.1"
+  (vm "musicbox").systemd.services.ytmusic-pot.serviceConfig.ExecStart;
+assert lib.hasInfix "-s 127.0.0.1 -o plughw:CARD=CODEC,DEV=0"
+  (vm "musicbox").services.squeezelite.extraArgs;
+assert builtins.elem {
+  bus = "usb";
+  path = "vendorid=0x08bb,productid=0x2902";
+  qemu = {
+    id = null;
+    bus = null;
+    deviceExtraArgs = null;
+  };
+} (vm "musicbox").microvm.devices;
+assert lib.any (volume: volume.mountPoint == "/var/lib/music-assistant")
+  (vm "musicbox").microvm.volumes;
+assert lib.all (share: !(lib.hasPrefix "/data/" share.source)) (vm "musicbox").microvm.shares;
+assert !(builtins.elem 8095 (vm "musicbox").networking.firewall.allowedTCPPorts);
+assert lib.hasInfix "-s 10.8.0.1 --dport 8095" (vm "musicbox").networking.firewall.extraCommands;
+assert lib.hasInfix "10.8.0.35:8095"
+  host.services.caddy.virtualHosts."https://music.home.arpa".extraConfig;
+assert lib.hasInfix ''ATTR{idVendor}=="08bb", ATTR{idProduct}=="2902"''
+  host.services.udev.extraRules;
 assert host.services.prometheus.exporters.node.enable;
 assert host.services.prometheus.exporters.node.listenAddress == "10.8.0.1";
 assert lib.all (name: builtins.elem "${name}.home.arpa" dnsHosts.${serviceNames.${name}}) (
@@ -545,27 +574,6 @@ pkgs.testers.runNixOSTest {
       # production. Separate loopback IPs keep this single-node fixture small.
       services.atticd.settings.listen = lib.mkForce "127.0.0.1:80";
       services.ntfy-sh.settings.listen-http = lib.mkForce "127.0.0.2:80";
-      # Exercise the host's real readiness command against a delayed backend.
-      systemd.services.mopidy-backend-readiness = {
-        wantedBy = [ "multi-user.target" ];
-        serviceConfig = {
-          Type = "oneshot";
-          RemainAfterExit = true;
-        };
-        script =
-          lib.replaceStrings
-            [ "http://${host.lucy.services.mopidy.jellyfinHost}/health" ]
-            [ "http://127.0.0.1:8096/health" ]
-            host.systemd.services.mopidy.preStart;
-      };
-      systemd.services.test-jellyfin-health = {
-        wantedBy = [ "multi-user.target" ];
-        script = ''
-          sleep 3
-          exec ${pkgs.python3}/bin/python3 -m http.server 8096 --bind 127.0.0.1 \
-            --directory ${pkgs.writeTextDir "health" "Healthy"}
-        '';
-      };
       systemd.services.test-sso-backend = {
         wantedBy = [ "multi-user.target" ];
         serviceConfig.ExecStart = "${pkgs.python3}/bin/python3 ${ssoBackend}";
@@ -594,7 +602,7 @@ pkgs.testers.runNixOSTest {
     for unit in [
         "atticd.service", "docker-registry.service", "ntfy-sh.service",
         "rustdesk-signal.service", "rustdesk-relay.service", "cups.service",
-        "mopidy-backend-readiness.service", "dnsmasq.service", "adguardhome.service",
+        "dnsmasq.service", "adguardhome.service",
         "prometheus-node-exporter.service", "test-sso-backend.service",
         "homepage-dashboard.service"
     ]:

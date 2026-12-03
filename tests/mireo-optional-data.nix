@@ -7,10 +7,6 @@ let
   consumers = [
     "nfs-server"
     "nfs-mountd"
-    "asterisk"
-    "fax-poller"
-    "mopidy"
-    "mopidy-scan"
     "microvm@jellyfin"
     "microvm-virtiofsd@jellyfin"
   ];
@@ -53,6 +49,7 @@ pkgs.testers.runNixOSTest {
           options = [
             "defaults"
             "nofail"
+            "x-systemd.device-timeout=10s"
           ];
         };
       };
@@ -246,7 +243,7 @@ pkgs.testers.runNixOSTest {
     with subtest("read-only storage skips setup and writers without write probes"):
         machine.succeed("systemctl start data.mount")
         machine.succeed("mount -o remount,ro /data")
-        writers = ["mireo-data-setup", "nfs-server", "nfs-mountd", "fax-poller", "mopidy-scan"]
+        writers = ["mireo-data-setup", "nfs-server", "nfs-mountd"]
         for name in writers:
             machine.succeed(f"systemctl start {name}.service")
             machine.succeed(

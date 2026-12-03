@@ -14,7 +14,7 @@ in
     "adguard.home.arpa".upstream = "http://${ips.dns}:3000";
     "dash.home.arpa".upstream = "http://${ips.dash}:8082";
     "start.home.arpa".upstream = "http://${ips.dash}:8082";
-    "music.home.arpa".upstream = "http://127.0.0.1:6680";
+    "music.home.arpa".upstream = "http://${(import ../../hosts/mireo/vm-ips.nix).musicbox}:8095";
     "uptime-kuma.home.arpa" = {
       upstream = "http://${ips.uptime-kuma}:3001";
       publicPaths = [

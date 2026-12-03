@@ -17,8 +17,6 @@ let
   consumers = [
     "nfs-server"
     "nfs-mountd"
-    "mopidy"
-    "mopidy-scan"
   ]
   ++ lib.concatMap (name: [
     "microvm@${name}"
@@ -86,7 +84,6 @@ in
         (builtins.elem name [
           "nfs-server"
           "nfs-mountd"
-          "mopidy-scan"
         ])
         {
           serviceConfig.ExecCondition = writableData;

@@ -314,7 +314,7 @@ No OIDC bootstrap is required. Use the existing LLDAP username/password. The \pa
 
 \subsection{\texorpdfstring{\texttt{mopidy.nix}}{mopidy.nix}}\label{docs--modules-mopidynix}
 
-Mopidy music server on the mireo host (replaced the kodi music-box VM, Oct 2026): local \passthrough{\lstinline!/data/Jellyfin/Music!} + Jellyfin backend + streams/\hspace{0pt}radio to the USB mixer (Behringer Xenyx 302USB) via direct ALSA. Clients: MPD protocol \passthrough{\lstinline!:6600!} (M.A.L.P., mpc) + Iris web UI behind Caddy (\passthrough{\lstinline!music.home.arpa!}).
+Optional legacy Mopidy module (disabled on mireo, where the musicbox VM now runs Music Assistant): local \passthrough{\lstinline!/data/Jellyfin/Music!} + Jellyfin backend + streams/\hspace{0pt}radio to an ALSA device. Clients: MPD protocol \passthrough{\lstinline!:6600!} (M.A.L.P., mpc) + Iris web UI.
 
 \begin{longtable}[]{@{}p{0.108\linewidth}p{0.072\linewidth}p{0.126\linewidth}p{0.665\linewidth}@{}}
 \toprule\noalign{}

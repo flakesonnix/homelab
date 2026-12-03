@@ -22,9 +22,9 @@
 \item
   NFS export of \passthrough{\lstinline!/data!} \textrightarrow{} 10.8.0.0/\hspace{0pt}24, Avahi \passthrough{\lstinline!\_nfs.\_tcp!}, node\_exporter :9100 (netdata dropped 2026-09-16)
 \item
-  \passthrough{\lstinline!/data!} is optional at boot (10-second missing-device timeout). NFS, Jellyfin, Mopidy and Asterisk/\hspace{0pt}fax require the disk; SSH/\hspace{0pt}DHCP/\hspace{0pt}DNS and unrelated VMs do not. After reconnecting, mount \passthrough{\lstinline!/data!} and explicitly start its consumers. See \passthrough{\lstinline!hosts/mireo/optional-data.nix!}.
+  \passthrough{\lstinline!/data!} is optional at boot (10-second missing-device timeout). NFS, Jellyfin and Asterisk/\hspace{0pt}fax require the disk; SSH/\hspace{0pt}DHCP/\hspace{0pt}DNS and unrelated VMs do not. After reconnecting, mount \passthrough{\lstinline!/data!} and explicitly start its consumers. See \passthrough{\lstinline!hosts/mireo/optional-data.nix!}.
 \item
-  Mopidy music server (host ALSA \textrightarrow{} Behringer USB mixer): \passthrough{\lstinline!/data/Jellyfin/Music!} + Jellyfin backend, MPD \passthrough{\lstinline!:6600!}, Iris via \passthrough{\lstinline!music.home.arpa!} (replaced kodi VM Oct 2026)
+  Music Assistant in the musicbox VM: Squeezelite outputs to the passed-through Behringer USB mixer; control via \passthrough{\lstinline!music.home.arpa!}. Independent of \passthrough{\lstinline!/data!}; Jellyfin is an optional music source.
 \item
   Mumble voice server (\passthrough{\lstinline!services.murmur!}, TCP+UDP \passthrough{\lstinline!64738!}): kein Passwort, keine Client-Zertifikate \textrightarrow{} jeder im LAN (\passthrough{\lstinline!mumble://mireo.home.arpa!}), im Tailnet (\passthrough{\lstinline!mumble://<tailnet-ip>!}) oder public via \passthrough{\lstinline!mumble://gelbetasse.org!} kann joinen. \passthrough{\lstinline!br0!} ist trusted, \passthrough{\lstinline!tailscale0!} hat die Ports explizit offen; kein WAN-Port auf mireo. Public: SSH-Reverse-Tunnel (wie Minecraft \passthrough{\lstinline!:25565!}), \passthrough{\lstinline!GatewayPorts clientspecified!} und TCP \passthrough{\lstinline!64738!} auf dem VPS nötig. OpenSSH tunnelt kein UDP \textrightarrow{} Voice dort über TCP (höhere Latenz, Client-Warnung \"UDP nicht verfügbar\""). State: \passthrough{\lstinline!/var/lib/murmur!}.
 \item
@@ -56,7 +56,7 @@ lldap.home.arpa & 10.8.0.12:17170 \\
 helianthus.jetzt (Pocket ID; LAN alias pocket-id.home.arpa) & 10.8.0.13:1411 \\
 dash.home.arpa & 10.8.0.32:8082 \\
 adguard.home.arpa & 10.8.0.30:3000 \\
-music.home.arpa & 127.0.0.1:6680 (Mopidy/\hspace{0pt}Iris) \\
+music.home.arpa & 10.8.0.35:8095 (Music Assistant) \\
 \url{https://fxsync.home.arpa} & 10.8.0.31:5000 (backend accepts only mireo) \\
 media.home.arpa & alias \textrightarrow{} jellyfin (CNAME + VHost) \\
 status.home.arpa & 302 \textrightarrow{} uptime-kuma.home.arpa/\hspace{0pt}status/\hspace{0pt}homelab \\

@@ -209,17 +209,8 @@
   # insecure. Version hier explizit erlauben; bei flake-update prüfen.
   nixpkgs.config.permittedInsecurePackages = [ "jitsi-meet-1.0.9365" ];
 
-  # --- Mopidy music server (host ALSA -> USB mixer, no VM) ---
-  # Replaces the retired kodi music-box VM. Backends: local /data/Music,
-  # Jellyfin, streams/radio. Clients: M.A.L.P. (Android), mpc CLI, Iris
-  # web UI via Caddy (music.home.arpa). Spotify/SoundCloud/YouTube are
-  # deliberately NOT wired yet (all fragile, see docs, Oct 2026).
-  lucy.services.mopidy = {
-    enable = true;
-  };
-  # Password for the seeded LDAP mopidy account used by Jellyfin:
-  #   sops set hosts/mireo/secrets.yaml '["mopidy"]["jellyfin-password"]' '"<pw>"'
-  # Until then the jellyfin backend logs auth errors (others keep working).
+  # Retain the credential for the existing seeded LDAP account; the host
+  # Mopidy service is replaced by the musicbox VM.
   sops.secrets."mopidy/jellyfin-password" = { };
 
   # --- Declarative Uptime Kuma monitors (authoritative API sync) ---
