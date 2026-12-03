@@ -63,9 +63,13 @@ eepsite or a LAN reverse proxy:
 \begin{lstlisting}
 ssh -N -L 7070:127.0.0.1:7070 root@10.8.0.34
 # Open http://localhost:7070/ and select "I2P tunnels".
-# The startpage tunnel shows the public <hash>.b32.i2p address.
+# The startpage tunnel shows its current .b32.i2p address.
 curl --proxy http://10.8.0.34:4444 http://<hash>.b32.i2p/
 \end{lstlisting}
+The initial eepsite address is
+\passthrough{\lstinline!rduqmyomdx2gsamcyzrhwdz7onszndv4x44bbwzlrofjojqp6u5q.b32.i2p!}.
+It stays valid while \passthrough{\lstinline!startpage-keys.dat!} is preserved;
+the console is authoritative after any key rotation.
 
 Only a separate static welcome page is published into I2P. Its Caddy backend
 listens on \passthrough{\lstinline!127.0.0.1:8080!} inside the guest, with no
