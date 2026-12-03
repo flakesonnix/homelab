@@ -10,7 +10,6 @@ mireo (router)
   | 10.8.0.1/24 + fd00:cafe:1::1/64 br0
   |---- 10.8.0.2  grafana
   |---- 10.8.0.3  network-services
-  |---- 10.8.0.5  yammat :3000
   |---- 10.8.0.6  cups :631
   |---- 10.8.0.7  sshkeys :80
   |---- 10.8.0.9  uptime-kuma :3001 (via Caddy uptime-kuma.home.arpa)
@@ -37,7 +36,7 @@ All VM IPs are \textbf{dnsmasq DHCP reservations} (\passthrough{\lstinline!dhcp-
 \item
   Printing: IPP + Avahi \passthrough{\lstinline!\_ipp.\_tcp!} (10.8.0.6)
 \item
-  Reverse proxy: Caddy on mireo \passthrough{\lstinline!:80!} \textrightarrow{} \passthrough{\lstinline!http://<name>.home.arpa!} per web UI (grafana, prometheus, yammat, cups, sshkeys, uptime-kuma, jellyfin, lldap, pocket-id, dash, adguard, music) + \passthrough{\lstinline!status.home.arpa!} redir --- details \hyperref[wiki--10-Hosts-mireo]{mireo}
+  Reverse proxy: Caddy on mireo redirects LDAP browser entry points to \passthrough{\lstinline!https://<name>.home.arpa!}; CUPS and sshkeys retain their public HTTP endpoints. \passthrough{\lstinline!status.home.arpa!} redirects to the public Kuma status page --- details \hyperref[wiki--10-Hosts-mireo]{mireo}
 \item
   Tailscale on p53, Deskflow keyboard/\hspace{0pt}mouse sharing
 \end{itemize}
@@ -50,11 +49,10 @@ ip -j addr | jq
 ss -tulpn
 \end{lstlisting}
 
-Topology extras: \passthrough{\lstinline!topology.nix!} (NFS, YAMMAT, CUPS, sshkeys manual entries, mireo=router).
+Topology extras: \passthrough{\lstinline!topology.nix!} (NFS, CUPS, sshkeys manual entries, mireo=router).
 
 \section{External connectivity}\label{wiki--10-Hosts-Network-external-connectivity}
 
 LAN routing and IPv6 use the FritzBox (NAT66/\hspace{0pt}PD). The retired VPS transit
 and its public forwarding are no longer configured; LAN services remain
 available without a tunnel.
-

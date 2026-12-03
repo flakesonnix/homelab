@@ -5,7 +5,7 @@
 
 \section{Inputs (16)}\label{wiki--60-Reference-Flake-CI-Topology-inputs-16}
 
-\passthrough{\lstinline!nixpkgs/nixos-unstable!}, \passthrough{\lstinline!home-manager/master!}, \passthrough{\lstinline!stylix!}, \passthrough{\lstinline!wrappers/lassulus!}, \passthrough{\lstinline!nix-flatpak!}, \passthrough{\lstinline!sops-nix!}, \passthrough{\lstinline!flake-parts!}, \passthrough{\lstinline!nixos-hardware!}, \passthrough{\lstinline!nixGaming/fufexan!}, \passthrough{\lstinline!lanzaboote!}, \passthrough{\lstinline!run0-sudo-shim!}, \passthrough{\lstinline!yammat/gitea.c3d2!}, \passthrough{\lstinline!deploy-rs!}, \passthrough{\lstinline!microvm.nix!}, \passthrough{\lstinline!nix-topology/oddlama!} and the pinned \passthrough{\lstinline!ewm!} tarball. EWM keeps its own nixpkgs; the other follows relationships are defined in \passthrough{\lstinline!flake.nix!}. nix-topology is unpatched; label overlap is handled by \passthrough{\lstinline!fix-network-svg!} post-processing in \passthrough{\lstinline!packages.topology!}.
+\passthrough{\lstinline!nixpkgs/nixos-unstable!}, \passthrough{\lstinline!home-manager/master!}, \passthrough{\lstinline!stylix!}, \passthrough{\lstinline!wrappers/lassulus!}, \passthrough{\lstinline!nix-flatpak!}, \passthrough{\lstinline!sops-nix!}, \passthrough{\lstinline!flake-parts!}, \passthrough{\lstinline!nixos-hardware!}, \passthrough{\lstinline!nixGaming/fufexan!}, \passthrough{\lstinline!lanzaboote!}, \passthrough{\lstinline!run0-sudo-shim!}, \passthrough{\lstinline!deploy-rs!}, \passthrough{\lstinline!microvm.nix!}, \passthrough{\lstinline!nix-topology/oddlama!} and the pinned \passthrough{\lstinline!ewm!} tarball. EWM keeps its own nixpkgs; the other follows relationships are defined in \passthrough{\lstinline!flake.nix!}. nix-topology is unpatched; label overlap is handled by \passthrough{\lstinline!fix-network-svg!} post-processing in \passthrough{\lstinline!packages.topology!}.
 
 Custom outputs (the warning is expected and fine): \passthrough{\lstinline!deploy!} and \passthrough{\lstinline!topology!}.
 
@@ -59,4 +59,3 @@ ls result/  # main.svg network.svg (fix-network-svg chmod+fix)
 \end{lstlisting}
 
 Config: \passthrough{\lstinline!topology.nix!} + \passthrough{\lstinline!modules/nixos/topology.nix!} (\passthrough{\lstinline!lucy.topology.*!} \textrightarrow{} nix-topology).
-

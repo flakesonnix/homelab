@@ -157,13 +157,12 @@ Bundle & Programs enabled \\
 \bottomrule\noalign{}
 \endlastfoot
 \passthrough{\lstinline!core!} & bash, git, neovim, htop, btop, bat, fzf, ssh, opencode, nh; packages: comma, manix, nix-output-monitor \\
-\passthrough{\lstinline!desktop!} & alacritty, firefox, gnomeTheme, gnomeShell, starship, thunderbird, vesktop, virtManager, zathura; stylix; flatpak: TeamSpeak; packages: geist-mono, nautilus \\
+\passthrough{\lstinline!desktop!} & alacritty, firefox, gnomeTheme (gnomeShell disabled), starship, thunderbird, vesktop, virtManager, zathura; stylix; flatpak: TeamSpeak; packages: geist-mono, nautilus \\
 \passthrough{\lstinline!dev!} & packages: android-studio \\
 \end{longtable}
 
-The desktop bundle explicitly disables Dunst, Eww, Fuzzel, Niri, Rofi and Waybar.
-Host-aware settings in \passthrough{\lstinline!data/home/lucy/settings.nix!} can enable session-specific
-tools separately (for example Fuzzel/\hspace{0pt}Mako under SwayFX). The \passthrough{\lstinline!geist-mono!} package
+The desktop bundle explicitly disables Dunst, Eww, Fuzzel, GNOME Shell, Niri, Rofi and Waybar.
+The \passthrough{\lstinline!geist-mono!} package
 is still installed, but the configured desktop/\hspace{0pt}app font is now Iosevka.
 
 \begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}

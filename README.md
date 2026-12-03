@@ -21,13 +21,13 @@ The framework stuff lives mostly under `lib/` and `data/`.
 
 The `p53` configuration currently runs on a ThinkPad P50 with Intel graphics and a Quadro M1000M using the legacy 580 NVIDIA driver for PRIME offload.
 
-GNOME/GDM with SwayFX, EWM and [dwl-scroll](docs/dwl-scroll.tex) sessions, Iosevka fonts, gaming and Sunshine streaming. Plasma is enabled as an additional GDM session; the Niri module remains available but disabled. GDM remembers the selected session; the configuration does not force a default.
+GDM boots straight into [dwl-scroll](docs/dwl-scroll.tex), the only desktop session on the host. GNOME, SwayFX, Plasma, EWM, Aqua and Niri are not enabled. Iosevka fonts, gaming and Sunshine streaming remain.
 
 ### mireo
 
 My little home server/router.
 
-It handles DHCP/DNS, IPv4 NAT, IPv6 via the FritzBox, NFS, Pixiecore/netboot.xyz PXE and a bunch of services and microVMs. `/data` is optional at boot, so a missing data disk does not take down the router. Firefox Sync uses LAN-only HTTPS; the shared `lucy-ca` package/module distributes its public trust anchor.
+It handles DHCP/DNS, IPv4 NAT, IPv6 via the FritzBox, NFS, Pixiecore/netboot.xyz PXE and a bunch of services and microVMs. `/data` is optional at boot, so a missing data disk does not take down the router. Firefox Sync uses LAN-only HTTPS; the shared `lucy-ca` package/module distributes its public trust anchor. A CA-signed wildcard cert for `home.arpa`/`*.home.arpa` is deployed via `lucy-wildcard`; Ubuntu/Fedora clients can install the same root with `nix build .#lucy-ca-deb` / `.#lucy-ca-rpm`.
 
 ## Common commands
 

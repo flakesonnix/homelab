@@ -12,7 +12,6 @@ Internet (IPv4 + IPv6 via FritzBox)
     | 10.8.0.1/24 + fd00:cafe:1::1/64 (br0)
     |---- 10.8.0.2  grafana microvm     (Prometheus + Grafana)
     |---- 10.8.0.3  network-services vm (bridge stub)
-    |---- 10.8.0.5  yammat microvm      (YAMMAT event management)
     |---- 10.8.0.6  cups microvm        (CUPS print server)
     |---- 10.8.0.7  sshkeys microvm     (SSH public key web)
     |---- 10.8.0.9  uptime-kuma microvm (status monitoring :3001)
@@ -59,9 +58,9 @@ mireo bridges microvms onto br0 via tap interfaces. NAT masquerade on \passthrou
 \begin{itemize}
 \tightlist
 \item
-  GNOME with GDM, plus SwayFX (Swaybar, Fuzzel, Mako), EWM, Plasma and dwl-scroll sessions; Niri is disabled
+  GDM with \textbf{dwl-scroll} as the only desktop session; GNOME, SwayFX, Plasma, EWM, Aqua and Niri are not enabled
 \item
-  No forced default session; GDM remembers the last selection (Plasma keeps GDM\textquotesingle s remembered session)
+  GDM defaults to \passthrough{\lstinline!dwl-scroll!}; no other session to choose from
 \item
   Stylix theming (cyberdeck/\hspace{0pt}dark palette), Iosevka desktop/\hspace{0pt}app fonts
 \item
@@ -95,7 +94,7 @@ mireo bridges microvms onto br0 via tap interfaces. NAT masquerade on \passthrou
 \begin{itemize}
 \tightlist
 \item
-  \passthrough{\lstinline!data/hosts/p53/settings.nix!} --- networking, Bluetooth, Sway GPU selection, dwl keymap/\hspace{0pt}wallpaper/\hspace{0pt}Discord presence, OBS and printer integration
+  \passthrough{\lstinline!data/hosts/p53/settings.nix!} --- networking, Bluetooth, dwl GPU selection, keymap/\hspace{0pt}wallpaper/\hspace{0pt}Discord presence, OBS and printer integration
 \item
   \passthrough{\lstinline!data/hosts/p53/module-flags.nix!} --- NixOS feature toggles (smartcard, fonts, waydroid, etc.)
 \item
@@ -110,66 +109,16 @@ mireo bridges microvms onto br0 via tap interfaces. NAT masquerade on \passthrou
 
 \subsection{Special modules loaded}\label{docs--hosts-special-modules-loaded}
 
-The shared module set supplies \passthrough{\lstinline!dwl-scroll!} and \passthrough{\lstinline!lucy-ca!}. \passthrough{\lstinline!hosts/p53/configuration.nix!} also loads \passthrough{\lstinline!audio-stream!}, \passthrough{\lstinline!fonts!}, \passthrough{\lstinline!gaming!}, \passthrough{\lstinline!gnome!}, \passthrough{\lstinline!gnome-extensions!}, \passthrough{\lstinline!plasma!}, \passthrough{\lstinline!sunshine!}, \passthrough{\lstinline!nvidia!}, \passthrough{\lstinline!nvidia-resume!}, \passthrough{\lstinline!niri!}, \passthrough{\lstinline!ewm!}, \passthrough{\lstinline!serial-getty!}, \passthrough{\lstinline!sops!}, \passthrough{\lstinline!waybar!}, \passthrough{\lstinline!hm-base!}, \passthrough{\lstinline!deskflow!}, \passthrough{\lstinline!waydroid!} and Lanzaboote integration. Importing a module does not enable it: Niri and Deskflow are disabled on p53; Plasma is enabled as an additional GDM session. The Asterisk/\hspace{0pt}VoIP stack lives on mireo.
+The shared module set supplies \passthrough{\lstinline!dwl-scroll!} and \passthrough{\lstinline!lucy-ca!}. \passthrough{\lstinline!hosts/p53/configuration.nix!} also loads \passthrough{\lstinline!audio-stream!}, \passthrough{\lstinline!fonts!}, \passthrough{\lstinline!gaming!}, \passthrough{\lstinline!sunshine!}, \passthrough{\lstinline!nvidia!}, \passthrough{\lstinline!nvidia-resume!}, \passthrough{\lstinline!serial-getty!}, \passthrough{\lstinline!sops!}, \passthrough{\lstinline!waybar!}, \passthrough{\lstinline!hm-base!}, \passthrough{\lstinline!deskflow!}, \passthrough{\lstinline!waydroid!} and Lanzaboote integration. The GNOME, Plasma, EWM, Niri and Aqua modules are not imported on p53. Importing a module does not enable it: Deskflow is disabled here. The Asterisk/\hspace{0pt}VoIP stack is configured on mireo but disabled for now (unused in prod; avoids the slow Asterisk source build on deploy).
 
-\subsection{SwayFX alongside GNOME}\label{docs--hosts-swayfx-alongside-gnome}
+\subsection{dwl-scroll, the only session}\label{docs--hosts-dwl-scroll-the-only-session}
 
-After rebuilding, log out, select your user in GDM, and choose \textbf{Sway} from the
-session menu before logging in. This session runs SwayFX; GNOME remains available.
-SwayFX prefers the Intel GPU and also adds the NVIDIA DRM device when present,
-so NVIDIA-wired outputs can be discovered. This session-local selection does not
-change GNOME or PRIME offload. Physical output/\hspace{0pt}hotplug behavior needs separate testing.
-
-\begin{itemize}
-\tightlist
-\item
-  \passthrough{\lstinline!Alt!} as modifier with the Niri bind layout (Sway workspaces \passthrough{\lstinline!1!}--\passthrough{\lstinline!9!} on \passthrough{\lstinline!Alt+1!}\ldots{}\passthrough{\lstinline!Alt+9!})
-\item
-  \passthrough{\lstinline!Alt+Enter!}: Alacritty; \passthrough{\lstinline!Alt+D!}: Fuzzel; \passthrough{\lstinline!Alt+W!}: close
-\item
-  \passthrough{\lstinline!Alt+H/J/K/L!} or arrows: focus; add \passthrough{\lstinline!Ctrl!} to move; \passthrough{\lstinline!Alt+Shift+Arrows!}: across outputs
-\item
-  \passthrough{\lstinline!Alt+1!}\ldots{}\passthrough{\lstinline!Alt+9!}: workspaces; \passthrough{\lstinline!Alt+Ctrl+1!}\ldots{}\passthrough{\lstinline!Alt+Ctrl+9!} / \passthrough{\lstinline!Alt+Shift+1!}\ldots{}\passthrough{\lstinline!Alt+Shift+9!}: move window there
-\item
-  \passthrough{\lstinline!Alt+U/I!} or \passthrough{\lstinline!Alt+PgUp/PgDn!}: previous/\hspace{0pt}next workspace; scrolled with \passthrough{\lstinline!Alt+Wheel!}
-\item
-  \passthrough{\lstinline!Alt+V!}: floating toggle; \passthrough{\lstinline!Alt+Shift+V!}: focus floating/\hspace{0pt}tiling; \passthrough{\lstinline!Alt+Shift+F!}: fullscreen
-\item
-  \passthrough{\lstinline!Alt+Minus/Equal!}: resize width; add \passthrough{\lstinline!Shift!} for height
-\item
-  \passthrough{\lstinline!Print!} / \passthrough{\lstinline!Alt+Shift+S!}: area shot; \passthrough{\lstinline!Ctrl+Print!}: screen; \passthrough{\lstinline!Alt+Print!}: window (files like Niri under \passthrough{\lstinline!\~/Pictures/Screenshots!})
-\item
-  \passthrough{\lstinline!Alt+Ctrl+Escape!}: lock; \passthrough{\lstinline!Alt+Shift+C!}: reload; \passthrough{\lstinline!Alt+Shift+E!}: log out
-\item
-  Lock after 5 minutes idle and before suspend; turn displays off after 10 minutes
-\item
-  Cyberdeck colors with blur and shadows but square corners; the existing Niri-only Waybar stays disabled
-\item
-  Niri-only actions without Sway equivalent: overview, column consume/\hspace{0pt}expel, preset widths/\hspace{0pt}heights, maximize-column (\passthrough{\lstinline!Alt+F!} unbound), workspace moving, shortcut-inhibit toggle
-\end{itemize}
-
-\subsection{EWM alongside GNOME and SwayFX}\label{docs--hosts-ewm-alongside-gnome-and-swayfx}
-
-\href{https://codeberg.org/\allowbreak{}ezemtsov/\allowbreak{}ewm}{EWM} (Emacs Wayland Manager) is a Smithay-based Wayland compositor that runs as a dynamic module inside Emacs; Wayland windows become Emacs buffers. After rebuilding, choose \textbf{ewm} from the GDM session menu. It is pinned via the \passthrough{\lstinline!ewm!} flake input (\passthrough{\lstinline!modules/nixos/ewm.nix!}, \passthrough{\lstinline!programs.ewm!}), currently without the Skia GPU-Emacs variant.
-
-\begin{itemize}
-\tightlist
-\item
-  Requires your own Emacs init (\passthrough{\lstinline!\~/.emacs.d!} or \passthrough{\lstinline!\~/.config/emacs!}); see the \href{https://codeberg.org/\allowbreak{}ezemtsov/\allowbreak{}ewm/\allowbreak{}wiki}{EWM wiki} for keybindings and configuration. Launch apps with \passthrough{\lstinline!s-d!}.
-\item
-  Must run from its GDM session (no nested mode); GPU selection is automatic.
-\item
-  \passthrough{\lstinline!wl-clipboard!} and \passthrough{\lstinline!brightnessctl!} are installed system-wide for clipboard and media keys; PipeWire screen sharing stays enabled.
-\item
-  \passthrough{\lstinline!Super+L!}, five minutes idle, and suspend use the same session-scoped locker; suspend waits for the compositor to acknowledge the lock.
-\end{itemize}
-
-\subsection{dwl-scroll alongside the other sessions}\label{docs--hosts-dwl-scroll-alongside-the-other-sessions}
-
-Choose \textbf{dwl-scroll} in GDM for upstream dwl 0.9 with persistent scrolling
-columns, dwlb status metrics, a tray/\hspace{0pt}clock overlay and a built-in application
-launcher. p53\textquotesingle s Niri-style preset uses \textbf{Super}, while SwayFX and the retained
-Niri configuration use \textbf{Alt}. See \hyperref[docs--dwl-scroll-configuration-and-keys]{the full keymap and settings}.
+GDM starts \textbf{dwl-scroll} by default and offers no other desktop session.
+It runs upstream dwl 0.9 with persistent scrolling columns, dwlb status metrics,
+a tray/\hspace{0pt}clock overlay and a built-in application launcher. The Niri-style
+preset uses \textbf{Super}. GPU selection happens in the session: Intel is added
+first, then NVIDIA when present, so NVIDIA-wired outputs are discovered without a
+global environment variable. See \hyperref[docs--dwl-scroll-configuration-and-keys]{the full keymap and settings}.
 
 \begin{itemize}
 \tightlist
@@ -232,19 +181,19 @@ nix run .#deploy-mireo  # SSH to 10.8.0.1
 \item
   NFS export of \passthrough{\lstinline!/data!} to \passthrough{\lstinline!10.8.0.0/24!}
 \item
-  \passthrough{\lstinline!/data!} is optional at boot, with a 10-second missing-device timeout. NFS, Jellyfin, Mopidy and Asterisk/\hspace{0pt}fax require the mounted disk; SSH, DHCP/\hspace{0pt}DNS and unrelated VMs remain available. Directory setup never writes a fallback tree on the root filesystem. After reconnecting the disk, mount \passthrough{\lstinline!/data!} and explicitly start its consumers.
+  \passthrough{\lstinline!/data!} is optional at boot, with a 10-second missing-device timeout. NFS, Jellyfin and Mopidy require the mounted disk; SSH, DHCP/\hspace{0pt}DNS and unrelated VMs remain available. Asterisk/\hspace{0pt}fax would also need it when re-enabled. Directory setup never writes a fallback tree on the root filesystem. After reconnecting the disk, mount \passthrough{\lstinline!/data!} and explicitly start its consumers.
 \item
   Avahi mDNS advertising NFS share (\passthrough{\lstinline!\_nfs.\_tcp!}) for Nautilus autodiscovery
 \item
   Metrics via Grafana/\hspace{0pt}Prometheus + uptime-kuma alerting (netdata dropped 2026-09-16)
 \item
-  Caddy reverse proxy on \passthrough{\lstinline!:80!} --- web UIs as \passthrough{\lstinline!http://<name>.home.arpa!} (grafana, prometheus, yammat, cups, sshkeys, uptime-kuma, jellyfin, lldap, pocket-id, dash, adguard, music) + \passthrough{\lstinline!http://status.home.arpa!} (302 \textrightarrow{} Uptime Kuma status page). Firefox Sync is the exception: \passthrough{\lstinline!https://fxsync.home.arpa!} uses Caddy\textquotesingle s internal CA and a LAN source allowlist.
+  Caddy reverse proxy --- LDAP browser entry points use \passthrough{\lstinline!https://<name>.home.arpa!} (grafana, prometheus, uptime-kuma, jellyfin, lldap, dash, adguard, music and the *arr stack). Public protocol endpoints such as CUPS and sshkeys remain available over HTTP. \passthrough{\lstinline!http://status.home.arpa!} redirects to the public Kuma status page.
 \item
   Mopidy music server on the host (no VM): \passthrough{\lstinline!/data/Jellyfin/Music!} + Jellyfin backend to the USB mixer (Behringer Xenyx 302USB) via ALSA; clients M.A.L.P./\hspace{0pt}mpc + Iris web UI via \passthrough{\lstinline!music.home.arpa!}
 \item
   AdGuard Home (dns VM) as filtering-only DNS frontend (blocklists); dnsmasq on the host stays authoritative for DHCP + LAN DNS (advertises \passthrough{\lstinline!.30!} first, \passthrough{\lstinline!.1!} fallback)
 \item
-  16 microVMs configured on br0 (single \passthrough{\lstinline!mk-microvm.nix!} spec pattern, stable per-VM SSH host keys; actual running state is reported by systemd). Nine more stub specs are commented out in \passthrough{\lstinline!hosts/mireo/default.nix!}; their IPs/\hspace{0pt}DNS remain reserved in \passthrough{\lstinline!vm-ips.nix!}:
+  MicroVMs are configured on br0 (single \passthrough{\lstinline!mk-microvm.nix!} spec pattern, stable per-VM SSH host keys; actual running state is reported by systemd). More stub specs are commented out in \passthrough{\lstinline!hosts/mireo/default.nix!}; their IPs/\hspace{0pt}DNS remain reserved in \passthrough{\lstinline!vm-ips.nix!}:
 
   \begin{itemize}
   \tightlist
@@ -252,8 +201,6 @@ nix run .#deploy-mireo  # SSH to 10.8.0.1
     \textbf{grafana} (10.8.0.2): Prometheus scraping router + all hosts, Grafana with mireo-router dashboard
   \item
     \textbf{network-services} (10.8.0.3): reserved stub (no services; host dnsmasq provides DHCP/\hspace{0pt}DNS, Pixiecore provides PXE)
-  \item
-    \textbf{yammat} (10.8.0.5): YAMMAT event management (C3D2 matemat, port 3000)
   \item
     \textbf{cups} (10.8.0.6): CUPS print server (IPP, Avahi, Epson ET-2860 + Lexmark)
   \item
@@ -369,8 +316,6 @@ None (server profile, framework data in \passthrough{\lstinline!data/hosts/mireo
 \item
   \texttt{hosts/mireo/\allowbreak{}network-serv\allowbreak{}ices-microvm\allowbreak{}.nix} --- network-services bridge tap stub
 \item
-  \passthrough{\lstinline!hosts/mireo/yammat-microvm.nix!} --- YAMMAT microvm
-\item
   \passthrough{\lstinline!hosts/mireo/cups-microvm.nix!} --- CUPS print server microvm
 \item
   \passthrough{\lstinline!hosts/mireo/sshkeys-microvm.nix!} --- SSH public key web server microvm
@@ -395,7 +340,6 @@ VM & IP & Memory & vCPUs & Storage \\
 \endlastfoot
 grafana & 10.8.0.2 & 768 MB & 2 & 1 GB grafana + 1 GB prometheus \\
 network-services & 10.8.0.3 & 384 MB & 1 & --- \\
-yammat & 10.8.0.5 & 2304 MB & 2 & 8 GB postgres + 128 MB state \\
 cups & 10.8.0.6 & 512 MB & 1 & 256 MB cups config \\
 sshkeys & 10.8.0.7 & 256 MB & 1 & --- \\
 uptime-kuma & 10.8.0.9 & 512 MB & 1 & 1 GB state (SQLite) \\
@@ -426,4 +370,3 @@ dash & 10.8.0.32 & 1024 MB & 1 & 512 MB state \\
 nix run .#deploy-mireo   # SSH to mireo via deploy-rs (10.8.0.1 on LAN, 192.168.178.25 from FritzBox LAN)
 deploy .#mireo           # same, via deploy-rs directly
 \end{lstlisting}
-

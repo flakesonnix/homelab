@@ -39,6 +39,28 @@ When rotating the CA, retrieve only the new public certificate over verified
 SSH, verify its fingerprint, update the package and pin, and rebuild clients.
 Do not remove an old trusted root until certificates using it have been replaced.
 
+\subsection{\texorpdfstring{\texttt{lucy-wildcard.nix}}{lucy-wildcard.nix}}\label{docs--modules-lucy-wildcardnix}
+
+Opt-in (\passthrough{\lstinline!lucy.wildcard.enable!}, enabled on mireo) wildcard TLS for
+\passthrough{\lstinline!home.arpa!} and \passthrough{\lstinline!*.home.arpa!}. The leaf is signed by the same
+Caddy Local Authority root as \passthrough{\lstinline!lucy-ca!}; its SHA-256 fingerprint is pinned in
+\passthrough{\lstinline!tests/lucy-wildcard.nix!}. The public certificate is installed at
+\passthrough{\lstinline!/etc/ssl/certs/lucy-wildcard.crt!}; the private key comes from sops-nix
+(\passthrough{\lstinline!hosts/mireo/secrets.yaml!}) at \passthrough{\lstinline!/run/secrets/lucy-wildcard.key!}
+(\passthrough{\lstinline!caddy:caddy!}, 0440). Caddy uses it for \passthrough{\lstinline!fxsync.home.arpa!} and a
+\passthrough{\lstinline!*.home.arpa!} catch-all instead of per-host internal leaves. The CA private key never
+leaves mireo; only the wildcard leaf key is stored encrypted in Git.
+
+Non-NixOS clients trust the same root via distro packages (public root only):
+\begin{lstlisting}[language=sh]
+nix build .#lucy-ca-deb   # result/lucy-ca_2026.10.18_all.deb (Ubuntu/Debian)
+nix build .#lucy-ca-rpm   # result/lucy-ca-2026.10.18-1.noarch.rpm (Fedora/RHEL)
+\end{lstlisting}
+The deb installs into \passthrough{\lstinline!/usr/local/share/ca-certificates!} and runs
+\passthrough{\lstinline!update-ca-certificates!}; the rpm installs into
+\passthrough{\lstinline!/etc/pki/ca-trust/source/anchors!} and runs \passthrough{\lstinline!update-ca-trust extract!}.
+No private key is ever packaged.
+
 \subsection{\texorpdfstring{\texttt{dwl-scroll.nix}}{dwl-scroll.nix}}\label{docs--modules-dwl-scrollnix}
 
 \passthrough{\lstinline!lucy.dwlScroll.enable!} adds an opt-in upstream dwl 0.9 scrolling session.
@@ -213,7 +235,7 @@ Generates \passthrough{\lstinline!pjsip.conf!} and \passthrough{\lstinline!exten
 
 \subsection{\texorpdfstring{\texttt{voip.nix} (Phase 2 --- live PJSIP trunk rendering)}{voip.nix (Phase 2 --- live PJSIP trunk rendering)}}\label{docs--modules-voipnix-phase-2--live-pjsip-trunk-rendering}
 
-Generic VoIP/\hspace{0pt}SIP client abstraction on top of the Asterisk PJSIP stack. Options namespace: \passthrough{\lstinline!services.voip.*!}. Enabled on \passthrough{\lstinline!mireo!} alongside \passthrough{\lstinline!asterisk.nix!}, with Eventphone voice/\hspace{0pt}fax clients in \passthrough{\lstinline!data/hosts/mireo/services.nix!}; the Easybell client remains commented out. \passthrough{\lstinline!p53!} does not host the PBX. Trunk layout follows Easybell\textquotesingle s official Asterisk-22 guide (\passthrough{\lstinline!easybell.de/hilfe "Asterisk Telefonanlagen"!}, Sep 2026).
+Generic VoIP/\hspace{0pt}SIP client abstraction on top of the Asterisk PJSIP stack. Options namespace: \passthrough{\lstinline!services.voip.*!}. Configured on \passthrough{\lstinline!mireo!} alongside \passthrough{\lstinline!asterisk.nix!}, but currently disabled there with Eventphone voice/\hspace{0pt}fax clients parked in \passthrough{\lstinline!data/hosts/mireo/services.nix!}; the Easybell client remains commented out. \passthrough{\lstinline!p53!} does not host the PBX. Trunk layout follows Easybell\textquotesingle s official Asterisk-22 guide (\passthrough{\lstinline!easybell.de/hilfe "Asterisk Telefonanlagen"!}, Sep 2026).
 
 \begin{longtable}[]{@{}p{0.031\linewidth}p{0.099\linewidth}p{0.114\linewidth}p{0.726\linewidth}@{}}
 \toprule\noalign{}
@@ -263,6 +285,7 @@ Option & Type & Default & Description \\
 \passthrough{\lstinline!apiUrl!} & str & \passthrough{\lstinline!"http://10.8.0.9:3001"!} & Base URL (direct VM, no Caddy dependency) \\
 \passthrough{\lstinline!username!} & str & \passthrough{\lstinline!"lucy"!} & Admin user for API login \\
 \passthrough{\lstinline!passwordFile!} & str & \passthrough{\lstinline!""!} & Absolute runtime path, e.g. \passthrough{\lstinline!/run/secrets/uptime-kuma/admin-password!} (required) \\
+\passthrough{\lstinline!disableLocalAuth!} & bool & false & Set Kuma's \passthrough{\lstinline!disableAuth!} so the built-in login screen is hidden when a reverse proxy enforces SSO; sync still logs in via the VM IP \\
 \passthrough{\lstinline!monitors.<name>.type!} & enum & required & \passthrough{\lstinline!http!} / \passthrough{\lstinline!ping!} / \passthrough{\lstinline!port!} / \passthrough{\lstinline!dns!} \\
 \passthrough{\lstinline!monitors.<name>.target!} & str & required & URL (http) or hostname/\hspace{0pt}IP (ping/\hspace{0pt}port/\hspace{0pt}dns) \\
 \passthrough{\lstinline!monitors.<name>.port!} & port or null & null & Required for \passthrough{\lstinline!port!} \\
@@ -278,6 +301,14 @@ Option & Type & Default & Description \\
 \end{longtable}
 
 Timer-driven \passthrough{\lstinline!uptime-kuma-sync.service!} (oneshot, after \passthrough{\lstinline!microvm@uptime-kuma!}, deliberately NOT in \passthrough{\lstinline!multi-user.target!} so a Kuma outage can never fail a switch/\hspace{0pt}rollback) + \passthrough{\lstinline!uptime-kuma-sync.timer!} (\passthrough{\lstinline!OnBootSec=10m!} + daily, Persistent). Monitors land in site categories on the status page (\passthrough{\lstinline!Homelab!} / \passthrough{\lstinline!Platform!} / \passthrough{\lstinline!Apps!} / \passthrough{\lstinline!Internet!} / \passthrough{\lstinline!Remote!}, per-monitor \passthrough{\lstinline!group!}, default \passthrough{\lstinline!Homelab!}) with \passthrough{\lstinline!tags!} (auto \passthrough{\lstinline!target!} address + per-monitor \passthrough{\lstinline!role!}, additive only; shown on the page). Sync after monitor changes: \passthrough{\lstinline!systemctl start uptime-kuma-sync!}. Dry-run preview without writes: \passthrough{\lstinline!/etc/uptime-kuma-sync/preview!}. Notifications are NOT managed (none exist; needs channel + secrets --- follow-up). Kuma 2.x support is native in \passthrough{\lstinline!uptime-kuma-api2!} (no in-script backports); the status-page sync is covered by a runtime test in \passthrough{\lstinline!tests/default.nix!}.
+
+\subsection{\texorpdfstring{\texttt{sso.nix}}{sso.nix}}\label{docs--modules-ssonix}
+
+LDAP-only browser login on \passthrough{\lstinline!mireo!}: \passthrough{\lstinline!lucy.services.sso.*!}. Caddy uses Authelia's forward-auth endpoint to verify passwords directly against LLDAP, without OIDC, Pocket ID, passkeys or login codes. Protected hosts are declared in \passthrough{\lstinline!data/network/ldap-web.nix!}. Each app hosts its login at \passthrough{\lstinline!/ldap/!} with a separate cookie domain because \passthrough{\lstinline!home.arpa!} is a public suffix. Encryption keys are generated outside the store and the LDAP bind password is loaded as a systemd credential.
+
+Grafana, NetBox, LibreNMS, Jellyfin and Mastodon use native LDAP. Native local-password fallbacks are disabled; existing users and history remain. Apps without LDAP support (including the *arr stack, qui and Kuma) use the Caddy gateway instead. Their unprotected guest ports are restricted to mireo, including the forwarded VPN ports. Public Kuma status pages and badge/status-page APIs remain open for GET/HEAD only. Technical API tokens, SSH keys and public non-login services are not replaced with browser authentication.
+
+No OIDC bootstrap is required. Use the existing LLDAP username/password. The \passthrough{\lstinline!admins!} group grants administration and \passthrough{\lstinline!users!} normal access. Pocket ID's VM is no longer imported; its data and unused encrypted credentials are retained, not erased. Jellyfin's provider migration backs up its database first and runs when the optional media storage becomes available.
 
 \subsection{\texorpdfstring{\texttt{mopidy.nix}}{mopidy.nix}}\label{docs--modules-mopidynix}
 
@@ -337,10 +368,10 @@ terminals/\hspace{0pt}editors, launchers, notifications, lockscreens, media text
 
 \subsection{\texorpdfstring{\texttt{gnome.nix} / \texttt{gnome-extensions.nix}}{gnome.nix / gnome-extensions.nix}}\label{docs--modules-gnomenix--gnome-extensionsnix}
 
-GNOME shell configuration. \passthrough{\lstinline!lucy.gnome.enable!} flag. Extensions manager for GNOME shell extensions. Includes \passthrough{\lstinline!gvfs!} + Avahi client (\passthrough{\lstinline!nssmdns4!}) for Nautilus NFS autodiscovery via mDNS.
+GNOME shell configuration. \passthrough{\lstinline!lucy.gnome.enable!} flag. Extensions manager for GNOME shell extensions. The module also provided \passthrough{\lstinline!gvfs!}, Avahi and dconf; on p53 those services are now enabled directly in \passthrough{\lstinline!data/hosts/p53/module-flags.nix!}.
 
-GNOME/\hspace{0pt}GDM is enabled on p53. SwayFX is configured through upstream
-\passthrough{\lstinline!programs.sway!} plus Home Manager settings, not a separate custom NixOS module.
+Neither module is enabled on p53: GDM is still the greeter, but dwl-scroll is the
+only session. SwayFX is no longer configured on p53.
 
 \subsection{\texorpdfstring{\texttt{ewm.nix}}{ewm.nix}}\label{docs--modules-ewmnix}
 
@@ -348,7 +379,7 @@ GNOME/\hspace{0pt}GDM is enabled on p53. SwayFX is configured through upstream
 input. Its compositor and Emacs packages use that input\textquotesingle s own nixpkgs. The
 session-scoped \passthrough{\lstinline!ewm-idle!}/\hspace{0pt}\passthrough{\lstinline!ewm-lock!} services lock after five minutes, before
 suspend and on \passthrough{\lstinline!Super+L!}; the locker waits for Wayland lock acknowledgement.
-Enabled on p53; bring your own Emacs init. See \hyperref[docs--hosts-ewm-alongside-gnome-and-swayfx]{host notes}.
+Not enabled on p53; bring your own Emacs init if you enable it on another host.
 
 \subsection{\texorpdfstring{\texttt{plasma.nix}}{plasma.nix}}\label{docs--modules-plasmanix}
 
@@ -356,7 +387,7 @@ Enabled on p53; bring your own Emacs init. See \hyperref[docs--hosts-ewm-alongsi
 (default) or \passthrough{\lstinline!sddm!}. Under GDM the module keeps the greeter and resets
 \passthrough{\lstinline!defaultSession!} to null so GDM remembers the last session. Selecting SDDM
 disables GDM/\hspace{0pt}greetd and chooses the installed \passthrough{\lstinline!niri!} session when enabled,
-otherwise \passthrough{\lstinline!plasma!}. Enabled on p53 as an additional GDM session.
+otherwise \passthrough{\lstinline!plasma!}. Not enabled on p53; dwl-scroll is the only session there.
 
 \subsection{\texorpdfstring{\texttt{sunshine.nix}}{sunshine.nix}}\label{docs--modules-sunshinenix}
 
@@ -503,10 +534,10 @@ Option & Type & Default & Description \\
 
 Auto-imported via \passthrough{\lstinline!modules/home/default.nix!} which pulls in: \passthrough{\lstinline!niri.nix!}, \passthrough{\lstinline!opencode.nix!}, \passthrough{\lstinline!ssh.nix!}, \passthrough{\lstinline!stylix.nix!}, \passthrough{\lstinline!waybar.nix!}.
 
-Niri and Waybar remain available but are disabled in the current desktop bundle,
-as are Eww, Dunst and Rofi. p53 enables Home Manager\textquotesingle s SwayFX/\hspace{0pt}Fuzzel/\hspace{0pt}Mako
-configuration separately for its Sway session. GNOME uses its own shell and
-notifications; dwl-scroll uses its session-scoped bar/\hspace{0pt}launcher helpers.
+Niri, Waybar, Eww, Dunst, Rofi, Fuzzel, Mako and GNOME Shell are disabled in the
+current desktop bundle; the GTK/dconf theme still applies to dwl applications.
+SwayFX is no longer configured on p53. dwl-scroll uses its session-scoped
+bar/\hspace{0pt}launcher helpers.
 
 \begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
 
@@ -615,4 +646,3 @@ opencode AI coding tool configuration.
 \subsection{\texorpdfstring{\texttt{home/dunst.nix}}{home/dunst.nix}}\label{docs--modules-homedunstnix}
 
 Dunst notification daemon configuration. Auto-disabled while \passthrough{\lstinline!programs.niri.enable!} is true (niri setups use mako).
-

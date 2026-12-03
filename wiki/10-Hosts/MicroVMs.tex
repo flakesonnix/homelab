@@ -20,7 +20,6 @@ VM & IP & RAM & vCPU & Storage & Service \\
 \endlastfoot
 grafana & 10.8.0.2 & 768M & 2 & 1G+1G & Prometheus + Grafana with mireo-router dashboard \\
 network-services & 10.8.0.3 & 384M & 1 & --- & bridge tap stub, no services \\
-yammat & 10.8.0.5 & 2304M & 2 & 8G pg +128M & YAMMAT event management :3000 \\
 cups & 10.8.0.6 & 512M & 1 & 256M & CUPS IPP print server, Epson ET-2860 + Lexmark --- \hyperref[wiki--40-Guides-Printing]{printing guide} \\
 sshkeys & 10.8.0.7 & 256M & 1 & --- & Nginx serving SSH public keys \\
 uptime-kuma & 10.8.0.9 & 512M & 1 & 1G & Status monitoring :3001 \\
@@ -56,4 +55,3 @@ journalctl -u microvm@dns -f
 \end{lstlisting}
 
 New VM: \hyperref[wiki--40-Guides-New-Host-VM]{New host / VM} (\passthrough{\lstinline!just new-vm!}, then register the IP in \passthrough{\lstinline!vm-ips.nix!}).
-

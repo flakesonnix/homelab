@@ -1,7 +1,7 @@
 
 \chapter{dwl-scroll}\label{docs--dwl-scroll}\label{docs--dwl-scroll-dwl-scroll}
 
-An opt-in scrolling layout for upstream dwl, not a replacement compositor.
+A scrolling layout for upstream dwl and the only desktop compositor on p53.
 Compatibility baseline: dwl \textbf{0.9}, with wlroots and dependencies inherited
 from the root \passthrough{\lstinline!nixpkgs!} input in \passthrough{\lstinline!flake.lock!} (currently the \passthrough{\lstinline!nixpkgs\_2!} node,
 not EWM\textquotesingle s separate nixpkgs). The package asserts the dwl version; rebase and
@@ -70,9 +70,10 @@ session in \passthrough{\lstinline!data/hosts/p53/module-flags.nix!}:
 lucy.dwlScroll.enable = true;
 \end{lstlisting}
 
-Rebuild using the repository\textquotesingle s normal command, then select \textbf{dwl-scroll} in
-GDM. This does not change the default session, replace \passthrough{\lstinline!pkgs.dwl!}, enable
-\passthrough{\lstinline!programs.dwl!}, or remove GNOME/\hspace{0pt}SwayFX/\hspace{0pt}EWM. mireo stays headless.
+Rebuild using the repository\textquotesingle s normal command: GDM starts \textbf{dwl-scroll} by
+default and p53 offers no other desktop session. The module does not replace
+\passthrough{\lstinline!pkgs.dwl!} or enable \passthrough{\lstinline!programs.dwl!}; GNOME, SwayFX,
+Plasma, EWM, Aqua and Niri are not wired into this host. mireo stays headless.
 For another NixOS configuration, import \passthrough{\lstinline!nixosModules.dwl-scroll!} from this flake.
 
 The session wrapper imports the Wayland environment \textbf{after} dwl creates its
@@ -86,7 +87,7 @@ There is no animation daemon, idle-lock service, or compositor IPC daemon.
 
 On p53, the session startup hook runs \passthrough{\lstinline!swaybg!} in \textbf{fill} mode with
 \passthrough{\lstinline!/home/lucy/Pictures/wallpaper.webp!}. It exits when dwl closes its Wayland
-connection, leaving other desktop sessions unchanged. The image is read at
+connection. The image is read at
 runtime and is not copied into Git or the Nix store. Its configuration lives
 in \passthrough{\lstinline!data/hosts/p53/settings.nix!}.
 
@@ -119,7 +120,7 @@ that hook supplies the stdin stream required for live tags/\hspace{0pt}layout/\h
 The bar exits with the compositor. A transparent \textbf{Waybar companion} overlays
 the same top row, with just tray icons and the clock at the right edge. It
 does not create a second bottom bar or reserve another row of tiled space.
-No Niri modules are started; other desktop sessions are unchanged. dwlb\textquotesingle s
+No other desktop session exists on p53. dwlb\textquotesingle s
 status updater leaves room for the companion, growing with registered tray icons.
 The companion uses a private Waybar build with layer-shell zone \textbf{-1} for
 non-reserving surfaces. This anchors it to the output\textquotesingle s top edge instead of
@@ -629,15 +630,14 @@ The initial layout had two patches; the current package applies four.
   \textbf{Passed:} layout tests, 3,000 deterministic randomized operations, ASan,
   UBSan and leak checks in each variant\textquotesingle s build.
 \item
-  \textbf{Passed:} opt-in module check, including a full enabled-p53 toplevel
-  evaluation and vanilla/\hspace{0pt}custom session coexistence; existing SwayFX, EWM and
-  desktop-regression checks; disabled p53 toplevel evaluation.
+  \textbf{Passed:} module check, including a full enabled-p53 toplevel
+  evaluation and vanilla/\hspace{0pt}custom session coexistence; desktop-regression,
+  Aqua-module and dotfiles checks; disabled p53 toplevel evaluation.
 \item
   \textbf{Passed:} real-repo flake evaluation after staging, with p53\textquotesingle s
   \passthrough{\lstinline!lucy.dwlScroll.enable!} set: the p53 toplevel evaluates from the repo
-  itself and its GDM session list contains \passthrough{\lstinline!dwl-scroll-session!} alongside
-  ewm-system, gnome and swayfx, with \passthrough{\lstinline!services.displayManager.defaultSession!}
-  unchanged (still unset --- GDM keeps the last chosen session).
+  itself and its GDM session list contains only \passthrough{\lstinline!dwl-scroll-session!}, with
+  \passthrough{\lstinline!services.displayManager.defaultSession!} set to \passthrough{\lstinline!dwl-scroll!}.
 \item
   \textbf{Passed:} real headless runtime tests for map/\hspace{0pt}close, stable-width columns,
   vertical insertion/\hspace{0pt}focus/\hspace{0pt}movement, column movement, transfer/\hspace{0pt}split/\hspace{0pt}merge,

@@ -26,6 +26,8 @@
 \item
   Mopidy music server (host ALSA \textrightarrow{} Behringer USB mixer): \passthrough{\lstinline!/data/Jellyfin/Music!} + Jellyfin backend, MPD \passthrough{\lstinline!:6600!}, Iris via \passthrough{\lstinline!music.home.arpa!} (replaced kodi VM Oct 2026)
 \item
+  Mumble voice server (\passthrough{\lstinline!services.murmur!}, TCP+UDP \passthrough{\lstinline!64738!}): kein Passwort, keine Client-Zertifikate \textrightarrow{} jeder im LAN (\passthrough{\lstinline!mumble://mireo.home.arpa!}), im Tailnet (\passthrough{\lstinline!mumble://<tailnet-ip>!}) oder public via \passthrough{\lstinline!mumble://gelbetasse.org!} kann joinen. \passthrough{\lstinline!br0!} ist trusted, \passthrough{\lstinline!tailscale0!} hat die Ports explizit offen; kein WAN-Port auf mireo. Public: SSH-Reverse-Tunnel (wie Minecraft \passthrough{\lstinline!:25565!}), \passthrough{\lstinline!GatewayPorts clientspecified!} und TCP \passthrough{\lstinline!64738!} auf dem VPS nötig. OpenSSH tunnelt kein UDP \textrightarrow{} Voice dort über TCP (höhere Latenz, Client-Warnung \"UDP nicht verfügbar\""). State: \passthrough{\lstinline!/var/lib/murmur!}.
+\item
   libvirtd for virt-manager remote (Weg A): \passthrough{\lstinline!qemu+ssh://root@10.8.0.1/system!}, \passthrough{\lstinline!allowedBridges=["br0"]!}
 \item
   CLI tools: tcpdump, mtr, nmap, iperf3, ethtool, socat, btop, jq, lsof, sysstat, smartmontools
@@ -46,13 +48,12 @@ URL & Target \\
 \endlastfoot
 grafana.home.arpa & 10.8.0.2:3000 \\
 prometheus.home.arpa & 10.8.0.2:9090 \\
-yammat.home.arpa & 10.8.0.5:3000 \\
 cups.home.arpa & 10.8.0.6:631 (web UI; IPP printing stays direct) \\
 sshkeys.home.arpa & 10.8.0.7:80 \\
 uptime-kuma.home.arpa & 10.8.0.9:3001 \\
 jellyfin.home.arpa & 10.8.0.10:8096 \\
 lldap.home.arpa & 10.8.0.12:17170 \\
-pocket-id.home.arpa & 10.8.0.13:1411 \\
+helianthus.jetzt (Pocket ID; LAN alias pocket-id.home.arpa) & 10.8.0.13:1411 \\
 dash.home.arpa & 10.8.0.32:8082 \\
 adguard.home.arpa & 10.8.0.30:3000 \\
 music.home.arpa & 127.0.0.1:6680 (Mopidy/\hspace{0pt}Iris) \\
@@ -63,6 +64,12 @@ netdata.home.arpa & dropped 2026-09-16 (see Grafana/\hspace{0pt}Prometheus) \\
 \end{longtable}
 
 Source: \passthrough{\lstinline!webUIs!} map in \passthrough{\lstinline!data/hosts/mireo/settings.nix!} \textrightarrow{} \passthrough{\lstinline!services.caddy.virtualHosts!}.
+
+\section{Jitsi Meet (radmobil.casa)}\label{wiki--10-Hosts-mireo-jitsi-meet-radmobil-casa}
+
+\passthrough{\lstinline!services.jitsi-meet!} auf mireo: Prosody + Jicofo + Videobridge + Web-Assets, \passthrough{\lstinline!hostName = "radmobil.casa"!}. \passthrough{\lstinline!radmobil.casa!} zeigt auf den \passthrough{\lstinline!gelbetasse.org!}-VPS; dort terminiert Caddy TLS und proxyt \passthrough{\lstinline!https://radmobil.casa!} über Tailscale auf \passthrough{\lstinline!mireo.tail8513b8.ts.net:80!} (Host-Header beibehalten, wie bei \passthrough{\lstinline!cuddles.jetzt!}). Auf mireo liefert der Jitsi-Caddy-VHost die App auf Plain-HTTP aus (\passthrough{\lstinline!auto_https off!}) und proxyt \passthrough{\lstinline!/http-bind!} / \passthrough{\lstinline!/xmpp-websocket!} zu \passthrough{\lstinline!127.0.0.1:5280!}. Client-Defaults: \passthrough{\lstinline!prejoinPageEnabled = false!}, \passthrough{\lstinline!startWithAudioMuted = false!} und \passthrough{\lstinline!p2p.enabled = false!} (immer JVB statt P2P/STUN bei zwei Teilnehmern). Wichtig: Das Modul erzeugt den VHost ohne Scheme (-\textgreater{} HTTPS/\passthrough{\lstinline!:443!}, leere 200 auf \passthrough{\lstinline!:80!}); \passthrough{\lstinline!services.caddy.virtualHosts."radmobil.casa".hostName = "http://radmobil.casa"!} korrigiert die Site-Adresse, ohne den generierten \passthrough{\lstinline!extraConfig!} zu verlieren.
+
+Media: JVB hört UDP \passthrough{\lstinline!10000!} (\passthrough{\lstinline!tailscale0!} offen), \passthrough{\lstinline!nat.localAddress = "100.97.199.70"!} und \passthrough{\lstinline!nat.publicAddress = "77.68.49.160"!}. Auf dem VPS braucht es zusätzlich (außerhalb des Repos): Caddy-Site \passthrough{\lstinline!radmobil.casa!} mit \passthrough{\lstinline!reverse_proxy mireo.tail8513b8.ts.net:80!} (Host \passthrough{\lstinline!radmobil.casa!}), DNAT \passthrough{\lstinline!iptables -t nat -A PREROUTING -p udp --dport 10000 -j DNAT --to-destination 100.97.199.70:10000!} plus \passthrough{\lstinline!POSTROUTING ... -j MASQUERADE!} (sonst antwortet mireo über die FritzBox, asymmetrisch) --- installiert als \passthrough{\lstinline!jitsi-jvb-forward.service!} (\passthrough{\lstinline!/usr/local/bin/jitsi-jvb-forward.sh!}, idempotent). Da IONOS UDP \passthrough{\lstinline!10000!} nicht nach aussen öffnet, zusätzlich coturn auf dem VPS: Plain-TCP \passthrough{\lstinline!127.0.0.1:4430!}, per Caddy-L4-\passthrough{\lstinline!listener_wrappers!} (\passthrough{\lstinline!@turn not tls!}) auf \passthrough{\lstinline!:443!} gemultiplext; HTTPS-Sites bleiben unverändert. \passthrough{\lstinline!config.js!} nennt \passthrough{\lstinline!turn:radmobil.casa:443?transport=tcp!} als \passthrough{\lstinline!externalServices!}. coturn relayt nur zum JVB (\passthrough{\lstinline!allowed-peer-ip=77.68.49.160!}); lokales UDP-\passthrough{\lstinline!OUTPUT!}-\passthrough{\lstinline!DNAT!} bringt die Pakete über Tailscale zu mireo. Caddy-L4-Binary: \passthrough{\lstinline!/usr/local/bin/caddy-l4!} (systemd-Override), Caddyfile-Backup \passthrough{\lstinline!Caddyfile.bak-l4-*!}. nixpkgs markiert die Jitsi-Web-App wegen libolm als insecure \textrightarrow{} \passthrough{\lstinline!nixpkgs.config.permittedInsecurePackages!} auf mireo (bei Flake-Update prüfen).
 
 \section{Firefox Sync / public CA}\label{wiki--10-Hosts-mireo-firefox-sync--public-ca}
 
@@ -107,7 +114,6 @@ VM & IP & RAM & vCPU \\
 \endlastfoot
 grafana & 10.8.0.2 & 768M & 2 \\
 network-services & 10.8.0.3 & 384M & 1 \\
-yammat & 10.8.0.5 & 2304M & 2 \\
 cups & 10.8.0.6 & 512M & 1 \\
 sshkeys & 10.8.0.7 & 256M & 1 \\
 \end{longtable}
@@ -120,4 +126,3 @@ sshkeys & 10.8.0.7 & 256M & 1 \\
 nix run .#deploy-mireo
 deploy .#mireo
 \end{lstlisting}
-
