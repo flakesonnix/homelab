@@ -220,9 +220,7 @@ assert lib.all (s: !(vm "nixarr").nixarr.${s}.vpn.configureNginx) [
 assert
   (vm "nixarr").systemd.network.networks."20-lan".matchConfig.MACAddress == "02:00:00:10:08:21";
 assert !(vm "nixarr").systemd.network.networks."20-lan".matchConfig ? Type;
-assert lib.hasInfix "veth-wg-br master wg-br" (
-  (vm "nixarr").systemd.services."wg-bridge-fix".script
-);
+assert lib.hasInfix "veth-wg-br master wg-br" (vm "nixarr").systemd.services."wg-bridge-fix".script;
 # wgConf is a store symlink, not a copy of the runtime secret into the store.
 assert lib.hasSuffix "/wg.conf" (toString (vm "nixarr").nixarr.vpn.wgConf);
 assert !(builtins.isNull (vm "nixarr").nixarr.vpn.wgConf);

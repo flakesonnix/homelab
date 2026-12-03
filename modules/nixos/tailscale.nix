@@ -48,7 +48,7 @@ in
 
     services.tailscale = {
       enable = true;
-      openFirewall = cfg.openFirewall;
+      inherit (cfg) openFirewall;
       authKeyFile = lib.mkIf hasAuthKey config.sops.secrets.${cfg.authKeySecret}.path;
     };
 
