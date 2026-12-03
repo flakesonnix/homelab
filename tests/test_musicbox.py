@@ -64,7 +64,7 @@ class MusicboxTest(unittest.TestCase):
                 self.assertEqual(post({"action": "volume", "value": 101}, headers), 400)
                 self.assertEqual(post({"action": "play", "url": "https://youtu.be/abc"}, headers), 200)
                 self.assertEqual(post({"action": "queue", "url": "https://soundcloud.com/a/b"}, headers), 200)
-                self.assertEqual(commands[-2:], [["loadfile", "https://youtu.be/abc", "replace"], ["loadfile", "https://soundcloud.com/a/b", "append-play"]])
+                self.assertEqual(commands[-3:], [["loadfile", "https://youtu.be/abc", "replace"], ["set_property", "pause", False], ["loadfile", "https://soundcloud.com/a/b", "append-play"]])
                 with urlopen(base + "/api/status") as response:
                     self.assertTrue(json.load(response)["idle"])
         finally:

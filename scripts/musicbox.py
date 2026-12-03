@@ -128,6 +128,9 @@ def make_handler(socket_path, html):
                 else:
                     raise ValueError("Unbekannte Aktion")
                 mpv_command(socket_path, command)
+                # mpv retains pause when loadfile replaces the current track.
+                if action == "play":
+                    mpv_command(socket_path, ["set_property", "pause", False])
                 return self.respond(200, {"ok": True})
             except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as error:
                 return self.respond(400, {"error": str(error)})
