@@ -17,6 +17,7 @@ import tinycss2
 
 
 chrome = Path(sys.argv[1]).read_text()
+user_js = Path(sys.argv[2]).read_text()
 upstream_path = re.search(r'@import url\("file://([^"]+)"\);', chrome).group(1)
 upstream = Path(upstream_path).read_text()
 
@@ -49,20 +50,13 @@ with tempfile.TemporaryDirectory() as temporary:
     (profile / "chrome").mkdir()
     (profile / "chrome/userChrome.css").write_text(chrome)
     prefs = {
-        "toolkit.legacyUserProfileCustomizations.stylesheets": True,
-        "browser.compactmode.show": True,
-        "browser.uidensity": 1,
-        "browser.tabs.inTitlebar": 1,
-        "sidebar.revamp": False,
-        "sidebar.verticalTabs": False,
-        "browser.startup.homepage": "about:blank",
-        "browser.newtabpage.enabled": False,
-        "browser.shell.checkDefaultBrowser": False,
         "browser.tabs.warnOnClose": False,
         "browser.urlbar.suggest.searches": False,
     }
     (profile / "user.js").write_text(
-        "".join(f"user_pref({json.dumps(k)}, {json.dumps(v)});\n" for k, v in prefs.items())
+        user_js
+        + "\n"
+        + "".join(f"user_pref({json.dumps(k)}, {json.dumps(v)});\n" for k, v in prefs.items())
     )
     options = Options()
     options.binary_location = shutil.which(os.environ.get("FIREFOX_BINARY", "firefox"))

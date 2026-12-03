@@ -20,10 +20,15 @@ in
 {
   config = lib.mkIf config.programs.firefox.enable {
     programs.firefox = {
+      # Firefox launched from the existing nix profile still uses the legacy
+      # directory. Keep the populated profile rather than creating an empty one.
+      configPath = ".mozilla/firefox";
       # Public trust anchor only; the private CA key stays on mireo.
       # The shared NixOS module also sets the higher-priority system policy.
       policies.Certificates.Install = [ "${ca}/${ca.certificateFile}" ];
       profiles.${config.home.username} = {
+        name = "default";
+        path = "v521bqb2.default-1791635253675";
         isDefault = true;
         settings = {
           # Mozilla still handles the account; mireo stores encrypted Sync data.
@@ -226,6 +231,9 @@ in
         '';
       };
     };
+
+    # Firefox owns the registry: retain its StoreID and the other local profiles.
+    home.file."${config.programs.firefox.configPath}/profiles.ini".enable = false;
 
     stylix.targets.firefox.profileNames = [ config.home.username ];
   };
