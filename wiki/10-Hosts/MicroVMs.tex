@@ -1,0 +1,57 @@
+
+\chapter{MicroVMs (mireo)}\label{wiki--10-Hosts-MicroVMs}\label{wiki--10-Hosts-MicroVMs-microvms-mireo}
+
+\hyperref[wiki--10-Hosts-mireo]{\textleftarrow{} mireo} · \hyperref[wiki--10-Hosts-Network]{Network} · Source: \passthrough{\lstinline!hosts/mireo/default.nix!}, \passthrough{\lstinline!hosts/mireo/*-microvm.nix!}, \passthrough{\lstinline!microvm-base.nix!}, \passthrough{\lstinline!vm-ips.nix!} (shared IP map), \passthrough{\lstinline!flake.nix!}.
+
+All via \passthrough{\lstinline!microvm.nixosModules.host!}, tap\textrightarrow{}br0, MAC derived from IP, units \passthrough{\lstinline!microvm@<name>!}. IPv4 via dnsmasq DHCP reservation from the same \passthrough{\lstinline!vm-ips.nix!} (no on-guest static); ULA stays static.
+
+\section{Enabled specs (16)}\label{wiki--10-Hosts-MicroVMs-enabled-specs-16}
+
+Configuration membership is not proof that a VM is running; check systemd for
+runtime state. All guests receive the shared public CA via
+\passthrough{\lstinline!modules/nixos/lucy-ca.nix!}.
+
+\begin{longtable}[]{@{}p{0.114\linewidth}p{0.064\linewidth}p{0.036\linewidth}p{0.029\linewidth}p{0.078\linewidth}p{0.649\linewidth}@{}}
+\toprule\noalign{}
+VM & IP & RAM & vCPU & Storage & Service \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+grafana & 10.8.0.2 & 768M & 2 & 1G+1G & Prometheus + Grafana with mireo-router dashboard \\
+network-services & 10.8.0.3 & 384M & 1 & --- & bridge tap stub, no services \\
+cups & 10.8.0.6 & 512M & 1 & 256M & CUPS IPP print server, Epson ET-2860 + Lexmark --- \hyperref[wiki--40-Guides-Printing]{printing guide} \\
+sshkeys & 10.8.0.7 & 256M & 1 & --- & Nginx serving SSH public keys \\
+uptime-kuma & 10.8.0.9 & 512M & 1 & 1G & Status monitoring :3001 \\
+jellyfin & 10.8.0.10 & 2304M & 2 & 16G+4G & Media server :8096, requires host \passthrough{\lstinline!/data!} \\
+ntp & 10.8.0.11 & 256M & 1 & --- & chrony NTP :123/\hspace{0pt}udp \\
+lldap & 10.8.0.12 & 512M & 1 & 512M & LDAP directory \passthrough{\lstinline!dc=home,dc=arpa!} (:3890 + UI :17170) \\
+pocket-id & 10.8.0.13 & 512M & 1 & 512M & OIDC provider :1411 \\
+artifacts & 10.8.0.20 & 1024M & 2 & 4G+4G & Attic cache + OCI registry \\
+communication & 10.8.0.23 & 2304M & 2 & 1G & ntfy :80; Matrix retired, old disk retained \\
+remote & 10.8.0.25 & 512M & 1 & 512M & RustDesk relay \\
+dns & 10.8.0.30 & 384M & 1 & 512M & AdGuard filtering :53, UI :3000 \\
+fxsync & 10.8.0.31 & 1024M & 1 & 2G & Firefox Sync :5000, mireo-only; clients use HTTPS on mireo \\
+dash & 10.8.0.32 & 1024M & 1 & 512M & Homepage dashboard :8082 \\
+\end{longtable}
+
+\section{Disabled and retired}\label{wiki--10-Hosts-MicroVMs-disabled-and-retired}
+
+Nine stub specs are commented out in \passthrough{\lstinline!hosts/mireo/default.nix!}: \passthrough{\lstinline!cloud!} .14,
+\passthrough{\lstinline!management!} .15, \passthrough{\lstinline!devops!} .17, \passthrough{\lstinline!media!} .21, \passthrough{\lstinline!documents!} .22, \passthrough{\lstinline!sync!} .26,
+\passthrough{\lstinline!maps!} .27, \passthrough{\lstinline!postgres!} .28 and \passthrough{\lstinline!identity!} .29. Their IPs/\hspace{0pt}DNS remain reserved in \passthrough{\lstinline!vm-ips.nix!},
+but they do not allocate guest RAM or run services. The enabled \passthrough{\lstinline!network-services!}
+VM is itself a service-less bridge stub; DHCP/\hspace{0pt}DNS/\hspace{0pt}PXE run on the host.
+
+Retired: \passthrough{\lstinline!aptcache!} .8 (2026-10-05), the \passthrough{\lstinline!kodi!} music-box VM (replaced by
+host-side Mopidy) and \passthrough{\lstinline!monerod!} .4 (2026-11-28; its IP was released). Full resource table, including disabled specs: \href{../docs/main.pdf}{\texttt{docs/hosts}}.
+
+\section{Ops}\label{wiki--10-Hosts-MicroVMs-ops}
+
+\begin{lstlisting}[language=bash]
+systemctl status microvm@cups
+systemctl restart microvm@grafana
+journalctl -u microvm@dns -f
+\end{lstlisting}
+
+New VM: \hyperref[wiki--40-Guides-New-Host-VM]{New host / VM} (\passthrough{\lstinline!just new-vm!}, then register the IP in \passthrough{\lstinline!vm-ips.nix!}).

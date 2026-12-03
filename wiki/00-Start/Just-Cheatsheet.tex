@@ -1,0 +1,36 @@
+
+\chapter{Just cheatsheet}\label{wiki--00-Start-Just-Cheatsheet}\label{wiki--00-Start-Just-Cheatsheet-just-cheatsheet}
+
+\hyperref[wiki--Home]{\textleftarrow{} Home} · Source: \passthrough{\lstinline!justfile!}, \passthrough{\lstinline!flake.nix!} apps.
+
+\begin{longtable}[]{@{}p{0.075\linewidth}p{0.895\linewidth}@{}}
+\toprule\noalign{}
+Command & What happens \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\passthrough{\lstinline!just!} & List recipes \\
+\passthrough{\lstinline!just menu!} / \passthrough{\lstinline!nix run .\#menu!} & fzf launcher \\
+\passthrough{\lstinline!just rebuild!} & \passthrough{\lstinline!nix run .\#rebuild!} \textrightarrow{} \passthrough{\lstinline!nh os switch!} (local p53) \\
+\passthrough{\lstinline!just deploy!} / \passthrough{\lstinline!just deploy-p53!} & deploy-rs \textrightarrow{} localhost \\
+\passthrough{\lstinline!just deploy-mireo!} & deploy-rs \textrightarrow{} 10.8.0.1 \\
+\passthrough{\lstinline!just deploy-all!} & p53 and mireo \\
+\passthrough{\lstinline!just check-light!} & eval surface \\
+\passthrough{\lstinline!just check!} & \passthrough{\lstinline!nix run .\#check!} (full) \\
+\passthrough{\lstinline!just check-full!} & builds only \\
+\passthrough{\lstinline!just update!} & \passthrough{\lstinline!nix flake update!} \\
+\passthrough{\lstinline!just fmt!} / \passthrough{\lstinline!just fmt-check!} & Format/\hspace{0pt}check tracked Nix source with RFC 166 nixfmt; skip generated hardware configs \\
+\passthrough{\lstinline!just lint!} & \passthrough{\lstinline!statix check!} \\
+\passthrough{\lstinline!just sops [host]!} & Generate \passthrough{\lstinline!.sops/keys.txt!}; install the private key on the target separately \\
+\passthrough{\lstinline!just topology!} & \passthrough{\lstinline!nix build .\#topology!} \textrightarrow{} \passthrough{\lstinline!result/\{main,network\}.svg!}; CI updates \passthrough{\lstinline!docs/topology/!} \\
+\passthrough{\lstinline!just pxe-boot!} & Build optional Xfce installer; normal PXE uses Pixiecore/\hspace{0pt}netboot.xyz \\
+\passthrough{\lstinline!just new-host <name>!} & \passthrough{\lstinline!scripts/new-host.sh host <name>!} \\
+\passthrough{\lstinline!just new-vm <name>!} & \passthrough{\lstinline!scripts/new-host.sh vm <name>!} (+ register IP in \passthrough{\lstinline!vm-ips.nix!}) \\
+\end{longtable}
+
+\section{\texorpdfstring{Session keys (p53, \hyperref[wiki--20-Modules-Home-Modules]{Home modules})}{Session keys (p53, Home modules)}}\label{wiki--00-Start-Just-Cheatsheet-session-keys-p53-home-modules}
+
+dwl-scroll: \passthrough{\lstinline!Super+Enter!} st (native Wayland) · \passthrough{\lstinline!Super+D!} built-in launcher · \passthrough{\lstinline!Super+W!} close · \passthrough{\lstinline!Super+F!} maximize column · \passthrough{\lstinline!Super+Shift+F!} fullscreen · \passthrough{\lstinline!Super+Ctrl+Esc!} manual lock. No idle locker is configured in dwl-scroll. Full keymap: \href{../docs/main.pdf}{\texttt{docs/dwl-scroll}}.
+
+

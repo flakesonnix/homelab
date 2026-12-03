@@ -1,0 +1,28 @@
+{ inputs, self, ... }:
+{
+  perSystem =
+    { pkgs, ... }:
+    {
+      packages = {
+        dwl-scroll = pkgs.callPackage ../pkgs/dwl-scroll { };
+        st-wayland = self.nixosConfigurations.p53.config.lucy.dwlScroll.terminalPackage;
+        lucy-ca = pkgs.callPackage ../pkgs/lucy-ca { };
+        # Cachix Deploy spec: agent name -> NixOS toplevel store path.
+        cachix-deploy = pkgs.writeText "cachix-deploy.json" (
+          builtins.toJSON {
+            agents = {
+              p53 = self.nixosConfigurations.p53.config.system.build.toplevel.outPath;
+              mireo = self.nixosConfigurations.mireo.config.system.build.toplevel.outPath;
+            };
+          }
+        );
+        lucy-ca-deb = pkgs.callPackage ../pkgs/lucy-ca/deb.nix { };
+        lucy-ca-rpm = pkgs.callPackage ../pkgs/lucy-ca/rpm.nix { };
+        uptime-kuma-api2 = pkgs.python3Packages.callPackage ../pkgs/uptime-kuma-api2 { };
+        pxe-desktop-boot = import ../hosts/pxe-desktop/boot.nix {
+          inherit pkgs;
+          inherit (inputs) nixpkgs;
+        };
+      };
+    };
+}

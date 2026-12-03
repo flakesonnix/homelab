@@ -1,0 +1,372 @@
+
+\chapter{Hosts}\label{docs--hosts}\label{docs--hosts-hosts}
+
+\section{Network Layout}\label{docs--hosts-network-layout}
+
+\begin{lstlisting}
+Internet (IPv4 + IPv6 via FritzBox)
+    |
+    | 192.168.178.25 / 2a02:3102:4c00:3b::1b5/64 (WAN)
+  mireo (router)
+    |
+    | 10.8.0.1/24 + fd00:cafe:1::1/64 (br0)
+    |---- 10.8.0.2  grafana microvm     (Prometheus + Grafana)
+    |---- 10.8.0.3  network-services vm (bridge stub)
+    |---- 10.8.0.6  cups microvm        (CUPS print server)
+    |---- 10.8.0.7  sshkeys microvm     (SSH public key web)
+    |---- 10.8.0.9  uptime-kuma microvm (status monitoring :3001)
+    |---- 10.8.0.10 jellyfin microvm    (media server :8096)
+    |---- 10.8.0.11 ntp microvm         (chrony NTP :123/udp)
+    |---- 10.8.0.12 lldap microvm       (LDAP directory)
+    |---- 10.8.0.13 pocket-id microvm   (OIDC provider)
+    |---- 10.8.0.14 cloud microvm       (Nextcloud, stub)
+    |---- 10.8.0.15 management microvm  (NetBox IPAM + LibreNMS, :80)
+    |---- 10.8.0.16 --                   (reserved; librenms shares .15)
+    |---- 10.8.0.17 devops microvm       (Hydra + Woodpecker CI, stub)
+    |---- 10.8.0.18 --                   (reserved: hydra, unassigned)
+    |---- 10.8.0.19 --                   (reserved: registry, unassigned)
+    |---- 10.8.0.20 artifacts microvm   (Attic cache + OCI registry)
+    |---- 10.8.0.21 media microvm       (Immich, stub)
+    |---- 10.8.0.22 documents microvm   (Paperless, stub)
+    |---- 10.8.0.23 communication microvm (ntfy; Matrix retired)
+    |---- 10.8.0.24 --                   (reserved: ntfy, unassigned)
+    |---- 10.8.0.25 remote microvm       (RustDesk relay)
+    |---- 10.8.0.26 sync microvm        (Syncthing, stub)
+    |---- 10.8.0.27 --                   (reserved: maps stub, disabled)
+    |---- 10.8.0.28 postgres microvm    (PostgreSQL platform, stub)
+    |---- 10.8.0.29 identity microvm    (OpenLDAP + Keycloak, stub)
+    |---- 10.8.0.30 dns microvm         (AdGuard Home filtering :53/:3000)
+    |---- 10.8.0.31 fxsync microvm      (Sync backend :5000, mireo only)
+    |---- 10.8.0.32 dash microvm        (Homepage dashboard :8082)
+    |---- 10.8.0.193 ff-bb              (Freifunk box, DHCP reservation)
+    `---- (DHCP)      p53 (dynamic, see below)
+\end{lstlisting}
+
+mireo bridges microvms onto br0 via tap interfaces. NAT masquerade on \passthrough{\lstinline!enp4s0!} (WAN). IPv6 nativ via FritzBox (WAN-SLAAC, LAN per ULA+NAT66; PD angefragt --- bei Delegation kündigt dnsmasq das GUA per RA/\hspace{0pt}SLAAC via constructor:br0 automatisch an); dnsmasq assigns addresses via DHCPv6 (stateful ULA range). LAN clients (p53 etc.) get dynamic addresses; microVM IPv4 addresses are fixed by DHCP reservations from \passthrough{\lstinline!vm-ips.nix!}, while their ULA addresses and mireo\textquotesingle s LAN addresses are static.
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\section{p53}\label{docs--hosts-p53}
+
+\textbf{Role:} Primary desktop / gaming laptop
+\textbf{Hardware:} Currently Lenovo ThinkPad P50, i7-6700HQ, Intel graphics + Quadro M1000M; \passthrough{\lstinline!p53!} is the retained hostname. The P50 and X270 hardware profiles are both imported for disk moves.
+
+\textbf{IP:} dynamic via DHCP (dnsmasq on mireo; reachable by hostname)
+
+\subsection{Features}\label{docs--hosts-features}
+
+\begin{itemize}
+\tightlist
+\item
+  GDM with \textbf{dwl-scroll} as the only desktop session; GNOME, SwayFX, Plasma, EWM, Aqua and Niri are not enabled
+\item
+  GDM defaults to \passthrough{\lstinline!dwl-scroll!}; no other session to choose from
+\item
+  Stylix theming (cyberdeck/\hspace{0pt}dark palette), Iosevka desktop/\hspace{0pt}app fonts
+\item
+  Intel display rendering with NVIDIA legacy 580 PRIME offload (\passthrough{\lstinline!nvidia-offload!}); Quadro M1000M is Maxwell and needs the legacy branch
+\item
+  Secure Boot via lanzaboote
+\item
+  Suspend-then-hibernate (lid close, 30 min timer on battery)
+\item
+  Smartcard reader (pcscd + ccid), fingerprint reader (fprintd + PAM/\hspace{0pt}GDM)
+\item
+  Gaming: Steam, GameMode, Gamescope (capSysNice), MangoHud, performance governor
+\item
+  Audio streaming \textrightarrow{} remote tunnel sink
+\item
+  Sunshine streaming for Moonlight; OBS Studio with PipeWire audio capture and a v4l2loopback virtual camera
+\item
+  Managed Firefox profile uses mireo\textquotesingle s HTTPS Sync endpoint and the packaged public CA (see \hyperref[docs--hosts-firefox-sync-enrollment]{enrollment})
+\item
+  Tailscale, Bluetooth
+\item
+  Waydroid (Android container, initialised with GAPPS image via oneshot service)
+\end{itemize}
+
+\subsection{Roles}\label{docs--hosts-roles}
+
+\passthrough{\lstinline!desktop!}, \passthrough{\lstinline!dev!}, \passthrough{\lstinline!gaming!}
+
+\subsection{Config files}\label{docs--hosts-config-files}
+
+\begin{itemize}
+\tightlist
+\item
+  \passthrough{\lstinline!data/hosts/p53/settings.nix!} --- networking, Bluetooth, dwl GPU selection, keymap/\hspace{0pt}wallpaper/\hspace{0pt}Discord presence, OBS and printer integration
+\item
+  \passthrough{\lstinline!data/hosts/p53/module-flags.nix!} --- NixOS feature toggles (smartcard, fonts, waydroid, etc.)
+\item
+  \passthrough{\lstinline!data/hosts/p53/roles.nix!} --- role list
+\item
+  \passthrough{\lstinline!hosts/p53/host.nix!} --- framework applyHost call
+\item
+  \passthrough{\lstinline!hosts/p53/default.nix!} --- hardware profiles, local wheel PolicyKit rule and v4l2loopback build override
+\item
+  \passthrough{\lstinline!hosts/p53/hardware-configuration.nix!} --- generated hardware/\hspace{0pt}filesystem configuration
+\end{itemize}
+
+\subsection{Special modules loaded}\label{docs--hosts-special-modules-loaded}
+
+The shared module set supplies \passthrough{\lstinline!dwl-scroll!} and \passthrough{\lstinline!lucy-ca!}. \passthrough{\lstinline!hosts/p53/configuration.nix!} also loads \passthrough{\lstinline!audio-stream!}, \passthrough{\lstinline!fonts!}, \passthrough{\lstinline!gaming!}, \passthrough{\lstinline!sunshine!}, \passthrough{\lstinline!nvidia!}, \passthrough{\lstinline!nvidia-resume!}, \passthrough{\lstinline!serial-getty!}, \passthrough{\lstinline!sops!}, \passthrough{\lstinline!waybar!}, \passthrough{\lstinline!hm-base!}, \passthrough{\lstinline!deskflow!}, \passthrough{\lstinline!waydroid!} and Lanzaboote integration. The GNOME, Plasma, EWM, Niri and Aqua modules are not imported on p53. Importing a module does not enable it: Deskflow is disabled here. The Asterisk/\hspace{0pt}VoIP stack is configured on mireo but disabled for now (unused in prod; avoids the slow Asterisk source build on deploy).
+
+\subsection{dwl-scroll, the only session}\label{docs--hosts-dwl-scroll-the-only-session}
+
+GDM starts \textbf{dwl-scroll} by default and offers no other desktop session.
+It runs upstream dwl 0.9 with persistent scrolling columns, dwlb status metrics,
+a tray/\hspace{0pt}clock overlay and a built-in application launcher. The Niri-style
+preset uses \textbf{Super}. GPU selection happens in the session: Intel is added
+first, then NVIDIA when present, so NVIDIA-wired outputs are discovered without a
+global environment variable. See \hyperref[docs--dwl-scroll-configuration-and-keys]{the full keymap and settings}.
+
+\begin{itemize}
+\tightlist
+\item
+  \passthrough{\lstinline!Super+Enter!}: Alacritty; \passthrough{\lstinline!Super+D!}: built-in launcher; \passthrough{\lstinline!Super+W!}: close
+\item
+  \passthrough{\lstinline!Super+F!}: maximize/\hspace{0pt}restore column width; \passthrough{\lstinline!Super+Shift+F!}: fullscreen
+\item
+  \passthrough{\lstinline!Super+Ctrl+Escape!}: manual lock; this session has \textbf{no configured idle locker}
+\item
+  Wallpaper: runtime-only \passthrough{\lstinline!/home/lucy/Pictures/wallpaper.webp!}, not a store asset
+\item
+  Discord Rich Presence is enabled on p53, including focused-app sharing; window
+  titles stay private and locking clears presence. Disable \passthrough{\lstinline!showApp!} or the
+  integration in \passthrough{\lstinline!lucy.dwlScroll.settings.discordRpc!} if unwanted.
+\end{itemize}
+
+\subsection{Local virtualisation (virt-manager)}\label{docs--hosts-local-virtualisation-virt-manager}
+
+\begin{itemize}
+\tightlist
+\item
+  \passthrough{\lstinline!virtualisation.libvirtd!} in \passthrough{\lstinline!data/hosts/p53/settings.nix!} (\passthrough{\lstinline!enable=true!}, \passthrough{\lstinline!qemu.swtpm.enable=true!} für TPM-Emulation in Gästen) --- lokaler Daemon an (\passthrough{\lstinline!/dev/tpmrm0!} vorhanden; alter libvirt-12.4-\passthrough{\lstinline!243/CREDENTIALS!}-Workaround mit \passthrough{\lstinline!mkForce false!} obsolet). \passthrough{\lstinline!programs.virt-manager!} zeigt lokal (\passthrough{\lstinline!qemu:///system!}, autoconnect) + remote mireo (\passthrough{\lstinline!qemu+ssh://root@10.8.0.1/system!}). Recovery bei \passthrough{\lstinline!243/CREDENTIALS!}: \passthrough{\lstinline!rm /var/lib/libvirt/secrets/secrets-encryption-key!} + reboot.
+\end{itemize}
+
+\subsection{Deploy}\label{docs--hosts-deploy}
+
+\begin{lstlisting}[language=bash]
+# Local (preferred, via nh)
+nix run .#rebuild
+# or
+sudo nixos-rebuild switch --flake .#p53
+
+# Via deploy-rs (to localhost, or p53's current DHCP address/hostname when deploying remotely)
+nix run .#deploy-p53   # SSH to localhost as root
+deploy .#p53           # same, via deploy-rs directly
+
+# Deploy from p53 to mireo (LAN)
+nix run .#deploy-mireo  # SSH to 10.8.0.1
+\end{lstlisting}
+
+\section{mireo}\label{docs--hosts-mireo}
+
+\textbf{Role:} Home server and LAN router
+\textbf{Hardware:} Mini-PC with 4-port NIC (enp4s0 WAN, enp9s0/\hspace{0pt}enp3s0f0/\hspace{0pt}enp3s0f1 bridged to br0)
+\textbf{IP:} 10.8.0.1 (LAN), 192.168.178.25 (WAN)
+
+\subsection{Features}\label{docs--hosts-features-1}
+
+\begin{itemize}
+\tightlist
+\item
+  NAT gateway for 10.8.0.0/\hspace{0pt}24 + native IPv6 via FritzBox (WAN-SLAAC + NAT66 fürs ULA-LAN; PD angefragt --- landet ein Präfix, gehts nativ raus. HE-Tunnel über VPS entfernt 2026-10-10)
+\item
+  systemd-networkd (no NetworkManager)
+\item
+  dnsmasq on host: DHCPv4 (+NTP option 42 \textrightarrow{} ntp VM .11), stateful DHCPv6 (explicit ULA range), DNS, IPv6 RA/\hspace{0pt}SLAAC (constructor:br0) for LAN (br0), \passthrough{\lstinline!home.arpa!} kept strictly local.
+\item
+  PXE boot via Pixiecore ProxyDHCP/\hspace{0pt}TFTP on \passthrough{\lstinline!10.8.0.1!}, alongside dnsmasq\textquotesingle s unchanged DHCP/\hspace{0pt}DNS. Boot HTTP uses \passthrough{\lstinline!:8080!}, leaving Caddy on \passthrough{\lstinline!:80!}. BIOS and UEFI receive iPXE plus a store-backed bootstrap pinned to the netboot.xyz \passthrough{\lstinline!3.0.3!} menu, avoiding the rolling menu\textquotesingle s bootloader replacement. The bootstrap uses IPv4 DNS (UEFI\textquotesingle s IPv6 path is unreliable), with HTTPS preferred and HTTP fallback for loaders without HTTPS. No \passthrough{\lstinline!/data!}, payload sync or custom installer build required. Clients need DNS/\hspace{0pt}Internet access and Secure Boot disabled. \passthrough{\lstinline!pxe-desktop-boot!} remains an optional custom installer, not the default boot path.
+\item
+  NFS export of \passthrough{\lstinline!/data!} to \passthrough{\lstinline!10.8.0.0/24!}
+\item
+  \passthrough{\lstinline!/data!} is optional at boot, with a 10-second missing-device timeout. NFS, Jellyfin and Mopidy require the mounted disk; SSH, DHCP/\hspace{0pt}DNS and unrelated VMs remain available. Asterisk/\hspace{0pt}fax would also need it when re-enabled. Directory setup never writes a fallback tree on the root filesystem. After reconnecting the disk, mount \passthrough{\lstinline!/data!} and explicitly start its consumers.
+\item
+  Avahi mDNS advertising NFS share (\passthrough{\lstinline!\_nfs.\_tcp!}) for Nautilus autodiscovery
+\item
+  Metrics via Grafana/\hspace{0pt}Prometheus + uptime-kuma alerting (netdata dropped 2026-09-16)
+\item
+  Caddy reverse proxy --- LDAP browser entry points use \passthrough{\lstinline!https://<name>.home.arpa!} (grafana, prometheus, uptime-kuma, jellyfin, lldap, dash, adguard, music and the *arr stack). Public protocol endpoints such as CUPS and sshkeys remain available over HTTP. \passthrough{\lstinline!http://status.home.arpa!} redirects to the public Kuma status page.
+\item
+  Mopidy music server on the host (no VM): \passthrough{\lstinline!/data/Jellyfin/Music!} + Jellyfin backend to the USB mixer (Behringer Xenyx 302USB) via ALSA; clients M.A.L.P./\hspace{0pt}mpc + Iris web UI via \passthrough{\lstinline!music.home.arpa!}
+\item
+  AdGuard Home (dns VM) as filtering-only DNS frontend (blocklists); dnsmasq on the host stays authoritative for DHCP + LAN DNS (advertises \passthrough{\lstinline!.30!} first, \passthrough{\lstinline!.1!} fallback)
+\item
+  MicroVMs are configured on br0 (single \passthrough{\lstinline!mk-microvm.nix!} spec pattern, stable per-VM SSH host keys; actual running state is reported by systemd). More stub specs are commented out in \passthrough{\lstinline!hosts/mireo/default.nix!}; their IPs/\hspace{0pt}DNS remain reserved in \passthrough{\lstinline!vm-ips.nix!}:
+
+  \begin{itemize}
+  \tightlist
+  \item
+    \textbf{grafana} (10.8.0.2): Prometheus scraping router + all hosts, Grafana with mireo-router dashboard
+  \item
+    \textbf{network-services} (10.8.0.3): reserved stub (no services; host dnsmasq provides DHCP/\hspace{0pt}DNS, Pixiecore provides PXE)
+  \item
+    \textbf{cups} (10.8.0.6): CUPS print server (IPP, Avahi, Epson ET-2860 + Lexmark)
+  \item
+    \textbf{sshkeys} (10.8.0.7): Nginx serving SSH public keys
+  \item
+    \textbf{uptime-kuma} (10.8.0.9): Uptime Kuma status monitoring (port 3001, via \passthrough{\lstinline!http://uptime-kuma.home.arpa!})
+  \item
+    \textbf{jellyfin} (10.8.0.10): Jellyfin media server (port 8096, via \passthrough{\lstinline!http://jellyfin.home.arpa!})
+  \item
+    \textbf{ntp} (10.8.0.11): chrony NTP server (UDP 123, via DHCP option 42)
+  \item
+    \textbf{lldap} (10.8.0.12): LDAP directory (\passthrough{\lstinline!dc=home,dc=arpa!}, :3890 + UI :17170 via \passthrough{\lstinline!http://lldap.home.arpa!})
+  \item
+    \textbf{pocket-id} (10.8.0.13): OIDC provider
+  \item
+    \textbf{artifacts} (10.8.0.20): Attic binary cache + OCI registry
+  \item
+    \textbf{communication} (10.8.0.23): ntfy HTTP server (:80); Matrix retired, existing data image retained on the host
+  \item
+    \textbf{remote} (10.8.0.25): RustDesk relay
+  \item
+    \textbf{dns} (10.8.0.30): AdGuard Home filtering (:53/\hspace{0pt}:3000, via \passthrough{\lstinline!http://adguard.home.arpa!})
+  \item
+    \textbf{fxsync} (10.8.0.31): Firefox Sync storage (syncstorage-rs single-node :5000, mireo-only backend; clients use \passthrough{\lstinline!https://fxsync.home.arpa!} on mireo)
+  \item
+    \textbf{management} (10.8.0.15): NetBox IPAM + LibreNMS (two nginx vhosts on :80, via \passthrough{\lstinline!http://netbox.home.arpa!} and \passthrough{\lstinline!http://librenms.home.arpa!}; local Postgres/Redis/MySQL)
+  \item
+    \textbf{dash} (10.8.0.32): Homepage startpage (:8082, via \passthrough{\lstinline!http://dash.home.arpa!} / \passthrough{\lstinline!http://start.home.arpa!}; CNAME alias, includes a LAN IP/hostname tile group)
+  \item
+    (deaktiviert, nur reservierte IPs/\hspace{0pt}DNS: \textbf{cloud} .14 Nextcloud, \textbf{devops} .17 Hydra+Woodpecker, \textbf{media} .21 Immich, \textbf{documents} .22 Paperless, \textbf{sync} .26 Syncthing, \textbf{maps} .27 unfinished OSM stack, \textbf{postgres} .28 PostgreSQL, \textbf{identity} .29 OpenLDAP+Keycloak)
+  \item
+    (retired: \textbf{aptcache} 10.8.0.8 decommissioned 2026-10-05, \textbf{kodi} music-box replaced by Mopidy, \textbf{monerod} 10.8.0.4 decommissioned 2026-11-28)
+  \end{itemize}
+\item
+  No desktop (\passthrough{\lstinline!lucy.base.isServer = true!})
+\item
+  node\_exporter running on 10.8.0.1:9100 for self-monitoring
+\item
+  libvirtd daemon for virt-manager remote (Weg A): p53 connects via \passthrough{\lstinline!qemu+ssh://root@10.8.0.1/system!}, new libvirt guests bridge to \passthrough{\lstinline!br0!} (\passthrough{\lstinline!allowedBridges!}), static IP outside DHCP range + entry in \passthrough{\lstinline!hosts/mireo/vm-ips.nix!}. The 17 configured microVMs (microvm.nix) do NOT show in virt-manager. Recovery on \passthrough{\lstinline!243/CREDENTIALS!}: \passthrough{\lstinline!rm /var/lib/libvirt/secrets/secrets-encryption-key!} + reboot.
+\item
+  CLI tools: tcpdump, mtr, nmap, iperf3, ethtool, socat, btop, htop, ncdu, jq, lsof, sysstat, smartmontools
+\end{itemize}
+
+\subsection{Firefox Sync enrollment}\label{docs--hosts-firefox-sync-enrollment}
+
+Lucy\textquotesingle s Nix-managed Firefox profile selects the self-hosted Sync endpoint below.
+This does not sign in, disconnect existing accounts, or migrate Mozilla-hosted
+Sync data. Existing unmanaged profiles need the endpoint set manually. Mozilla
+still provides the account; only storage and Sync token issuance are self-hosted.
+Both LAN resolvers point \passthrough{\lstinline!fxsync.home.arpa!} at mireo\textquotesingle s Caddy, not the backend VM.
+Caddy uses \passthrough{\lstinline!tls internal!} (no public ACME) and permits only loopback, \passthrough{\lstinline!10.8.0.0/24!}, and
+\passthrough{\lstinline!fd00:cafe:1::/64!}; other source addresses receive HTTP 403 over HTTPS.
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  The shared \hyperref[docs--modules-lucy-canix]{\passthrough{\lstinline!lucy-ca!} module/package} distributes the
+  verified \textbf{public} root to every NixOS host, microVM, and PXE installer.
+  OS trust and Firefox\textquotesingle s \passthrough{\lstinline!Certificates.Install!} policy use the package\textquotesingle s
+  store-backed certificate. Before activating the new Sync endpoint, disconnect
+  any existing Sync account and retain local browser data; then rebuild/\hspace{0pt}deploy
+  the client configuration. No per-user CA file is required.
+\item
+  Restart Firefox, check \passthrough{\lstinline!about:policies!}, and confirm
+  \passthrough{\lstinline!https://fxsync.home.arpa!} has no certificate warning before enrolling.
+  System-wide Firefox policies take precedence over Home Manager package
+  policies, so both reference the packaged CA. Never disable TLS verification
+  or use an HTTP endpoint. Only the public root certificate is packaged:
+  Caddy\textquotesingle s private CA key (\passthrough{\lstinline!root.key!}) and private CA directory stay on mireo.
+\item
+  The managed \passthrough{\lstinline!lucy!} profile sets \passthrough{\lstinline!identity.sync.tokenserver.uri!} to
+  \passthrough{\lstinline!https://fxsync.home.arpa/1.0/sync/1.5!}. For an existing unmanaged profile, set
+  the same preference in \passthrough{\lstinline!about:config!} manually. After CA trust works, restart
+  Firefox and sign in with the Mozilla account. Changing this preference alone
+  does not migrate an already connected profile. The service is LAN-only.
+  Off-LAN clients need VPN routing, local DNS, and a source address permitted
+  by Caddy\textquotesingle s allowlist.
+\item
+  Other desktops/\hspace{0pt}Android: obtain the public certificate with
+  \passthrough{\lstinline!nix build .\#lucy-ca!} (\texttt{result/share\allowbreak{}/ca-certific\allowbreak{}ates/lucy-ca\allowbreak{}.crt}) and import
+  it into a trust store that Firefox actually uses. Do not rely on
+  \passthrough{\lstinline!ImportEnterpriseRoots!} on Linux; a user-installed Android CA alone is not
+  sufficient on every Firefox build. On Android, disconnect the Mozilla
+  account, tap the logo five times under
+  Settings \textgreater{} About Firefox, then set \textbf{Sync Debug \textgreater{} Custom Sync Server} to the
+  same HTTPS tokenserver URL. Restart and sign in only after CA trust works.
+\end{enumerate}
+
+TCP/\hspace{0pt}5000 is not a client endpoint: the guest firewall admits only mireo
+(\passthrough{\lstinline!10.8.0.1!} / \passthrough{\lstinline!fd00:cafe:1::1!}). Guest SSH remains on \passthrough{\lstinline!10.8.0.31:22!}.
+
+\subsection{Roles}\label{docs--hosts-roles-1}
+
+None (server profile, framework data in \passthrough{\lstinline!data/hosts/mireo/!} --- \passthrough{\lstinline!roles.nix!} intentionally absent)
+
+\subsection{Config files}\label{docs--hosts-config-files-1}
+
+\begin{itemize}
+\tightlist
+\item
+  \passthrough{\lstinline!data/hosts/mireo/settings.nix!} --- hostname, network, NAT, dnsmasq, Pixiecore/\hspace{0pt}netboot.xyz, NFS, Avahi and Caddy
+\item
+  \passthrough{\lstinline!data/hosts/mireo/services.nix!} --- Asterisk/\hspace{0pt}VoIP/\hspace{0pt}fax, Minecraft, Mopidy and monitor declarations
+\item
+  \passthrough{\lstinline!hosts/mireo/optional-data.nix!} --- bounded mount waits, mount-bound data services and guarded tmpfiles initialization
+\item
+  \passthrough{\lstinline!hosts/mireo/host.nix!} --- framework applyHost
+\item
+  \passthrough{\lstinline!hosts/mireo/vm-ips.nix!} --- static IP map shared by VM specs, DNS and proxy; handed out via dnsmasq \passthrough{\lstinline!dhcp-host!} reservations (guests use DHCPv4, ULA stays static)
+\item
+  \passthrough{\lstinline!hosts/mireo/grafana-microvm.nix!} --- grafana + prometheus microvm
+\item
+  \texttt{hosts/mireo/\allowbreak{}network-serv\allowbreak{}ices-microvm\allowbreak{}.nix} --- network-services bridge tap stub
+\item
+  \passthrough{\lstinline!hosts/mireo/cups-microvm.nix!} --- CUPS print server microvm
+\item
+  \passthrough{\lstinline!hosts/mireo/sshkeys-microvm.nix!} --- SSH public key web server microvm
+\item
+  \passthrough{\lstinline!hosts/mireo/mk-microvm.nix!} --- typed microVM spec builder (all VMs use it)
+\item
+  \passthrough{\lstinline!hosts/mireo/microvm-base.nix!} --- shared microvm base config (virtiofs shares, stable per-VM SSH host keys)
+\end{itemize}
+
+\subsection{Microvm resource allocation}\label{docs--hosts-microvm-resource-allocation}
+
+This table includes the seven \textbf{disabled} specs (\passthrough{\lstinline!cloud!},
+\passthrough{\lstinline!devops!}, \passthrough{\lstinline!media!}, \passthrough{\lstinline!documents!}, \passthrough{\lstinline!sync!}, \passthrough{\lstinline!postgres!}, \passthrough{\lstinline!identity!}) for reference;
+their resources are not allocated by the current configuration.
+
+\begin{longtable}[]{@{}p{0.185\linewidth}p{0.104\linewidth}p{0.081\linewidth}p{0.058\linewidth}p{0.543\linewidth}@{}}
+\toprule\noalign{}
+VM & IP & Memory & vCPUs & Storage \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+grafana & 10.8.0.2 & 768 MB & 2 & 1 GB grafana + 1 GB prometheus \\
+network-services & 10.8.0.3 & 384 MB & 1 & --- \\
+cups & 10.8.0.6 & 512 MB & 1 & 256 MB cups config \\
+sshkeys & 10.8.0.7 & 256 MB & 1 & --- \\
+uptime-kuma & 10.8.0.9 & 512 MB & 1 & 1 GB state (SQLite) \\
+jellyfin & 10.8.0.10 & 2304 MB & 2 & 16 GB state + 4 GB transcode cache \\
+ntp & 10.8.0.11 & 256 MB & 1 & --- (stateless, drift re-learns) \\
+lldap & 10.8.0.12 & 512 MB & 1 & 512 MB state \\
+pocket-id & 10.8.0.13 & 512 MB & 1 & 512 MB state \\
+cloud & 10.8.0.14 & 2304 MB & 4 & 8 GB state \\
+management & 10.8.0.15 & 2304 MB & 2 & 2 GB netbox + 2 GB librenms \\
+devops & 10.8.0.17 & 2048 MB & 4 & 1 GB woodpecker + 2 GB hydra \\
+artifacts & 10.8.0.20 & 1024 MB & 2 & 4 GB attic + 4 GB registry \\
+media & 10.8.0.21 & 4096 MB & 4 & 8 GB state \\
+documents & 10.8.0.22 & 1024 MB & 2 & 2 GB state \\
+communication & 10.8.0.23 & 2304 MB & 2 & 1 GB ntfy; old Matrix image retained, unmounted \\
+remote & 10.8.0.25 & 512 MB & 1 & 512 MB state \\
+sync & 10.8.0.26 & 512 MB & 1 & 2 GB state \\
+maps (disabled) & 10.8.0.27 & 8192 MB & 8 & 32 GB OSM planet + 8 GB tiles, retained \\
+postgres & 10.8.0.28 & 2304 MB & 4 & 8 GB data \\
+identity & 10.8.0.29 & 1024 MB & 2 & 2 GB ldap + 2 GB keycloak \\
+dns & 10.8.0.30 & 384 MB & 1 & 512 MB AdGuard data \\
+fxsync & 10.8.0.31 & 1024 MB & 1 & 2 GB sync data \\
+dash & 10.8.0.32 & 1024 MB & 1 & 512 MB state \\
+\end{longtable}
+
+\subsection{Deploy}\label{docs--hosts-deploy-1}
+
+\begin{lstlisting}[language=bash]
+nix run .#deploy-mireo   # SSH to mireo via deploy-rs (10.8.0.1 on LAN, 192.168.178.25 from FritzBox LAN)
+deploy .#mireo           # same, via deploy-rs directly
+\end{lstlisting}

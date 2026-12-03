@@ -1,0 +1,128 @@
+
+\chapter{mireo}\label{wiki--10-Hosts-mireo}\label{wiki--10-Hosts-mireo-mireo}
+
+\begin{quote}
+{[}!info{]} Profile
+\textbf{Role:} router/\hspace{0pt}server · \textbf{LAN:} \passthrough{\lstinline!10.8.0.1/24!} + \passthrough{\lstinline!fd00:cafe:1::1/64!} (br0) · \textbf{WAN:} \passthrough{\lstinline!192.168.178.25!}
+\textbf{Deploy:} \passthrough{\lstinline!nix run .\#deploy-mireo!}
+\end{quote}
+
+\hyperref[wiki--10-Hosts-Hosts-MOC]{\textleftarrow{} Hosts} · \hyperref[wiki--10-Hosts-MicroVMs]{MicroVMs} · \hyperref[wiki--10-Hosts-Network]{Network}
+
+\section{Features}\label{wiki--10-Hosts-mireo-features}
+
+\begin{itemize}
+\tightlist
+\item
+  NAT for 10.8.0.0/\hspace{0pt}24 + natives IPv6 via FritzBox (WAN-SLAAC + NAT66 fürs ULA-LAN, PD angefragt/\hspace{0pt}auto bei Delegation), systemd-networkd (HE-Tunnel über VPS entfernt 2026-10-10)
+\item
+  dnsmasq: DHCPv4 (+ static reservations from \passthrough{\lstinline!vm-ips.nix!} for all services)/\hspace{0pt}stateful DHCPv6 (explicit ULA range)/\hspace{0pt}DNS/\hspace{0pt}RA+SLAAC (constructor:br0) (\passthrough{\lstinline!bindsTo sys-devices-virtual-net-br0.device!} fix)
+\item
+  PXE via Pixiecore: ProxyDHCP/\hspace{0pt}TFTP auf \passthrough{\lstinline!10.8.0.1!}, Boot-HTTP auf \passthrough{\lstinline!:8080!}; dnsmasq bleibt für DHCP/\hspace{0pt}DNS zuständig, Caddy auf \passthrough{\lstinline!:80!} unverändert. BIOS/\hspace{0pt}UEFI laden iPXE und das festgelegte netboot.xyz-Menü \passthrough{\lstinline!3.0.3!}, ohne Bootloader-Austausch durch das Rolling-Menü. Das Startskript nutzt IPv4-DNS statt des fehlerhaften UEFI-IPv6-Pfads, HTTPS mit HTTP-Fallback. Kein \passthrough{\lstinline!/data!} oder eigener Installer-Build nötig; DNS/\hspace{0pt}Internet erforderlich, Secure Boot aus. \passthrough{\lstinline!just pxe-boot!} bleibt für den optionalen eigenen NixOS-Installer.
+\item
+  NFS export of \passthrough{\lstinline!/data!} \textrightarrow{} 10.8.0.0/\hspace{0pt}24, Avahi \passthrough{\lstinline!\_nfs.\_tcp!}, node\_exporter :9100 (netdata dropped 2026-09-16)
+\item
+  \passthrough{\lstinline!/data!} is optional at boot (10-second missing-device timeout). NFS, Jellyfin, Mopidy and Asterisk/\hspace{0pt}fax require the disk; SSH/\hspace{0pt}DHCP/\hspace{0pt}DNS and unrelated VMs do not. After reconnecting, mount \passthrough{\lstinline!/data!} and explicitly start its consumers. See \passthrough{\lstinline!hosts/mireo/optional-data.nix!}.
+\item
+  Mopidy music server (host ALSA \textrightarrow{} Behringer USB mixer): \passthrough{\lstinline!/data/Jellyfin/Music!} + Jellyfin backend, MPD \passthrough{\lstinline!:6600!}, Iris via \passthrough{\lstinline!music.home.arpa!} (replaced kodi VM Oct 2026)
+\item
+  Mumble voice server (\passthrough{\lstinline!services.murmur!}, TCP+UDP \passthrough{\lstinline!64738!}): kein Passwort, keine Client-Zertifikate \textrightarrow{} jeder im LAN (\passthrough{\lstinline!mumble://mireo.home.arpa!}), im Tailnet (\passthrough{\lstinline!mumble://<tailnet-ip>!}) oder public via \passthrough{\lstinline!mumble://gelbetasse.org!} kann joinen. \passthrough{\lstinline!br0!} ist trusted, \passthrough{\lstinline!tailscale0!} hat die Ports explizit offen; kein WAN-Port auf mireo. Public: SSH-Reverse-Tunnel (wie Minecraft \passthrough{\lstinline!:25565!}), \passthrough{\lstinline!GatewayPorts clientspecified!} und TCP \passthrough{\lstinline!64738!} auf dem VPS nötig. OpenSSH tunnelt kein UDP \textrightarrow{} Voice dort über TCP (höhere Latenz, Client-Warnung \"UDP nicht verfügbar\""). State: \passthrough{\lstinline!/var/lib/murmur!}.
+\item
+  libvirtd for virt-manager remote (Weg A): \passthrough{\lstinline!qemu+ssh://root@10.8.0.1/system!}, \passthrough{\lstinline!allowedBridges=["br0"]!}
+\item
+  CLI tools: tcpdump, mtr, nmap, iperf3, ethtool, socat, btop, jq, lsof, sysstat, smartmontools
+\item
+  \passthrough{\lstinline!lucy.base.isServer = true!} (no desktop)
+\end{itemize}
+
+\section{Reverse proxy (Caddy :80)}\label{wiki--10-Hosts-mireo-reverse-proxy-caddy-80}
+
+Most web UIs use \passthrough{\lstinline!http://<name>.home.arpa!} (DNS from dnsmasq, LAN-only via firewall). Firefox Sync is the exception: \passthrough{\lstinline!https://fxsync.home.arpa!} uses Caddy\textquotesingle s internal CA and a LAN source allowlist, not public ACME.
+
+\begin{longtable}[]{@{}p{0.295\linewidth}p{0.675\linewidth}@{}}
+\toprule\noalign{}
+URL & Target \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+grafana.home.arpa & 10.8.0.2:3000 \\
+prometheus.home.arpa & 10.8.0.2:9090 \\
+cups.home.arpa & 10.8.0.6:631 (web UI; IPP printing stays direct) \\
+sshkeys.home.arpa & 10.8.0.7:80 \\
+uptime-kuma.home.arpa & 10.8.0.9:3001 \\
+jellyfin.home.arpa & 10.8.0.10:8096 \\
+lldap.home.arpa & 10.8.0.12:17170 \\
+helianthus.jetzt (Pocket ID; LAN alias pocket-id.home.arpa) & 10.8.0.13:1411 \\
+dash.home.arpa & 10.8.0.32:8082 \\
+adguard.home.arpa & 10.8.0.30:3000 \\
+music.home.arpa & 127.0.0.1:6680 (Mopidy/\hspace{0pt}Iris) \\
+\url{https://fxsync.home.arpa} & 10.8.0.31:5000 (backend accepts only mireo) \\
+media.home.arpa & alias \textrightarrow{} jellyfin (CNAME + VHost) \\
+status.home.arpa & 302 \textrightarrow{} uptime-kuma.home.arpa/\hspace{0pt}status/\hspace{0pt}homelab \\
+netdata.home.arpa & dropped 2026-09-16 (see Grafana/\hspace{0pt}Prometheus) \\
+\end{longtable}
+
+Source: \passthrough{\lstinline!webUIs!} map in \passthrough{\lstinline!data/hosts/mireo/settings.nix!} \textrightarrow{} \passthrough{\lstinline!services.caddy.virtualHosts!}.
+
+\section{Jitsi Meet (radmobil.casa)}\label{wiki--10-Hosts-mireo-jitsi-meet-radmobil-casa}
+
+\passthrough{\lstinline!services.jitsi-meet!} auf mireo: Prosody + Jicofo + Videobridge + Web-Assets, \passthrough{\lstinline!hostName = "radmobil.casa"!}. \passthrough{\lstinline!radmobil.casa!} zeigt auf den \passthrough{\lstinline!gelbetasse.org!}-VPS; dort terminiert Caddy TLS und proxyt \passthrough{\lstinline!https://radmobil.casa!} über Tailscale auf \passthrough{\lstinline!mireo.tail8513b8.ts.net:80!} (Host-Header beibehalten, wie bei \passthrough{\lstinline!cuddles.jetzt!}). Auf mireo liefert der Jitsi-Caddy-VHost die App auf Plain-HTTP aus (\passthrough{\lstinline!auto_https off!}) und proxyt \passthrough{\lstinline!/http-bind!} / \passthrough{\lstinline!/xmpp-websocket!} zu \passthrough{\lstinline!127.0.0.1:5280!}. Client-Defaults: \passthrough{\lstinline!prejoinPageEnabled = false!}, \passthrough{\lstinline!startWithAudioMuted = false!} und \passthrough{\lstinline!p2p.enabled = false!} (immer JVB statt P2P/STUN bei zwei Teilnehmern). Wichtig: Das Modul erzeugt den VHost ohne Scheme (-\textgreater{} HTTPS/\passthrough{\lstinline!:443!}, leere 200 auf \passthrough{\lstinline!:80!}); \passthrough{\lstinline!services.caddy.virtualHosts."radmobil.casa".hostName = "http://radmobil.casa"!} korrigiert die Site-Adresse, ohne den generierten \passthrough{\lstinline!extraConfig!} zu verlieren.
+
+Media: JVB hört UDP \passthrough{\lstinline!10000!} (\passthrough{\lstinline!tailscale0!} offen), \passthrough{\lstinline!nat.localAddress = "100.97.199.70"!} und \passthrough{\lstinline!nat.publicAddress = "77.68.49.160"!}. Auf dem VPS braucht es zusätzlich (außerhalb des Repos): Caddy-Site \passthrough{\lstinline!radmobil.casa!} mit \passthrough{\lstinline!reverse_proxy mireo.tail8513b8.ts.net:80!} (Host \passthrough{\lstinline!radmobil.casa!}), DNAT \passthrough{\lstinline!iptables -t nat -A PREROUTING -p udp --dport 10000 -j DNAT --to-destination 100.97.199.70:10000!} plus \passthrough{\lstinline!POSTROUTING ... -j MASQUERADE!} (sonst antwortet mireo über die FritzBox, asymmetrisch) --- installiert als \passthrough{\lstinline!jitsi-jvb-forward.service!} (\passthrough{\lstinline!/usr/local/bin/jitsi-jvb-forward.sh!}, idempotent). Da IONOS UDP \passthrough{\lstinline!10000!} nicht nach aussen öffnet, zusätzlich coturn auf dem VPS: Plain-TCP \passthrough{\lstinline!127.0.0.1:4430!}, per Caddy-L4-\passthrough{\lstinline!listener_wrappers!} (\passthrough{\lstinline!@turn not tls!}) auf \passthrough{\lstinline!:443!} gemultiplext; HTTPS-Sites bleiben unverändert. \passthrough{\lstinline!config.js!} nennt \passthrough{\lstinline!turn:radmobil.casa:443?transport=tcp!} als \passthrough{\lstinline!externalServices!}. coturn relayt nur zum JVB (\passthrough{\lstinline!allowed-peer-ip=77.68.49.160!}); lokales UDP-\passthrough{\lstinline!OUTPUT!}-\passthrough{\lstinline!DNAT!} bringt die Pakete über Tailscale zu mireo. Caddy-L4-Binary: \passthrough{\lstinline!/usr/local/bin/caddy-l4!} (systemd-Override), Caddyfile-Backup \passthrough{\lstinline!Caddyfile.bak-l4-*!}. nixpkgs markiert die Jitsi-Web-App wegen libolm als insecure \textrightarrow{} \passthrough{\lstinline!nixpkgs.config.permittedInsecurePackages!} auf mireo (bei Flake-Update prüfen).
+
+\section{Firefox Sync / public CA}\label{wiki--10-Hosts-mireo-firefox-sync--public-ca}
+
+The managed \passthrough{\lstinline!lucy!} Firefox profile selects \passthrough{\lstinline!https://fxsync.home.arpa/1.0/sync/1.5!};
+Mozilla still handles the account. Disconnect any existing Sync account while
+retaining local data before switching endpoints. Rebuild the client, restart
+Firefox and verify CA trust before signing in. This does not migrate cloud data.
+
+\passthrough{\lstinline!lucy-ca!} installs the public root in OS trust and Firefox\textquotesingle s certificate policy
+on NixOS hosts, microVMs and the custom PXE installer. Other clients can export it
+with \passthrough{\lstinline!nix build .\#lucy-ca!}; never distribute Caddy\textquotesingle s private key or disable TLS
+verification. Full desktop/\hspace{0pt}Android instructions: \href{../docs/main.pdf}{\texttt{docs/hosts}}.
+
+\section{libvirt (virt-manager remote target, Weg A)}\label{wiki--10-Hosts-mireo-libvirt-virt-manager-remote-target-weg-a}
+
+\passthrough{\lstinline!virtualisation.libvirtd!} in \passthrough{\lstinline!data/hosts/mireo/settings.nix:112!} (\passthrough{\lstinline!enable=true!}, \passthrough{\lstinline!allowedBridges=["br0"]!}, \passthrough{\lstinline!qemu.vhostUserPackages=[virtiofsd]!}) --- p53 verbindet via \passthrough{\lstinline!qemu+ssh://root@10.8.0.1/system!}. Neue Gäste an \passthrough{\lstinline!br0!} bridgen (NICHT \passthrough{\lstinline!virbr0!}/\hspace{0pt}default-Netz: \passthrough{\lstinline!br0!} ist trusted + dnsmasq/\hspace{0pt}DNS vorhanden), IP statisch außerhalb DHCP-Range (\passthrough{\lstinline!10.8.0.100-.199!}) + in \passthrough{\lstinline!hosts/mireo/vm-ips.nix!} eintragen. Die 17 konfigurierten microVMs (\passthrough{\lstinline!microvm.nix!}, \passthrough{\lstinline!microvm@*!}; 9 Stubs in \passthrough{\lstinline!hosts/mireo/default.nix!} auskommentiert) erscheinen NICHT in virt-manager. Recovery bei \passthrough{\lstinline!243/CREDENTIALS!} (libvirt 12.4 secrets-encryption-key/\hspace{0pt}TPM-Bug): \passthrough{\lstinline!rm /var/lib/libvirt/secrets/secrets-encryption-key!} + reboot.
+
+\section{Config files}\label{wiki--10-Hosts-mireo-config-files}
+
+\begin{itemize}
+\tightlist
+\item
+  \passthrough{\lstinline!data/hosts/mireo/settings.nix!} --- network, NAT, dnsmasq, NFS, Avahi, Caddy
+\item
+  \passthrough{\lstinline!hosts/mireo/host.nix!} --- applyHost
+\item
+  \passthrough{\lstinline!hosts/mireo/default.nix!} + \passthrough{\lstinline!hosts/mireo/configuration.nix!} select 17 enabled microVM specs; nine disabled specs keep reserved addresses
+\item
+  \passthrough{\lstinline!hosts/mireo/*-microvm.nix!} + \passthrough{\lstinline!microvm-base.nix!} + \passthrough{\lstinline!vm-ips.nix!} (shared IP map, handed out via dnsmasq \passthrough{\lstinline!dhcp-host!} reservations)
+\item
+  QEMU tap\textrightarrow{}br0 via \passthrough{\lstinline!systemd.network.networks."24-lan-microvm"!}
+\end{itemize}
+
+\section{VMs at a glance}\label{wiki--10-Hosts-mireo-vms-at-a-glance}
+
+\begin{longtable}[]{@{}p{0.470\linewidth}p{0.235\linewidth}p{0.147\linewidth}p{0.118\linewidth}@{}}
+\toprule\noalign{}
+VM & IP & RAM & vCPU \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+grafana & 10.8.0.2 & 768M & 2 \\
+network-services & 10.8.0.3 & 384M & 1 \\
+cups & 10.8.0.6 & 512M & 1 \\
+sshkeys & 10.8.0.7 & 256M & 1 \\
+\end{longtable}
+
+\textrightarrow{} \hyperref[wiki--10-Hosts-MicroVMs]{MicroVM details}.
+
+\section{Deploy}\label{wiki--10-Hosts-mireo-deploy}
+
+\begin{lstlisting}[language=bash]
+nix run .#deploy-mireo
+deploy .#mireo
+\end{lstlisting}

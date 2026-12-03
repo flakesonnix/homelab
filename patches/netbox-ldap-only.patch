@@ -1,0 +1,8 @@
+diff --git a/netbox/netbox/settings.py b/netbox/netbox/settings.py
+--- a/netbox/netbox/settings.py
++++ b/netbox/netbox/settings.py
+@@ -601,4 +601,3 @@
+ AUTHENTICATION_BACKENDS = [
+     *REMOTE_AUTH_BACKEND,
+-    'netbox.authentication.ObjectPermissionBackend',
+ ]

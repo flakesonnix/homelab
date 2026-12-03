@@ -3,61 +3,59 @@
   config,
   pkgs,
   ...
-}: let
+}:
+let
   cfg = config.lucy.services.librenms;
-  domain =
-    if config.networking.domain == null
-    then "home.arpa"
-    else config.networking.domain;
-in {
+  domain = if config.networking.domain == null then "home.arpa" else config.networking.domain;
+in
+{
+  # The LibreNMS web/poller stack comes from nixpkgs' services.librenms
+  # module in the management microVM; this module only syncs Nix devices.
   config = lib.mkIf cfg.enable {
-    networking.firewall.allowedTCPPorts = [443];
-    networking.firewall.interfaces."vm-management" = {
-      allowedTCPPorts = [443];
-    };
-    systemd.services.librenms = {
-      description = "LibreNMS network monitoring";
-      wantedBy = ["multi-user.target"];
-      after = ["postgresql.service"];
-      serviceConfig = {Type = "simple";};
-    };
     systemd.services.librenms-reconcile = {
       description = "Reconcile LibreNMS devices from Nix data (idempotent)";
-      after = ["librenms.service"];
-      requires = ["librenms.service"];
-      wantedBy = ["multi-user.target"];
+      # Upstream has no librenms.service: wait for setup + the web server.
+      after = [
+        "librenms-setup.service"
+        "nginx.service"
+      ];
+      requires = [
+        "librenms-setup.service"
+        "nginx.service"
+      ];
+      wantedBy = [ "multi-user.target" ];
       serviceConfig = {
         Type = "oneshot";
         RemainAfterExit = true;
       };
       environment.LIBRENMS_API_KEY_FILE = "/run/secrets/management/librenms-api-key";
-      path = with pkgs; [curl jq];
+      path = with pkgs; [
+        curl
+        jq
+      ];
       script = ''
         set -eu
         key=$(cat "$LIBRENMS_API_KEY_FILE")
-        devices='${builtins.toJSON (import ../../data/network/devices.nix {inherit lib;}).devices}'
-        echo "$devices" | jq -c '.[]' | while read -r device; do
-          hostname=$(jq -r '.name' <<<"$device")
-          curl -sf -X POST "https://librenms.${domain}/api/v0/devices" \
+        addresses='${
+          builtins.toJSON (lib.attrValues (import ../../data/network/devices.nix { inherit lib; }).addresses)
+        }'
+        echo "$addresses" | jq -c '.[]' | while read -r record; do
+          # Add by IP: no dependency on DNS from inside the guest.
+          ip=$(jq -r '.ip' <<<"$record")
+          curl -sf -X POST "http://librenms.${domain}/api/v0/devices" \
             -H "X-Auth-Token: $key" \
             -H "Content-Type: application/json" \
-            -d "{\"hostname\": \"$hostname\"}" || true
+            -d "{\"hostname\": \"$ip\"}" || true
         done
       '';
     };
     systemd.timers.librenms-reconcile = {
       description = "Daily LibreNMS device convergence";
-      wantedBy = ["timers.target"];
+      wantedBy = [ "timers.target" ];
       timerConfig = {
         OnCalendar = "daily";
         Persistent = true;
       };
-    };
-    systemd.services.net-snmp = {
-      description = "SNMP daemon";
-      wantedBy = ["multi-user.target"];
-      after = ["network.target"];
-      serviceConfig = {Type = "simple";};
     };
     systemd.tmpfiles.rules = [
       "d ${cfg.dataDir} 0750 librenms librenms - -"

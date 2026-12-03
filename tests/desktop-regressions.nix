@@ -1,0 +1,134 @@
+{
+  pkgs,
+  lib,
+  self,
+}:
+let
+  cfg = self.nixosConfigurations.p53.config;
+  homeCfg = cfg.home-manager.users.lucy;
+  ca = pkgs.callPackage ../pkgs/lucy-ca { };
+  caCertificate = "${ca}/${ca.certificateFile}";
+  sqlfluff = lib.findFirst (
+    p: (p.pname or "") == "sqlfluff"
+  ) (throw "Neovim SQL lint/format package missing") homeCfg.programs.neovim.extraPackages;
+  sessions = cfg.services.displayManager.sessionPackages;
+  # dwl owns the dual-GPU selection that SwayFX used to set up. Keep the
+  # same scenario coverage against the session-local command block.
+  drmScript = pkgs.writeText "desktop-drm.sh" (
+    lib.replaceStrings [ "/dev/dri/by-path/" ] [ "\"$TMPDIR\"/drm/by-path/" ]
+      cfg.lucy.dwlScroll.extraSessionCommands
+  );
+in
+assert lib.assertMsg (
+  lib.all (family: builtins.head cfg.fonts.fontconfig.defaultFonts.${family} == "Iosevka") [
+    "serif"
+    "sansSerif"
+    "monospace"
+  ]
+  && lib.elem "Symbols Nerd Font Mono" cfg.fonts.fontconfig.defaultFonts.monospace
+  && lib.elem "Noto Color Emoji" cfg.fonts.fontconfig.defaultFonts.emoji
+  && lib.any (p: p.drvPath == pkgs.iosevka.drvPath) cfg.fonts.packages
+  && lib.all (family: homeCfg.stylix.fonts.${family}.name == "Iosevka") [
+    "serif"
+    "sansSerif"
+    "monospace"
+  ]
+  && homeCfg.gtk.font.name == "Iosevka"
+  && homeCfg.programs.alacritty.settings.font.normal.family == "Iosevka"
+  && homeCfg.programs.alacritty.settings.font.bold.family == "Iosevka"
+  && homeCfg.dconf.settings."org/gnome/desktop/interface".font-name == "Iosevka 11"
+  && homeCfg.dconf.settings."org/gnome/desktop/interface".monospace-font-name == "Iosevka 11"
+) "Iosevka must be the desktop/app default, with icon and emoji fallbacks retained";
+assert lib.assertMsg
+  (
+    homeCfg.programs.firefox.profiles.lucy.settings."identity.sync.tokenserver.uri"
+    == "https://fxsync.home.arpa/1.0/sync/1.5"
+    && homeCfg.programs.firefox.policies.Certificates.Install == [ caCertificate ]
+    &&
+      cfg.programs.firefox.policies.Certificates.Install
+      == homeCfg.programs.firefox.policies.Certificates.Install
+    && !(homeCfg.programs.firefox.policies.DisableFirefoxAccounts or false)
+    && !(homeCfg.programs.firefox.policies.Certificates.ImportEnterpriseRoots or false)
+  )
+  "Firefox must use mireo Sync over HTTPS and import the packaged public CA without disabling Mozilla accounts";
+assert lib.assertMsg (
+  cfg.lucy.dwlScroll.enable
+  && cfg.services.displayManager.gdm.enable
+  && !cfg.services.displayManager.sddm.enable
+  && !cfg.services.greetd.enable
+  && !cfg.services.desktopManager.gnome.enable
+  && !cfg.services.desktopManager.plasma6.enable
+  && !cfg.programs.sway.enable
+  && !cfg.programs.dwl.enable
+  && cfg.services.displayManager.defaultSession == "dwl-scroll"
+  && builtins.length sessions == 1
+  && lib.elem "dwl-scroll" (builtins.head sessions).providedSessions
+  && !(cfg.environment.sessionVariables ? WLR_DRM_DEVICES)
+  && !(homeCfg.home.sessionVariables ? WLR_DRM_DEVICES)
+  && !self.nixosConfigurations.mireo.config.services.desktopManager.gnome.enable
+) "p53 must offer only the dwl-scroll GDM session, with GPU selection kept session-local";
+assert lib.assertMsg (
+  sqlfluff.drvPath == self.nixosConfigurations.p53.pkgs.sqlfluff.drvPath
+) "Neovim must use upstream sqlfluff, without the obsolete diff-cover HTML fixture patch";
+assert lib.assertMsg (
+  cfg.programs.obs-studio.enable
+  && cfg.programs.obs-studio.enableVirtualCamera
+  && lib.elem "v4l2loopback" cfg.boot.kernelModules
+  && lib.any (
+    p: p.drvPath == cfg.boot.kernelPackages.v4l2loopback.drvPath
+  ) cfg.boot.extraModulePackages
+) "OBS virtual camera must retain its kernel module";
+pkgs.runCommand "desktop-regressions"
+  {
+    nativeBuildInputs = [
+      pkgs.shellcheck
+      sqlfluff
+    ];
+  }
+  ''
+    ${pkgs.jq}/bin/jq --exit-status \
+      --arg ca "${caCertificate}" \
+      '(.policies.Certificates.Install == [$ca]) and (.policies.DisableFirefoxAccounts != true)' \
+      ${homeCfg.programs.firefox.finalPackage}/lib/firefox/distribution/policies.json >/dev/null
+    ${pkgs.jq}/bin/jq --exit-status \
+      --arg ca "${caCertificate}" \
+      '(.policies.Certificates.Install == [$ca]) and (.policies.DisableFirefoxAccounts != true)' \
+      ${cfg.environment.etc."firefox/policies/policies.json".source} >/dev/null
+
+    printf 'SELECT 1;\n' > sqlfluff-smoke.sql
+    sqlfluff lint --ignore-local-config --dialect ansi sqlfluff-smoke.sql
+    printf 'SELECT  1;\n' | sqlfluff format --ignore-local-config --dialect ansi - > sqlfluff-formatted.sql
+    cmp sqlfluff-smoke.sql sqlfluff-formatted.sql
+
+    test ! -e ${cfg.boot.kernelPackages.v4l2loopback}/lib/modules/${cfg.boot.kernelPackages.kernel.modDirVersion}/modules.dep
+    ${pkgs.kmod}/bin/modinfo -b ${cfg.system.modulesTree} \
+      -k ${cfg.boot.kernelPackages.kernel.modDirVersion} v4l2loopback >/dev/null
+
+    ${pkgs.shellcheck}/bin/shellcheck --shell=bash ${drmScript}
+
+    mkdir -p "$TMPDIR/drm/by-path"
+    touch "$TMPDIR/drm/intel" "$TMPDIR/drm/nvidia"
+    for scenario in both intel nvidia neither; do
+      (
+        intel="$TMPDIR/drm/by-path/pci-0000:00:02.0-card"
+        nvidia="$TMPDIR/drm/by-path/pci-0000:01:00.0-card"
+        rm -f "$intel" "$nvidia"
+        case "$scenario" in
+          both|intel) ln -s ../intel "$intel" ;;
+        esac
+        case "$scenario" in
+          both|nvidia) ln -s ../nvidia "$nvidia" ;;
+        esac
+        export WLR_DRM_DEVICES=stale
+        source ${drmScript}
+        case "$scenario" in
+          both) test "$WLR_DRM_DEVICES" = "$TMPDIR/drm/intel:$TMPDIR/drm/nvidia" ;;
+          intel) test "$WLR_DRM_DEVICES" = "$TMPDIR/drm/intel" ;;
+          nvidia) test "$WLR_DRM_DEVICES" = "$TMPDIR/drm/nvidia" ;;
+          neither) test -z "''${WLR_DRM_DEVICES+x}" ;;
+        esac
+        test "$NIXOS_OZONE_WL" = 1
+      )
+    done
+    touch "$out"
+  ''

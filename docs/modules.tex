@@ -1,0 +1,648 @@
+
+\chapter{Modules}\label{docs--modules}\label{docs--modules-modules}
+
+All custom modules live in \passthrough{\lstinline!modules/!}. \passthrough{\lstinline!profiles/base.nix!} imports the shared
+\passthrough{\lstinline!modules/nixos/default.nix!} set; \passthrough{\lstinline!hosts/<name>/configuration.nix!} adds optional
+modules explicitly. Home Manager uses its own aggregator (listed below).
+Importing an option-bearing module does not enable its feature.
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\section{\texorpdfstring{NixOS Modules (\texttt{modules/nixos/})}{NixOS Modules (modules/nixos/)}}\label{docs--modules-nixos-modules-modulesnixos}
+
+\subsection{\texorpdfstring{\texttt{lucy-ca.nix}}{lucy-ca.nix}}\label{docs--modules-lucy-canix}
+
+Installs the \passthrough{\lstinline!lucy-ca!} package and adds its public root certificate to the
+system trust bundle, preserving the standard public roots. Imported by the
+shared NixOS module set, every mireo microVM, and the PXE desktop installer.
+Each activated host also exposes the public root at \passthrough{\lstinline!/etc/ssl/certs/lucy-ca.crt!}.
+Firefox-enabled hosts also install the CA through the system-wide
+\passthrough{\lstinline!Certificates.Install!} policy; Home Manager\textquotesingle s Firefox package uses the same
+store-backed certificate. No per-user certificate download is needed.
+
+\begin{lstlisting}[language=sh]
+nix build .#lucy-ca
+# Public certificate: result/share/ca-certificates/lucy-ca.crt
+\end{lstlisting}
+
+Other NixOS configurations can import \passthrough{\lstinline!nixosModules.lucy-ca!} from this flake.
+Installing the package alone only provides the public certificate; the module
+also enables OS and Firefox trust. Non-NixOS clients can import the exported
+public certificate into their appropriate trust store.
+
+This packages mireo\textquotesingle s existing \textbf{Caddy Local Authority - 2026 ECC Root};
+it does not create or replace the issuer. The SHA-256 fingerprint is pinned to
+\texttt{de8a1c7b9263\allowbreak{}3abf93b0e242\allowbreak{}a01f083812cf\allowbreak{}8241f6ac75c9\allowbreak{}b4e124fbde66\allowbreak{}564d}.
+Build checks validate the root and fingerprint. \textbf{Only \passthrough{\lstinline!root.crt!} is public}:
+the private CA key stays on mireo, never in Git, the package, or the Nix store.
+When rotating the CA, retrieve only the new public certificate over verified
+SSH, verify its fingerprint, update the package and pin, and rebuild clients.
+Do not remove an old trusted root until certificates using it have been replaced.
+
+\subsection{\texorpdfstring{\texttt{lucy-wildcard.nix}}{lucy-wildcard.nix}}\label{docs--modules-lucy-wildcardnix}
+
+Opt-in (\passthrough{\lstinline!lucy.wildcard.enable!}, enabled on mireo) wildcard TLS for
+\passthrough{\lstinline!home.arpa!} and \passthrough{\lstinline!*.home.arpa!}. The leaf is signed by the same
+Caddy Local Authority root as \passthrough{\lstinline!lucy-ca!}; its SHA-256 fingerprint is pinned in
+\passthrough{\lstinline!tests/lucy-wildcard.nix!}. The public certificate is installed at
+\passthrough{\lstinline!/etc/ssl/certs/lucy-wildcard.crt!}; the private key comes from sops-nix
+(\passthrough{\lstinline!hosts/mireo/secrets.yaml!}) at \passthrough{\lstinline!/run/secrets/lucy-wildcard.key!}
+(\passthrough{\lstinline!caddy:caddy!}, 0440). Caddy uses it for \passthrough{\lstinline!fxsync.home.arpa!} and a
+\passthrough{\lstinline!*.home.arpa!} catch-all instead of per-host internal leaves. The CA private key never
+leaves mireo; only the wildcard leaf key is stored encrypted in Git.
+
+Non-NixOS clients trust the same root via distro packages (public root only):
+\begin{lstlisting}[language=sh]
+nix build .#lucy-ca-deb   # result/lucy-ca_2026.10.18_all.deb (Ubuntu/Debian)
+nix build .#lucy-ca-rpm   # result/lucy-ca-2026.10.18-1.noarch.rpm (Fedora/RHEL)
+\end{lstlisting}
+The deb installs into \passthrough{\lstinline!/usr/local/share/ca-certificates!} and runs
+\passthrough{\lstinline!update-ca-certificates!}; the rpm installs into
+\passthrough{\lstinline!/etc/pki/ca-trust/source/anchors!} and runs \passthrough{\lstinline!update-ca-trust extract!}.
+No private key is ever packaged.
+
+\subsection{\texorpdfstring{\texttt{dwl-scroll.nix}}{dwl-scroll.nix}}\label{docs--modules-dwl-scrollnix}
+
+\passthrough{\lstinline!lucy.dwlScroll.enable!} adds an opt-in upstream dwl 0.9 scrolling session.
+Disabled by default; preserves other compositors and the default session.
+\passthrough{\lstinline!package!} supports a custom compiled C header; \passthrough{\lstinline!extraSessionCommands!} and
+\passthrough{\lstinline!startupCommands!} configure session-local environment/\hspace{0pt}startup helpers.
+The session starts dwlb with Iosevka and feeds it dwl\textquotesingle s status pipe (no IPC patch).
+Session-scoped helpers provide battery/\hspace{0pt}CPU/\hspace{0pt}RAM/\hspace{0pt}temperature icons,
+an aligned top-right tray/\hspace{0pt}clock overlay (date on hover), and nm-applet network controls.
+Super+D opens the compositor\textquotesingle s built-in, themed Wayland application launcher.
+\passthrough{\lstinline!settings.discordRpc!} optionally publishes Discord Rich Presence over local IPC;
+focused-app sharing is opt-in, window titles stay private, and locking clears it.
+See \hyperref[docs--dwl-scroll]{dwl-scroll} for architecture, configuration, keys and tests.
+
+\subsection{\texorpdfstring{\texttt{base.nix}}{base.nix}}\label{docs--modules-basenix}
+
+Options namespace: \passthrough{\lstinline!lucy.base.*!}
+
+\begin{longtable}[]{@{}p{0.075\linewidth}p{0.050\linewidth}p{0.099\linewidth}p{0.746\linewidth}@{}}
+\toprule\noalign{}
+Option & Type & Default & Description \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\passthrough{\lstinline!enable!} & bool & false & Enable base configuration \\
+\passthrough{\lstinline!isServer!} & bool & false & Server mode: disables libvirtd, virt-manager, X11 forwarding \\
+\passthrough{\lstinline!timezone!} & str & \passthrough{\lstinline!"Europe/Berlin"!} & System timezone \\
+\passthrough{\lstinline!locale!} & str & \passthrough{\lstinline!"en\_US.UTF-8"!} & Default locale (LC\_* set to de\_DE) \\
+\passthrough{\lstinline!sshKey!} & str & required & SSH public key added to lucy + root authorized\_keys \\
+\passthrough{\lstinline!sshKeyComment!} & str & \passthrough{\lstinline!"lucy@dotfiles"!} & Comment appended to authorized key \\
+\passthrough{\lstinline!initrdSshPort!} & int & 2222 & Port for initrd SSH unlock \\
+\end{longtable}
+
+When enabled: OpenSSH (no password auth), sudo, libvirtd (non-server), firewall (TCP 22/\hspace{0pt}24800, 5555-5585), initrd SSH with host key at \passthrough{\lstinline!/etc/secrets/initrd/ssh\_host\_ed25519\_key!}, \passthrough{\lstinline!trusted-users = ["root" "lucy"]!}.
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\subsection{\texorpdfstring{\texttt{nvidia.nix}}{nvidia.nix}}\label{docs--modules-nvidianix}
+
+Options namespace: \passthrough{\lstinline!lucy.nvidia.*!}
+
+\begin{longtable}[]{@{}p{0.077\linewidth}p{0.140\linewidth}p{0.089\linewidth}p{0.664\linewidth}@{}}
+\toprule\noalign{}
+Option & Type & Default & Description \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\passthrough{\lstinline!enable!} & bool & false & Enable NVIDIA config \\
+\passthrough{\lstinline!modesetting!} & bool & true & Kernel modesetting \\
+\passthrough{\lstinline!legacy580!} & bool & false & Use the 580 branch for Maxwell/\hspace{0pt}Pascal/\hspace{0pt}Volta GPUs \\
+\passthrough{\lstinline!prime!} & bool & false & Enable PRIME offload (fine-grained power management) \\
+\passthrough{\lstinline!intelBusId!} / \passthrough{\lstinline!nvidiaBusId!} & str or null & null & Both PCI IDs are needed to configure PRIME offload \\
+\end{longtable}
+
+When enabled: \passthrough{\lstinline!hardware.graphics!} with 32-bit, proprietary production driver
+(or \passthrough{\lstinline!legacy\_580!} when selected), Nouveau blacklisting, NVIDIA initrd modules,
+\passthrough{\lstinline!NVreg\_PreserveVideoMemoryAllocations=1!}, \passthrough{\lstinline!mem\_sleep\_default=s2idle!}, logind
+suspend/\hspace{0pt}lid handling, and a \passthrough{\lstinline!nvidia-loader!} oneshot after \passthrough{\lstinline!graphical.target!}.
+The loader skips mismatched running/\hspace{0pt}built kernels. PRIME with both bus IDs adds
+\passthrough{\lstinline!nvidia-offload!}. p53 selects legacy 580 for its Quadro M1000M.
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\subsection{\texorpdfstring{\texttt{nvidia-resume.nix}}{nvidia-resume.nix}}\label{docs--modules-nvidia-resumenix}
+
+No options. Fixes NVIDIA suspend/\hspace{0pt}resume by writing ACPI quirks. Imported alongside \passthrough{\lstinline!nvidia.nix!} on hosts with NVIDIA GPUs.
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\subsection{\texorpdfstring{\texttt{niri.nix}}{niri.nix}}\label{docs--modules-nirinix}
+
+Options namespace: \passthrough{\lstinline!niri.users!}
+
+\begin{longtable}[]{@{}p{0.080\linewidth}p{0.146\linewidth}p{0.093\linewidth}p{0.651\linewidth}@{}}
+\toprule\noalign{}
+Option & Type & Default & Description \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\passthrough{\lstinline!niri.users!} & list of str & \passthrough{\lstinline![]!} & Home Manager users that get Niri host integration \\
+\end{longtable}
+
+When \passthrough{\lstinline!niri.users!} is non-empty: enables \passthrough{\lstinline!programs.niri!}. When \passthrough{\lstinline!programs.niri.enable!} is true: installs \passthrough{\lstinline!xwayland-satellite!}, configures \passthrough{\lstinline!xdg-desktop-portal-gnome!} restart policy, enables gvfs/\hspace{0pt}udisks2, sets \passthrough{\lstinline!NIXOS\_OZONE\_WL=1!}, and configures greetd with tuigreet (remember session, user menu, asterisks).
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\subsection{\texorpdfstring{\texttt{gaming.nix}}{gaming.nix}}\label{docs--modules-gamingnix}
+
+Aggregate import. Pulls in:
+
+\begin{itemize}
+\tightlist
+\item
+  \passthrough{\lstinline!gaming/common.nix!} --- baseline gaming config
+\item
+  \passthrough{\lstinline!gaming/steam.nix!} --- \passthrough{\lstinline!lucy.gaming.steam.*!}: Steam, GameMode, Gamescope, MangoHud
+\item
+  \passthrough{\lstinline!gaming/audio.nix!} --- audio tweaks for gaming
+\item
+  \passthrough{\lstinline!gaming/performance.nix!} --- \passthrough{\lstinline!lucy.gaming.performance.*!}: CPU governor, disable power profiles daemon; \passthrough{\lstinline!lucy.gaming.gamescope.capSysNice!}
+\item
+  \passthrough{\lstinline!gaming/sysctl.nix!} --- \passthrough{\lstinline!lucy.gaming.sysctl.*!}: network low-latency sysctl knobs
+\item
+  \passthrough{\lstinline!gaming/systemd.nix!} --- systemd unit tweaks
+\end{itemize}
+
+Activated via presets: \passthrough{\lstinline!gaming-base!} \textrightarrow{} \passthrough{\lstinline!lucy.gaming.enable!}, \passthrough{\lstinline!gaming-steam!} \textrightarrow{} steam/\hspace{0pt}gamemode/\hspace{0pt}gamescope/\hspace{0pt}mangohud, \passthrough{\lstinline!gaming-performance!} \textrightarrow{} performance tuning.
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\subsection{\texorpdfstring{\texttt{sops.nix}}{sops.nix}}\label{docs--modules-sopsnix}
+
+Options namespace: \passthrough{\lstinline!lucy.secrets.*!}
+
+\begin{longtable}[]{@{}p{0.074\linewidth}p{0.147\linewidth}p{0.086\linewidth}p{0.663\linewidth}@{}}
+\toprule\noalign{}
+Option & Type & Default & Description \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\passthrough{\lstinline!enable!} & bool & false & Enable sops-nix \\
+\passthrough{\lstinline!sopsFile!} & path or null & null & Path to encrypted secrets YAML (required when enabled) \\
+\passthrough{\lstinline!ageKeyPath!} & path & \passthrough{\lstinline!/etc/sops/age/keys.txt!} & Age private key path \\
+\end{longtable}
+
+Thin wrapper around sops-nix that enforces \passthrough{\lstinline"sopsFile != null"} via assertion.
+
+\subsection{\texorpdfstring{\texttt{asterisk.nix}}{asterisk.nix}}\label{docs--modules-asterisknix}
+
+A local SIP PBX using Asterisk PJSIP. Options namespace: \passthrough{\lstinline!services.asteriskLocal.*!}
+
+\begin{longtable}[]{@{}p{0.054\linewidth}p{0.172\linewidth}p{0.073\linewidth}p{0.671\linewidth}@{}}
+\toprule\noalign{}
+Option & Type & Default & Description \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\passthrough{\lstinline!enable!} & bool & false & Enable local Asterisk PBX \\
+\passthrough{\lstinline!transport.protocol!} & enum (udp/\hspace{0pt}tcp/\hspace{0pt}tls) & \passthrough{\lstinline!"udp"!} & SIP transport \\
+\passthrough{\lstinline!transport.bind!} & str & \passthrough{\lstinline!"0.0.0.0"!} & Bind address \\
+\passthrough{\lstinline!phones!} & attrs of submodules & \passthrough{\lstinline!\{\}!} & Phone endpoint definitions \\
+\passthrough{\lstinline!phones.<name>.extension!} & str & required & Dial plan extension number (must be unique) \\
+\passthrough{\lstinline!phones.<name>.password!} & str or null & null & SIP password (plaintext, stored in Nix store) \\
+\passthrough{\lstinline!phones.<name>.passwordSecret!} & str or null & null & sops-nix secret key for password \\
+\passthrough{\lstinline!phones.<name>.dialTimeout!} & int & 20 & Ring timeout in seconds \\
+\passthrough{\lstinline!phones.<name>.maxContacts!} & int & 1 & Max simultaneous registrations per AOR \\
+\passthrough{\lstinline!secrets.enable!} & bool & false & Render configs via sops templates (keeps passwords out of store) \\
+\passthrough{\lstinline!secrets.owner!} & str & \passthrough{\lstinline!"asterisk"!} & File owner for rendered configs \\
+\passthrough{\lstinline!secrets.group!} & str & \passthrough{\lstinline!"asterisk"!} & File group \\
+\passthrough{\lstinline!secrets.mode!} & str & \passthrough{\lstinline!"0400"!} & File permissions \\
+\passthrough{\lstinline!extraExtensions!} & lines & \passthrough{\lstinline!""!} & Extra dialplan lines in \passthrough{\lstinline![from-internal]!} \\
+\passthrough{\lstinline!openFirewall!} & bool & false & Open 5060/\hspace{0pt}udp + 10000-20000/\hspace{0pt}udp \\
+\passthrough{\lstinline!liveReload!} & bool & true & Reload on switch instead of restart (currently inert --- restart manually) \\
+\passthrough{\lstinline!fax.enable!} & bool & false & Inbound fax receive: spandsp package + \passthrough{\lstinline!udptl.conf!} (T.38) + \passthrough{\lstinline![fax-in]!} context \\
+\passthrough{\lstinline!fax.inboxDir!} & str or null & null & Runtime dir for received TIFF+PDF+\passthrough{\lstinline!.txt!} (required; NFS-safe, no chown) \\
+\passthrough{\lstinline!faxSend.enable!} & bool & false & Outbound poller: \passthrough{\lstinline!<number>\_\_<name>.pdf!} \textrightarrow{} G3 TIFF \textrightarrow{} call file (SendFAX, 2 retries) \\
+\passthrough{\lstinline!faxSend.outboxDir!} / \passthrough{\lstinline!.queuedDir!} & str or null & null & Spool in / queued out (PDF+TIFF); both required \\
+\passthrough{\lstinline!faxSend.trunk!} / \passthrough{\lstinline!.registrar!} & str & \passthrough{\lstinline!"easybell"!} / \passthrough{\lstinline!"voip.easybell.de"!} & PJSIP endpoint + registrar for outbound fax (three-part dial, like voice) \\
+\passthrough{\lstinline!faxSend.callerId!} & str or null & null & CallerID number for outbound faxes (the fax DID) \\
+\end{longtable}
+
+Generates \passthrough{\lstinline!pjsip.conf!} and \passthrough{\lstinline!extensions.conf!} from phone attrs. Built-in extension 100 plays \passthrough{\lstinline!hello-world!} (connectivity test). Feature codes: \passthrough{\lstinline!*1!} record, \passthrough{\lstinline!*2!} blind transfer, \passthrough{\lstinline!*3!} attended transfer, \passthrough{\lstinline!\#72!} park, \passthrough{\lstinline!\#74!} retrieve, \passthrough{\lstinline!*0!} disconnect.
+
+\textbf{Security note:} Use \passthrough{\lstinline!passwordSecret!} + \passthrough{\lstinline!secrets.enable!} for production. Plaintext passwords via \passthrough{\lstinline!password!} end up in \passthrough{\lstinline!/nix/store!}.
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\subsection{\texorpdfstring{\texttt{voip.nix} (Phase 2 --- live PJSIP trunk rendering)}{voip.nix (Phase 2 --- live PJSIP trunk rendering)}}\label{docs--modules-voipnix-phase-2--live-pjsip-trunk-rendering}
+
+Generic VoIP/\hspace{0pt}SIP client abstraction on top of the Asterisk PJSIP stack. Options namespace: \passthrough{\lstinline!services.voip.*!}. Configured on \passthrough{\lstinline!mireo!} alongside \passthrough{\lstinline!asterisk.nix!}, but currently disabled there with Eventphone voice/\hspace{0pt}fax clients parked in \passthrough{\lstinline!data/hosts/mireo/services.nix!}; the Easybell client remains commented out. \passthrough{\lstinline!p53!} does not host the PBX. Trunk layout follows Easybell\textquotesingle s official Asterisk-22 guide (\passthrough{\lstinline!easybell.de/hilfe "Asterisk Telefonanlagen"!}, Sep 2026).
+
+\begin{longtable}[]{@{}p{0.031\linewidth}p{0.099\linewidth}p{0.114\linewidth}p{0.726\linewidth}@{}}
+\toprule\noalign{}
+Option & Type & Default & Description \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\passthrough{\lstinline!enable!} & bool & false & Enable validation, \passthrough{\lstinline!/etc/voip!} descriptors, check + render services \\
+\passthrough{\lstinline!providers!} & attrs of submodules & \passthrough{\lstinline!\{easybell, eventphone\}!} & Provider presets: \passthrough{\lstinline!registrar!}, \passthrough{\lstinline!port!} (5060), \passthrough{\lstinline!transport!} (udp), \passthrough{\lstinline!outboundProxy!} (null = registrar), \passthrough{\lstinline!expires!} (1800), \passthrough{\lstinline!retryInterval!} (60), \passthrough{\lstinline!mediaEncryption!} (false = SDES-SRTP for TLS), \passthrough{\lstinline!note!} \\
+\passthrough{\lstinline!providers.easybell.registrar!} & str & \passthrough{\lstinline!"voip.easybell.de"!} & SIP-Trunk/\hspace{0pt}VoIP registrar (Cloud PBX: \passthrough{\lstinline!pbx.easybell.de!}, legacy: \passthrough{\lstinline!sip.easybell.de!}) \\
+\passthrough{\lstinline!providers.eventphone.registrar!} & str & \passthrough{\lstinline!"hg.eventphone.de"!} & EPVPN (permanent community SIP, no dial-out; IPv4-only, \passthrough{\lstinline!hg64!} dual / \passthrough{\lstinline!hg6!} v6; creds from Guru3 EPVPN event; \passthrough{\lstinline!voip.eventphone.de!} is the separate temporary-events system) \\
+\passthrough{\lstinline!clients.<name>.provider!} & str & \passthrough{\lstinline!"easybell"!} & Key into \passthrough{\lstinline!providers!} \\
+\passthrough{\lstinline!clients.<name>.username!} & str or null & null & SIP auth username (required when enabled) \\
+\passthrough{\lstinline!clients.<name>.passwordFile!} & str & \passthrough{\lstinline!""!} & Absolute runtime path to password file, e.g. \passthrough{\lstinline!/run/secrets/voip/<client>!} (required when enabled; only the path enters the store) \\
+\passthrough{\lstinline!clients.<name>.did!} & str or null & null & Public number / DID, E.164 without \passthrough{\lstinline!+!} (eventphone: Guru3 extension; required when enabled; \passthrough{\lstinline!client\_uri!} + inbound routing) \\
+\passthrough{\lstinline!clients.<name>.contactUser!} & str or null & null & Head number for \passthrough{\lstinline!contact\_user!}/\hspace{0pt}AOR contact (falls back to \passthrough{\lstinline!did!}) \\
+\passthrough{\lstinline!clients.<name>.inboundExtension!} & str or null & null & Local target for inbound calls (required when enabled) \\
+\passthrough{\lstinline!clients.<name>.faxDids!} & list of str & \passthrough{\lstinline![]!} & Inbound numbers routed to fax receive (\passthrough{\lstinline![fax-in]!}, needs \passthrough{\lstinline!asteriskLocal.fax!}) instead of \passthrough{\lstinline!inboundExtension!} \\
+\passthrough{\lstinline!clients.<name>.displayName!} & str & \passthrough{\lstinline!""!} & Caller-ID display name (needs CLIP No Screening + From Display in my.easybell) \\
+\passthrough{\lstinline!clients.<name>.codecs!} & list of str & \passthrough{\lstinline![alaw ulaw g722]!} & Allowed codecs in Easybell order \\
+\passthrough{\lstinline!clients.<name>.localPatterns!} & list of str & \passthrough{\lstinline![]!} & Dial patterns in \passthrough{\lstinline![from-internal]!} routed out via this trunk (e.g. EPVPN \passthrough{\lstinline!["\_0X." "\_[2-7]XXX"]!} + \passthrough{\lstinline!"110" "112"!}; keep local numbers outside these ranges) \\
+\passthrough{\lstinline!clients.<name>.enable!} & bool & true & Dormant when false \\
+\passthrough{\lstinline!localTest.enable!} & bool & false & Provider-free test extension (needs \passthrough{\lstinline!asteriskLocal.enable!}; dial 999 \textrightarrow{} playback) \\
+\passthrough{\lstinline!localTest.extension!} & str & \passthrough{\lstinline!"999"!} & Test extension number \\
+\passthrough{\lstinline!localTest.callerId!} & str & \passthrough{\lstinline!"VoIP Test"!} & Label (docs only) \\
+\end{longtable}
+
+When enabled: asserts (known provider, username + absolute \passthrough{\lstinline!passwordFile!}, non-null registrar, unique + non-null DIDs, \passthrough{\lstinline!inboundExtension!} set, \passthrough{\lstinline!asteriskLocal.enable!} for live trunks; warns on \passthrough{\lstinline!/nix/store!} password paths and transport mismatches), writes non-secret descriptors to \passthrough{\lstinline!/etc/voip/clients/<name>.conf!}, sets \passthrough{\lstinline!dnsmgr.conf!} (\passthrough{\lstinline!enable=yes!}, refresh 90s), appends the test extension via \passthrough{\lstinline!asteriskLocal.extraExtensions!}, runs oneshot \passthrough{\lstinline!voip-check.service!} (credential files exist) and \passthrough{\lstinline!voip-render-trunks.service!} (injects runtime passwords into \passthrough{\lstinline!/run/asterisk/voip-\{trunks,extensions\}.conf!} before \passthrough{\lstinline!asterisk.service!}; Asterisk pulls them via \passthrough{\lstinline!\#include!}, placeholders pre-created by tmpfiles). Password rotation: update secret, then \passthrough{\lstinline!systemctl restart voip-render-trunks \&\& asterisk -rx 'core reload'!} (config changes re-render automatically via unit change; secret bytes can\textquotesingle t be a Nix trigger).
+
+\textbf{Network (documented, not implemented):} Easybell needs SIP 5060/\hspace{0pt}5064 UDP+TCP (TLS 5061) + RTP 20000--50000. \passthrough{\lstinline!asteriskLocal.openFirewall!} currently opens RTP 10000--20000 only --- align before go-live. Transport \passthrough{\lstinline!local\_net!}/\hspace{0pt}\passthrough{\lstinline!external\_*\_address!} (NAT) and \passthrough{\lstinline![global] endpoint\_identifier\_order!} are open follow-ups.
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\subsection{\texorpdfstring{\texttt{uptime-kuma-sync.nix}}{uptime-kuma-sync.nix}}\label{docs--modules-uptime-kuma-syncnix}
+
+Declarative Uptime Kuma monitors (GitOps API sync, host-side on \passthrough{\lstinline!mireo!}). Options namespace: \passthrough{\lstinline!services.uptime-kuma-sync.*!}. The nixpkgs module only covers server knobs --- this reconciles the monitor set via the locally packaged \passthrough{\lstinline!uptime-kuma-api2!} (2.11.2, maintained fork with native Kuma 2.x support): Nix is authoritative (missing created, drifted updated, extras \textbf{deleted}). Server is Kuma 2.5.8 (from \passthrough{\lstinline!nixpkgs!}).
+
+\begin{longtable}[]{@{}p{0.045\linewidth}p{0.090\linewidth}p{0.060\linewidth}p{0.776\linewidth}@{}}
+\toprule\noalign{}
+Option & Type & Default & Description \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\passthrough{\lstinline!enable!} & bool & false & Enable sync service + daily timer \\
+\passthrough{\lstinline!apiUrl!} & str & \passthrough{\lstinline!"http://10.8.0.9:3001"!} & Base URL (direct VM, no Caddy dependency) \\
+\passthrough{\lstinline!username!} & str & \passthrough{\lstinline!"lucy"!} & Admin user for API login \\
+\passthrough{\lstinline!passwordFile!} & str & \passthrough{\lstinline!""!} & Absolute runtime path, e.g. \passthrough{\lstinline!/run/secrets/uptime-kuma/admin-password!} (required) \\
+\passthrough{\lstinline!disableLocalAuth!} & bool & false & Set Kuma's \passthrough{\lstinline!disableAuth!} so the built-in login screen is hidden when a reverse proxy enforces SSO; sync still logs in via the VM IP \\
+\passthrough{\lstinline!monitors.<name>.type!} & enum & required & \passthrough{\lstinline!http!} / \passthrough{\lstinline!ping!} / \passthrough{\lstinline!port!} / \passthrough{\lstinline!dns!} \\
+\passthrough{\lstinline!monitors.<name>.target!} & str & required & URL (http) or hostname/\hspace{0pt}IP (ping/\hspace{0pt}port/\hspace{0pt}dns) \\
+\passthrough{\lstinline!monitors.<name>.port!} & port or null & null & Required for \passthrough{\lstinline!port!} \\
+\passthrough{\lstinline!monitors.<name>.interval!} & positive int & 60 & Seconds between checks \\
+\passthrough{\lstinline!monitors.<name>.maxRetries!} & unsigned int & 1 & Retries before DOWN \\
+\passthrough{\lstinline!monitors.<name>.dnsServer!} & str & \passthrough{\lstinline!"10.8.0.1"!} & Resolver for \passthrough{\lstinline!dns!} (default tests our own dnsmasq) \\
+\passthrough{\lstinline!monitors.<name>.dnsType!} & str & \passthrough{\lstinline!"A"!} & Record type for \passthrough{\lstinline!dns!} \\
+\passthrough{\lstinline!monitors.<name>.group!} & str & \passthrough{\lstinline!"Homelab"!} & Status page category (site): \passthrough{\lstinline!Homelab!} / \passthrough{\lstinline!Platform!} / \passthrough{\lstinline!Apps!} / \passthrough{\lstinline!Internet!} / \passthrough{\lstinline!Remote!} (unknown names sort last) \\
+\passthrough{\lstinline!monitors.<name>.tags!} & attrs & \passthrough{\lstinline!\{\}!} & Extra monitor tags (\passthrough{\lstinline!\{ role = "metrics"; \}!}); target address always tagged; additive only, UI tags survive \\
+\passthrough{\lstinline!statusPage.enable!} & bool & false & Single public page (\passthrough{\lstinline!/status/<slug>!}, all Nix monitors, others deleted) \\
+\passthrough{\lstinline!statusPage.slug!} / \passthrough{\lstinline!.title!} / \passthrough{\lstinline!.description!} & str & \passthrough{\lstinline!"homelab"!} / \passthrough{\lstinline!"Homelab Status"!} / \ldots{} & Page identity \\
+\passthrough{\lstinline!statusPage.theme!} / \passthrough{\lstinline!.showTags!} / \passthrough{\lstinline!.footerText!} & enum / bool / str & \passthrough{\lstinline!"dark"!} / true / \ldots{} & Homelab styling: dark theme, role/address tags on the page, custom footer \\
+\end{longtable}
+
+Timer-driven \passthrough{\lstinline!uptime-kuma-sync.service!} (oneshot, after \passthrough{\lstinline!microvm@uptime-kuma!}, deliberately NOT in \passthrough{\lstinline!multi-user.target!} so a Kuma outage can never fail a switch/\hspace{0pt}rollback) + \passthrough{\lstinline!uptime-kuma-sync.timer!} (\passthrough{\lstinline!OnBootSec=10m!} + daily, Persistent). Monitors land in site categories on the status page (\passthrough{\lstinline!Homelab!} / \passthrough{\lstinline!Platform!} / \passthrough{\lstinline!Apps!} / \passthrough{\lstinline!Internet!} / \passthrough{\lstinline!Remote!}, per-monitor \passthrough{\lstinline!group!}, default \passthrough{\lstinline!Homelab!}) with \passthrough{\lstinline!tags!} (auto \passthrough{\lstinline!target!} address + per-monitor \passthrough{\lstinline!role!}, additive only; shown on the page). Sync after monitor changes: \passthrough{\lstinline!systemctl start uptime-kuma-sync!}. Dry-run preview without writes: \passthrough{\lstinline!/etc/uptime-kuma-sync/preview!}. Notifications are NOT managed (none exist; needs channel + secrets --- follow-up). Kuma 2.x support is native in \passthrough{\lstinline!uptime-kuma-api2!} (no in-script backports); the status-page sync is covered by a runtime test in \passthrough{\lstinline!tests/default.nix!}.
+
+\subsection{\texorpdfstring{\texttt{sso.nix}}{sso.nix}}\label{docs--modules-ssonix}
+
+LDAP-only browser login on \passthrough{\lstinline!mireo!}: \passthrough{\lstinline!lucy.services.sso.*!}. Caddy uses Authelia's forward-auth endpoint to verify passwords directly against LLDAP, without OIDC, Pocket ID, passkeys or login codes. Protected hosts are declared in \passthrough{\lstinline!data/network/ldap-web.nix!}. Each app hosts its login at \passthrough{\lstinline!/ldap/!} with a separate cookie domain because \passthrough{\lstinline!home.arpa!} is a public suffix. Encryption keys are generated outside the store and the LDAP bind password is loaded as a systemd credential.
+
+Grafana, NetBox, LibreNMS, Jellyfin and Mastodon use native LDAP. Native local-password fallbacks are disabled; existing users and history remain. Apps without LDAP support (including the *arr stack, qui and Kuma) use the Caddy gateway instead. Their unprotected guest ports are restricted to mireo, including the forwarded VPN ports. Public Kuma status pages and badge/status-page APIs remain open for GET/HEAD only. Technical API tokens, SSH keys and public non-login services are not replaced with browser authentication.
+
+No OIDC bootstrap is required. Use the existing LLDAP username/password. The \passthrough{\lstinline!admins!} group grants administration and \passthrough{\lstinline!users!} normal access. Pocket ID's VM is no longer imported; its data and unused encrypted credentials are retained, not erased. Jellyfin's provider migration backs up its database first and runs when the optional media storage becomes available.
+
+\subsection{\texorpdfstring{\texttt{mopidy.nix}}{mopidy.nix}}\label{docs--modules-mopidynix}
+
+Mopidy music server on the mireo host (replaced the kodi music-box VM, Oct 2026): local \passthrough{\lstinline!/data/Jellyfin/Music!} + Jellyfin backend + streams/\hspace{0pt}radio to the USB mixer (Behringer Xenyx 302USB) via direct ALSA. Clients: MPD protocol \passthrough{\lstinline!:6600!} (M.A.L.P., mpc) + Iris web UI behind Caddy (\passthrough{\lstinline!music.home.arpa!}).
+
+\begin{longtable}[]{@{}p{0.108\linewidth}p{0.072\linewidth}p{0.126\linewidth}p{0.665\linewidth}@{}}
+\toprule\noalign{}
+Option & Type & Default & Description \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\passthrough{\lstinline!enable!} & bool & false & Enable mopidy + ympd-less Iris stack \\
+\passthrough{\lstinline!musicDirectory!} & path & \passthrough{\lstinline!/data/Jellyfin/Music!} & Local library (Jellyfin media dir) \\
+\passthrough{\lstinline!alsaDevice!} & str & \passthrough{\lstinline!"hw:CARD=CODEC,DEV=0"!} & Stable ALSA name (verify with \passthrough{\lstinline!aplay -L!}) \\
+\passthrough{\lstinline!jellyfinHost!} / \passthrough{\lstinline!jellyfinUser!} & str & \passthrough{\lstinline!10.8.0.10:8096!} / \passthrough{\lstinline!mopidy!} & Jellyfin backend (password via sops \passthrough{\lstinline!mopidy/jellyfin-password!}) \\
+\end{longtable}
+
+Extension set: \passthrough{\lstinline!mopidy-mpd!}, \passthrough{\lstinline!mopidy-local!}, \passthrough{\lstinline!mopidy-jellyfin!}, \passthrough{\lstinline!mopidy-somafm!}, \passthrough{\lstinline!mopidy-iris!}. Spotify/\hspace{0pt}SoundCloud/\hspace{0pt}YouTube deliberately NOT wired (all fragile as of Oct 2026; Deezer has no viable extension).
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\subsection{\texorpdfstring{\texttt{audio-stream.nix}}{audio-stream.nix}}\label{docs--modules-audio-streamnix}
+
+Sender-side module. Creates PipeWire tunnel sink \textrightarrow{} remote PulseAudio TCP receiver.
+Used on the desktop host.
+
+Options namespace: \passthrough{\lstinline!hq.audio.*!}
+
+\begin{longtable}[]{@{}p{0.083\linewidth}p{0.055\linewidth}p{0.097\linewidth}p{0.734\linewidth}@{}}
+\toprule\noalign{}
+Option & Type & Default & Description \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\passthrough{\lstinline!streamTo!} & str & \passthrough{\lstinline!""!} & Hostname/\hspace{0pt}IP of remote PulseAudio TCP receiver (:4713) \\
+\end{longtable}
+
+When \passthrough{\lstinline'streamTo != ""'}: loads \passthrough{\lstinline!module-tunnel-sink!} \textrightarrow{} connects to \passthrough{\lstinline!$\{streamTo\}:4713!}.
+Sink appears as \passthrough{\lstinline!Remote Audio (<host>)!} on sender.
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\subsection{\texorpdfstring{\texttt{fonts.nix}}{fonts.nix}}\label{docs--modules-fontsnix}
+
+Installs font packages declared via \passthrough{\lstinline!lucy.fonts.*!} module flags (e.g. \passthrough{\lstinline!lucy.fonts.inter = true!}).
+
+\passthrough{\lstinline!profiles/desktop.nix!} installs \textbf{Iosevka} and selects it for serif, sans-serif
+and monospace defaults. Nerd Font symbols and Noto Color Emoji remain fallback
+fonts. The Inter flag only installs that optional font; it no longer overrides
+desktop defaults. Stylix and the explicit app configs use Iosevka for GTK/\hspace{0pt}GNOME,
+terminals/\hspace{0pt}editors, launchers, notifications, lockscreens, media text and bars
+(including dwlb). Existing document or website fonts are not forcibly replaced.
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\subsection{\texorpdfstring{\texttt{gnome.nix} / \texttt{gnome-extensions.nix}}{gnome.nix / gnome-extensions.nix}}\label{docs--modules-gnomenix--gnome-extensionsnix}
+
+GNOME shell configuration. \passthrough{\lstinline!lucy.gnome.enable!} flag. Extensions manager for GNOME shell extensions. The module also provided \passthrough{\lstinline!gvfs!}, Avahi and dconf; on p53 those services are now enabled directly in \passthrough{\lstinline!data/hosts/p53/module-flags.nix!}.
+
+Neither module is enabled on p53: GDM is still the greeter, but dwl-scroll is the
+only session. SwayFX is no longer configured on p53.
+
+\subsection{\texorpdfstring{\texttt{ewm.nix}}{ewm.nix}}\label{docs--modules-ewmnix}
+
+\passthrough{\lstinline!lucy.ewm.enable!} adds the Emacs Wayland Manager session from the pinned \passthrough{\lstinline!ewm!}
+input. Its compositor and Emacs packages use that input\textquotesingle s own nixpkgs. The
+session-scoped \passthrough{\lstinline!ewm-idle!}/\hspace{0pt}\passthrough{\lstinline!ewm-lock!} services lock after five minutes, before
+suspend and on \passthrough{\lstinline!Super+L!}; the locker waits for Wayland lock acknowledgement.
+Not enabled on p53; bring your own Emacs init if you enable it on another host.
+
+\subsection{\texorpdfstring{\texttt{plasma.nix}}{plasma.nix}}\label{docs--modules-plasmanix}
+
+\passthrough{\lstinline!lucy.plasma.enable!} enables Plasma 6; \passthrough{\lstinline!displayManager!} selects \passthrough{\lstinline!greetd!}
+(default) or \passthrough{\lstinline!sddm!}. Under GDM the module keeps the greeter and resets
+\passthrough{\lstinline!defaultSession!} to null so GDM remembers the last session. Selecting SDDM
+disables GDM/\hspace{0pt}greetd and chooses the installed \passthrough{\lstinline!niri!} session when enabled,
+otherwise \passthrough{\lstinline!plasma!}. Not enabled on p53; dwl-scroll is the only session there.
+
+\subsection{\texorpdfstring{\texttt{sunshine.nix}}{sunshine.nix}}\label{docs--modules-sunshinenix}
+
+\passthrough{\lstinline!lucy.sunshine.enable!} enables the Sunshine host for Moonlight.
+\passthrough{\lstinline!openFirewall!}, \passthrough{\lstinline!capSysAdmin!} (DRM/\hspace{0pt}KMS capture) and \passthrough{\lstinline!autoStart!} default to true.
+Settings/\hspace{0pt}applications remain unmanaged so pairing and configuration stay editable
+in \passthrough{\lstinline!https://localhost:47984!}. The module preserves Avahi discovery using
+\passthrough{\lstinline!services.avahi.settings.publish!}. Enabled on p53.
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\subsection{\texorpdfstring{\texttt{hm-base.nix}}{hm-base.nix}}\label{docs--modules-hm-basenix}
+
+Home Manager base configuration imported at the NixOS level. Sets up \passthrough{\lstinline!home-manager.useGlobalPkgs!}, \passthrough{\lstinline!useUserPackages!}, and passes \passthrough{\lstinline!frameworkLib!} and other \passthrough{\lstinline!specialArgs!} into the home-manager evaluation.
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\subsection{\texorpdfstring{\texttt{serial-getty.nix}}{serial-getty.nix}}\label{docs--modules-serial-gettynix}
+
+Options namespace: \passthrough{\lstinline!lucy.serialGetty.*!}
+
+\begin{longtable}[]{@{}p{0.057\linewidth}p{0.105\linewidth}p{0.067\linewidth}p{0.742\linewidth}@{}}
+\toprule\noalign{}
+Option & Type & Default & Description \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\passthrough{\lstinline!disabled!} & list of str & \passthrough{\lstinline![]!} & Serial TTYs whose systemd getty units get disabled (e.g. p53 disables ttyS0-3) \\
+\end{longtable}
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\subsection{\texorpdfstring{\texttt{latex.nix}}{latex.nix}}\label{docs--modules-latexnix}
+
+Options namespace: \passthrough{\lstinline!lucy.latex.*!} --- \passthrough{\lstinline!enable!} installs TeX Live (texliveSmall), latexmk, biber, texlab, zathura.
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\subsection{\texorpdfstring{\texttt{comfyui.nix}}{comfyui.nix}}\label{docs--modules-comfyuinix}
+
+Options namespace: \passthrough{\lstinline!lucy.comfyui.*!}
+
+\begin{longtable}[]{@{}p{0.071\linewidth}p{0.248\linewidth}p{0.083\linewidth}p{0.568\linewidth}@{}}
+\toprule\noalign{}
+Option & Type & Default & Description \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\passthrough{\lstinline!enable!} & bool & false & Enable ComfyUI (Stable Diffusion web UI) service \\
+\passthrough{\lstinline!gpuSupport!} & enum (none/\hspace{0pt}cuda/\hspace{0pt}rocm) & \passthrough{\lstinline!"cuda"!} & GPU backend \\
+\passthrough{\lstinline!port!} & port & 8188 & Web UI port \\
+\passthrough{\lstinline!openFirewall!} & bool & false & Open the port in the firewall \\
+\end{longtable}
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\subsection{\texorpdfstring{\texttt{packages.nix}}{packages.nix}}\label{docs--modules-packagesnix}
+
+Options namespace: \passthrough{\lstinline!lucy.*!}
+
+\begin{longtable}[]{@{}p{0.073\linewidth}p{0.182\linewidth}p{0.715\linewidth}@{}}
+\toprule\noalign{}
+Option & Type & Description \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\passthrough{\lstinline!basePackages!} & list of package & User packages from host data (installed via \passthrough{\lstinline!users.users.lucy.packages!}) \\
+\passthrough{\lstinline!hostPackages!} & list of package & Extra host-level user packages \\
+\passthrough{\lstinline!<name>!} & bool & One toggle per entry in \passthrough{\lstinline!data/packages/system.nix!}; enabled entries resolve via their \passthrough{\lstinline!targets!} \\
+\end{longtable}
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\subsection{\texorpdfstring{\texttt{topology.nix}}{topology.nix}}\label{docs--modules-topologynix}
+
+Reads \passthrough{\lstinline!lucy.topology.*!} (set in host data) and forwards it to nix-topology\textquotesingle s \passthrough{\lstinline!topology.self!} for diagram rendering.
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\subsection{\texorpdfstring{\texttt{deskflow.nix}}{deskflow.nix}}\label{docs--modules-deskflownix}
+
+Options namespace: \passthrough{\lstinline!hq.deskflow.*!}
+
+\begin{longtable}[]{@{}p{0.074\linewidth}p{0.246\linewidth}p{0.086\linewidth}p{0.565\linewidth}@{}}
+\toprule\noalign{}
+Option & Type & Default & Description \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\passthrough{\lstinline!enable!} & bool & false & Enable deskflow keyboard/\hspace{0pt}mouse sharing \\
+\passthrough{\lstinline!role!} & enum (server/\hspace{0pt}client) & \passthrough{\lstinline!"client"!} & server shares KBM; client is remote-controlled \\
+\passthrough{\lstinline!serverAddress!} & str & \passthrough{\lstinline!"p53"!} & Server host for client mode \\
+\passthrough{\lstinline!screenLayout!} & attrs of submodules & \passthrough{\lstinline!\{\}!} & Server screen links (left/\hspace{0pt}right/\hspace{0pt}up/\hspace{0pt}down) \\
+\end{longtable}
+
+Generates \passthrough{\lstinline!settings.ini!} + (server) \passthrough{\lstinline!server.conf!}, runs \passthrough{\lstinline!deskflow-core!} as a systemd service under user \passthrough{\lstinline!lucy!}.
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\subsection{\texorpdfstring{\texttt{waydroid.nix}}{waydroid.nix}}\label{docs--modules-waydroidnix}
+
+Options namespace: \passthrough{\lstinline!lucy.waydroid.*!}
+
+\begin{longtable}[]{@{}p{0.100\linewidth}p{0.067\linewidth}p{0.117\linewidth}p{0.686\linewidth}@{}}
+\toprule\noalign{}
+Option & Type & Default & Description \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\passthrough{\lstinline!enable!} & bool & false & Enable Waydroid Android container \\
+\passthrough{\lstinline!gapps!} & bool & true & Initialize with Google Apps (GAPPS) image \\
+\end{longtable}
+
+When enabled: enables \passthrough{\lstinline!virtualisation.waydroid!} with \passthrough{\lstinline!pkgs.waydroid-nftables!},
+avoiding a dependency on legacy \passthrough{\lstinline!ip\_tables!} kernel modules. A oneshot service
+(\passthrough{\lstinline!waydroid-gapps-init!}) runs the selected package\textquotesingle s \passthrough{\lstinline!waydroid init -s GAPPS!}
+on first boot if \passthrough{\lstinline!system.img!} is absent.
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\subsection{\texorpdfstring{\texttt{waybar.nix}}{waybar.nix}}\label{docs--modules-waybarnix}
+
+Options namespace: \passthrough{\lstinline!lucy.waybar.*!}
+
+\begin{longtable}[]{@{}p{0.095\linewidth}p{0.239\linewidth}p{0.111\linewidth}p{0.525\linewidth}@{}}
+\toprule\noalign{}
+Option & Type & Default & Description \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\passthrough{\lstinline!installFonts!} & bool & false & Install Waybar fonts system-wide \\
+\passthrough{\lstinline!nerdFonts!} & list of package & \passthrough{\lstinline![nerd-fonts.hack nerd-fonts.symbols-only]!} & Nerd Font families for bar glyphs \\
+\end{longtable}
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\section{\texorpdfstring{Home Manager Modules (\texttt{modules/home/})}{Home Manager Modules (modules/home/)}}\label{docs--modules-home-manager-modules-moduleshome}
+
+Auto-imported via \passthrough{\lstinline!modules/home/default.nix!} which pulls in: \passthrough{\lstinline!niri.nix!}, \passthrough{\lstinline!opencode.nix!}, \passthrough{\lstinline!ssh.nix!}, \passthrough{\lstinline!stylix.nix!}, \passthrough{\lstinline!waybar.nix!}.
+
+Niri, Waybar, Eww, Dunst, Rofi, Fuzzel, Mako and GNOME Shell are disabled in the
+current desktop bundle; the GTK/dconf theme still applies to dwl applications.
+SwayFX is no longer configured on p53. dwl-scroll uses its session-scoped
+bar/\hspace{0pt}launcher helpers.
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\subsection{\texorpdfstring{\texttt{home/niri.nix}}{home/niri.nix}}\label{docs--modules-homenirinix}
+
+Activated by \passthrough{\lstinline!programs.niri.enable = true!}.
+
+Generates a full \passthrough{\lstinline!\~/.config/niri/config.kdl!} using frameworkLib KDL renderers and the active Stylix palette. Config includes:
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Input:} keyboard (numlock on), touchpad (tap + natural scroll)
+\item
+  \textbf{Layout:} 22px gaps, center-on-overflow, 3px border (base0E active, base03 inactive), drop shadow
+\item
+  \textbf{Startup:} polkit agent, xwayland-satellite, swaybg wallpaper (if \passthrough{\lstinline!WALLPAPER!} set), waybar or eww
+\item
+  \textbf{Window rules:} Firefox PiP \textrightarrow{} floating; all windows \textrightarrow{} 16px corner radius
+\item
+  \textbf{Lock screen:} swaylock-effects with Stylix colors, blur, clock
+\item
+  \textbf{wlogout:} lock, logout, sleep, reboot, shutdown
+\item
+  \textbf{Keybindings:}
+
+  \begin{itemize}
+  \tightlist
+  \item
+    \passthrough{\lstinline!Alt+Enter!} \textrightarrow{} st (native Wayland)
+  \item
+    \passthrough{\lstinline!Alt+D!} \textrightarrow{} fuzzel
+  \item
+    \passthrough{\lstinline!Alt+Ctrl+Escape!} \textrightarrow{} lock
+  \item
+    \passthrough{\lstinline!Alt+O!} \textrightarrow{} toggle overview
+  \item
+    \passthrough{\lstinline!Alt+W!} \textrightarrow{} close window
+  \item
+    \passthrough{\lstinline!Alt+F!} / \passthrough{\lstinline!Alt+Shift+F!} \textrightarrow{} maximize / fullscreen
+  \item
+    \passthrough{\lstinline!Alt+V!} \textrightarrow{} toggle floating
+  \item
+    \passthrough{\lstinline!Alt+[1-9]!} / \passthrough{\lstinline!Alt+Ctrl+[1-9]!} / \passthrough{\lstinline!Alt+Shift+[1-9]!} \textrightarrow{} workspace focus/\hspace{0pt}move-column/\hspace{0pt}move-window
+  \item
+    Arrow keys + HJKL for navigation/\hspace{0pt}movement
+  \item
+    Media keys (volume, brightness, playback) work when locked
+  \end{itemize}
+\end{itemize}
+
+Packages installed: blueman, brightnessctl, grim, networkmanagerapplet, playerctl, slurp, swaylock-effects, wl-clipboard, wlogout.
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\subsection{\texorpdfstring{\texttt{home/waybar.nix}}{home/waybar.nix}}\label{docs--modules-homewaybarnix}
+
+Activated by \passthrough{\lstinline!programs.waybar.enable = true!}.
+
+Top bar, 42px height, 14px top margin, 18px left/\hspace{0pt}right margin. Styled with Stylix palette (gradient bar, card-style modules, rounded corners).
+
+Modules:
+\textbar{} Position \textbar{} Modules \textbar{}
+\textbar-\/-\/-\/-\/-\/-\/-\/-\/-\/-\textbar-\/-\/-\/-\/-\/-\/-\/-\/-\textbar{}
+\textbar{} Left \textbar{} niri/\hspace{0pt}workspaces, niri/\hspace{0pt}window \textbar{}
+\textbar{} Center \textbar{} mpris \textbar{}
+\textbar{} Right \textbar{} custom/\hspace{0pt}notifications, idle\_inhibitor, clock, network, pulseaudio, battery, cpu, memory, tray, custom/\hspace{0pt}power \textbar{}
+
+Notable behaviors:
+
+\begin{itemize}
+\tightlist
+\item
+  mpris: click \textrightarrow{} play/\hspace{0pt}pause, middle-click \textrightarrow{} notify-send with album art, right-click \textrightarrow{} fuzzel player picker, scroll \textrightarrow{} prev/\hspace{0pt}next
+\item
+  custom/\hspace{0pt}notifications: polls makoctl every 3s, click \textrightarrow{} dismiss all, right-click \textrightarrow{} toggle mako mode
+\item
+  custom/\hspace{0pt}power: click \textrightarrow{} wlogout
+\item
+  cpu/\hspace{0pt}memory: click \textrightarrow{} the default terminal (st) + btop
+\end{itemize}
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\subsection{\texorpdfstring{\texttt{home/stylix.nix}}{home/stylix.nix}}\label{docs--modules-homestylixnix}
+
+When \passthrough{\lstinline!stylix.enable!} is true: sets polarity dark, enables most stylix targets (waybar, GTK, bat, btop, fzf, firefox), disables alacritty/\hspace{0pt}mako/\hspace{0pt}rofi/\hspace{0pt}zathura targets (those have custom configs). Removes legacy Kvantum symlink on activation.
+
+Serif, sans-serif and monospace families all use Iosevka; this also supplies the
+font to targets that do not have a per-app override.
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\subsection{\texorpdfstring{\texttt{home/ssh.nix}}{home/ssh.nix}}\label{docs--modules-homesshnix}
+
+SSH client config. Known hosts and connection options.
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\subsection{\texorpdfstring{\texttt{home/opencode.nix}}{home/opencode.nix}}\label{docs--modules-homeopencodenix}
+
+opencode AI coding tool configuration.
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\subsection{\texorpdfstring{\texttt{home/dunst.nix}}{home/dunst.nix}}\label{docs--modules-homedunstnix}
+
+Dunst notification daemon configuration. Auto-disabled while \passthrough{\lstinline!programs.niri.enable!} is true (niri setups use mako).

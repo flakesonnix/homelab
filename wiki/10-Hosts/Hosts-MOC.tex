@@ -1,0 +1,33 @@
+
+\chapter{Hosts overview}\label{wiki--10-Hosts-Hosts-MOC}\label{wiki--10-Hosts-Hosts-MOC-hosts-overview}
+
+\hyperref[wiki--Home]{\textleftarrow{} Home}
+
+\begin{longtable}[]{@{}p{0.058\linewidth}p{0.162\linewidth}p{0.681\linewidth}p{0.069\linewidth}@{}}
+\toprule\noalign{}
+Host & IP & Role & Deploy \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+p53 & dynamic (DHCP) & Desktop / gaming laptop & \passthrough{\lstinline!nix run .\#deploy-p53!} \\
+mireo & 10.8.0.1 & Homeserver / LAN router + 17 microVMs (9 Stubs deaktiviert) & \passthrough{\lstinline!nix run .\#deploy-mireo!} \\
+\end{longtable}
+
+\section{Map}\label{wiki--10-Hosts-Hosts-MOC-map}
+
+\begin{itemize}
+\tightlist
+\item
+  \hyperref[wiki--10-Hosts-p53]{p53} --- desktop/\hspace{0pt}gaming laptop
+\item
+  \hyperref[wiki--10-Hosts-mireo]{mireo} --- router/\hspace{0pt}server + VMs
+\item
+  \hyperref[wiki--10-Hosts-MicroVMs]{MicroVMs} --- 17 configured VMs on mireo, nine more specs disabled
+\item
+  \hyperref[wiki--10-Hosts-Network]{Network} --- topology, IPs, DNS/\hspace{0pt}DHCP
+\end{itemize}
+
+Network SVGs: \passthrough{\lstinline!nix build .\#topology!} \textrightarrow{} \passthrough{\lstinline!result/\{main,network\}.svg!}; CI updates the copies in \passthrough{\lstinline!docs/topology/!}. See \hyperref[wiki--60-Reference-Flake-CI-Topology]{Flake · CI · topology}.
+Source: \href{../docs/main.pdf}{\texttt{docs/hosts}}, \passthrough{\lstinline!topology.nix!}, \passthrough{\lstinline!flake.nix!}.
+

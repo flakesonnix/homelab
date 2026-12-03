@@ -12,15 +12,25 @@
 # DynamicUser upstream, which fails on a mounted volume (same exit 238
 # trap as uptime-kuma) — static system user + forced off, like there.
 {
+  config,
   lib,
   pkgs,
   ...
-}: let
+}:
+let
   # Declarative users. email/displayName/firstName are LLDAP-visible;
   # passwordFile is staged from host sops (see lldap-secrets-setup).
   # New person: append entry + add sops key lldap/users/<id> on a machine
   # with the age key (sops set hosts/mireo/secrets.yaml '["lldap"]["users"]["<id>"]' '"<pw>"').
   seedUsers = [
+    {
+      id = "mopidy";
+      email = "mopidy@home.arpa";
+      displayName = "Mopidy service";
+      firstName = "Mopidy";
+      lastName = "";
+      passwordFile = "/run/lldap/users/mopidy";
+    }
     {
       id = "lucy";
       email = "lucy@home.arpa";
@@ -29,12 +39,27 @@
       lastName = "";
       passwordFile = "/run/lldap/users/lucy";
     }
+    {
+      id = "test";
+      email = "test@home.arpa";
+      displayName = "Test User";
+      firstName = "Test";
+      lastName = "User";
+      passwordFile = "/run/lldap/users/test";
+    }
   ];
-  # Declarative groups. `admins` maps to Grafana Admin via
-  # auth.generic_oauth role_attribute_path; `users` is the default pool
-  # for future members (SSO login works for any synced user, role Viewer).
-  seedGroups = ["admins" "users"];
+  # Shared LDAP groups: admins grants app administration; users grants
+  # normal access. No OIDC sync or alternate identity provider.
+  seedGroups = [
+    "media"
+    "admins"
+    "users"
+  ];
   seedMemberships = [
+    {
+      user = "mopidy";
+      group = "media";
+    }
     {
       user = "lucy";
       group = "admins";
@@ -43,18 +68,30 @@
       user = "lucy";
       group = "users";
     }
+    {
+      user = "test";
+      group = "users";
+    }
   ];
   seedJson = pkgs.writeText "lldap-seed-users.json" (builtins.toJSON seedUsers);
   seedGroupsJson = pkgs.writeText "lldap-seed-groups.json" (builtins.toJSON seedGroups);
-  seedMembershipsJson = pkgs.writeText "lldap-seed-memberships.json" (builtins.toJSON seedMemberships);
-in {
+  seedMembershipsJson = pkgs.writeText "lldap-seed-memberships.json" (
+    builtins.toJSON seedMemberships
+  );
+in
+{
+  sops.templates."lldap/mopidy-password".content = config.sops.placeholder."mopidy/jellyfin-password";
   imports = [
     (import ./mk-microvm.nix {
       name = "lldap";
       ip = (import ./vm-ips.nix).lldap;
       mem = 512;
       vcpu = 1;
-      tcpPorts = [22 3890 17170];
+      tcpPorts = [
+        22
+        3890
+        17170
+      ];
       volumes = [
         {
           image = "lldap-data.img";
@@ -66,6 +103,12 @@ in {
       ];
       shares = [
         {
+          tag = "lldap-rendered";
+          source = "/run/secrets/rendered/lldap";
+          mountPoint = "/run/secrets/lldap-rendered";
+          readOnly = true;
+        }
+        {
           tag = "lldap-secrets";
           source = "/run/secrets/lldap";
           mountPoint = "/run/secrets/lldap";
@@ -73,11 +116,12 @@ in {
         }
       ];
       config = {
+        imports = [ (import ./ldap-web-guard.nix [ 17170 ]) ];
         users.users.lldap = {
           isSystemUser = true;
           group = "lldap";
         };
-        users.groups.lldap = {};
+        users.groups.lldap = { };
         systemd.services.lldap.serviceConfig = {
           DynamicUser = lib.mkForce false;
           User = "lldap";
@@ -88,9 +132,9 @@ in {
         # cat work — quirk class avoided entirely by staging before start.
         systemd.services.lldap-secrets-setup = {
           description = "Stage LLDAP secrets from virtiofs share into tmpfs";
-          before = ["lldap.service"];
-          requiredBy = ["lldap.service"];
-          wantedBy = ["multi-user.target"];
+          before = [ "lldap.service" ];
+          requiredBy = [ "lldap.service" ];
+          wantedBy = [ "multi-user.target" ];
           serviceConfig = {
             Type = "oneshot";
             RemainAfterExit = true;
@@ -102,6 +146,8 @@ in {
             find . -type f -print0 | while IFS= read -r -d "" f; do
               install -D -o lldap -g lldap -m0400 "$f" "/run/lldap/$f"
             done
+            install -D -o lldap -g lldap -m0400 /run/secrets/lldap-rendered/mopidy-password \
+              /run/lldap/users/mopidy
           '';
         };
         services.lldap = {
@@ -113,7 +159,7 @@ in {
             ldap_user_email = "admin@home.arpa";
             ldap_user_pass_file = "/run/lldap/admin-password";
             force_ldap_user_pass_reset = false;
-            http_url = "http://lldap.home.arpa";
+            http_url = "https://lldap.home.arpa";
           };
         };
         # Declarative user seed via GraphQL (subset of upstream
@@ -123,15 +169,21 @@ in {
         # watching it) — loud ERROR log instead, fixed forward.
         systemd.services.lldap-seed = {
           description = "Seed declarative LLDAP users (idempotent)";
-          after = ["lldap.service" "lldap-secrets-setup.service"];
-          requires = ["lldap.service"];
-          wantedBy = ["multi-user.target"];
+          after = [
+            "lldap.service"
+            "lldap-secrets-setup.service"
+          ];
+          requires = [ "lldap.service" ];
+          wantedBy = [ "multi-user.target" ];
           serviceConfig = {
             Type = "oneshot";
             User = "lldap";
             Group = "lldap";
           };
-          path = with pkgs; [curl jq];
+          path = with pkgs; [
+            curl
+            jq
+          ];
           script = ''
             set -u
             say() { echo "lldap-seed: $1"; }

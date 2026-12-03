@@ -3,17 +3,21 @@
   config,
   pkgs,
   ...
-}: let
+}:
+let
   cfg = config.lucy.services.registry;
-in {
+in
+{
   config = lib.mkIf cfg.enable {
-    services.dockerRegistry.enable = true;
-    networking.firewall.allowedTCPPorts = [5000];
-    networking.firewall.interfaces."vm-artifacts" = {
-      allowedTCPPorts = [5000];
+    services.dockerRegistry = {
+      enable = true;
+      listenAddress = "0.0.0.0";
+      inherit (cfg) port;
+      storagePath = cfg.dataDir;
+      openFirewall = true;
     };
     systemd.tmpfiles.rules = [
-      "d ${cfg.dataDir} 0750 registry registry - -"
+      "d ${cfg.dataDir} 0750 docker-registry docker-registry - -"
     ];
   };
 }

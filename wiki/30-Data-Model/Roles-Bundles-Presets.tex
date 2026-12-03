@@ -1,0 +1,54 @@
+
+\chapter{Roles \textrightarrow{} bundles + presets + packages}\label{wiki--30-Data-Model-Roles-Bundles-Presets}\label{wiki--30-Data-Model-Roles-Bundles-Presets-roles--bundles--presets--packages}
+
+\hyperref[wiki--30-Data-Model-Data-Model]{\textleftarrow{} Data model}
+
+\section{\texorpdfstring{Roles (\texttt{data/roles/*.nix})}{Roles (data/roles/*.nix)}}\label{wiki--30-Data-Model-Roles-Bundles-Presets-roles-datarolesnix}
+
+Shape: \passthrough{\lstinline!meta\{description,targets[host home],requires,conflicts\}!} + \passthrough{\lstinline!host\{moduleFlags,packageTags,presets\}!} + \passthrough{\lstinline!home\{bundles\}!}.
+
+\begin{longtable}[]{@{}p{0.059\linewidth}p{0.132\linewidth}p{0.779\linewidth}@{}}
+\toprule\noalign{}
+Role & Targets & Effect \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\passthrough{\lstinline!core!} & home & Activates \passthrough{\lstinline!core!} bundle \\
+\passthrough{\lstinline!desktop!} & host+home & font flags, Niri disabled; \passthrough{\lstinline!desktop!} bundle \\
+\passthrough{\lstinline!dev!} & host+home & dev/\hspace{0pt}net/\hspace{0pt}monitoring tags + \passthrough{\lstinline!dev!} bundle \\
+\passthrough{\lstinline!gaming!} & host & Applies \passthrough{\lstinline!gaming-base/-performance/-steam!} presets \\
+\passthrough{\lstinline!llm!} & host & Adds \passthrough{\lstinline!llm!} package tag \\
+\end{longtable}
+
+Hosts: \passthrough{\lstinline!p53=[desktop dev gaming]!}, \passthrough{\lstinline!mireo=[]!}, \passthrough{\lstinline!home/lucy=[core desktop dev]!}.
+
+\section{\texorpdfstring{Bundles (\texttt{data/bundles/*.nix})}{Bundles (data/bundles/*.nix)}}\label{wiki--30-Data-Model-Roles-Bundles-Presets-bundles-databundlesnix}
+
+Home Manager slices with \passthrough{\lstinline!programs.*!}, \passthrough{\lstinline!settings.stylix!}, \passthrough{\lstinline!packageToggles!} (from the \passthrough{\lstinline!home.nix!} registry), \passthrough{\lstinline!services.flatpak!}, \passthrough{\lstinline!home.*!}, \passthrough{\lstinline!xdg.desktopEntries!}.
+
+\begin{longtable}[]{@{}p{0.039\linewidth}p{0.931\linewidth}@{}}
+\toprule\noalign{}
+Bundle & Contains \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\passthrough{\lstinline!core!} & bash, git, nvim, htop/\hspace{0pt}btop, bat, fzf, ssh, opencode, nh; comma, manix, nix-output-monitor \\
+\passthrough{\lstinline!desktop!} & alacritty, firefox, gnomeTheme (gnomeShell disabled), starship, thunderbird, vesktop, virtManager, zathura; stylix; TeamSpeak flatpak; geist-mono, nautilus \\
+\passthrough{\lstinline!dev!} & android-studio \\
+\end{longtable}
+
+The bundle disables Dunst/\hspace{0pt}Eww/\hspace{0pt}Fuzzel/\hspace{0pt}Niri/\hspace{0pt}Rofi/\hspace{0pt}Waybar/\hspace{0pt}GNOME Shell.
+Iosevka is the configured UI/\hspace{0pt}app font;
+the installed \passthrough{\lstinline!geist-mono!} package no longer selects the default font.
+
+\section{\texorpdfstring{Presets (\texttt{data/presets/*.nix})}{Presets (data/presets/*.nix)}}\label{wiki--30-Data-Model-Roles-Bundles-Presets-presets-datapresetsnix}
+
+\passthrough{\lstinline!\{meta, moduleFlags\}!} --- referenced by roles via \passthrough{\lstinline!host.presets!}. See \hyperref[wiki--20-Modules-Gaming-Stack]{Gaming}.
+
+\section{Package registries}\label{wiki--30-Data-Model-Roles-Bundles-Presets-package-registries}
+
+\passthrough{\lstinline!data/packages/system.nix!}: \passthrough{\lstinline!\{description,targets[user/system/font],packages.user,tags\}!} --- e.g. firefox, discord, lmstudio, clion, ollama, swaybg, devBase, pwvucontrol, scrcpy, nload, iotop, iftop. Roles collect packages via \passthrough{\lstinline!packageTags!} intersection.
+\passthrough{\lstinline!data/packages/home.nix!}: comma, manix, nix-output-monitor, geist-mono, nautilus, android-studio --- via \passthrough{\lstinline!packageToggles!}.
+

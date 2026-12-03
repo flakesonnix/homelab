@@ -1,0 +1,43 @@
+
+\chapter{APT Cache Proxy (mireo 10.8.0.8:3142)}\label{docs--apt-cache}\label{docs--apt-cache-apt-cache-proxy-mireo-108083142}
+
+\begin{quote}
+\textbf{RETIRED 2026-10-05} --- the \passthrough{\lstinline!aptcache!} VM was decommissioned (apt-cacher-ng config incompatible). Remove any \passthrough{\lstinline!Acquire::http::Proxy!} lines pointing here; clients fetch directly.
+\end{quote}
+
+\section{One-liner}\label{docs--apt-cache-one-liner}
+
+\begin{lstlisting}[language=bash]
+echo 'Acquire::http::Proxy "http://10.8.0.8:3142";' | sudo tee /etc/apt/apt.conf.d/00proxy
+\end{lstlisting}
+
+\section{Per-machine}\label{docs--apt-cache-per-machine}
+
+\passthrough{\lstinline!/etc/apt/apt.conf.d/00proxy!}:
+
+\begin{lstlisting}
+Acquire::http::Proxy "http://10.8.0.8:3142";
+\end{lstlisting}
+
+\section{Per-repo override (skip proxy for local mirrors)}\label{docs--apt-cache-per-repo-override-skip-proxy-for-local-mirrors}
+
+\begin{lstlisting}
+Acquire::http::Proxy::deb.debian.org "http://10.8.0.8:3142";
+Acquire::http::Proxy::archive.ubuntu.com "http://10.8.0.8:3142";
+Acquire::http::Proxy::security.ubuntu.com "DIRECT";
+\end{lstlisting}
+
+\section{Verify}\label{docs--apt-cache-verify}
+
+\begin{lstlisting}[language=bash]
+sudo apt update
+# Check /var/log/apt-cacher-ng/ on mireo for hits
+curl -I http://10.8.0.8:3142/acng-report.html
+\end{lstlisting}
+
+\section{Remove}\label{docs--apt-cache-remove}
+
+\begin{lstlisting}[language=bash]
+sudo rm /etc/apt/apt.conf.d/00proxy
+\end{lstlisting}
+

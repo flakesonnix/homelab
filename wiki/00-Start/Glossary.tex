@@ -1,0 +1,26 @@
+
+\chapter{Glossary}\label{wiki--00-Start-Glossary}\label{wiki--00-Start-Glossary-glossary}
+
+\hyperref[wiki--Home]{\textleftarrow{} Home}
+
+\begin{longtable}[]{@{}p{0.157\linewidth}p{0.373\linewidth}p{0.440\linewidth}@{}}
+\toprule\noalign{}
+Term & Meaning & Where \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Role & Unit of intent (\passthrough{\lstinline!data/roles/*.nix!}), e.g. \passthrough{\lstinline!desktop!}, \passthrough{\lstinline!gaming!} & \hyperref[wiki--30-Data-Model-Roles-Bundles-Presets]{Roles} \\
+Bundle & Home Manager slice (\passthrough{\lstinline!data/bundles/*.nix!}): \passthrough{\lstinline!core!}, \passthrough{\lstinline!desktop!}, \passthrough{\lstinline!dev!} & \hyperref[wiki--30-Data-Model-Roles-Bundles-Presets]{Roles} \\
+Preset & Host flag set (\passthrough{\lstinline!data/presets/*.nix!}): \passthrough{\lstinline!gaming-base/-performance/-steam!} & \hyperref[wiki--30-Data-Model-Roles-Bundles-Presets]{Roles} \\
+Module flag & \passthrough{\lstinline!lucy.*!} / \passthrough{\lstinline!hq.*!} option, e.g. \passthrough{\lstinline!lucy.gaming.enable!} & \hyperref[wiki--20-Modules-NixOS-Modules]{NixOS modules} \\
+applyHost / applyHome & Framework functions (\passthrough{\lstinline!lib/framework!}) \textrightarrow{} merge \passthrough{\lstinline!data/!} into NixOS/\hspace{0pt}HM & \hyperref[wiki--60-Reference-Directory-Structure]{Directory structure} \\
+deploy-rs & Deployment (\passthrough{\lstinline!flake.deploy.nodes!}) with custom activate + NIX\_PATH stub & \hyperref[wiki--40-Guides-Deploy-Rebuild]{Deploy} \\
+lanzaboote & Secure Boot (\passthrough{\lstinline!/var/lib/sbctl!}) & \hyperref[wiki--10-Hosts-p53]{p53} \\
+sops-nix / age & Secrets (\passthrough{\lstinline!/etc/sops/age/keys.txt!}, \passthrough{\lstinline!.sops.yaml!}) & \hyperref[wiki--40-Guides-Secrets-Guide]{Secrets} \\
+br0 & Bridge mireo LAN 10.8.0.1/\hspace{0pt}24 + fd00:cafe:1::1/\hspace{0pt}64 & \hyperref[wiki--10-Hosts-Network]{Network} \\
+microvm.nix & QEMU tap\textrightarrow{}br0 VMs (\passthrough{\lstinline!hosts/mireo/configuration.nix!}) & \hyperref[wiki--10-Hosts-MicroVMs]{MicroVMs} \\
+Stylix & base16 cyberdeck theming & \hyperref[wiki--20-Modules-Home-Modules]{Home modules} \\
+Niri & Wayland compositor (KDL \passthrough{\lstinline!modules/home/niri.nix!}) & \hyperref[wiki--20-Modules-Home-Modules]{Home modules} \\
+\end{longtable}
+
