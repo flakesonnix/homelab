@@ -5,6 +5,20 @@
 }:
 let
   certs = import ../../../lib/certs.nix;
+  elementWeb = pkgs.element-web.override {
+    conf = {
+      default_server_config."m.homeserver" = {
+        base_url = "https://nix2twink.gay";
+        server_name = "nix2twink.gay";
+      };
+      brand = "nix2twink.gay";
+      default_theme = "dark";
+      disable_custom_urls = true;
+      disable_guests = true;
+      disable_3pid_login = true;
+      show_labs_settings = false;
+    };
+  };
 in
 {
   lucy.base.enable = true;
@@ -666,9 +680,24 @@ in
                 header_up X-Forwarded-Host nix2twink.gay
               }
             }
-            handle {
-              respond "Matrix homeserver: nix2twink.gay" 200
+            handle / {
+              redir https://chat.nix2twink.gay/ 302
             }
+            handle {
+              respond "Not Found" 404
+            }
+          '';
+          # Keep Element on a separate origin from Matrix media/API responses.
+          "http://chat.nix2twink.gay".extraConfig = ''
+            root * ${elementWeb}
+            encode zstd gzip
+            header {
+              X-Content-Type-Options nosniff
+              X-Frame-Options SAMEORIGIN
+              Referrer-Policy strict-origin-when-cross-origin
+            }
+            header /config*.json Cache-Control "no-store"
+            file_server
           '';
           # Cuddles (Mastodon Glitch Edition): the public VPS terminates TLS
           # and proxies here over Tailscale on plain HTTP. Keep the Host

@@ -57,11 +57,14 @@ pkgs.testers.runNixOSTest {
     services.caddy = {
       enable = true;
       virtualHosts."http://nix2twink.gay" = host.services.caddy.virtualHosts."http://nix2twink.gay";
+      virtualHosts."http://chat.nix2twink.gay" =
+        host.services.caddy.virtualHosts."http://chat.nix2twink.gay";
     };
     system.stateVersion = "25.11";
   };
   testScript = ''
     import json
+    import re
     import shlex
 
     machine.start()
@@ -69,13 +72,33 @@ pkgs.testers.runNixOSTest {
         machine.wait_for_unit(unit)
     machine.wait_for_open_port(8008)
 
-    def request(path, data=None):
+    def request(path, data=None, hostname="nix2twink.gay"):
         args = ""
         if data is not None:
             args = " -H 'Content-Type: application/json' --data " + shlex.quote(json.dumps(data))
         return json.loads(machine.succeed(
-            "curl --max-time 20 -fsS -H 'Host: nix2twink.gay'" + args + " http://127.0.0.1" + path
+            "curl --max-time 20 -fsS -H " + shlex.quote("Host: " + hostname)
+            + args + " http://127.0.0.1" + path
         ))
+
+    with subtest("opening the domain leads to a configured browser chat client"):
+        headers = machine.succeed("curl -fsSI -H 'Host: nix2twink.gay' http://127.0.0.1/")
+        assert "302" in headers
+        assert "location: https://chat.nix2twink.gay/" in headers.lower()
+        html = machine.succeed("curl -fsS -H 'Host: chat.nix2twink.gay' http://127.0.0.1/")
+        assert 'id="matrixchat"' in html
+        scripts = re.findall(r'<script[^>]+src="([^"]+)"', html)
+        assert scripts
+        for script in scripts:
+            machine.succeed("curl -fsS -o /dev/null -H 'Host: chat.nix2twink.gay' "
+                            + shlex.quote("http://127.0.0.1/" + script.lstrip("/")))
+        client = request("/config.json", hostname="chat.nix2twink.gay")
+        assert client["default_server_config"]["m.homeserver"] == {
+            "base_url": "https://nix2twink.gay", "server_name": "nix2twink.gay"
+        }
+        assert client["disable_guests"] and client["disable_custom_urls"]
+        headers = machine.succeed("curl -fsSI -H 'Host: chat.nix2twink.gay' http://127.0.0.1/config.json")
+        assert "cache-control: no-store" in headers.lower()
 
     with subtest("client and federation discovery use public TLS on 443"):
         assert request("/.well-known/matrix/server") == {"m.server": "nix2twink.gay:443"}
@@ -85,7 +108,7 @@ pkgs.testers.runNixOSTest {
         assert request("/_matrix/federation/v1/version")["server"]["name"] == "Synapse"
         assert request("/_matrix/key/v2/server")["server_name"] == "nix2twink.gay"
         # Admin API must never be exposed by the public proxy.
-        machine.succeed("curl -fsS -H 'Host: nix2twink.gay' http://127.0.0.1/_synapse/admin/v1/server_version | grep -Fx 'Matrix homeserver: nix2twink.gay'")
+        machine.succeed("curl -sS -o /dev/null -w '%{http_code}' -H 'Host: nix2twink.gay' http://127.0.0.1/_synapse/admin/v1/server_version | grep -Fx 404")
 
     with subtest("public registration and non-directory login are rejected"):
         machine.succeed("curl -sS -H 'Host: nix2twink.gay' -H 'Content-Type: application/json' --data '{}' http://127.0.0.1/_matrix/client/v3/register | grep M_FORBIDDEN")
