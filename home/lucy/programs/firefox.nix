@@ -9,6 +9,13 @@ let
   theme = frameworkLib.theme.fromStylix config;
   inherit (theme) colors gradient;
   ca = pkgs.callPackage ../../../pkgs/lucy-ca { };
+  # Keep upstream CSS and its GPL-3.0 license together; import without IFD.
+  wmfox = pkgs.fetchFromGitHub {
+    owner = "cankurttekin";
+    repo = "wmfox";
+    rev = "3053a57842714a22074d47795779d95cbd167367";
+    hash = "sha256-lAJZIKCjwd8BVRTf0Xd8VV1acTT6Sl8AFVZokxxIU5k=";
+  };
 in
 {
   config = lib.mkIf config.programs.firefox.enable {
@@ -30,6 +37,7 @@ in
           "toolkit.legacyUserProfileCustomizations.stylesheets" = true;
           "browser.uidensity" = 1;
           "sidebar.revamp" = false;
+          "sidebar.verticalTabs" = false;
           "browser.download.useDownloadDir" = false;
           "browser.download.always_ask_before_handling_new_types" = true;
           "browser.shell.checkDefaultBrowser" = false;
@@ -55,38 +63,87 @@ in
           "permissions.default.notification" = 2;
         };
         userChrome = ''
+          /* wmfox layout, with Kuromi Cyberdeck colors supplied by Stylix.
+             https://github.com/cankurttekin/wmfox */
+          @import url("file://${wmfox}/userChrome.css");
+
           :root {
-            --toolbar-bgcolor: ${colors.base00}e0 !important;
+            --tab-font: "${config.stylix.fonts.monospace.name}", monospace;
+            --urlbar-font: "${config.stylix.fonts.monospace.name}", monospace;
+            --tab-min-height: 28px !important;
+            --urlbar-height-setting: 32px;
+            --tab-active-bg-color: ${colors.base02};
+            --tab-inactive-bg-color: ${colors.base01};
+            --tab-active-fg-fallback-color: ${colors.base05};
+            --tab-inactive-fg-fallback-color: ${colors.base05};
+            --tab-hover-bg-color: ${colors.base02};
+            --urlbar-focused-bg-color: ${colors.base01};
+            --urlbar-not-focused-bg-color: ${colors.base00};
+            --sidebar-bg-color: ${colors.base00};
+            --sidebar-content-bg: ${colors.base01};
+            --tab-number-bg: ${colors.base00};
+            --tab-number-fg: ${colors.base0D};
+            --urlbar-text-color: ${colors.base05};
+            --toolbar-text-color: ${colors.base05};
+            --panel-text-color: ${colors.base05};
+            --urlbar-row-hover-bg: ${colors.base02};
+            --urlbar-row-hover-fg: ${colors.base05};
+            --menuitem-hover-bg: ${colors.base02};
+            --menuitem-hover-fg: ${colors.base05};
+
+            --toolbar-bgcolor: ${colors.base00} !important;
             --toolbar-color: ${colors.base05} !important;
-            --toolbar-field-background-color: ${colors.base01}e0 !important;
-            --toolbar-field-color: ${colors.base05} !important;
-            --tab-selected-bgcolor: ${colors.base0E} !important;
-            --tab-selected-textcolor: ${colors.base00} !important;
+            --tab-selected-bgcolor: ${colors.base02} !important;
+            --tab-selected-textcolor: ${colors.base05} !important;
             --toolbarbutton-icon-fill: ${colors.base05} !important;
             --lwt-accent-color: ${colors.base00} !important;
+            --focus-outline-color: ${colors.base0C} !important;
+            --toolbar-field-focus-border-color: ${colors.base0E} !important;
+            --arrowpanel-border-color: ${colors.base0E}66 !important;
+            --arrowpanel-border-radius: 8px !important;
+            --arrowpanel-menuitem-border-radius: 4px !important;
+            --toolbarbutton-border-radius: 4px !important;
+            --urlbar-border-radius: 6px !important;
           }
 
           #navigator-toolbox {
-            background: transparent !important;
-            border: none !important;
+            font-family: var(--tab-font) !important;
           }
 
           #TabsToolbar {
-            padding-inline: 10px !important;
-            padding-top: 8px !important;
+            padding: 0 !important;
+            background: ${colors.base00} !important;
+            border-top: 1px solid ${colors.base0E}66 !important;
+            box-sizing: border-box !important;
           }
 
+          #TabsToolbar,
           .tabbrowser-tab {
-            min-height: 34px !important;
-            padding-inline: 4px !important;
+            font-size: 13px !important;
           }
 
           .tab-background {
-            border-radius: 14px !important;
-            margin-block: 4px 2px !important;
+            border-radius: 0 !important;
           }
 
-          .tabbrowser-tab[selected="true"] .tab-background {
+          .tabbrowser-tab .tab-content {
+            padding-inline-end: 8px !important;
+          }
+
+          #tabbrowser-tabs .tabbrowser-tab[selected] .tab-content {
+            box-shadow: inset 0 2px ${colors.base0E} !important;
+          }
+
+          .tabbrowser-tab .tab-content::before {
+            display: flex;
+            align-items: center;
+            align-self: stretch;
+            padding: 0 0.5em !important;
+            font-variant-numeric: tabular-nums;
+          }
+
+          .tabbrowser-tab[selected] .tab-content::before {
+            color: ${colors.base00} !important;
             background: ${
               gradient "90deg" [
                 colors.base0E
@@ -94,31 +151,77 @@ in
                 colors.base0C
               ]
             } !important;
-            box-shadow: 0 0 16px ${colors.base0E}66 !important;
-          }
-
-          .tabbrowser-tab:hover .tab-background {
-            background: ${colors.base02}cc !important;
           }
 
           #nav-bar {
-            margin: 0 12px 12px !important;
-            border-radius: 16px !important;
-            border: 1px solid ${colors.base0E}44 !important;
-            box-shadow: 0 10px 28px ${colors.base00}40 !important;
+            border: 1px solid ${colors.base0E}66 !important;
+            border-bottom: none !important;
+            border-radius: 8px 8px 0 0 !important;
+            box-shadow: 0 -4px 18px ${colors.base00}99 !important;
+          }
+
+          #urlbar-container {
+            font-size: 14px !important;
           }
 
           #urlbar-background,
           .searchbar-textbox {
-            border-radius: 14px !important;
+            border-radius: 6px !important;
           }
 
-          /* Hide elements */
-          #appMenu-button,
-          #chat-button,
-          #calendar-button,
-          #tasks-button {
+          #urlbar[focused] > #urlbar-background {
+            border: 1px solid ${colors.base0E} !important;
+            box-shadow: 0 0 12px ${colors.base0E}33 !important;
+          }
+
+          /* The fixed bottom toolbar needs its suggestions above the field. */
+          #urlbar .urlbarView {
+            border: 1px solid ${colors.base0E}66 !important;
+            border-radius: 8px 8px 0 0 !important;
+            box-shadow: 0 -6px 24px ${colors.base00}99 !important;
+          }
+
+          /* Minimal, but keep security, containers, zoom and link previews. */
+          #tracking-protection-icon-container,
+          #urlbar-zoom-button,
+          #userContext-label,
+          #userContext-indicator {
+            display: revert !important;
+          }
+
+          #statuspanel {
+            display: revert !important;
+            bottom: var(--tab-min-height) !important;
+          }
+
+          #statuspanel-label {
+            background: ${colors.base01} !important;
+            color: ${colors.base05} !important;
+            border-color: ${colors.base0E}66 !important;
+            font-family: var(--tab-font) !important;
+          }
+
+          /* Keep Firefox's own visibility rules for private-window markers. */
+          .private-browsing-indicator-with-label,
+          #private-browsing-indicator-with-label {
+            display: revert !important;
+          }
+
+          #firefox-view-button {
             display: none !important;
+          }
+
+          /* Fixed chrome must not cover fullscreen video or leave a gap. */
+          :root[inDOMFullscreen] #navigator-toolbox {
+            visibility: collapse !important;
+          }
+
+          :root[inFullscreen]:not([inDOMFullscreen]) #navigator-toolbox:not(:hover):not(:focus-within) {
+            transform: translateY(var(--tab-min-height)) !important;
+          }
+
+          :root:is([inFullscreen], [inDOMFullscreen], [chromehidden~="toolbar"]) #browser {
+            margin-bottom: 0 !important;
           }
         '';
       };
