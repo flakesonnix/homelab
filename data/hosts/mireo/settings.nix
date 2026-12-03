@@ -1,4 +1,5 @@
 {
+  config,
   lib,
   pkgs,
   ...
@@ -728,6 +729,32 @@ in
             root * /etc/homelab-portal
             file_server
           '';
+          # Public read-only status page; never expose Kuma's unauthenticated
+          # admin UI or Socket.IO API (local auth is disabled behind LDAP).
+          # TLS terminates on gelbetasse; keep all page/API requests on this
+          # public origin instead of redirecting visitors to *.home.arpa.
+          "http://status.helianthus.jetzt".extraConfig =
+            let
+              slug = config.services.uptime-kuma-sync.statusPage.slug;
+            in
+            ''
+              handle / {
+                redir * /status/${slug} 302
+              }
+              @status {
+                method GET HEAD
+                path /status/${slug} /status/${slug}/* /api/status-page/${slug} /api/status-page/${slug}/* /api/status-page/heartbeat/${slug} /assets/* /icon.svg
+              }
+              handle @status {
+                reverse_proxy ${(import ../../../hosts/mireo/vm-ips.nix).uptime-kuma}:3001 {
+                  header_up X-Forwarded-Proto https
+                  header_up X-Forwarded-Host status.helianthus.jetzt
+                }
+              }
+              handle {
+                respond "Not Found" 404
+              }
+            '';
           "http://pocket-id.home.arpa".extraConfig = ''
             respond "Pocket ID retired." 410
           '';

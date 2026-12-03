@@ -232,7 +232,7 @@
     # Browser login is exclusively LDAP at Caddy. The technical API account
     # remains for reconciliation; direct browser access is firewalled.
     disableLocalAuth = true;
-    statusPage.enable = true; # public page /status/homelab (+ status.home.arpa)
+    statusPage.enable = true; # /status/homelab, public via status.helianthus.jetzt
     # Groups: Homelab (host/network) / Platform (identity, management,
     # observability, devops) / Apps (user-facing) / Internet / Remote.
     # Disabled stub VMs (identity, postgres, devops, cloud, sync, media,

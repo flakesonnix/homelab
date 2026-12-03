@@ -1,4 +1,5 @@
 {
+  config,
   lib,
   pkgs,
   wrappers,
@@ -14,7 +15,7 @@ let
   hostData = projectLib.framework.host.loadHostDirectory {
     inherit lib;
     root = ../../data/hosts/mireo;
-    args = { inherit pkgs wrappers; };
+    args = { inherit config pkgs wrappers; };
   };
 in
 {

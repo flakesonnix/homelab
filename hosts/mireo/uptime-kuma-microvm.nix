@@ -6,10 +6,10 @@
 # mounted volume (exit 238, "Device or resource busy"), so the module's
 # DynamicUser is forced off and the volume is chowned to the static user.
 # First start needs a manual admin account via the web UI (one-time).
-# Server version comes from nixpkgs (Kuma 2.5.8 as of 2026-11-28); the
-# declarative monitor sync uses the pinned uptime-kuma-api2 2.11.2 package
-# (pkgs/uptime-kuma-api2) which supports Kuma up to 2.5.12.
-{ lib, ... }: {
+# Server is pinned in pkgs/uptime-kuma, using nixpkgs' builder. The declarative
+# monitor sync uses uptime-kuma-api2 (pkgs/uptime-kuma-api2); tests exercise
+# the status-page API against the pinned server.
+{ lib, pkgs, ... }: {
   imports = [
     (import ./mk-microvm.nix {
       name = "uptime-kuma";
@@ -42,6 +42,7 @@
         };
         services.uptime-kuma = {
           enable = true;
+          package = pkgs.callPackage ../../pkgs/uptime-kuma { };
           settings.HOST = "0.0.0.0";
         };
       };
