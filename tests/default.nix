@@ -1178,6 +1178,7 @@ in
   builders-unit = buildersUnit;
   uptime-kuma = import ./uptime-kuma.nix { inherit pkgs lib self; };
   mireo-services = import ./mireo-services.nix { inherit pkgs lib self; };
+  xmpp = import ./xmpp.nix { inherit pkgs lib self; };
   soju = import ./soju.nix { inherit pkgs lib self; };
   flaresolverr = import ./flaresolverr.nix { inherit pkgs self; };
   matrix = import ./matrix.nix { inherit pkgs self; };
