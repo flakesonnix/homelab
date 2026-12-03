@@ -102,6 +102,43 @@ assert lib.all (name: host.services.caddy.virtualHosts ? "http://${name}.home.ar
 ];
 assert builtins.elem 25565 host.networking.firewall.interfaces."tailscale0".allowedTCPPorts;
 assert builtins.elem 19132 host.networking.firewall.interfaces."tailscale0".allowedUDPPorts;
+# Mumble (murmur): open to everyone on LAN/tailnet, no password or client certs.
+assert host.services.murmur.enable;
+assert host.services.murmur.password == "";
+assert !host.services.murmur.clientCertRequired;
+assert !host.services.murmur.openFirewall;
+assert host.services.murmur.port == 64738;
+assert builtins.elem 64738 host.networking.firewall.interfaces."tailscale0".allowedTCPPorts;
+assert builtins.elem 64738 host.networking.firewall.interfaces."tailscale0".allowedUDPPorts;
+assert !(builtins.elem 64738 host.networking.firewall.allowedTCPPorts);
+assert !(builtins.elem 64738 host.networking.firewall.allowedUDPPorts);
+# Public endpoint without Tailscale: TCP-only SSH reverse tunnel to the VPS.
+assert host.systemd.services."mumble-gelbetasse-forward".serviceConfig.User == "lucy";
+assert lib.hasInfix "-R ':64738:127.0.0.1:64738' root@gelbetasse.org"
+  host.systemd.services."mumble-gelbetasse-forward".serviceConfig.ExecStart;
+# Jitsi Meet: public radmobil.casa (VPS TLS -> Tailscale -> mireo Caddy :80).
+assert host.services.jitsi-meet.enable;
+assert host.services.jitsi-meet.hostName == "radmobil.casa";
+# Audio on, no prejoin mute, no P2P: media always via the JVB.
+assert host.services.jitsi-meet.config.startWithAudioMuted == false;
+assert host.services.jitsi-meet.config.prejoinPageEnabled == false;
+assert host.services.jitsi-meet.config.p2p.enabled == false;
+assert
+  (builtins.elemAt host.services.jitsi-meet.config.externalServices 0).urls
+  == "turn:radmobil.casa:443?transport=tcp";
+assert host.services.jitsi-meet.caddy.enable;
+assert !host.services.jitsi-meet.nginx.enable;
+assert host.services.prosody.enable && host.services.jicofo.enable;
+assert host.services.jitsi-videobridge.enable;
+assert host.services.caddy.virtualHosts ? "radmobil.casa";
+# The Jitsi module's vhost has no scheme; the VPS proxies to mireo:80.
+assert host.services.caddy.virtualHosts."radmobil.casa".hostName == "http://radmobil.casa";
+assert lib.hasInfix "reverse_proxy 127.0.0.1:5280"
+  host.services.caddy.virtualHosts."radmobil.casa".extraConfig;
+assert host.services.jitsi-videobridge.nat.localAddress == "100.97.199.70";
+assert host.services.jitsi-videobridge.nat.publicAddress == "77.68.49.160";
+assert builtins.elem 10000 host.networking.firewall.interfaces."tailscale0".allowedUDPPorts;
+assert lib.elem "jitsi-meet-1.0.9365" host.nixpkgs.config.permittedInsecurePackages;
 # Cuddles: native LDAP login (Akkoma and OIDC retired).
 assert host.services.mastodon.enable;
 assert !host.services.akkoma.enable;
@@ -302,6 +339,7 @@ assert lib.all (name: dashboardTiles.${name}.href == "https://${lib.toLower name
   "qBittorrent"
 ];
 assert dashboardTiles.Mastodon.href == "https://cuddles.jetzt/";
+assert dashboardTiles.Jitsi.href == "https://radmobil.casa/";
 assert dashboardTiles.Status.href == "https://uptime-kuma.home.arpa/status/homelab";
 assert lib.all (name: !(builtins.hasAttr name dashboardTiles)) [
   "Immich"
@@ -487,6 +525,7 @@ pkgs.testers.runNixOSTest {
         for name in ["Sonarr", "Radarr", "Prowlarr", "Bazarr", "qBittorrent"]:
             assert tiles[name]["href"] == f"https://{name.lower()}.home.arpa/"
         assert tiles["Mastodon"]["href"] == "https://cuddles.jetzt/"
+        assert tiles["Jitsi"]["href"] == "https://radmobil.casa/"
         assert tiles["Status"]["href"] == "https://uptime-kuma.home.arpa/status/homelab"
         assert not any(name in tiles for name in [
             "Immich", "Nextcloud", "Paperless", "Syncthing", "Woodpecker",

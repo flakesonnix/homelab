@@ -105,6 +105,109 @@
     tailscaleForwardHost = "gelbetasse.org";
   };
 
+  # --- Mumble voice server (NixOS murmur, TCP+UDP 64738) ---
+  # `password` bleibt leer und clientCertRequired ist false: jeder im LAN
+  # (br0 trusted), im Tailnet oder über den Public-Tunnel darf ohne Passwort
+  # joinen. Kein WAN-Port auf mireo: openFirewall=false, nur tailscale0 unten
+  # explizit öffnen. Clients: mumble://mireo.home.arpa (LAN),
+  # mumble://<tailnet-ip> (Tailscale), mumble://gelbetasse.org (TCP-Tunnel).
+  services.murmur = {
+    enable = true;
+    openFirewall = false;
+    registerName = "Mireo";
+    welcometext = "Willkommen auf dem Mireo Mumble-Server - jeder ist willkommen.";
+  };
+  # Jitsi videobridge media (UDP 10000) additionally on the tailnet.
+  networking.firewall.interfaces."tailscale0".allowedUDPPorts = [
+    64738
+    10000
+  ];
+
+  # Public ohne Tailscale: SSH-Reverse-Tunnel gelbetasse.org:64738/TCP ->
+  # 127.0.0.1:64738 auf mireo (gleicher Mechanismus wie Minecraft :25565).
+  # OpenSSH beherrscht kein UDP-Forwarding: Voice läuft über TCP (leicht
+  # erhöhte Latenz, Mumble-Clients zeigen "UDP nicht verfügbar" — Connection
+  # funktioniert trotzdem, notfalls "Force TCP" in den Client-Einstellungen).
+  # VPS-Voraussetzungen: GatewayPorts clientspecified (bereits für Minecraft),
+  # TCP 64738 im Provider-Firewall freigeben, lucys SSH-Key in root@gelbetasse
+  # authorized_keys + Host-Key in ~lucy/.ssh/known_hosts.
+  systemd.services."mumble-gelbetasse-forward" = {
+    description = "Forward gelbetasse.org:64738/TCP to local Mumble";
+    wantedBy = [ "multi-user.target" ];
+    after = [
+      "network-online.target"
+      "murmur.service"
+    ];
+    wants = [
+      "network-online.target"
+      "murmur.service"
+    ];
+    serviceConfig = {
+      Type = "simple";
+      User = "lucy";
+      # Leere Bind-Adresse = Wildcard (GatewayPorts clientspecified).
+      # Explizites 0.0.0.0 wird von OpenSSH 10 hier als Loopback behandelt.
+      ExecStart = "${pkgs.openssh}/bin/ssh -N -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -o StrictHostKeyChecking=yes -R ':64738:127.0.0.1:64738' root@gelbetasse.org";
+      Restart = "always";
+      RestartSec = "10s";
+    };
+  };
+
+  # --- Jitsi Meet (public: https://radmobil.casa) ---
+  # Kompletter NixOS-Stack: Prosody + Jicofo + Videobridge + Web-Assets.
+  # hostName MUSS der öffentliche DNS-Name sein (radmobil.casa zeigt auf den
+  # gelbetasse.org-VPS). Der VPS terminiert TLS und proxyt über Tailscale auf
+  # mireo:80 — gleiches Muster wie cuddles.jetzt / helianthus.jetzt. Caddy auf
+  # mireo serviert die Web-App therefore plain HTTP (auto_https ist aus).
+  services.jitsi-meet = {
+    enable = true;
+    hostName = "radmobil.casa";
+    nginx.enable = false; # Caddy auf mireo besitzt :80
+    caddy.enable = true;
+    prosody.lockdown = true; # Jitsi-only XMPP: kein Federation, kein File-Proxy
+    config = {
+      enableWelcomePage = false;
+      # Direkt ins Meeting, Mikrofon an: kein "gemuted" durch Prejoin-Screen
+      # oder serverseitige Start-Mute-Defaults.
+      prejoinPageEnabled = false;
+      startWithAudioMuted = false;
+      # Zwei Clients sollen nicht P2P über externen STUN versuchen, sondern
+      # immer über den JVB (der Public-Pfad läuft über den VPS-DNAT).
+      p2p.enabled = false;
+      # Media-Relay für Clients ohne erreichbaren UDP-Pfad: coturn auf dem VPS,
+      # per Caddy-L4 auf :443 gemultiplext (HTTPS bleibt TLS).
+      externalServices = [
+        {
+          urls = "turn:radmobil.casa:443?transport=tcp";
+        }
+      ];
+      defaultLang = "de";
+      # Kein Jibri auf mireo: UI-Buttons für Aufnahme/Streaming ausblenden.
+      fileRecordingsEnabled = false;
+      liveStreamingEnabled = false;
+    };
+    interfaceConfig = {
+      SHOW_JITSI_WATERMARK = false;
+      SHOW_WATERMARK_FOR_GUESTS = false;
+    };
+  };
+  # Das Jitsi-Modul erzeugt den VHost ohne Scheme -> Caddy behandelt ihn als
+  # HTTPS (:443). Der VPS proxyt aber auf :80, daher die Site-Adresse explizit
+  # auf http:// setzen (extraConfig des Moduls bleibt erhalten).
+  services.caddy.virtualHosts."radmobil.casa".hostName = "http://radmobil.casa";
+  # Media: UDP 10000. Der VPS DNATet UDP 10000 auf diese Tailnet-Adresse;
+  # publicAddress ist die radmobil.casa-A (VPS), damit Remote-Clients den
+  # Public-Endpunkt als ICE-Kandidaten bekommen (iptables-Regel auf dem VPS,
+  # siehe wiki/10-Hosts/mireo.tex).
+  services.jitsi-videobridge = {
+    openFirewall = false; # br0 trusted, tailnet see above, WAN via VPS DNAT
+    nat.localAddress = "100.97.199.70"; # mireo Tailscale-IP
+    nat.publicAddress = "77.68.49.160"; # gelbetasse.org / radmobil.casa A
+  };
+  # nixpkgs markiert die gepackte Jitsi-Web-App wegen gebündeltem libolm als
+  # insecure. Version hier explizit erlauben; bei flake-update prüfen.
+  nixpkgs.config.permittedInsecurePackages = [ "jitsi-meet-1.0.9365" ];
+
   # --- Mopidy music server (host ALSA -> USB mixer, no VM) ---
   # Replaces the retired kodi music-box VM. Backends: local /data/Music,
   # Jellyfin, streams/radio. Clients: M.A.L.P. (Android), mpc CLI, Iris
@@ -396,9 +499,11 @@
     enable = true;
     authKeySecret = "tailscale/auth-key";
   };
-  # :80 for VPS-terminated public web UIs, 25565/19132 for Minecraft.
+  # :80 for VPS-terminated public web UIs, 25565/19132 for Minecraft,
+  # 64738 for Mumble (TCP+UDP; UDP list in the Mumble block above).
   networking.firewall.interfaces."tailscale0".allowedTCPPorts = [
     80
+    64738
   ];
   # Caddy needs read access to /var/lib/mastodon/public-system (0750).
   users.groups.mastodon.members = [ "caddy" ];

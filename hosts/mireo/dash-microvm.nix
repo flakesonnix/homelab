@@ -230,6 +230,13 @@ in
                   };
                 }
                 {
+                  Jitsi = {
+                    icon = "jitsi-meet";
+                    href = "https://radmobil.casa/";
+                    description = "Video meetings";
+                  };
+                }
+                {
                   ntfy = {
                     icon = "ntfy";
                     href = "http://ntfy.home.arpa/";
