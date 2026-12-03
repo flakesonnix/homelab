@@ -4,6 +4,7 @@
     ./host.nix
     ./microvm-wait.nix
     ./optional-data.nix
+    ./soju.nix
     ../../modules/nixos/lucy-services.nix
     ./cups-microvm.nix
     ./network-services-microvm.nix
