@@ -50,23 +50,21 @@
   '';
   lucy.dwlScroll.visualizer.enable = true;
 
-  programs.sway = {
-    package = pkgs.swayfx;
-    wrapperFeatures.gtk = true;
-    extraSessionCommands = ''
-      # Intel renders first; NVIDIA also supplies the external display ports.
-      # Resolve PCI paths because wlroots uses colons as device-list separators.
-      unset WLR_DRM_DEVICES
-      if [ -e /dev/dri/by-path/pci-0000:00:02.0-card ] && drm_device="$(${pkgs.coreutils}/bin/readlink -f /dev/dri/by-path/pci-0000:00:02.0-card)"; then
-        export WLR_DRM_DEVICES="$drm_device"
-      fi
-      if [ -e /dev/dri/by-path/pci-0000:01:00.0-card ] && drm_device="$(${pkgs.coreutils}/bin/readlink -f /dev/dri/by-path/pci-0000:01:00.0-card)"; then
-        export WLR_DRM_DEVICES="''${WLR_DRM_DEVICES:+$WLR_DRM_DEVICES:}$drm_device"
-      fi
-      unset drm_device
-      export NIXOS_OZONE_WL=1
-    '';
-  };
+  # dwl needs the same GPU selection SwayFX used to set up: Intel renders
+  # first, NVIDIA also supplies the external display ports. Resolve PCI paths
+  # because wlroots uses colons as device-list separators. This runs inside
+  # the dwl session, not as a global environment variable.
+  lucy.dwlScroll.extraSessionCommands = ''
+    unset WLR_DRM_DEVICES
+    if [ -e /dev/dri/by-path/pci-0000:00:02.0-card ] && drm_device="$(${pkgs.coreutils}/bin/readlink -f /dev/dri/by-path/pci-0000:00:02.0-card)"; then
+      export WLR_DRM_DEVICES="$drm_device"
+    fi
+    if [ -e /dev/dri/by-path/pci-0000:01:00.0-card ] && drm_device="$(${pkgs.coreutils}/bin/readlink -f /dev/dri/by-path/pci-0000:01:00.0-card)"; then
+      export WLR_DRM_DEVICES="''${WLR_DRM_DEVICES:+$WLR_DRM_DEVICES:}$drm_device"
+    fi
+    unset drm_device
+    export NIXOS_OZONE_WL=1
+  '';
 
   # Kein IPv6 auf dem Laptop: alles (NFS, DNS, Druck, VMs, WebUIs) läuft
   # über IPv4 (10.8.0.0/24); v6 brachte nur hängende AAAA-Pfade im Browser.

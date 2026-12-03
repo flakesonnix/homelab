@@ -38,21 +38,14 @@ let
       };
     }
   ];
-  # p53 imports profiles/aqua.nix, so Aqua ships enabled there; the other hosts
-  # and a disabled p53 stay untouched.
+  # p53 is dwl-only: Aqua is no longer wired into that host, but the module
+  # stays covered through the isolated `custom` evaluation below.
   p53 = self.nixosConfigurations.p53.config;
   mireo = self.nixosConfigurations.mireo.config;
-  withoutAqua =
-    (self.nixosConfigurations.p53.extendModules {
-      modules = [ { lucy.aqua.enable = lib.mkForce false; } ];
-    }).config;
   provides = name: package: lib.elem name (package.providedSessions or [ ]);
   session =
     lib.findFirst (provides "aqua") (throw "aqua session missing")
       custom.services.displayManager.sessionPackages;
-  p53Session =
-    lib.findFirst (provides "aqua") (throw "aqua session missing on p53")
-      p53.services.displayManager.sessionPackages;
   desktop = custom.lucy.aqua.desktopPackage;
   autohideDock = import ../pkgs/aqua {
     inherit pkgs;
@@ -80,33 +73,22 @@ let
   # Cross-field validation happens in the session renderer.
   rejectsRender =
     settings:
-    !(builtins.tryEval (
-      (import ../pkgs/aqua {
+    let
+      aqua = import ../pkgs/aqua {
         inherit pkgs;
         inherit settings;
-      }).drvPath
-    )).success;
+      };
+    in
+    !(builtins.tryEval aqua.drvPath).success;
 in
 assert !disabled.lucy.aqua.enable;
 assert disabled.services.displayManager.sessionPackages == [ ];
 assert lib.all (name: !(disabled.systemd.user.services ? ${name})) (lib.attrNames aquaServices);
 assert !mireo.lucy.aqua.enable;
 assert !lib.any (provides "aqua") mireo.services.displayManager.sessionPackages;
-assert !lib.any (provides "aqua") withoutAqua.services.displayManager.sessionPackages;
-assert !withoutAqua.lucy.aqua.enable;
-assert lib.all (
-  p: provides "aqua" p || lib.elem p withoutAqua.services.displayManager.sessionPackages
-) p53.services.displayManager.sessionPackages;
-assert lib.any (provides "aqua") p53.services.displayManager.sessionPackages;
+assert !lib.any (provides "aqua") p53.services.displayManager.sessionPackages;
 assert p53.services.displayManager.gdm.enable;
-assert p53.services.displayManager.defaultSession == null;
-assert p53.services.displayManager.gdm.enable == withoutAqua.services.displayManager.gdm.enable;
-assert
-  p53.services.displayManager.defaultSession == withoutAqua.services.displayManager.defaultSession;
-assert p53.lucy.dwlScroll.settings == withoutAqua.lucy.dwlScroll.settings;
-assert p53.lucy.dwlScroll.package.drvPath == withoutAqua.lucy.dwlScroll.package.drvPath;
-assert p53.programs.sway.package.drvPath == withoutAqua.programs.sway.package.drvPath;
-assert p53.programs.ewm.package.drvPath == withoutAqua.programs.ewm.package.drvPath;
+assert p53.services.displayManager.defaultSession == "dwl-scroll";
 assert lib.elem session custom.environment.systemPackages;
 assert custom.security.pam.services ? swaylock;
 assert custom.services.gvfs.enable && custom.services.tumbler.enable;
@@ -206,8 +188,8 @@ pkgs.runCommand "aqua-module-check"
     share=${desktop}/share/aqua
 
     # Session entry: lowercase desktop id, wrapper and startup scripts are valid bash.
-    grep -q '^DesktopNames=aqua$' ${p53Session}/share/wayland-sessions/aqua.desktop
-    grep -q '^Name=Aqua$' ${p53Session}/share/wayland-sessions/aqua.desktop
+    grep -q '^DesktopNames=aqua$' ${session}/share/wayland-sessions/aqua.desktop
+    grep -q '^Name=Aqua$' ${session}/share/wayland-sessions/aqua.desktop
     wrapper=$(sed -n 's/^Exec=//p' ${session}/share/wayland-sessions/aqua.desktop)
     test -x "$wrapper"
     ${pkgs.bash}/bin/bash -n "$wrapper"

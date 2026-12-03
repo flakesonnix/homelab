@@ -6,14 +6,14 @@
 
   programs = {
     alacritty.enable = true;
-    # GNOME bringt eigene Notifications/Shell: dunst/eww/fuzzel/rofi/niri
-    # bleiben als Module erhalten, sind aber deaktiviert.
+    # dwl brings its own bar, launcher and notifications; these stay as
+    # modules but are disabled. Only the GTK/dconf theme applies to dwl apps.
     dunst.enable = false;
     eww.enable = false;
     firefox.enable = true;
     fuzzel.enable = false;
     gnomeTheme.enable = true;
-    gnomeShell.enable = true;
+    gnomeShell.enable = false;
     niri.enable = false;
     rofi.enable = false;
     starship.enable = true;

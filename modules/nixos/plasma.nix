@@ -24,6 +24,8 @@
       {
         services.xserver.enable = true;
         services.desktopManager.plasma6.enable = true;
+        # Keep GDM's remembered session instead of Plasma's upstream default.
+        services.displayManager.defaultSession = lib.mkIf config.services.displayManager.gdm.enable null;
 
         programs.dconf.enable = true;
         services.gvfs.enable = true;

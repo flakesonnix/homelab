@@ -31,6 +31,7 @@ in
     kdePackages.kdenlive
     ani-cli
     scdl
+    nicotine-plus
     age
     cloc
   ];

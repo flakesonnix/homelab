@@ -3,21 +3,14 @@
   imports = [
     ../../nix-settings.nix
     ../../profiles/desktop.nix
-    ../../profiles/aqua.nix
     ./default.nix
     ../../modules/nixos/audio-stream.nix
     ../../modules/nixos/epg-refresh.nix # services.epg-refresh: täglicher Jellyfin-XMLTV-Guide
     ../../modules/nixos/fonts.nix
     ../../modules/nixos/gaming.nix
-    ../../modules/nixos/gnome.nix
-    ../../modules/nixos/gnome-extensions.nix
-    ../../modules/nixos/plasma.nix
     ../../modules/nixos/sunshine.nix
     ../../modules/nixos/nvidia.nix
     ../../modules/nixos/nvidia-resume.nix
-    ../../modules/nixos/niri.nix
-    ../../modules/nixos/ewm.nix
-    inputs.ewm.nixosModules.default
     ../../modules/nixos/serial-getty.nix
     ../../modules/nixos/sops.nix
     ../../modules/nixos/waybar.nix

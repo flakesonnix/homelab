@@ -82,6 +82,8 @@ in
 }
 // {
   stylix.image = stylixImage;
+  # Needed for gnomeTheme's dconf settings now that GNOME Shell is gone.
+  dconf.enable = true;
 }
 // lib.optionalAttrs swayfxEnabled {
   programs.fuzzel.enable = true;

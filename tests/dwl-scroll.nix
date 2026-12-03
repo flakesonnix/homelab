@@ -87,7 +87,9 @@ assert enabled.services.displayManager.gdm.enable == p53.services.displayManager
 assert enabled.services.displayManager.defaultSession == p53.services.displayManager.defaultSession;
 assert enabled.programs.dwl.enable == p53.programs.dwl.enable;
 assert enabled.programs.sway.package == p53.programs.sway.package;
-assert enabled.programs.ewm.package == p53.programs.ewm.package;
+assert lib.hasInfix "readlink -f /dev/dri/by-path/pci-0000:00:02.0-card"
+  enabled.lucy.dwlScroll.extraSessionCommands;
+assert lib.hasInfix "export NIXOS_OZONE_WL=1" enabled.lucy.dwlScroll.extraSessionCommands;
 assert builtins.isString enabled.system.build.toplevel.drvPath;
 assert !enabled.services.greetd.enable && !enabled.services.displayManager.sddm.enable;
 assert enabled.xdg.portal.config.dwl-scroll."org.freedesktop.impl.portal.ScreenCast" == "wlr";

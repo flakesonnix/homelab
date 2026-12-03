@@ -16,9 +16,6 @@ assert lib.elem pkgs.xdg-terminal-exec cfg.environment.systemPackages;
 assert home.xdg.terminal-exec.enable;
 assert home.xdg.terminal-exec.settings.default == [ "st.desktop" ];
 assert gnome.exec == command && gnome.exec-arg == "-e";
-assert home.wayland.windowManager.sway.config.terminal == command;
-assert home.wayland.windowManager.sway.config.keybindings."Mod1+Return" == "exec ${command}";
-assert home.programs.fuzzel.settings.main.terminal == "${command} -e";
 pkgs.runCommand "default-terminal"
   {
     nativeBuildInputs = [
