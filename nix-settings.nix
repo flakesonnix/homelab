@@ -57,6 +57,10 @@ _: {
       waybar = prev.waybar.override {
         runTests = false;
       };
+
+      # Mastodon Glitch Edition on cuddles.jetzt (same UI/API as upstream,
+      # higher post limit via MAX_TOOT_CHARS, native OIDC login).
+      mastodon-glitch = prev.callPackage ./pkgs/mastodon-glitch { };
     })
   ];
 }
