@@ -240,10 +240,10 @@ in
     paperless = {
       name = "paperless";
       ip = "10.8.0.22";
-      ports = [ 80 ];
+      ports = [ 28981 ];
       public = false;
       vpnOnly = true;
-      dependencies = [ "postgres" ];
+      dependencies = [ ];
       dataDirs = [
         {
           path = "/data/paperless";
@@ -251,14 +251,8 @@ in
           group = "paperless";
         }
       ];
-      databases = [
-        {
-          name = "paperless";
-          owner = "paperless";
-          passwordSecret = "database/paperless";
-        }
-      ];
-      sopsSecrets = [ "database/paperless" ];
+      databases = [ ];
+      sopsSecrets = [ ];
     };
 
     matrix = {

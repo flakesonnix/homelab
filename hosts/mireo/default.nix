@@ -22,6 +22,7 @@
     ./dash-microvm.nix
     ./i2p-microvm.nix
     ./musicbox-microvm.nix
+    ./documents-microvm.nix
     # NetBox + LibreNMS (IPAM/monitoring; local DBs inside the VM).
     ./management-microvm.nix
     # DISABLED (stub VMs without real services, they only cost RAM/build time;
@@ -33,7 +34,6 @@
     # ./cloud-microvm.nix
     # ./sync-microvm.nix
     # ./media-microvm.nix
-    # ./documents-microvm.nix
     # ./maps-microvm.nix # Unimplemented maps stack; retain existing disk images.
     ./fxsync-microvm.nix
   ];

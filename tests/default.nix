@@ -1176,6 +1176,7 @@ in
   builders-unit = buildersUnit;
   uptime-kuma = import ./uptime-kuma.nix { inherit pkgs lib self; };
   mireo-services = import ./mireo-services.nix { inherit pkgs lib self; };
+  paperless = import ./paperless.nix { inherit pkgs lib self; };
   musicbox = import ./musicbox.nix { inherit pkgs lib self; };
   musicbox-usb-runner = pkgs.runCommand "musicbox-usb-runner" { } ''
     runner=${self.nixosConfigurations.mireo.config.microvm.vms.musicbox.config.config.microvm.declaredRunner}/bin/microvm-run

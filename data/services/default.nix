@@ -238,13 +238,10 @@ rec {
     paperless = {
       name = "paperless";
       ip = "10.8.0.22";
-      ports = [ 80 ];
+      ports = [ 28981 ];
       public = false;
       vpnOnly = true;
-      dependencies = [
-        "postgres"
-        "keycloak"
-      ];
+      dependencies = [ ];
       dataDirs = [
         {
           path = "/data/paperless";
@@ -252,7 +249,7 @@ rec {
           group = "paperless";
         }
       ];
-      sopsSecrets = [ "database/paperless" ];
+      sopsSecrets = [ ];
     };
 
     syncthing = {

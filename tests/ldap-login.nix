@@ -43,6 +43,7 @@ assert lib.all (name: lib.hasInfix "ldap-web-only" (guest name).networking.firew
   "dns"
   "dash"
   "grafana"
+  "documents"
 ];
 assert (guest "nixarr").systemd.services.qui.environment.QUI__AUTH_DISABLED == "true";
 assert (guest "nixarr").services.sonarr.settings.auth.method == "External";

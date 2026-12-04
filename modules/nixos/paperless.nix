@@ -1,7 +1,6 @@
 {
   lib,
   config,
-  pkgs,
   ...
 }:
 let
@@ -9,20 +8,21 @@ let
 in
 {
   config = lib.mkIf cfg.enable {
-    networking.firewall.allowedTCPPorts = [ 80 ];
-    networking.firewall.interfaces."vm-documents" = {
-      allowedTCPPorts = [ 80 ];
-    };
-    systemd.services.paperless = {
-      description = "Paperless-ngx document management";
-      wantedBy = [ "multi-user.target" ];
-      after = [ "postgresql.service" ];
-      serviceConfig = {
-        Type = "simple";
+    services.paperless = {
+      enable = true;
+      inherit (cfg) dataDir;
+      address = "0.0.0.0";
+      # Use the cached package, which already includes German and English.
+      tesseractLanguages = null;
+      settings = {
+        # Keep the database, index, originals and archives on the same volume.
+        # No dependency on mireo's disabled PostgreSQL VM.
+        PAPERLESS_DBENGINE = "sqlite";
+        PAPERLESS_OCR_LANGUAGE = "deu+eng";
+        PAPERLESS_TASK_WORKERS = 1;
+        PAPERLESS_THREADS_PER_WORKER = 2;
       };
     };
-    systemd.tmpfiles.rules = [
-      "d ${cfg.dataDir} 0750 paperless paperless - -"
-    ];
+    networking.firewall.allowedTCPPorts = [ config.services.paperless.port ];
   };
 }

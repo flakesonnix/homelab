@@ -5,6 +5,7 @@ let
 in
 {
   gateway = {
+    "paperless.home.arpa".upstream = "http://${ips.paperless}:28981";
     "prowlarr.home.arpa".upstream = "http://${ips.nixarr}:9696";
     "sonarr.home.arpa".upstream = "http://${ips.nixarr}:8989";
     "radarr.home.arpa".upstream = "http://${ips.nixarr}:7878";

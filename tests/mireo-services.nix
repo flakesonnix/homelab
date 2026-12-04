@@ -484,6 +484,7 @@ assert lib.all (name: dashboardTiles.${name}.href == "https://${lib.toLower name
 ];
 assert dashboardTiles.Mastodon.href == "https://cuddles.jetzt/";
 assert dashboardTiles.Jitsi.href == "https://radmobil.casa/";
+assert dashboardTiles.Paperless.href == "https://paperless.home.arpa/";
 assert lib.all
   (
     name:
@@ -501,7 +502,6 @@ assert dashboardTiles.Status.href == "https://uptime-kuma.home.arpa/status/homel
 assert lib.all (name: !(builtins.hasAttr name dashboardTiles)) [
   "Immich"
   "Nextcloud"
-  "Paperless"
   "Syncthing"
   "Woodpecker"
   "Pocket-ID"
@@ -512,7 +512,6 @@ assert lib.all (name: !(builtins.hasAttr name dashboardTiles)) [
 assert lib.all (name: !(dashboardTiles."${name}.home.arpa" ? href)) [
   "ntp"
   "nextcloud"
-  "paperless"
   "syncthing"
   "woodpecker"
 ];
@@ -670,6 +669,7 @@ pkgs.testers.runNixOSTest {
             assert tiles[name]["href"] == f"https://{name.lower()}.home.arpa/"
         assert tiles["Mastodon"]["href"] == "https://cuddles.jetzt/"
         assert tiles["Jitsi"]["href"] == "https://radmobil.casa/"
+        assert tiles["Paperless"]["href"] == "https://paperless.home.arpa/"
         communication_links = ${builtins.toJSON communicationLinks}
         for name in ["Matrix", "Mumble"]:
             assert (name in tiles) == (name in communication_links)
@@ -677,12 +677,12 @@ pkgs.testers.runNixOSTest {
                 assert tiles[name]["href"] == communication_links[name]
         assert tiles["Status"]["href"] == "https://uptime-kuma.home.arpa/status/homelab"
         assert not any(name in tiles for name in [
-            "Immich", "Nextcloud", "Paperless", "Syncthing", "Woodpecker",
+            "Immich", "Nextcloud", "Syncthing", "Woodpecker",
             "Pocket-ID", "Yammat", "pocket-id.home.arpa",
         ])
         for host in ${builtins.toJSON (lib.attrNames (ldapWeb.gateway // ldapWeb.native))}:
             assert tiles[host]["href"] == f"https://{host}/"
-        for name in ["ntp", "nextcloud", "paperless", "syncthing", "woodpecker"]:
+        for name in ["ntp", "nextcloud", "syncthing", "woodpecker"]:
             assert not tiles[f"{name}.home.arpa"].get("href")
 
     machine.wait_until_succeeds("curl -fsS http://127.0.0.2/v1/health")

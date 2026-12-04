@@ -27,7 +27,7 @@ Internet (IPv4 + IPv6 via FritzBox)
     |---- 10.8.0.19 --                   (reserved: registry, unassigned)
     |---- 10.8.0.20 artifacts microvm   (Attic cache; OCI registry retired)
     |---- 10.8.0.21 media microvm       (Immich, stub)
-    |---- 10.8.0.22 documents microvm   (Paperless, stub)
+    |---- 10.8.0.22 documents microvm   (Paperless-ngx :28981, mireo only)
     |---- 10.8.0.23 communication microvm (ntfy; Matrix retired)
     |---- 10.8.0.24 --                   (reserved: ntfy, unassigned)
     |---- 10.8.0.25 remote microvm       (RustDesk relay)
@@ -260,6 +260,8 @@ nix run .#deploy-mireo  # SSH to 10.8.0.1
   \item
     \textbf{artifacts} (10.8.0.20): Attic binary cache; OCI registry disabled, its disk retained
   \item
+    \textbf{documents} (10.8.0.22): Paperless-ngx via \passthrough{\lstinline!https://paperless.home.arpa!}, LDAP login; \passthrough{\lstinline!lucy!} is the administrator without a separate local password. German/English OCR; upload through the WebUI or copy scans into \passthrough{\lstinline!/data/paperless/consume!} inside the guest. SQLite, index, signing key and documents persist on \passthrough{\lstinline!paperless-data.img!} (16\,GiB, stored on mireo's system disk, independent of the offline host \passthrough{\lstinline!/data!} disk).
+  \item
     \textbf{communication} (10.8.0.23): ntfy HTTP server (:80); Matrix retired, existing data image retained on the host
   \item
     \textbf{remote} (10.8.0.25): RustDesk signal and relay; public TCP endpoint \passthrough{\lstinline!gelbetasse.org!}
@@ -274,7 +276,7 @@ nix run .#deploy-mireo  # SSH to 10.8.0.1
   \item
     \textbf{musicbox} (10.8.0.35): mpv/yt-dlp web controller with Behringer USB passthrough
   \item
-    (deaktiviert, nur reservierte IPs/\hspace{0pt}DNS: \textbf{cloud} .14 Nextcloud, \textbf{devops} .17 Hydra+Woodpecker, \textbf{media} .21 Immich, \textbf{documents} .22 Paperless, \textbf{sync} .26 Syncthing, \textbf{maps} .27 unfinished OSM stack, \textbf{postgres} .28 PostgreSQL, \textbf{identity} .29 OpenLDAP+Keycloak)
+    (deaktiviert, nur reservierte IPs/\hspace{0pt}DNS: \textbf{cloud} .14 Nextcloud, \textbf{devops} .17 Hydra+Woodpecker, \textbf{media} .21 Immich, \textbf{sync} .26 Syncthing, \textbf{maps} .27 unfinished OSM stack, \textbf{postgres} .28 PostgreSQL, \textbf{identity} .29 OpenLDAP+Keycloak)
   \item
     (retired: \textbf{aptcache} 10.8.0.8 decommissioned 2026-10-05, \textbf{kodi} music-box replaced by Mopidy, \textbf{monerod} 10.8.0.4 decommissioned 2026-11-28)
   \end{itemize}

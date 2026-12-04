@@ -108,6 +108,17 @@ in
               ];
             }
             {
+              Documents = [
+                {
+                  Paperless = {
+                    icon = "paperless-ngx";
+                    href = "https://paperless.home.arpa/";
+                    description = "Documents · German/English OCR · LDAP login";
+                  };
+                }
+              ];
+            }
+            {
               Downloads = [
                 {
                   Sonarr = {
