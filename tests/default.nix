@@ -1177,6 +1177,23 @@ in
   uptime-kuma = import ./uptime-kuma.nix { inherit pkgs lib self; };
   mireo-services = import ./mireo-services.nix { inherit pkgs lib self; };
   musicbox = import ./musicbox.nix { inherit pkgs lib self; };
+  musicbox-usb-runner = pkgs.runCommand "musicbox-usb-runner" { } ''
+    runner=${self.nixosConfigurations.mireo.config.microvm.vms.musicbox.config.config.microvm.declaredRunner}/bin/microvm-run
+    grep -q 'microvm,.*pcie=on.*usb=off' "$runner"
+    grep -q 'qemu-xhci,id=musicbox-usb.*usb-host,bus=musicbox-usb.0,vendorid=0x08bb,productid=0x2902' "$runner"
+    # Catch USB device/controller ordering errors without real hardware.
+    timeout 10s ${self.nixosConfigurations.mireo.config.microvm.vms.musicbox.config.config.microvm.qemu.package}/bin/qemu-system-x86_64 \
+      -M microvm,accel=tcg,acpi=on,pcie=on,usb=off -m 256M \
+      -nodefaults -display none -S \
+      ${lib.escapeShellArgs self.nixosConfigurations.mireo.config.microvm.vms.musicbox.config.config.microvm.qemu.extraArgs} \
+      -qmp stdio > qmp.log <<'EOF'
+    {"execute":"qmp_capabilities"}
+    {"execute":"query-status"}
+    {"execute":"quit"}
+    EOF
+    grep -q '"running": false' qmp.log
+    touch "$out"
+  '';
   musicbox-unit =
     pkgs.runCommand "musicbox-unit"
       {

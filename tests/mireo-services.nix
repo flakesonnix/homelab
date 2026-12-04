@@ -112,15 +112,14 @@ assert lib.hasInfix "--audio-device=alsa/plughw:CARD=CODEC,DEV=0"
 assert builtins.elem "musicbox-player.service"
   (vm "musicbox").systemd.services.musicbox-web.requires;
 assert builtins.elem "audio" (vm "musicbox").users.users.musicbox.extraGroups;
-assert builtins.elem {
-  bus = "usb";
-  path = "vendorid=0x08bb,productid=0x2902";
-  qemu = {
-    id = null;
-    bus = null;
-    deviceExtraArgs = null;
-  };
-} (vm "musicbox").microvm.devices;
+assert (vm "musicbox").microvm.devices == [ ];
+assert
+  (vm "musicbox").microvm.qemu.extraArgs == [
+    "-device"
+    "qemu-xhci,id=musicbox-usb"
+    "-device"
+    "usb-host,bus=musicbox-usb.0,vendorid=0x08bb,productid=0x2902"
+  ];
 assert (vm "musicbox").microvm.volumes == [ ];
 assert lib.all (share: !(lib.hasPrefix "/data/" share.source)) (vm "musicbox").microvm.shares;
 assert !(builtins.elem 8095 (vm "musicbox").networking.firewall.allowedTCPPorts);
