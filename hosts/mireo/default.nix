@@ -16,6 +16,7 @@
     ./nixarr-microvm.nix
     ./ntp-microvm.nix
     ./lldap-microvm.nix
+    ./radius-microvm.nix
     ./dns-microvm.nix
     ./artifacts-microvm.nix
     ./communication-microvm.nix

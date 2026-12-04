@@ -1216,6 +1216,7 @@ in
   flaresolverr = import ./flaresolverr.nix { inherit pkgs self; };
   matrix = import ./matrix.nix { inherit pkgs self; };
   ldap-login = import ./ldap-login.nix { inherit pkgs lib self; };
+  radius-ldap = import ./radius-ldap.nix { inherit pkgs lib self; };
   jellyfin-ldap = import ./jellyfin-ldap.nix { inherit pkgs; };
   mastodon-ldap = import ./mastodon-ldap.nix { inherit pkgs self; };
   mastodon-proxy = import ./mastodon-proxy.nix { inherit pkgs lib self; };

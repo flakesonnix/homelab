@@ -5,7 +5,7 @@
 # Volume entries with `user`/`group` also generate a matching tmpfiles
 # ownership rule; `config` is extra VM NixOS config (imports are appended).
 spec:
-{ lib, ... }:
+{ inputs, lib, ... }:
 let
   inherit (lib) mkOption types;
   inherit (import ../../lib/types.nix { inherit lib; }) checked ipv4;
@@ -138,7 +138,7 @@ in
   microvm.vms.${s.name} = {
     autostart = true;
     config =
-      lib.recursiveUpdate baseConfig specConfig
+      lib.recursiveUpdate (baseConfig // { _module.args.inputs = inputs; }) specConfig
       // lib.optionalAttrs (specConfig ? imports) {
         imports = baseConfig.imports ++ specConfig.imports;
       };

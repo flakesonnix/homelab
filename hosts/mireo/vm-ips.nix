@@ -36,4 +36,6 @@
   i2p = "10.8.0.34";
   musicbox = "10.8.0.35";
   wiki = "10.8.0.36";
+  # FreeRADIUS (WPA-Enterprise for the Aruba AP).
+  radius = "10.8.0.37";
 }
