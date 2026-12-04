@@ -268,10 +268,10 @@ in
           librenms = "10.8.0.1";
           # TLS terminates on the host, not on the Sync guest (.31).
           fxsync = "10.8.0.1";
+          attic = "10.8.0.1";
           music = "10.8.0.1";
           # These services share guests; their reserved standalone IPs are unused.
           ntfy = (import ../../../hosts/mireo/vm-ips.nix).matrix;
-          registry = (import ../../../hosts/mireo/vm-ips.nix).attic;
           # nixarr apps share one guest; give each WebUI its own name so mireo's
           # Caddy can route by host header instead of fragile URL subpaths.
           pocket-id = "10.8.0.1"; # retired endpoint returns 410, never a login
@@ -397,7 +397,11 @@ in
           # Freifunk box (real hardware, not a microVM): pins its current .193
           # so monitoring/DNS stay stable. Named ff-bb — its own hostname is
           # "mireo", which collides with ours (seen 2026-10-04 in leases).
-          ++ [ "44:d4:37:8b:d8:69,10.8.0.193,ff-bb" ];
+          ++ [
+            "44:d4:37:8b:d8:69,10.8.0.193,ff-bb"
+            # Physical Lexmark MX410de: keep CUPS independent of lease changes.
+            "00:21:b7:9d:18:72,10.8.0.198,lexmark"
+          ];
         # Pixiecore handles ProxyDHCP/TFTP; dnsmasq only assigns leases.
         # Everyone else gets dynamic addresses via DHCPv4/DHCPv6. dnsmasq
         # serves DNS names for its leases automatically, so clients stay
@@ -413,7 +417,11 @@ in
             "${name}.${lanDomain},${name},${ip},fd00:cafe:1::${lastOctet}"
           ) staticHosts
           # Freifunk box as ff-bb (v4 only — no known ULA; see dhcp-host).
-          ++ [ "ff-bb.${lanDomain},ff-bb,10.8.0.193" ]
+          ++ [
+            "ff-bb.${lanDomain},ff-bb,10.8.0.193"
+            # No invented IPv6 address for the physical printer.
+            "lexmark.${lanDomain},lexmark,10.8.0.198"
+          ]
           # Do not override id.helianthus.jetzt: its public TLS certificate
           # lives on the VPS, while mireo only serves that host over HTTP.
           # Status page vanity name (points at the uptime-kuma VM; the
@@ -522,15 +530,25 @@ in
   # AdGuard normally maps VM names directly to their guest IPs. Keep the
   # HTTPS service name on Caddy's host in this resolver as well.
   microvm.vms.dns.config.networking.hosts = {
+    "10.8.0.198" = [
+      "lexmark.home.arpa"
+      "lexmark"
+    ];
+    "10.8.0.20" = lib.mkForce [ ];
+    "fd00:cafe:1::20" = lib.mkForce [ ];
     "10.8.0.31" = lib.mkForce [ ];
     "fd00:cafe:1::31" = lib.mkForce [ ];
     "10.8.0.1" = [
       "fxsync.home.arpa"
       "fxsync"
+      "attic.home.arpa"
+      "attic"
     ];
     "fd00:cafe:1::1" = [
       "fxsync.home.arpa"
       "fxsync"
+      "attic.home.arpa"
+      "attic"
     ];
   };
 
@@ -592,8 +610,6 @@ in
             adguard = "${(import ../../../hosts/mireo/vm-ips.nix).dns}:3000";
             # NetBox/LibreNMS/Kuma SSO vhosts are defined explicitly below.
             ntfy = "${(import ../../../hosts/mireo/vm-ips.nix).matrix}:80";
-            attic = "${(import ../../../hosts/mireo/vm-ips.nix).attic}:80";
-            registry = "${(import ../../../hosts/mireo/vm-ips.nix).attic}:5000";
             # nixarr VM: one host per app, all on the same guest address.
             prowlarr = "${nixarrIp}:9696";
             sonarr = "${nixarrIp}:8989";
@@ -660,6 +676,17 @@ in
           }
         ) web.native
         // {
+          "http://attic.home.arpa".extraConfig = "redir https://attic.home.arpa{uri} 308";
+          "https://attic.home.arpa".extraConfig = ''
+            tls ${certs.wildcardCertPath} ${certs.wildcardKeyPath}
+            @lan remote_ip 127.0.0.1 ::1 10.8.0.0/24 fd00:cafe:1::/64
+            handle @lan {
+              reverse_proxy ${(import ../../../hosts/mireo/vm-ips.nix).attic}:80
+            }
+            handle {
+              respond 403
+            }
+          '';
           # gelbetasse terminates TLS and preserves Host over Tailscale.
           # Only Matrix client/federation paths are public, never Synapse admin.
           "http://nix2twink.gay".extraConfig = ''

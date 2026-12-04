@@ -28,7 +28,7 @@ let
   serviceNames = {
     music = "10.8.0.1";
     ntfy = "10.8.0.23";
-    registry = "10.8.0.20";
+    attic = "10.8.0.1";
   };
   portalPage =
     pkgs.writeText "homelab-portal.html"
@@ -44,6 +44,7 @@ let
     }
     console.log('LDAP-only portal verified');
   '';
+  atticFixture = pkgs.writeText "attic-smoke" "Public Attic integration-test fixture\n";
   ssoBackend = pkgs.writeText "sso-backend.py" ''
     from http.server import BaseHTTPRequestHandler, HTTPServer
 
@@ -98,12 +99,50 @@ assert lib.any (f: f.url == "https://small.oisd.nl/") dns.dns.filters;
 assert lib.any (
   f: f.url == "https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts"
 ) dns.dns.filters;
-assert (vm "artifacts").services.dockerRegistry.listenAddress == "0.0.0.0";
-assert (vm "artifacts").services.dockerRegistry.storagePath == "/data/registry";
+assert !(vm "artifacts").services.dockerRegistry.enable;
+assert !(builtins.elem 5000 (vm "artifacts").networking.firewall.allowedTCPPorts);
+assert lib.all (volume: volume.image != "registry-data.img") (vm "artifacts").microvm.volumes;
+assert (vm "artifacts").systemd.services.attic-cache-setup.serviceConfig.UMask == "0077";
+assert (vm "artifacts").services.atticd.settings.api-endpoint == "https://attic.home.arpa/";
 assert !(builtins.elem "postgresql.service" (vm "artifacts").systemd.services.atticd.requires);
 assert (vm "remote").services.rustdesk-server.enable;
 assert builtins.elem 21117 (vm "remote").networking.firewall.allowedTCPPorts;
 assert builtins.elem 21116 (vm "remote").networking.firewall.allowedUDPPorts;
+assert (vm "remote").services.rustdesk-server.signal.relayHosts == [ "gelbetasse.org:21117" ];
+assert
+  (vm "remote").services.rustdesk-server.signal.extraArgs == [
+    "-k"
+    "_"
+  ];
+assert
+  (vm "remote").services.rustdesk-server.relay.extraArgs == [
+    "-k"
+    "_"
+  ];
+assert (vm "remote").systemd.services.rustdesk-signal.environment.ALWAYS_USE_RELAY == "Y";
+assert host.systemd.services.rustdesk-gelbetasse-forward.serviceConfig.User == "lucy";
+assert lib.all
+  (
+    port:
+    lib.hasInfix "-R ':${toString port}:10.8.0.25:${toString port}'" host.systemd.services.rustdesk-gelbetasse-forward.serviceConfig.ExecStart
+  )
+  [
+    21115
+    21116
+    21117
+    21118
+    21119
+  ];
+assert (vm "cups").hardware.printers.ensureDefaultPrinter == "Lexmark-MX410";
+assert
+  (builtins.head (vm "cups").hardware.printers.ensurePrinters).deviceUri
+  == "ipp://lexmark.home.arpa/ipp/print";
+assert lib.elem "00:21:b7:9d:18:72,10.8.0.198,lexmark" host.services.dnsmasq.settings.dhcp-host;
+assert lib.elem "lexmark.home.arpa,lexmark,10.8.0.198" host.services.dnsmasq.settings.host-record;
+assert lib.elem "lexmark.home.arpa" dnsHosts."10.8.0.198";
+assert !(dnsHosts ? "fd00:cafe:1::198");
+assert lib.elem "option:ntp-server,10.8.0.11" host.services.dnsmasq.settings.dhcp-option;
+assert (vm "ntp").services.chrony.enable;
 assert !host.services.mopidy.enable;
 assert !(vm "musicbox").services.music-assistant.enable;
 assert (vm "musicbox").microvm.mem == 768;
@@ -155,9 +194,12 @@ assert lib.any (
 ) host.services.dnsmasq.settings.dhcp-host;
 assert lib.all (name: host.services.caddy.virtualHosts ? "http://${name}.home.arpa") [
   "ntfy"
-  "registry"
   "attic"
 ];
+assert !(host.services.caddy.virtualHosts ? "http://registry.home.arpa");
+assert !(host.services.uptime-kuma-sync.monitors ? registry);
+assert lib.hasInfix "remote_ip 127.0.0.1 ::1 10.8.0.0/24 fd00:cafe:1::/64"
+  host.services.caddy.virtualHosts."https://attic.home.arpa".extraConfig;
 assert builtins.elem 25565 host.networking.firewall.interfaces."tailscale0".allowedTCPPorts;
 assert builtins.elem 19132 host.networking.firewall.interfaces."tailscale0".allowedUDPPorts;
 # Mumble (murmur): open to everyone on LAN/tailnet, no password or client certs.
@@ -224,7 +266,7 @@ assert lib.hasInfix "-R ':25565:127.0.0.1:25565' root@gelbetasse.org"
 assert !(host.services.uptime-kuma-sync.monitors ? network-services-http);
 assert host.services.uptime-kuma-sync.monitors.ntfy.target == "http://ntfy.home.arpa/v1/health";
 # Homelab monitor set: more coverage + meaningful site groups/tags.
-assert host.services.uptime-kuma-sync.monitors.attic.target == "http://attic.home.arpa/";
+assert host.services.uptime-kuma-sync.monitors.attic.target == "https://attic.home.arpa/";
 assert
   host.services.uptime-kuma-sync.monitors."mireo-metrics".target == "http://10.8.0.1:9100/metrics";
 assert host.services.uptime-kuma-sync.monitors."mireo-metrics".tags.role == "metrics";
@@ -499,6 +541,7 @@ pkgs.testers.runNixOSTest {
       imports = [
         ../modules/nixos/lucy-services.nix
         ../modules/nixos/attic.nix
+        ../hosts/mireo/attic-cache.nix
         ../modules/nixos/registry.nix
         ../modules/nixos/ntfy.nix
         ../modules/nixos/rustdesk.nix
@@ -508,7 +551,9 @@ pkgs.testers.runNixOSTest {
       environment.systemPackages = [
         pkgs.curl
         pkgs.dig
+        pkgs.attic-client
       ];
+      environment.etc."attic-smoke".source = atticFixture;
       networking.hosts = dnsHosts;
       services.dnsmasq = {
         enable = true;
@@ -572,6 +617,7 @@ pkgs.testers.runNixOSTest {
       # Exercise privileged port binding, as both services use port 80 in
       # production. Separate loopback IPs keep this single-node fixture small.
       services.atticd.settings.listen = lib.mkForce "127.0.0.1:80";
+      services.atticd.settings.api-endpoint = lib.mkForce "http://127.0.0.1/";
       services.ntfy-sh.settings.listen-http = lib.mkForce "127.0.0.2:80";
       systemd.services.test-sso-backend = {
         wantedBy = [ "multi-user.target" ];
@@ -599,7 +645,7 @@ pkgs.testers.runNixOSTest {
   testScript = ''
     machine.start()
     for unit in [
-        "atticd.service", "docker-registry.service", "ntfy-sh.service",
+        "atticd.service", "attic-cache-setup.service", "docker-registry.service", "ntfy-sh.service",
         "rustdesk-signal.service", "rustdesk-relay.service", "cups.service",
         "dnsmasq.service", "adguardhome.service",
         "prometheus-node-exporter.service", "test-sso-backend.service",
@@ -646,11 +692,25 @@ pkgs.testers.runNixOSTest {
     machine.succeed("curl -fsS http://127.0.0.1:9100/metrics -o /tmp/node-metrics")
     machine.succeed("grep -q '^node_systemd_unit_state' /tmp/node-metrics")
     for resolver in ["127.0.0.1", "127.0.0.2"]:
+        machine.succeed(f"dig @{resolver} lexmark.home.arpa A +short | grep -Fx 10.8.0.198")
+        machine.succeed(f"test -z \"$(dig @{resolver} lexmark.home.arpa AAAA +short)\"")
         for name, ip in ${builtins.toJSON serviceNames}.items():
             machine.succeed(f"dig @{resolver} {name}.home.arpa A +short | grep -Fx {ip}")
             suffix = ip.rsplit(".", 1)[1]
             machine.succeed(f"dig @{resolver} {name}.home.arpa AAAA +short | grep -Fx fd00:cafe:1::{suffix}")
     machine.succeed("test -s /data/attic/server.db")
+    with subtest("Attic cache is usable and bootstrap preserves its signing key"):
+        machine.succeed("curl -fsS http://127.0.0.1/homelab/nix-cache-info | grep -Fx 'StoreDir: /nix/store'")
+        machine.succeed("test \"$(stat -c %a /data/attic/p53-token)\" = 600")
+        machine.succeed("attic login test http://127.0.0.1/ \"$(cat /data/attic/p53-token)\"")
+        machine.succeed("attic push test:homelab ${atticFixture}")
+        machine.succeed("curl -fsS http://127.0.0.1/homelab/${builtins.head (lib.splitString "-" (builtins.baseNameOf atticFixture))}.narinfo | grep '^Sig: homelab:'")
+        before = machine.succeed("attic cache info test:homelab 2>&1")
+        machine.succeed("systemctl restart attic-cache-setup.service")
+        after = machine.succeed("attic cache info test:homelab 2>&1")
+        assert before == after, "bootstrap must never rotate a pinned signing key"
+        machine.fail("attic cache create test:unauthorized")
+        machine.fail("curl -f -X PUT -H 'Content-Type: application/json' --data '{}' http://127.0.0.1/_api/v1/cache/unauthorized")
     machine.succeed("test -d /data/registry")
     machine.succeed("test -f /data/rustdesk/id_ed25519")
     machine.succeed("grep -q '^ATTIC_SERVER_TOKEN_RS256_SECRET_BASE64=' /run/attic-secrets/server.env")

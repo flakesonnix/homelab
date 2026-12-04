@@ -15,8 +15,7 @@ let
       "cups.home.arpa" = "http://cups.home.arpa/";
       "sshkeys.home.arpa" = "http://sshkeys.home.arpa/";
       "ntfy.home.arpa" = "http://ntfy.home.arpa/";
-      "attic.home.arpa" = "http://attic.home.arpa/";
-      "registry.home.arpa" = "http://registry.home.arpa/";
+      "attic.home.arpa" = "https://attic.home.arpa/";
     };
   # Reservations without a WebUI are inventory, not guessed HTTP links.
   # Keep the retired Pocket ID reservation in DNS, but not on the dashboard.

@@ -56,8 +56,27 @@ assert lib.assertMsg
       == homeCfg.programs.firefox.policies.Certificates.Install
     && !(homeCfg.programs.firefox.policies.DisableFirefoxAccounts or false)
     && !(homeCfg.programs.firefox.policies.Certificates.ImportEnterpriseRoots or false)
+    &&
+      cfg.programs.firefox.policies.Preferences."identity.sync.tokenserver.uri" == {
+        Value = "https://fxsync.home.arpa/1.0/sync/1.5";
+        Status = "locked";
+      }
   )
   "Firefox must use mireo Sync over HTTPS and import the packaged public CA without disabling Mozilla accounts";
+assert cfg.hardware.printers.ensureDefaultPrinter == "Lexmark-MX410";
+assert lib.any (
+  printer:
+  printer.name == "Lexmark-MX410"
+  && printer.deviceUri == "ipp://cups.home.arpa:631/printers/Lexmark-MX410"
+  && printer.model == "drv:///sample.drv/generic.ppd"
+) cfg.hardware.printers.ensurePrinters;
+assert lib.all (
+  printer: !(lib.hasPrefix "smb" printer.deviceUri)
+) cfg.hardware.printers.ensurePrinters;
+assert !(cfg.sops.secrets ? "samba/lexmark-password");
+assert lib.elem "https://attic.home.arpa/homelab" cfg.nix.settings.substituters;
+assert lib.elem "homelab:/F+n2movAHVBQ2i7Xe97/IUZxCPeHqd5Ai0ca+EhUBY="
+  cfg.nix.settings.trusted-public-keys;
 assert lib.assertMsg (
   cfg.lucy.dwlScroll.enable
   && cfg.services.displayManager.gdm.enable

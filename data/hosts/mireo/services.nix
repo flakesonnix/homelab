@@ -366,15 +366,9 @@
         group = "Platform";
         tags.role = "notifications";
       };
-      registry = {
-        type = "http";
-        target = "http://10.8.0.20:5000/v2/";
-        group = "Platform";
-        tags.role = "devops";
-      };
       attic = {
         type = "http";
-        target = "http://attic.home.arpa/";
+        target = "https://attic.home.arpa/";
         group = "Platform";
         tags.role = "artifacts";
       };

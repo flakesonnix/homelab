@@ -12,7 +12,7 @@ in
     services.rustdesk-server = {
       enable = true;
       openFirewall = true;
-      signal.relayHosts = [ "10.8.0.25" ];
+      signal.relayHosts = lib.mkDefault [ "10.8.0.25" ];
     };
     systemd.services.rustdesk-signal = {
       serviceConfig = {

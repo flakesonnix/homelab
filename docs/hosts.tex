@@ -25,7 +25,7 @@ Internet (IPv4 + IPv6 via FritzBox)
     |---- 10.8.0.17 devops microvm       (Hydra + Woodpecker CI, stub)
     |---- 10.8.0.18 --                   (reserved: hydra, unassigned)
     |---- 10.8.0.19 --                   (reserved: registry, unassigned)
-    |---- 10.8.0.20 artifacts microvm   (Attic cache + OCI registry)
+    |---- 10.8.0.20 artifacts microvm   (Attic cache; OCI registry retired)
     |---- 10.8.0.21 media microvm       (Immich, stub)
     |---- 10.8.0.22 documents microvm   (Paperless, stub)
     |---- 10.8.0.23 communication microvm (ntfy; Matrix retired)
@@ -244,7 +244,7 @@ nix run .#deploy-mireo  # SSH to 10.8.0.1
   \item
     \textbf{network-services} (10.8.0.3): reserved stub (no services; host dnsmasq provides DHCP/\hspace{0pt}DNS, Pixiecore provides PXE)
   \item
-    \textbf{cups} (10.8.0.6): CUPS print server (IPP, Avahi, Epson ET-2860 + Lexmark)
+    \textbf{cups} (10.8.0.6): Lexmark MX410de print server (IPP, Avahi, A4 duplex)
   \item
     \textbf{sshkeys} (10.8.0.7): Nginx serving SSH public keys
   \item
@@ -258,11 +258,11 @@ nix run .#deploy-mireo  # SSH to 10.8.0.1
   \item
     \textbf{pocket-id} (10.8.0.13): OIDC provider
   \item
-    \textbf{artifacts} (10.8.0.20): Attic binary cache + OCI registry
+    \textbf{artifacts} (10.8.0.20): Attic binary cache; OCI registry disabled, its disk retained
   \item
     \textbf{communication} (10.8.0.23): ntfy HTTP server (:80); Matrix retired, existing data image retained on the host
   \item
-    \textbf{remote} (10.8.0.25): RustDesk relay
+    \textbf{remote} (10.8.0.25): RustDesk signal and relay; public TCP endpoint \passthrough{\lstinline!gelbetasse.org!}
   \item
     \textbf{dns} (10.8.0.30): AdGuard Home filtering (:53/\hspace{0pt}:3000, via \passthrough{\lstinline!http://adguard.home.arpa!})
   \item
@@ -288,14 +288,42 @@ nix run .#deploy-mireo  # SSH to 10.8.0.1
   CLI tools: tcpdump, mtr, nmap, iperf3, ethtool, socat, btop, htop, ncdu, jq, lsof, sysstat, smartmontools
 \end{itemize}
 
+\subsection{Attic cache and RustDesk}
+
+Attic provisions the \passthrough{\lstinline!homelab!} cache idempotently; restarts never
+rotate its signing key. Clients use \passthrough{\lstinline!https://attic.home.arpa/homelab!}
+over the LAN, with authenticated uploads and tokenless reads restricted to the LAN
+by Caddy. The backend accepts only mireo and loopback. A one-year token scoped to
+pulling/pushing this cache is written privately to
+\passthrough{\lstinline!/data/attic/p53-token!} in the guest; it cannot create, destroy, or
+reconfigure caches. Never put this token or the server signing secret in Nix expressions.
+After securely logging the client into the server named \passthrough{\lstinline!homelab!},
+upload a build with:
+
+\begin{lstlisting}[language=bash]
+attic push homelab:homelab ./result
+\end{lstlisting}
+
+RustDesk clients use ID server \passthrough{\lstinline!gelbetasse.org:21116!}, relay
+\passthrough{\lstinline!gelbetasse.org:21117!}, and the public key from
+\passthrough{\lstinline!/data/rustdesk/id_ed25519.pub!} in the remote guest.
+Leave the API server empty (the OSS server has no Pro API).
+The persistent SSH reverse tunnel exposes TCP 21115--21119 on the VPS,
+for IPv4 and IPv6. Both daemons require the server key; relay mode is forced
+because this tunnel does not forward UDP/hole-punching. No home-router WAN
+port forward is needed. The private key remains on the guest data volume.
+The VPS provider firewall must separately allow inbound TCP 21115--21119;
+listening reverse-tunnel sockets alone do not prove public reachability.
+
 \subsection{Firefox Sync enrollment}\label{docs--hosts-firefox-sync-enrollment}
 
-Lucy\textquotesingle s Nix-managed Firefox profile selects the self-hosted Sync endpoint below.
+On p53 the system Firefox policy locks the self-hosted Sync endpoint below,
+including in existing profiles; Lucy\textquotesingle s managed profile uses the same value.
 This does not sign in, disconnect existing accounts, or migrate Mozilla-hosted
 Sync data. Existing unmanaged profiles need the endpoint set manually. Mozilla
 still provides the account; only storage and Sync token issuance are self-hosted.
 Both LAN resolvers point \passthrough{\lstinline!fxsync.home.arpa!} at mireo\textquotesingle s Caddy, not the backend VM.
-Caddy uses \passthrough{\lstinline!tls internal!} (no public ACME) and permits only loopback, \passthrough{\lstinline!10.8.0.0/24!}, and
+Caddy uses the packaged home.arpa wildcard certificate (no public ACME) and permits only loopback, \passthrough{\lstinline!10.8.0.0/24!}, and
 \passthrough{\lstinline!fd00:cafe:1::/64!}; other source addresses receive HTTP 403 over HTTPS.
 
 \begin{enumerate}

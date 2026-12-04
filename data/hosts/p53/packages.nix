@@ -39,6 +39,7 @@ in
   systemPackages = [
     hyfetch-wrapped
     pkgs.fastfetch
+    pkgs.attic-client
   ];
 
   fontPackages = with pkgs; [

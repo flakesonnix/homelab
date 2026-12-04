@@ -20,7 +20,6 @@ let
     adguard = "dns";
     music = "mireo";
     ntfy = "matrix";
-    registry = "attic";
   };
   aliasNamesFor =
     host:

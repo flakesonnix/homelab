@@ -1,7 +1,10 @@
 
 \chapter{Printing}\label{docs--printing}\label{docs--printing-printing}
 
-Network printers: \textbf{Epson ET-2860} and \textbf{Lexmark} (driverless IPP), hosted in the \passthrough{\lstinline!cups!} microVM on mireo at \passthrough{\lstinline!10.8.0.6:631!}.
+The \textbf{Lexmark MX410de} is shared by the \passthrough{\lstinline!cups!} microVM on mireo at \passthrough{\lstinline!10.8.0.6:631!}.
+Its physical MAC \passthrough{\lstinline!00:21:b7:9d:18:72!} has the DHCP reservation
+\passthrough{\lstinline!10.8.0.198!} / \passthrough{\lstinline!lexmark.home.arpa!}.
+The server uses \passthrough{\lstinline!ipp://lexmark.home.arpa/ipp/print!}, not the obsolete address \passthrough{\lstinline!10.8.0.197!}.
 
 The declarative Lexmark server queue uses CUPS\textquotesingle{} generic PostScript PPD (supported
 by the MX410), so provisioning does not require the physical printer to be
@@ -14,7 +17,11 @@ The printers are shared via IPP and advertised via Avahi mDNS (\passthrough{\lst
 
 \section{NixOS (p53)}\label{docs--printing-nixos-p53}
 
-Printing is enabled by \passthrough{\lstinline!profiles/base.nix!}. CUPS auto-discovers the shared printer via Avahi. No extra config needed --- open a print dialog and the printer appears.
+Printing is enabled by \passthrough{\lstinline!profiles/base.nix!}. The default queue
+\passthrough{\lstinline!Lexmark-MX410!} is declared in \passthrough{\lstinline!data/hosts/p53/settings.nix!},
+using \passthrough{\lstinline!ipp://cups.home.arpa:631/printers/Lexmark-MX410!}.
+Both queues use A4 and long-edge duplex. The old Windows/\hspace{0pt}SMB1 backend is no longer needed.
+Existing unmanaged \passthrough{\lstinline!LexmarkM!} queues are not automatically deleted.
 
 \begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
 
@@ -92,7 +99,7 @@ Select driver: \textbf{Epson ET-2860 Series, ESC/\hspace{0pt}P-R 2} (from the ep
 For the Lexmark (driverless IPP):
 
 \begin{lstlisting}
-ipp://10.8.0.6/printers/Lexmark
+ipp://cups.home.arpa:631/printers/Lexmark-MX410
 \end{lstlisting}
 
 Select driver: \textbf{IPP Everywhere}.
@@ -106,9 +113,9 @@ lpadmin -p Epson-ET-2860 \
   -m epson-inkjet-printer-escpr2/Epson-ET-2860_Series-epson-escpr2-en.ppd \
   -o PageSize=A4
 
-lpadmin -p Lexmark \
+lpadmin -p Lexmark-MX410 \
   -E \
-  -v ipp://10.8.0.6/printers/Lexmark \
+  -v ipp://cups.home.arpa:631/printers/Lexmark-MX410 \
   -m everywhere \
   -o PageSize=A4
 
@@ -119,7 +126,7 @@ Verify:
 
 \begin{lstlisting}[language=bash]
 lpstat -p Epson-ET-2860
-lpstat -p Lexmark
+lpstat -p Lexmark-MX410
 \end{lstlisting}
 
 \begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
@@ -128,7 +135,7 @@ lpstat -p Lexmark
 
 \begin{lstlisting}[language=bash]
 echo "test" | lp -d Epson-ET-2860
-echo "test" | lp -d Lexmark
+echo "test" | lp -d Lexmark-MX410
 \end{lstlisting}
 
 \begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
@@ -157,4 +164,3 @@ Use whatever path that returns as the \passthrough{\lstinline!-m!} argument to \
 ssh root@cups lpstat -t
 ssh root@cups lpq
 \end{lstlisting}
-
