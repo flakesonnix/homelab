@@ -268,6 +268,7 @@ in
           librenms = "10.8.0.1";
           # TLS terminates on the host, not on the Sync guest (.31).
           fxsync = "10.8.0.1";
+          immich = "10.8.0.1";
           attic = "10.8.0.1";
           music = "10.8.0.1";
           # These services share guests; their reserved standalone IPs are unused.
@@ -530,6 +531,8 @@ in
   # AdGuard normally maps VM names directly to their guest IPs. Keep the
   # HTTPS service name on Caddy's host in this resolver as well.
   microvm.vms.dns.config.networking.hosts = {
+    "10.8.0.21" = lib.mkForce [ ];
+    "fd00:cafe:1::21" = lib.mkForce [ ];
     "10.8.0.198" = [
       "lexmark.home.arpa"
       "lexmark"
@@ -541,12 +544,16 @@ in
     "10.8.0.1" = [
       "fxsync.home.arpa"
       "fxsync"
+      "immich.home.arpa"
+      "immich"
       "attic.home.arpa"
       "attic"
     ];
     "fd00:cafe:1::1" = [
       "fxsync.home.arpa"
       "fxsync"
+      "immich.home.arpa"
+      "immich"
       "attic.home.arpa"
       "attic"
     ];

@@ -216,25 +216,19 @@ in
     immich = {
       name = "immich";
       ip = "10.8.0.21";
-      ports = [ 443 ];
-      public = true;
-      vpnOnly = false;
-      dependencies = [ "postgres" ];
+      ports = [ 2283 ];
+      public = false;
+      vpnOnly = true;
+      dependencies = [ ];
       dataDirs = [
         {
-          path = "/data/immich";
+          path = "/data/immich/media";
           owner = "immich";
           group = "immich";
         }
       ];
-      databases = [
-        {
-          name = "immich";
-          owner = "immich";
-          passwordSecret = "database/immich";
-        }
-      ];
-      sopsSecrets = [ "database/immich" ];
+      databases = [ ];
+      sopsSecrets = [ ];
     };
 
     paperless = {

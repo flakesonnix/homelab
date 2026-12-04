@@ -26,6 +26,7 @@ let
     };
   ldapWeb = import ../data/network/ldap-web.nix;
   serviceNames = {
+    immich = "10.8.0.1";
     music = "10.8.0.1";
     ntfy = "10.8.0.23";
     attic = "10.8.0.1";
@@ -483,6 +484,8 @@ assert lib.all (name: dashboardTiles.${name}.href == "https://${lib.toLower name
   "qBittorrent"
 ];
 assert dashboardTiles.Mastodon.href == "https://cuddles.jetzt/";
+assert dashboardTiles.Immich.href == "https://immich.home.arpa/";
+assert dashboardTiles."immich.home.arpa".href == "https://immich.home.arpa/";
 assert dashboardTiles.Jitsi.href == "https://radmobil.casa/";
 assert dashboardTiles.Paperless.href == "https://paperless.home.arpa/";
 assert lib.all
@@ -500,7 +503,6 @@ assert lib.all
   ];
 assert dashboardTiles.Status.href == "https://uptime-kuma.home.arpa/status/homelab";
 assert lib.all (name: !(builtins.hasAttr name dashboardTiles)) [
-  "Immich"
   "Nextcloud"
   "Syncthing"
   "Woodpecker"
@@ -668,6 +670,8 @@ pkgs.testers.runNixOSTest {
         for name in ["Sonarr", "Radarr", "Prowlarr", "Bazarr", "qBittorrent"]:
             assert tiles[name]["href"] == f"https://{name.lower()}.home.arpa/"
         assert tiles["Mastodon"]["href"] == "https://cuddles.jetzt/"
+        assert tiles["Immich"]["href"] == "https://immich.home.arpa/"
+        assert tiles["immich.home.arpa"]["href"] == "https://immich.home.arpa/"
         assert tiles["Jitsi"]["href"] == "https://radmobil.casa/"
         assert tiles["Paperless"]["href"] == "https://paperless.home.arpa/"
         communication_links = ${builtins.toJSON communicationLinks}
@@ -677,7 +681,7 @@ pkgs.testers.runNixOSTest {
                 assert tiles[name]["href"] == communication_links[name]
         assert tiles["Status"]["href"] == "https://uptime-kuma.home.arpa/status/homelab"
         assert not any(name in tiles for name in [
-            "Immich", "Nextcloud", "Syncthing", "Woodpecker",
+            "Nextcloud", "Syncthing", "Woodpecker",
             "Pocket-ID", "Yammat", "pocket-id.home.arpa",
         ])
         for host in ${builtins.toJSON (lib.attrNames (ldapWeb.gateway // ldapWeb.native))}:

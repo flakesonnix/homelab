@@ -15,6 +15,7 @@ let
       "cups.home.arpa" = "http://cups.home.arpa/";
       "sshkeys.home.arpa" = "http://sshkeys.home.arpa/";
       "ntfy.home.arpa" = "http://ntfy.home.arpa/";
+      "immich.home.arpa" = "https://immich.home.arpa/";
       "attic.home.arpa" = "https://attic.home.arpa/";
     };
   # Reservations without a WebUI are inventory, not guessed HTTP links.
@@ -91,6 +92,13 @@ in
           services = [
             {
               Media = [
+                {
+                  Immich = {
+                    icon = "immich";
+                    href = "https://immich.home.arpa/";
+                    description = "Photos and mobile backup · local account · 64 GiB";
+                  };
+                }
                 {
                   Jellyfin = {
                     icon = "jellyfin";

@@ -12,6 +12,7 @@
     ./sshkeys-microvm.nix
     ./uptime-kuma-microvm.nix
     ./jellyfin-microvm.nix
+    ./media-microvm.nix
     ./nixarr-microvm.nix
     ./ntp-microvm.nix
     ./lldap-microvm.nix
@@ -33,7 +34,6 @@
     # ./devops-microvm.nix
     # ./cloud-microvm.nix
     # ./sync-microvm.nix
-    # ./media-microvm.nix
     # ./maps-microvm.nix # Unimplemented maps stack; retain existing disk images.
     ./fxsync-microvm.nix
   ];
