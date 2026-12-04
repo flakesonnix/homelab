@@ -1,0 +1,18 @@
+====== Dienste ======
+
+^ Dienst ^ Zweck ^
+| [[https://dash.home.arpa/|Dashboard]] | Einstieg und Dienstübersicht |
+| [[https://netbox.home.arpa/|NetBox]] | IP-Adressen und Inventar |
+| [[https://librenms.home.arpa/|LibreNMS]] | Netzwerküberwachung |
+| [[https://grafana.home.arpa/|Grafana]] | Metriken und Dashboards |
+| [[https://uptime-kuma.home.arpa/|Uptime Kuma]] | Erreichbarkeit und Status |
+| [[https://adguard.home.arpa/|AdGuard Home]] | DNS-Filter |
+| [[https://lldap.home.arpa/|LLDAP]] | Benutzer und Gruppen |
+| [[https://wiki.home.arpa/|Wiki]] | Dokumentation und Anleitungen |
+| [[https://paperless.home.arpa/|Paperless]] | Dokumentenablage und OCR |
+| [[https://jellyfin.home.arpa/|Jellyfin]] | Medien |
+
+===== Eigene Anleitungen =====
+
+  * [[anleitungen:stoerungen|Störungen und Lösungen]]
+  * [[anleitungen:wartung|Wartungsnotizen]]

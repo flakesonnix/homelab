@@ -1,0 +1,273 @@
+{
+  pkgs,
+  lib,
+  self,
+}:
+let
+  host = self.nixosConfigurations.mireo.config;
+  guest = host.microvm.vms.wiki.config.config;
+  site = guest.services.dokuwiki.sites."wiki.home.arpa";
+  attachment = "${pkgs.dokuwiki}/share/dokuwiki/lib/tpl/dokuwiki/images/logo.png";
+in
+assert host.microvm.vms.wiki.autostart;
+assert guest.services.dokuwiki.webserver == "caddy";
+assert !guest.services.nginx.enable;
+assert site.settings.useacl && site.settings.authtype == "authgateway";
+assert site.settings.superuser == "@admins";
+assert site.usersFile == null && !site.pluginsConfig.authplain;
+assert site.stateDir == "/var/lib/dokuwiki/data";
+assert lib.hasInfix "php_fastcgi" guest.services.caddy.virtualHosts."wiki.home.arpa".extraConfig;
+assert lib.hasSuffix ":8080" guest.services.caddy.virtualHosts."wiki.home.arpa".hostName;
+assert lib.hasInfix "ldap-web-only" guest.networking.firewall.extraCommands;
+assert lib.hasInfix "request_header -Remote-User"
+  host.services.caddy.virtualHosts."https://wiki.home.arpa".extraConfig;
+assert lib.elem "wiki.home.arpa,wiki,10.8.0.1,fd00:cafe:1::1"
+  host.services.dnsmasq.settings.host-record;
+assert lib.elem "wiki.home.arpa" host.microvm.vms.dns.config.config.networking.hosts."10.8.0.1";
+assert lib.any (
+  volume:
+  volume.image == "wiki-data.img" && volume.mountPoint == "/var/lib/dokuwiki" && volume.size == 4096
+) guest.microvm.volumes;
+assert lib.elem "microvm-virtiofsd@wiki.service" host.systemd.services.wiki-host-keys.before;
+assert !lib.any (share: lib.hasPrefix "/data" share.source) guest.microvm.shares;
+pkgs.testers.runNixOSTest {
+  name = "dokuwiki";
+  nodes = {
+    machine = {
+      imports = [
+        ../hosts/mireo/wiki-service.nix
+        ../modules/nixos/sso.nix
+      ];
+      virtualisation.memorySize = 2048;
+      networking.interfaces.lo.ipv4.addresses = [
+        {
+          address = "10.8.0.1";
+          prefixLength = 32;
+        }
+      ];
+      networking.firewall.allowedTCPPorts = [
+        443
+        8080
+      ];
+      networking.hosts."127.0.0.1" = [ "wiki.home.arpa" ];
+      # Unlike the production guest, this node also terminates TLS. Keep
+      # certificate automation enabled for its throwaway internal CA.
+      services.caddy.globalConfig = lib.mkForce ''
+        auto_https disable_redirects
+      '';
+      lucy.services.sso = {
+        # Caddy's throwaway internal CA; production wildcard wiring is
+        # checked by tests/lucy-wildcard.nix.
+        tlsConfig = "internal";
+        enable = true;
+        ldapAddress = "ldap://127.0.0.1:389";
+        bindPasswordFile = toString (pkgs.writeText "wiki-test-bind-password" "fixture-bind-password");
+        protectedHosts."wiki.home.arpa".upstream = "http://10.8.0.1:8080";
+      };
+      services.openldap = {
+        enable = true;
+        urlList = [ "ldap://127.0.0.1/" ];
+        settings.children = {
+          "cn=schema".includes = [
+            "${pkgs.openldap}/etc/schema/core.ldif"
+            "${pkgs.openldap}/etc/schema/cosine.ldif"
+            "${pkgs.openldap}/etc/schema/inetorgperson.ldif"
+          ];
+          "olcDatabase={1}mdb".attrs = {
+            objectClass = [
+              "olcDatabaseConfig"
+              "olcMdbConfig"
+            ];
+            olcDatabase = "{1}mdb";
+            olcDbDirectory = "/var/lib/openldap/db";
+            olcSuffix = "dc=home,dc=arpa";
+            olcRootDN = "uid=admin,ou=people,dc=home,dc=arpa";
+            olcRootPW = "fixture-bind-password";
+            olcAccess = [
+              "{0}to attrs=userPassword by self write by anonymous auth by * none"
+              "{1}to * by * read"
+            ];
+          };
+        };
+        declarativeContents."dc=home,dc=arpa" = ''
+          dn: dc=home,dc=arpa
+          objectClass: domain
+          dc: home
+
+          dn: ou=people,dc=home,dc=arpa
+          objectClass: organizationalUnit
+          ou: people
+
+          dn: ou=groups,dc=home,dc=arpa
+          objectClass: organizationalUnit
+          ou: groups
+
+          dn: uid=lucy,ou=people,dc=home,dc=arpa
+          objectClass: inetOrgPerson
+          uid: lucy
+          cn: Lucy
+          sn: Fixture
+          mail: lucy@home.arpa
+          userPassword: fixture-user-password
+
+          dn: uid=writer,ou=people,dc=home,dc=arpa
+          objectClass: inetOrgPerson
+          uid: writer
+          cn: Writer
+          sn: Fixture
+          mail: writer@home.arpa
+          userPassword: fixture-writer-password
+
+          dn: cn=users,ou=groups,dc=home,dc=arpa
+          objectClass: groupOfNames
+          cn: users
+          member: uid=lucy,ou=people,dc=home,dc=arpa
+          member: uid=writer,ou=people,dc=home,dc=arpa
+
+          dn: cn=admins,ou=groups,dc=home,dc=arpa
+          objectClass: groupOfNames
+          cn: admins
+          member: uid=lucy,ou=people,dc=home,dc=arpa
+        '';
+      };
+      systemd.services.authelia-ldap.after = [ "openldap.service" ];
+      environment.systemPackages = [ pkgs.curl ];
+    };
+    client = {
+      environment.systemPackages = [ pkgs.curl ];
+      networking.hosts."192.168.1.2" = [
+        "wiki.home.arpa"
+        "machine"
+      ];
+    };
+  };
+  testScript = ''
+    import json
+    import re
+    import shlex
+    from urllib.parse import urlencode
+
+    start_all()
+
+    def wait_for_wiki():
+        for unit in ["openldap", "wiki-seed", "phpfpm-dokuwiki-wiki.home.arpa",
+                     "authelia-ldap", "caddy"]:
+            machine.wait_for_unit(unit + ".service")
+        for port in [443, 8080, 9091]:
+            machine.wait_for_open_port(port)
+
+    def request(path, options="", cookie=None, data=None):
+        base = (
+            "curl --noproxy '*' -ksS --max-time 10 --connect-to "
+            "wiki.home.arpa:443:machine:443 -w '\\n%{http_code}' "
+        )
+        if cookie:
+            base += "-b " + shlex.quote(cookie) + " -c " + shlex.quote(cookie) + " "
+        base += options + " "
+        base += "--data " + shlex.quote(data) + " " if data else ""
+        result = client.succeed(base + shlex.quote("https://wiki.home.arpa" + path))
+        return result.rsplit("\n", 1)
+
+    def login(user, password, cookie):
+        data = json.dumps({
+            "username": user, "password": password, "keepMeLoggedIn": False,
+            "targetURL": "https://wiki.home.arpa/", "requestMethod": "GET",
+        })
+        return request(
+            "/ldap/api/firstfactor",
+            "-H 'Content-Type: application/json' -H 'Origin: https://wiki.home.arpa' "
+            "-H 'Referer: https://wiki.home.arpa/ldap/'",
+            cookie,
+            data,
+        )
+
+    wait_for_wiki()
+    with subtest("LDAP required, spoofed headers and direct guest access rejected"):
+        for headers in ["", "-H 'Remote-User: lucy' -H 'Remote-Groups: admins'"]:
+            body, status = request("/", headers)
+            assert status in ["302", "303"] and "Willkommen" not in body, (status, body)
+        _, status = login("lucy", "wrong-password", "/tmp/bad-cookie")
+        assert status == "401", status
+        client.fail("curl -fsS --max-time 3 "
+                    "-H 'Host: wiki.home.arpa' -H 'Remote-User: lucy' "
+                    "-H 'Remote-Groups: admins' http://machine:8080/")
+        body = machine.succeed(
+            "curl -sS "
+            "-H 'Host: wiki.home.arpa' -H 'Remote-User: lucy' "
+            "-H 'Remote-Groups: admins' http://127.0.0.1:8080/"
+        )
+        assert "Willkommen im Homelab-Wiki" not in body and "do=admin" not in body, body
+        assert "Zugang verweigert" in body, body
+
+    with subtest("LDAP identities, admin mapping, sensitive files blocked"):
+        body, status = login("lucy", "fixture-user-password", "/tmp/admin-cookie")
+        assert status == "200", (status, body)
+        body, status = request("/", "-H 'Remote-User: forged'", "/tmp/admin-cookie")
+        assert status == "200" and "Willkommen im Homelab-Wiki" in body, (status, body)
+        assert "do=admin" in body and "lucy" in body
+        for path in ["/conf/local.php", "/data/pages/start.txt", "/inc/init.php",
+                     "/bin/indexer.php", "/vendor/autoload.php", "/install.php"]:
+            _, status = request(path, cookie="/tmp/admin-cookie")
+            assert status == "404", (path, status)
+        body, status = login("writer", "fixture-writer-password", "/tmp/writer-cookie")
+        assert status == "200", (status, body)
+        body, status = request("/", cookie="/tmp/writer-cookie")
+        assert status == "200" and "do=admin" not in body, (status, body)
+
+    with subtest("ordinary LDAP user edits pages and uploads media"):
+        body, status = request("/doku.php?id=start&do=edit", cookie="/tmp/writer-cookie")
+        assert status == "200", (status, body)
+        match = re.search(r'name="sectok" value="([^"]+)"', body)
+        assert match is not None
+        token = match.group(1)
+        data = urlencode({
+            "id": "start", "do": "save", "sectok": token,
+            "wikitext": "====== Persistent wiki edit ======\nSaved through LDAP.\n",
+            "summary": "Regression fixture",
+        })
+        body, status = request("/doku.php", cookie="/tmp/writer-cookie", data=data)
+        assert status in ["200", "302", "303"], (status, body)
+        body, status = request("/doku.php?id=start&do=export_raw", cookie="/tmp/writer-cookie")
+        assert status == "200" and "Persistent wiki edit" in body, (status, body)
+        body, status = request(
+            "/lib/exe/ajax.php?call=mediaupload",
+            "-F 'qqfile=@${attachment};filename=attachment.png;type=image/png' -F ns= "
+            + "-F sectok=" + shlex.quote(token),
+            "/tmp/writer-cookie",
+        )
+        assert status == "200" and json.loads(body).get("success"), (status, body)
+        machine.succeed("cmp ${attachment} /var/lib/dokuwiki/data/media/attachment.png")
+        machine.succeed("test -n \"$(find /var/lib/dokuwiki/data/attic -type f -print -quit)\"")
+
+    with subtest("missing identity never reuses a wiki session"):
+        body = machine.succeed(
+            "curl -sS --interface 10.8.0.1 -c /tmp/backend-cookie "
+            "-H 'Host: wiki.home.arpa' -H 'Remote-User: lucy' "
+            "-H 'Remote-Groups: admins' http://10.8.0.1:8080/"
+        )
+        assert "Persistent wiki edit" in body
+        body = machine.succeed(
+            "curl -sS --interface 10.8.0.1 "
+            "-b /tmp/backend-cookie -H 'Host: wiki.home.arpa' "
+            "http://10.8.0.1:8080/"
+        )
+        assert "Persistent wiki edit" not in body and "do=admin" not in body, body
+        assert "Zugang verweigert" in body, body
+
+    with subtest("reboot preserves edits, attachments and seed pages"):
+        machine.shutdown()
+        machine.start()
+        wait_for_wiki()
+        login("lucy", "fixture-user-password", "/tmp/reboot-cookie")
+        body, status = request("/", cookie="/tmp/reboot-cookie")
+        assert status == "200" and "Persistent wiki edit" in body, (status, body)
+        machine.succeed("test -e /var/lib/dokuwiki/data/pages/betrieb.txt")
+        machine.succeed("cmp ${attachment} /var/lib/dokuwiki/data/media/attachment.png")
+        machine.succeed("test -z \"$(systemctl --failed --no-legend)\"")
+
+    with subtest("gateway outage fails closed"):
+        machine.succeed("systemctl stop authelia-ldap.service")
+        body, status = request("/", cookie="/tmp/reboot-cookie")
+        assert status in ["502", "503"] and "Persistent wiki edit" not in body, (status, body)
+  '';
+}

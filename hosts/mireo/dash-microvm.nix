@@ -118,6 +118,13 @@ in
             {
               Documents = [
                 {
+                  Wiki = {
+                    icon = "mdi-book-open-page-variant-outline";
+                    href = "https://wiki.home.arpa/";
+                    description = "Homelab documentation · LDAP login";
+                  };
+                }
+                {
                   Paperless = {
                     icon = "paperless-ngx";
                     href = "https://paperless.home.arpa/";

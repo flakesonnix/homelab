@@ -5,6 +5,7 @@ let
 in
 {
   gateway = {
+    "wiki.home.arpa".upstream = "http://${ips.wiki}:8080";
     "paperless.home.arpa".upstream = "http://${ips.paperless}:28981";
     "prowlarr.home.arpa".upstream = "http://${ips.nixarr}:9696";
     "sonarr.home.arpa".upstream = "http://${ips.nixarr}:8989";

@@ -316,6 +316,12 @@
       };
 
       # --- Platform: identity, observability, management, devops ---
+      wiki = {
+        type = "http";
+        target = "https://wiki.home.arpa/ldap/";
+        group = "Apps";
+        tags.role = "documentation";
+      };
       grafana = {
         type = "http";
         target = "https://grafana.home.arpa/login";

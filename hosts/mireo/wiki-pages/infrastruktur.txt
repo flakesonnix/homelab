@@ -1,0 +1,18 @@
+====== Infrastruktur ======
+
+===== Hosts =====
+
+^ Host ^ Aufgabe ^ Adresse ^
+| mireo | Router, Server und MicroVM-Host | 10.8.0.1 |
+| p53 | ThinkPad / Arbeitsplatz | DHCP / wechselnd |
+
+===== Netzwerk =====
+
+  * LAN: ''10.8.0.0/24'', IPv6-ULA: ''fd00:cafe:1::/64''
+  * Gateway: ''10.8.0.1''; LAN-Bridge auf mireo: ''br0''
+  * DNS-Filter: AdGuard Home auf ''10.8.0.30''
+  * DHCP und autoritativer LAN-DNS: dnsmasq auf mireo
+  * Interne Namen: ''*.home.arpa''; Browser-Zugänge laufen über Caddy mit HTTPS.
+  * Wiki-Backend: MicroVM ''wiki'', ''10.8.0.36:8080'', nur vom Gateway erreichbar.
+
+Die verbindliche IP-Zuordnung steht im dotfiles-Repository in ''hosts/mireo/vm-ips.nix''. Den aktuellen Bestand findest du in [[https://netbox.home.arpa/|NetBox]].

@@ -1,0 +1,16 @@
+====== Homelab ======
+
+Willkommen im Homelab-Wiki! Hier ist Platz für Anleitungen, Netzwerknotizen und Erfahrungen aus dem Betrieb.
+
+  * [[infrastruktur|Hosts und Netzwerk]]
+  * [[dienste|Dienste und Links]]
+  * [[betrieb|Betrieb, Updates und Sicherung]]
+  * [[https://www.dokuwiki.org/de:wiki:syntax|DokuWiki-Syntax]]
+
+===== Mitmachen =====
+
+Die Anmeldung erfolgt mit deinem bestehenden LDAP-Benutzernamen und Passwort. Mitglieder der Gruppe ''users'' dürfen Seiten bearbeiten, anlegen und Dateien hochladen; ''admins'' verwalten das Wiki.
+
+Über „Seite bearbeiten“ kannst du direkt loslegen. Neue Seiten entstehen mit einem Link wie ''[[anleitungen:meine_anleitung]]''. Die Versionsgeschichte hilft beim Rückgängigmachen von Änderungen.
+
+Bitte keine Passwörter, privaten Schlüssel oder Tokens im Wiki hinterlegen. Zugangsdaten bleiben in sops beziehungsweise im Passwortmanager.

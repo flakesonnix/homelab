@@ -1,0 +1,31 @@
+====== Betrieb und Sicherung ======
+
+===== Konfiguration und Updates =====
+
+DokuWiki wird deklarativ über das dotfiles-Repository verwaltet:
+
+  * ''hosts/mireo/wiki-microvm.nix'': VM, Ressourcen und persistentes Volume
+  * ''hosts/mireo/wiki-service.nix'': Wiki-Einstellungen und Zugriffsrechte
+  * ''data/network/ldap-web.nix'': HTTPS-Zugang und LDAP-Gateway
+
+Ein Update erfolgt nach Prüfung der Änderungen mit ''nix run .#deploy-mireo'' im Repository. Wiki-Einstellungen und Erweiterungen werden über Nix gepflegt, nicht über den Web-Installer. Der Zugang ist unter ''https://wiki.home.arpa/'' erreichbar; die Anmeldung läuft über den LDAP-Gateway auf mireo.
+
+===== Speicher und Sicherung =====
+
+Das Wiki benötigt keine Datenbank. Seiten, Medien, Versionen und Metadaten liegen im Gast unter ''/var/lib/dokuwiki/data''. Die VM verwendet das 4-GiB-Volume ''/var/lib/microvms/wiki/wiki-data.img'' auf mireo.
+
+**Persistenz ist noch kein Backup.** Eine automatische externe Sicherung ist mit dieser Einrichtung nicht konfiguriert.
+
+Für eine konsistente Offline-Sicherung auf mireo:
+
+  - ''systemctl stop microvm@wiki.service''
+  - ''wiki-data.img'' und das Verzeichnis ''ssh-host-keys'' aus ''/var/lib/microvms/wiki/'' auf ein separates Sicherungsziel kopieren.
+  - ''systemctl start microvm@wiki.service''
+
+Für eine Wiederherstellung die VM ebenfalls stoppen, das gesicherte Volume zurückkopieren, die bisherigen Eigentümer und Dateirechte beibehalten und die VM wieder starten. Sicherungen vertraulich behandeln und Wiederherstellungen regelmäßig testen.
+
+===== Zugriff =====
+
+Lesen und Bearbeiten erfordern die LDAP-Anmeldung. Die Gruppe ''users'' darf Wiki-Inhalte bearbeiten, ''admins'' hat Administratorrechte. Lokale Wiki-Konten und Selbstregistrierung sind deaktiviert.
+
+Die mitgelieferten Startseiten werden nur angelegt, wenn die jeweilige Datei fehlt. Bestehende Bearbeitungen werden bei einem Rebuild nicht überschrieben; eine vollständig entfernte Startseite wird wieder angelegt.
