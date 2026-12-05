@@ -468,6 +468,7 @@
   sops.secrets."lldap/admin-password" = { };
   # Per-user passwords for the declarative seed (lldap-microvm.nix).
   sops.secrets."lldap/users/lucy" = { };
+  sops.secrets."lldap/users/natasha" = { };
   sops.secrets."lldap/users/test" = { };
   # One password source: LLDAP. Apps without LDAP support use Caddy's
   # LDAP-backed gateway; native clients use the same directory directly.

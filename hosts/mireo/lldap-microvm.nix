@@ -40,6 +40,14 @@ let
       passwordFile = "/run/lldap/users/lucy";
     }
     {
+      id = "natasha";
+      email = "n@gelbetasse.org";
+      displayName = "Natasha";
+      firstName = "Natasha";
+      lastName = "";
+      passwordFile = "/run/lldap/users/natasha";
+    }
+    {
       id = "test";
       email = "test@home.arpa";
       displayName = "Test User";
@@ -66,6 +74,14 @@ let
     }
     {
       user = "lucy";
+      group = "users";
+    }
+    {
+      user = "natasha";
+      group = "admins";
+    }
+    {
+      user = "natasha";
       group = "users";
     }
     {
