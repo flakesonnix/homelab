@@ -1,31 +1,31 @@
-====== Betrieb und Sicherung ======
+====== Betriebshandbuch ======
 
-===== Konfiguration und Updates =====
+Änderungen an Systemen erfolgen im Repository, Inhalte und Anwendungsdaten bleiben persistent. Zuerst prüfen, dann gezielt ändern; ein kompletter Host-Deploy ist keine normale Reparaturmaßnahme für eine einzelne Seite.
 
-DokuWiki wird deklarativ über das dotfiles-Repository verwaltet:
+===== Anleitungen =====
 
-  * ''hosts/mireo/wiki-microvm.nix'': VM, Ressourcen und persistentes Volume
-  * ''hosts/mireo/wiki-service.nix'': Wiki-Einstellungen und Zugriffsrechte
-  * ''data/network/ldap-web.nix'': HTTPS-Zugang und LDAP-Gateway
+  * [[:betrieb:erste_schritte|Erste Schritte]] — Anmeldung, Zertifikate und Zugänge.
+  * [[:betrieb:deployment|Build und Deployment]] — Tests, Aktivierung und Rollback.
+  * [[:betrieb:updates|Updates]] — Flake-Inputs, Prüfung und Paketpflege.
+  * [[:betrieb:microvms|MicroVMs betreiben]] — Build, Logs, Neustarts und SSH-Vertrauen.
+  * [[:betrieb:speicher|Speicherbetrieb]] — Volumes und das offline ''/data''.
+  * [[:betrieb:secrets|Secrets]] — sops/age ohne Klartext in Git.
+  * [[:betrieb:sicherung|Manuelle Sicherung]] — konsistente Offline-Kopien.
+  * [[:betrieb:wiederherstellung|Wiederherstellung]] — Wiederanlauf und Daten-Restore.
+  * [[:betrieb:wiki_pflegen|Wiki pflegen]] — Seiten, Versionen, Vorlagen und Theme.
 
-Ein Update erfolgt nach Prüfung der Änderungen mit ''nix run .#deploy-mireo'' im Repository. Wiki-Einstellungen und Erweiterungen werden über Nix gepflegt, nicht über den Web-Installer. Der Zugang ist unter ''https://wiki.home.arpa/'' erreichbar; die Anmeldung läuft über den LDAP-Gateway auf mireo.
+===== Regelmäßige Kontrolle =====
 
-===== Speicher und Sicherung =====
+  - Auf mireo ''systemctl --failed'' prüfen.
+  - Platzverbrauch von Root-Dateisystem und VM-Volumes prüfen; Immich und Downloads können schnell wachsen.
+  - Uptime Kuma und Grafana prüfen; ein erfolgreicher HTTP-Login beweist noch keine gesunde Datenbank.
+  - Änderungen und manuelle Eingriffe mit Datum dokumentieren, ohne Geheimnisse zu protokollieren.
+  - Vor einer riskanten Änderung eine wiederherstellbare Sicherung erstellen. Es gibt hier keinen eingerichteten automatischen Backup-Dienst.
 
-Das Wiki benötigt keine Datenbank. Seiten, Medien, Versionen und Metadaten liegen im Gast unter ''/var/lib/dokuwiki/data''. Die VM verwendet das 4-GiB-Volume ''/var/lib/microvms/wiki/wiki-data.img'' auf mireo.
+===== Vor Änderungen an mireo =====
 
-**Persistenz ist noch kein Backup.** Eine automatische externe Sicherung ist mit dieser Einrichtung nicht konfiguriert.
+mireo ist zugleich Router und DNS-Server. Netzwerkarbeiten können die eigene SSH-Verbindung und alle Dienste trennen. Zweite Sitzung oder lokale Konsole bereithalten; nicht gleichzeitig Netzwerk, Verzeichnisdienst und Speicher umbauen. Ein Rollback der NixOS-Generation rollt Datenbankmigrationen nicht zurück.
 
-Für eine konsistente Offline-Sicherung auf mireo:
+Hilfe: [[:hilfe:diagnose|Diagnose]] · [[:hilfe:notfall|Notfallhilfe]] · [[:vorlagen:stoerung|Störung dokumentieren]].
 
-  - ''systemctl stop microvm@wiki.service''
-  - ''wiki-data.img'' und das Verzeichnis ''ssh-host-keys'' aus ''/var/lib/microvms/wiki/'' auf ein separates Sicherungsziel kopieren.
-  - ''systemctl start microvm@wiki.service''
-
-Für eine Wiederherstellung die VM ebenfalls stoppen, das gesicherte Volume zurückkopieren, die bisherigen Eigentümer und Dateirechte beibehalten und die VM wieder starten. Sicherungen vertraulich behandeln und Wiederherstellungen regelmäßig testen.
-
-===== Zugriff =====
-
-Lesen und Bearbeiten erfordern die LDAP-Anmeldung. Die Gruppe ''users'' darf Wiki-Inhalte bearbeiten, ''admins'' hat Administratorrechte. Lokale Wiki-Konten und Selbstregistrierung sind deaktiviert.
-
-Die mitgelieferten Startseiten werden nur angelegt, wenn die jeweilige Datei fehlt. Bestehende Bearbeitungen werden bei einem Rebuild nicht überschrieben; eine vollständig entfernte Startseite wird wieder angelegt.
+Quellen: ''justfile'', ''flake/deploy.nix'', ''hosts/mireo/optional-data.nix''.

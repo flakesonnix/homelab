@@ -1,0 +1,36 @@
+====== Glossar ======
+
+^ Begriff ^ Bedeutung im Homelab ^
+| ACL | Zugriffsregeln, etwa Lesen/Schreiben in DokuWiki |
+| age / sops | Schlüsselverfahren und Werkzeug zur verschlüsselten Secretverwaltung |
+| Backend | eigentliche Anwendung hinter dem Reverse Proxy |
+| Bridge / br0 | gemeinsames virtuelles LAN für physische Ports und Gast-Taps |
+| CA | Zertifizierungsstelle; nur ihre öffentliche Vertrauenswurzel an Clients verteilen |
+| Caddy | Webserver und Reverse Proxy |
+| DHCP | verteilt Adressen und Netzwerkoptionen |
+| DNS | übersetzt Namen zu Adressen; sagt nichts über Dienstgesundheit aus |
+| EAP-TTLS/PAP | verschlüsselter WLAN-Anmeldeweg mit innerer Passwortprüfung |
+| Flake / Lockfile | Nix-Projekt und gepinnte Eingabeversionen |
+| Gateway | hier entweder LAN-Router oder zentraler Web-Anmeldeprüfer; Kontext beachten |
+| LDAP / LLDAP | Protokoll beziehungsweise Verzeichnisimplementierung für Konten/Gruppen |
+| MicroVM | kleiner QEMU-Gast mit eigener Dienstumgebung |
+| Namespace | Wiki-Seitenbereich oder isolierter Linux-Netzwerkbereich; nicht dasselbe |
+| NAT / NAT66 | IPv4-/IPv6-Adressübersetzung für den Internetweg |
+| PD | Prefix Delegation, delegiertes IPv6-Präfix |
+| Persistenz | Daten überleben Gastneustart; kein unabhängiges Backup |
+| RADIUS | Authentifizierungsprotokoll zwischen Access Point und Server |
+| Reconcile | Sollzustand aus Nix mit Anwendungszustand abgleichen |
+| Reverse Proxy | nimmt Browseranfragen an und leitet zur Anwendung weiter |
+| Sparse Image | logischer virtueller Datenträger mit möglicherweise weniger belegtem Hostplatz |
+| ULA | stabile lokale IPv6-Adresse, hier ''fd00:cafe:1::/64'' |
+| virtiofs | Dateifreigabe vom Host in den Gast |
+| Volume | eigener persistenter virtueller Datenträger |
+
+===== Häufige Verwechslungen =====
+
+  * VM ''media'' bedeutet Immich; DNS-Alias ''media.home.arpa'' gehört zum Jellyfin-Webzugang.
+  * Gast ''network-services'' ist nicht der DHCP-/DNS-Server.
+  * Gast-''/data/paperless'' ist nicht Host-''/data''.
+  * NixOS-Rollback ist kein Datenbank-Restore.
+
+Weiter: [[:referenz:adressen|Adressen]] · [[:infrastruktur|Infrastruktur]].

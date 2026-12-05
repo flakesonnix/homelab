@@ -15,6 +15,8 @@ assert !guest.services.nginx.enable;
 assert site.settings.useacl && site.settings.authtype == "authgateway";
 assert site.settings.superuser == "@admins";
 assert site.usersFile == null && !site.pluginsConfig.authplain;
+assert site.settings.template == "cyberdeck";
+assert builtins.length site.templates == 1;
 assert site.stateDir == "/var/lib/dokuwiki/data";
 assert lib.elem "d ${site.stateDir} 0750 dokuwiki caddy - -" guest.systemd.tmpfiles.rules;
 assert lib.hasInfix "php_fastcgi" guest.services.caddy.virtualHosts."wiki.home.arpa".extraConfig;
@@ -249,6 +251,36 @@ pkgs.testers.runNixOSTest {
         body, status = request("/", cookie="/tmp/writer-cookie")
         assert status == "200" and "do=admin" not in body, (status, body)
 
+    with subtest("nested handbook pages, navigation and custom theme render"):
+        body, status = request("/doku.php?id=netzwerk:dns", cookie="/tmp/writer-cookie")
+        assert status == "200" and "DNS und DHCP" in body, (status, body)
+        assert "betrieb:deployment" in body and "referenz:adressen" in body, body
+        assert "lib/tpl/cyberdeck/" in body, body
+        css_links = re.findall(r'href="([^"]*lib/exe/css.php[^"]*)"', body)
+        assert css_links, body
+        from html import unescape
+        from urllib.parse import urlsplit
+        css_url = urlsplit(unescape(css_links[0]))
+        css, status = request(css_url.path + "?" + css_url.query, cookie="/tmp/writer-cookie")
+        assert status == "200" and "--deck-panel" in css and "#7df9ff" in css, (status, css[:2000])
+        assert "fatal error" not in css and "Syntax Error" not in css and "<html" not in css, css[:2000]
+        logo, status = request("/lib/tpl/cyberdeck/images/logo.svg", cookie="/tmp/writer-cookie")
+        assert status == "200" and "<svg" in logo, (status, logo)
+        certificate, status = request(
+            "/lib/tpl/cyberdeck/downloads/lucy-ca.crt", cookie="/tmp/writer-cookie"
+        )
+        expected_certificate = machine.succeed("cat ${../pkgs/lucy-ca/root.crt}")
+        assert status == "200" and certificate.strip() == expected_certificate.strip(), status
+        assert "PRIVATE KEY" not in certificate
+        body, status = request("/doku.php?id=anleitungen:musik", cookie="/tmp/writer-cookie")
+        assert status == "200" and "Direkt abspielen" in body and "SoundCloud" in body, status
+        for guide in ["ubuntu", "fedora", "firefox", "zertifikate", "drucken", "sync"]:
+            body, status = request("/doku.php?id=anleitungen:" + guide, cookie="/tmp/writer-cookie")
+            assert status == "200" and "Dieses Thema existiert noch nicht" not in body, (guide, status)
+        machine.succeed(
+            "stat -c '%U:%G:%a' /var/lib/dokuwiki/data/pages/netzwerk | grep -Fx dokuwiki:caddy:750"
+        )
+
     with subtest("ordinary LDAP user edits pages and uploads media"):
         body, status = request("/doku.php?id=start&do=edit", cookie="/tmp/writer-cookie")
         assert status == "200", (status, body)
@@ -274,6 +306,20 @@ pkgs.testers.runNixOSTest {
         machine.succeed("cmp ${attachment} /var/lib/dokuwiki/data/media/attachment.png")
         machine.succeed("test -n \"$(find /var/lib/dokuwiki/data/attic -type f -print -quit)\"")
 
+    with subtest("recursive seeding preserves edited and empty pages and restores missing pages"):
+        machine.succeed(
+            "printf 'Nested user edit\\n' > /var/lib/dokuwiki/data/pages/netzwerk/dns.txt; "
+            "truncate -s 0 /var/lib/dokuwiki/data/pages/netzwerk/ipv6.txt; "
+            "rm /var/lib/dokuwiki/data/pages/hilfe/wiki.txt"
+        )
+        for _ in range(2):
+            machine.succeed("systemctl restart wiki-seed.service")
+            machine.wait_for_unit("phpfpm-dokuwiki-wiki.home.arpa.service")
+            machine.succeed("grep -Fx 'Nested user edit' /var/lib/dokuwiki/data/pages/netzwerk/dns.txt")
+            machine.succeed("test ! -s /var/lib/dokuwiki/data/pages/netzwerk/ipv6.txt")
+            machine.succeed("test -s /var/lib/dokuwiki/data/pages/hilfe/wiki.txt")
+            machine.succeed("grep -q 'Persistent wiki edit' /var/lib/dokuwiki/data/pages/start.txt")
+
     with subtest("missing identity never reuses a wiki session"):
         body = machine.succeed(
             "curl -sS --interface 10.8.0.1 -c /tmp/backend-cookie "
@@ -297,6 +343,8 @@ pkgs.testers.runNixOSTest {
         body, status = request("/", cookie="/tmp/reboot-cookie")
         assert status == "200" and "Persistent wiki edit" in body, (status, body)
         machine.succeed("test -e /var/lib/dokuwiki/data/pages/betrieb.txt")
+        machine.succeed("grep -Fx 'Nested user edit' /var/lib/dokuwiki/data/pages/netzwerk/dns.txt")
+        machine.succeed("test ! -s /var/lib/dokuwiki/data/pages/netzwerk/ipv6.txt")
         machine.succeed("cmp ${attachment} /var/lib/dokuwiki/data/media/attachment.png")
         machine.succeed("test -z \"$(systemctl --failed --no-legend)\"")
 

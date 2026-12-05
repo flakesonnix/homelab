@@ -21,6 +21,7 @@ in
       inherit stateDir;
       usersFile = null;
       plugins = [ authGateway ];
+      templates = [ (import ../../pkgs/dokuwiki-cyberdeck { inherit pkgs; }) ];
       pluginsConfig = {
         authgateway = true;
         authplain = false;
@@ -31,6 +32,9 @@ in
       };
       settings = {
         title = "Homelab";
+        tagline = "Wissen · Infrastruktur · Betrieb";
+        template = "cyberdeck";
+        youarehere = true;
         lang = "de";
         baseurl = "https://wiki.home.arpa";
         useacl = true;
@@ -106,12 +110,17 @@ in
       UMask = "0027";
     };
     script = ''
-      for page in ${./wiki-pages}/*.txt; do
-        target=${stateDir}/pages/$(basename "$page")
+      source=${./wiki-pages}
+      while IFS= read -r -d "" page; do
+        relative="''${page#"$source"/}"
+        target="${stateDir}/pages/$relative"
         if [ ! -e "$target" ]; then
-          install -m 0640 "$page" "$target"
+          install -d -m 0750 "$(dirname "$target")"
+          # A concurrent creator must not be overwritten either.
+          cp --no-clobber "$page" "$target"
+          chmod 0640 "$target"
         fi
-      done
+      done < <(find "$source" -type f -name '*.txt' -print0)
     '';
   };
 }

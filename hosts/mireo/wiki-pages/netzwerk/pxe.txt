@@ -1,0 +1,26 @@
+====== PXE und Netboot ======
+
+Pixiecore läuft auf dem mireo-Host und stellt einen ProxyDHCP-/TFTP-Einstieg für netboot.xyz bereit. dnsmasq vergibt weiterhin die IP-Adressen; es soll kein zweiter vollständiger DHCP-Server eingerichtet werden.
+
+===== Netzwerkstart verwenden =====
+
+  - Zielgerät per LAN verbinden und im Firmware-Bootmenü Netzwerkstart wählen.
+  - Eine gültige DHCP-Adresse und Erreichbarkeit von mireo sicherstellen.
+  - Das Netboot-Menü starten und ein passendes Installations- oder Rettungssystem wählen.
+  - **Vor Partitionierung Zielgerät und Datenträger eindeutig identifizieren.** Eine gestartete Installer-Oberfläche ist keine Freigabe zum Löschen.
+
+Die Konfiguration pinnt netboot.xyz und berücksichtigt dessen Signatur-/CA-Dateien. Secure-Boot-Unterstützung hängt zusätzlich von Firmware und Bootkette des Clients ab; bei Problemen nicht pauschal Secure Boot auf allen Geräten ausschalten.
+
+===== Diagnose auf mireo =====
+
+<code bash>
+systemctl status pixiecore dnsmasq --no-pager
+journalctl -u pixiecore -u dnsmasq -b -n 100 --no-pager
+networkctl status br0
+</code>
+
+Kein Menü bei funktionierendem DHCP deutet auf ProxyDHCP/TFTP, Client-Firmware oder Netzwerkfilter hin. Ein Menü mit fehlendem Download kann dagegen DNS oder Internetzugriff betreffen.
+
+Weiter: [[:netzwerk:dns|DHCP]] · [[:hilfe:netzwerk|Netzwerkdiagnose]].
+
+Quelle: ''data/hosts/mireo/settings.nix''.

@@ -1,0 +1,46 @@
+====== Manuelle Sicherung ======
+
+**Es ist kein automatischer Backup-Dienst eingerichtet.** Diese Anleitung beschreibt eine bewusst gestartete Sicherung. Ein VM-Volume überlebt Neustarts, aber keinen Defekt oder versehentliches Löschen auf dem Host.
+
+===== Umfang =====
+
+^ Daten ^ Warum ^
+| Repository samt Lockfile und eigener Änderungen | reproduzierbare Konfiguration |
+| VM-Images je Anwendung | Dokumente, Datenbanken, Fotos und Zustand |
+| stabile SSH-Host-Keys | Serveridentität |
+| private age- und PKI-Schlüssel | Entschlüsselung und Zertifikatsidentität |
+| Host-Anwendungsdaten | etwa Minecraft-Welt, soju und XMPP |
+
+Sicherungen mit privaten Schlüsseln oder persönlichen Daten verschlüsseln und nur Berechtigten zugänglich machen. Das Wiki enthält keine Schlüsselwerte.
+
+===== Beispiel: Wiki offline sichern =====
+
+Auf mireo als root. ''/mnt/backup'' ist ein Beispiel für ein **bereits eingerichtetes separates Sicherungsmedium**, nicht für das offline ''/data''. Vor Ausführung Ziel und freien Platz kontrollieren.
+
+<code bash>
+mountpoint -q /mnt/backup
+df -h /mnt/backup
+# Nur fortfahren, wenn die beiden Prüfungen das erwartete Medium zeigen.
+backup="/mnt/backup/wiki-$(date +%F-%H%M%S)"
+install -d -m 0700 "$backup"
+systemctl stop microvm@wiki.service
+cp --archive --sparse=always /var/lib/microvms/wiki/wiki-data.img "$backup/"
+cp --archive /var/lib/microvms/wiki/ssh-host-keys "$backup/"
+sync
+systemctl start microvm@wiki.service
+sha256sum "$backup/wiki-data.img"
+</code>
+
+Diese Schritte einzeln mit Prüfung der Rückgabewerte ausführen. Bei Kopierfehlern VM wieder starten, fehlerhaften Sicherungssatz kennzeichnen und Ursache beheben. Nur eine gestoppte VM garantiert hier eine zusammenhängende Offline-Kopie.
+
+===== Andere Anwendungen =====
+
+Bei ''management'' alle vier Images gemeinsam sichern. Matrix benötigt Daten und PostgreSQL, Immich Medien und Datenbank, Firefox Sync Datenbank und generierte Secrets. Eine laufende Datenbankdatei blind zu kopieren ist kein konsistenter SQL-Backup.
+
+===== Sicherung prüfen =====
+
+Datum, Quellrevision, Anwendungsversion, Umfang und Prüfsummen notieren. Wiederherstellung isoliert testen, ohne doppelte IPs oder zwei gleichzeitig schreibende Instanzen. Prüfsummen beweisen die Kopie, nicht die fachliche Vollständigkeit.
+
+Weiter: [[:betrieb:wiederherstellung|Wiederherstellen]] · [[:betrieb:speicher|Speicherzustand]].
+
+Quellen: ''hosts/mireo/wiki-microvm.nix'', ''hosts/mireo/management-microvm.nix'', ''hosts/mireo/communication-microvm.nix''.

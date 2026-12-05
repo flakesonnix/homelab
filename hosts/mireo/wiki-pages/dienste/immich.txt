@@ -1,0 +1,32 @@
+====== Immich — Fotos ======
+
+[[https://immich.home.arpa/|Immich öffnen]] · VM ''media'', ''10.8.0.21:2283'', **eigenes Immich-Konto**, kein LDAP-Gateway.
+
+===== Einrichtung und Upload =====
+
+  - Die interne CA auf dem Gerät vertrauenswürdig installieren.
+  - Im LAN die Weboberfläche öffnen und das eigene Immich-Konto verwenden.
+  - In der mobilen Immich-App die Serveradresse ''https://immich.home.arpa'' setzen.
+  - Gewünschte Alben und Uploadbedingungen auswählen.
+  - Einen Testupload durchführen und das Foto auch auf einem zweiten Client prüfen.
+
+Ein App-Upload ist keine unabhängige Sicherung. Fotos nicht allein deshalb vom Telefon löschen, weil ein Uploadzähler grün ist.
+
+===== Speicher und Betrieb =====
+
+Die VM besitzt 4 GiB RAM und vier virtuelle CPUs. Das 64-GiB-Volume ''immich-local-data.img'' liegt im Gast unter ''/data/immich''. Darauf befinden sich Medien, PostgreSQL 17, Redis und ML-Cache. Das Volume ist nicht der ausgefallene Host-Datenträger.
+
+Der HTTPS-Einstieg ist auf LAN/ULA und lokale Proxyzugriffe begrenzt. Ein Mobilclient außerhalb des LAN braucht einen ausdrücklich funktionierenden Zugangsweg; dieser private VHost ist kein automatisch öffentliches Fotoportal.
+
+<code bash>
+# Im media-Gast:
+systemctl status immich-server postgresql redis-immich --no-pager
+journalctl -u immich-server -b -n 100 --no-pager
+df -h /data/immich
+</code>
+
+Vor Versionswechseln Medien und Datenbank zusammen sichern. Eine alte NixOS-Generation kann eine bereits migrierte PostgreSQL-/Immich-Datenbank nicht automatisch zurücksetzen.
+
+Weiter: [[:betrieb:sicherung|Manuelle Sicherung]] · [[:betrieb:updates|Updates]].
+
+Quellen: ''hosts/mireo/media-microvm.nix'', ''modules/nixos/immich.nix''.

@@ -1,0 +1,47 @@
+====== CA in Firefox installieren ======
+
+Diese Schritte funktionieren unabhängig davon, ob Firefox unter Ubuntu, Fedora oder einer anderen Distribution einen eigenen oder integrierten Zertifikatsspeicher nutzt. Menübezeichnungen können je nach Version leicht variieren.
+
+===== Vorher =====
+
+Die Datei ''lucy-ca.crt'' nach [[:anleitungen:zertifikate|Zertifikatsanleitung]] vertrauenswürdig beschaffen und deren Fingerprint prüfen. Es ist die **CA**, nicht das einzelne Wildcard-Serverzertifikat.
+
+Systemtrust ist zusätzlich sinnvoll für curl, andere Browser und Anwendungen: [[:anleitungen:ubuntu|Ubuntu]] · [[:anleitungen:fedora|Fedora]].
+
+===== Import über die Oberfläche =====
+
+  - Firefox-Menü **☰ → Einstellungen** öffnen.
+  - **Datenschutz & Sicherheit** wählen.
+  - Zum Abschnitt **Zertifikate** scrollen, **„Zertifikate anzeigen …“** öffnen.
+  - Den Reiter **„Zertifizierungsstellen“** wählen, nicht „Ihre Zertifikate“ oder eine Server-Ausnahmeliste.
+  - **„Importieren …“** wählen und ''lucy-ca.crt'' öffnen.
+  - Fingerprint/Identität kontrollieren und **„Dieser CA vertrauen, um Websites zu identifizieren“** aktivieren.
+  - Bestätigen, Firefox vollständig beenden und neu starten.
+  - [[https://wiki.home.arpa/|Wiki]] und [[https://music.home.arpa/|Musicbox]] öffnen.
+
+Für diese Web-CA ist kein zusätzlicher E-Mail-Vertrauenszweck nötig. Beim CA-Import wird keine ''.p12''-/''.pfx''-Datei und kein privates Schlüsselpasswort benötigt.
+
+===== Ubuntu-Snap und Firefox-Flatpak =====
+
+Die Datei im eigenen **Downloads**-Ordner ablegen; den Dateidialog beziehungsweise Portalzugriff verwenden. Falls sie nicht angezeigt wird, Dateitypfilter auf alle Dateien stellen und Sandbox-Dateizugriff prüfen. Keine Dateien in Snap-/Flatpak-interne Profilpfade kopieren und den Browser nicht als root starten.
+
+Ein Import gilt für das verwendete Profil. Mehrere Firefox-Profile können getrennten Trust haben; das aktive Profil ist unter ''about:profiles'' sichtbar. Keine bestehenden Profile zur Fehlerbehebung löschen.
+
+===== Verwalteter Firefox =====
+
+Unter ''about:policies'' ist erkennbar, ob eine Organisationsrichtlinie Zertifikate installiert oder Einstellungen sperrt. Auf p53/NixOS übernimmt das CA-Modul die explizite Zertifikatsinstallation. Dann nicht gegen die Richtlinie arbeiten, sondern die verwaltete Quelle korrigieren.
+
+''security.enterprise_roots.enabled'' ist kein universell ausreichender Linux-Fix; die explizite Importanleitung bleibt der nachvollziehbare Weg bei unklarer Paket-/Systemintegration.
+
+===== Warnung bleibt =====
+
+^ Fehlerbild ^ Prüfen ^
+| unbekannter Aussteller | richtige CA, aktuelles Profil und Vertrauenshäkchen |
+| falscher Hostname | exakt ''wiki.home.arpa'' statt Gast-IP |
+| abgelaufen / noch nicht gültig | Clientzeit und Zertifikatslaufzeit |
+| curl klappt, Firefox nicht | Browserprofil, Sandbox oder Policy |
+| Login-Schleife nach gültigem TLS | Cookies/LDAP; kein CA-Problem mehr |
+
+Keine dauerhafte Serverausnahme als Ersatz für den CA-Import anlegen. Entfernen lässt sich eine manuell importierte CA wieder im selben Reiter; durch Richtlinien installierte Einträge müssen an der Richtlinienquelle verwaltet werden.
+
+Quellen: ''modules/nixos/lucy-ca.nix'', ''pkgs/lucy-ca/default.nix''.

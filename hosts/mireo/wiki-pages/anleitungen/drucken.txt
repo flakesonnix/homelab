@@ -1,0 +1,53 @@
+====== Drucken unter Ubuntu und Fedora ======
+
+Ziel ist die zentrale Queue auf mireo, nicht eine zweite unabhängige Direktqueue. Der Drucker heißt **Lexmark-MX410**.
+
+===== Über die Oberfläche =====
+
+  - Im LAN prüfen, ob der Drucker eingeschaltet ist und Papier hat.
+  - **Einstellungen → Drucker → Drucker hinzufügen** öffnen; je nach Desktop zuerst entsperren.
+  - Als Netzwerk-/IPP-Adresse eintragen:
+
+<code>
+ipp://cups.home.arpa:631/printers/Lexmark-MX410
+</code>
+
+  - Vorhandene Treiber-/IPP-Erkennung verwenden; der zentrale Server stellt die Queue bereit.
+  - A4 einstellen, Duplex nach Wunsch aktivieren.
+  - Zunächst eine einzelne harmlose Testseite drucken.
+
+Auf KDE liegt die Druckerverwaltung in den Systemeinstellungen; Bezeichnungen können abweichen. Nicht zufällig einen ähnlich benannten automatisch entdeckten Direktdrucker wählen, wenn ausdrücklich die zentrale Queue gewünscht ist.
+
+===== Werkzeuge im Terminal =====
+
+Ubuntu/Debian:
+
+<code bash>
+sudo apt install cups-client
+</code>
+
+Fedora:
+
+<code bash>
+sudo dnf install cups-client
+</code>
+
+Auf beiden Systemen:
+
+<code bash>
+lpstat -h cups.home.arpa:631 -t
+# Bewusster Druck einer vorhandenen Datei:
+lp -h cups.home.arpa:631 -d Lexmark-MX410 dokument.pdf
+</code>
+
+''dokument.pdf'' ist ein Platzhalter für deine tatsächliche Datei. Nicht versehentlich persönliche Dokumente für einen öffentlichen Test verwenden.
+
+===== Hängender Auftrag =====
+
+Queue-Status prüfen und nur den eigenen falschen Auftrag abbrechen. Papierfehler oder ausgeschalteter Drucker werden nicht durch erneutes Senden von zehn Kopien behoben. Bei nicht auflösbarem Namen zuerst DNS prüfen.
+
+Die interne Web-CA wird für HTTPS-Webdienste gebraucht; die hier konfigurierte Druckqueue verwendet IPP auf Port 631. Zertifikatimport und Druckereinrichtung sind getrennte Schritte.
+
+Weiter: [[:dienste:drucken|Serverdetails]] · [[:hilfe:netzwerk|DNS-Probleme]].
+
+Quellen: ''hosts/mireo/cups-microvm.nix'', ''data/hosts/p53/settings.nix''.

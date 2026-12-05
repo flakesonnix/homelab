@@ -1,0 +1,28 @@
+====== Vorlage — Anleitung ======
+
+===== Ziel =====
+
+Beschreiben, welches überprüfbare Ergebnis erreicht werden soll.
+
+===== Voraussetzungen =====
+
+Benötigte Rechte, Rechner, Netz, Pakete, Sicherungen und Wartungsfenster aufführen. Geheimnisse nur beim Namen nennen, nicht ihren Wert dokumentieren.
+
+===== Durchführung =====
+
+  - Ausgangszustand prüfen.
+  - Einen überschaubaren Schritt ausführen.
+  - Erwartetes Ergebnis und Abbruchbedingung prüfen.
+  - Erst dann fortfahren.
+
+Kommandos mit „auf p53“, „auf mireo“ oder „im Gast“ beschriften. Platzhalter ausdrücklich kennzeichnen; keine ungeprüft kopierbaren Löschkommandos verwenden.
+
+===== Erfolg und Rückweg =====
+
+Funktionstest, mögliche Nebenwirkungen und kontrollierten Rückweg beschreiben. Datenbank-Restore und Systemrollback getrennt behandeln.
+
+===== Nachweis =====
+
+Datum der letzten Prüfung, relevante Versionen und Repository-Dateien nennen.
+
+Weiter: [[:betrieb:wiki_pflegen|Redaktionsregeln]] · [[:vorlagen:stoerung|Störungsnotiz]].

@@ -1,0 +1,35 @@
+====== WLAN mit WPA-Enterprise ======
+
+Die RADIUS-VM verwendet ''10.8.0.37'', der konfigurierte Aruba AP 515 ''10.8.0.141''. Die Anmeldung prüft das LDAP-Passwort durch Bind-as-User; nur Mitglieder der Gruppe ''users'' sind zugelassen.
+
+===== Einstellungen auf dem Client =====
+
+^ Feld ^ Wert ^
+| Sicherheit | WPA-Enterprise / 802.1X |
+| EAP-Methode | TTLS |
+| Innere Authentifizierung | PAP |
+| Benutzer | LDAP-Benutzername |
+| Passwort | LDAP-Passwort, nicht das AP-Shared-Secret |
+| CA | vertrauenswürdig beschaffte RADIUS-CA |
+| Erwarteter Servername | ''radius.nix2twink.gay'' |
+| SSID | am Access Point konfigurierte SSID; im Repository nicht festgelegt |
+
+**CA- und Servernamenprüfung nicht deaktivieren.** PAP ist nur im validierten verschlüsselten TTLS-Tunnel vorgesehen. PEAP/MSCHAPv2 passt nicht zu den in LLDAP gespeicherten Passworthashes.
+
+===== Access Point und Zertifikat =====
+
+Der AP verwendet UDP 1812 für Authentifizierung und UDP 1813 für Accounting. Sein gemeinsames Secret kommt aus sops; es ist nicht das Benutzerpasswort. Die öffentliche CA-Datei liegt im Gast unter ''/var/lib/freeradius/tls/ca.pem''; nur diese öffentliche Datei verteilen, niemals ''ca.key'' oder ''server.key''.
+
+**Aktuelle Einschränkung:** Die RADIUS-VM hat kein eigenes persistentes Volume. Lokal generierte TLS-Dateien unter ''/var/lib/freeradius'' sind damit nicht als dauerhaft gesichert anzusehen; ein vollständiger VM-Neustart kann einen neuen CA-Bestand erzeugen. Danach den Fingerprint über einen vertrauenswürdigen Administrationsweg prüfen. Einen Zertifikatswechsel nicht blind bestätigen.
+
+===== Fehler eingrenzen =====
+
+  - Stimmen EAP TTLS und innen PAP?
+  - Ist die öffentliche CA korrekt und der Servername exakt eingetragen?
+  - Ist das Konto Mitglied von ''users'' und funktioniert sein LDAP-Login?
+  - Sendet der AP an ''.37'' und verwendet er das passende Shared-Secret?
+  - Auf mireo VM-Status, im Gast den FreeRADIUS-Dienst und dessen Logs prüfen.
+
+Niemals Passwort-Testbefehle mit echten Zugangsdaten in Shell-History oder Tickets ablegen.
+
+Quellen: ''hosts/mireo/radius-microvm.nix'', ''modules/nixos/radius-ldap.nix'', ''hosts/mireo/lldap-microvm.nix''.

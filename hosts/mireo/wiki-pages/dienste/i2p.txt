@@ -1,0 +1,31 @@
+====== I2P ======
+
+Die VM ''i2p'' unter ''10.8.0.34'' betreibt i2pd. Router- und Website-Schlüssel liegen persistent auf ''i2p-data.img'' unter ''/var/lib/i2pd''.
+
+^ Funktion ^ Ziel ^
+| HTTP-Proxy | ''10.8.0.34:4444'' |
+| SOCKS-Proxy | ''10.8.0.34:4447'' |
+| Routerkonsole | nur Gast-Loopback ''127.0.0.1:7070'' |
+
+===== Benutzung =====
+
+Für I2P einen separaten Browserkontext mit dem passenden Proxy verwenden. Es ist **kein Clearnet-Outproxy** konfiguriert; normale Internetseiten sollen dadurch nicht stillschweigend über einen fremden Exit laufen.
+
+Die Proxyports akzeptieren nur LAN/ULA-Quellen. Nicht durch globale Portfreigaben einen offenen Proxy schaffen. Die Routerkonsole bleibt lokal.
+
+===== Website und Privatsphäre =====
+
+Ein eigener I2P-HTTP-Tunnel führt zu einer isolierten statischen Startseite. Sie veröffentlicht bewusst weder LAN-Inventar noch Loginportal oder Verwaltungsoberflächen. Dieses interne Homelab-Wiki nicht mit dem anonymen Website-Tunnel verknüpfen.
+
+i2pd verwendet IPv4, begrenzte Bandbreite, verifizierte Reseeds und kein UPnP. Verbindungsaufbau kann Zeit benötigen; zuerst Routerstatus und Uhrzeit prüfen, statt private Tunnelkeys neu zu erzeugen.
+
+<code bash>
+# Im i2p-Gast:
+systemctl status i2pd --no-pager
+journalctl -u i2pd -b -n 100 --no-pager
+df -h /var/lib/i2pd
+</code>
+
+Weiter: [[:betrieb:sicherung|Schlüssel sichern]] · [[:netzwerk:start|Netzwerk]].
+
+Quellen: ''hosts/mireo/i2p-microvm.nix'', ''hosts/mireo/i2p-service.nix''.

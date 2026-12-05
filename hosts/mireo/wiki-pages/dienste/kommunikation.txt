@@ -1,0 +1,37 @@
+====== Kommunikation und Spiele ======
+
+===== Matrix =====
+
+Der aktive Homeserver heißt ''nix2twink.gay''; Benutzerkennungen folgen dem Muster ''@benutzer:nix2twink.gay''. Die VM ''communication'' unter ''10.8.0.23'' betreibt Synapse, PostgreSQL und zusätzlich ntfy. Matrix verwendet LDAP-Passwörter; es ist kein DokuWiki-Gateway-Login.
+
+Öffentliche TLS-/Medienwege liegen teilweise auf gelbetasse. MatrixRTC verwendet ''rtc.nix2twink.gay'', TURN ''turn.nix2twink.gay''. Chat kann funktionieren, während Anrufe wegen TURN/LiveKit gestört sind. Bei fehlendem Audio getrennt Client, RTC-JWT, LiveKit und TURN prüfen.
+
+Die Images ''matrix-nix2twink-data.img'' und ''matrix-nix2twink-postgres.img'' bilden den aktuellen Server. Das alte ''matrix-data.img'' wird absichtlich nicht wiederverwendet. Serveridentität oder Signing Keys niemals durch einen vermeintlichen „Neustart von vorne“ ersetzen.
+
+===== Mumble =====
+
+mireo betreibt Murmur auf TCP/UDP 64738. Im LAN ''mireo.home.arpa'', öffentlich ''gelbetasse.org'' verwenden. Der öffentliche SSH-Tunnel transportiert nur TCP; „UDP nicht verfügbar“ kann dort erwartbar sein.
+
+Der konfigurierte Server verlangt derzeit kein allgemeines Join-Passwort. Dies nicht mit LDAP-geschützter Administration verwechseln. Auf dem Host ''systemctl status murmur mumble-gelbetasse-forward'' prüfen.
+
+===== Jitsi =====
+
+[[https://radmobil.casa/|radmobil.casa]] stellt Jitsi bereit. Webfrontend/TLS auf dem VPS, Jitsi-Stack auf mireo. Der Videobridge-Medienweg nutzt UDP 10000; TURN ist zusätzlich für eingeschränkte Netze relevant. P2P ist deaktiviert, Medien sollen über die Bridge laufen.
+
+Bei „Meeting lädt, aber kein Ton“ nicht nur Caddy neu starten: Browserberechtigungen und Medienports prüfen.
+
+===== IRC und XMPP =====
+
+soju bietet einen IRC-Bouncer auf ''mireo.home.arpa:6697'' mit TLS und LDAP. Fernzugriff ist über Tailscale vorgesehen. Dauerhafte IRC-Historie liegt im soju-Datenbestand.
+
+Eine gesonderte Prosody-Instanz bedient XMPP für ''nix2twink.gay'' und den MUC-Namen ''chat.nix2twink.gay''. Sie ist vom Jitsi-internen Prosody getrennt; LDAP-Gruppe ''users'' wird geprüft. Öffentliche Zugriffe hängen an VPS-Tunneln und Zertifikatsabgleich.
+
+===== Minecraft und Telefonie =====
+
+Minecraft läuft als Hostdienst mit manuellen Daten unter ''/home/lucy/mcserver''; nur die systemd-Unit ist deklarativ. Öffentlicher TCP-Zugang erfolgt über ''gelbetasse.org:25565''. Welt, Plugins und Serverkonfiguration gesondert sichern.
+
+Asterisk und ''services.voip'' sind derzeit deaktiviert. Vorhandene Eventphone-/Fax-Konfiguration und Secrets bedeuten keinen laufenden Telefoniedienst.
+
+Weiter: [[:hosts:extern|VPS]] · [[:netzwerk:fernzugriff|Tunnel]] · [[:dienste:sync|ntfy]].
+
+Quellen: ''hosts/mireo/communication-microvm.nix'', ''data/hosts/mireo/services.nix'', ''hosts/mireo/soju.nix'', ''hosts/mireo/xmpp.nix''.

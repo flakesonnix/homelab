@@ -1,0 +1,58 @@
+====== Musik abspielen — Ubuntu und Fedora ======
+
+**Ziel:** Einen YouTube- oder SoundCloud-Titel auf der Anlage im Homelab hören. Die Schritte sind in Firefox und Chromium auf Ubuntu/Fedora gleich.
+
+===== Voraussetzungen =====
+
+  * Verbindung zum Homelab-LAN beziehungsweise freigegebenen WLAN.
+  * [[:anleitungen:zertifikate|Interne Web-CA]] im System und gegebenenfalls [[:anleitungen:firefox|Firefox]] installiert.
+  * LDAP-Konto mit Zugriff auf die Musicbox.
+  * Anlage/Mischpult eingeschaltet; Ausgangslautstärke zunächst niedrig.
+
+===== Ersten Titel starten =====
+
+  - [[https://music.home.arpa/|music.home.arpa]] öffnen und über den LDAP-Gateway anmelden.
+  - Auf YouTube oder SoundCloud einen **öffentlichen Titel** öffnen und dessen HTTPS-Link kopieren.
+  - In der Musicbox unter **„Etwas abspielen“** den Link einfügen.
+  - **„Hinzufügen“** wählen.
+  - Im Dialog **„Direkt abspielen“** wählen, wenn der neue Titel sofort starten soll.
+  - Titel-/Statusanzeige prüfen und die Lautstärke langsam anheben.
+
+**„Direkt abspielen“ ersetzt die aktuelle Warteschlange.** Wenn bereits jemand Musik hört, stattdessen „Zur Warteschlange“ wählen. „Abbrechen“ verändert die Wiedergabe nicht.
+
+Die Tonausgabe erfolgt am an mireo durchgereichten USB-Audiogerät beziehungsweise Mischpult. Der Ubuntu-/Fedora-Browser ist nur die Fernbedienung; seine Lautstärke und seine Lautsprecher sind nicht der Musicbox-Ausgang.
+
+===== Warteschlange und Steuerung =====
+
+^ Element ^ Wirkung ^
+| „Zur Warteschlange“ | neuen Titel hinter die vorhandenen Titel stellen |
+| Pause / Fortsetzen | aktuellen Titel pausieren oder weiterlaufen lassen |
+| Vorheriger / Nächster Titel | durch verfügbare Titel wechseln; ggf. ausgegraut |
+| Stoppen | aktuelle Wiedergabe beenden |
+| Lautstärke | Playerlautstärke auf der Anlage, nicht lokale Browserlautstärke |
+| Zeitleiste | Position ändern, soweit Dauer/Quelle das unterstützt |
+| ▶ an einem wartenden Titel | genau diesen Eintrag abspielen |
+| ↑ / ↓ | wartenden Titel verschieben |
+| × | einzelnen wartenden Titel entfernen |
+| „Leeren“ | noch wartende Titel entfernen; laufender Titel bleibt |
+
+Die Steuerung ist gemeinsam genutzt: andere berechtigte Benutzer sehen und beeinflussen dieselbe Wiedergabe. Die Warteschlange ist keine garantierte dauerhafte Playlist; Neustarts können Laufzeitzustand verwerfen.
+
+===== Welche Links funktionieren? =====
+
+Erlaubt sind freigegebene HTTPS-Domains von YouTube und SoundCloud einschließlich üblicher Kurzlinks. Ein einzelner öffentlicher Titel ist der beste erste Test.
+
+Nicht vorgesehen: Spotify-/Apple-Music-Links, lokale Dateipfade, beliebige Radiostreams oder private/loginpflichtige Inhalte. Alters-, Regions- oder Plattformbeschränkungen können auch bei korrekt aussehenden Links die Wiedergabe verhindern. Kein persönliches Plattformpasswort in die Musicbox eingeben.
+
+===== Kein Ton oder „Anfrage fehlgeschlagen“ =====
+
+  - Zertifikatswarnung: [[:anleitungen:firefox|Firefox-Vertrauen]] prüfen, nicht Warnung ignorieren.
+  - Loginseite statt Player: LDAP anmelden und Seite neu laden.
+  - „Verbinde …“ bleibt stehen: Backend/Player prüfen lassen.
+  - Titel läuft, aber kein Ton: Playerlautstärke, Mischpultkanal, Main-/USB-Routing und Lautsprecher prüfen.
+  - Nur ein Link scheitert: anderen öffentlichen Einzeltitel testen.
+  - Falsches Gerät erwartet: Ton kommt auf der Homelab-Anlage, nicht auf dem Laptop.
+
+Für Administratoren: [[:dienste:musik|Musicbox-Dienste und ALSA-Diagnose]]. Bitte nicht zum Test ungefragt laute Musik starten.
+
+Quellen: ''scripts/musicbox.html'', ''scripts/musicbox.py'', ''hosts/mireo/musicbox-service.nix''.

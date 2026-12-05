@@ -1,0 +1,33 @@
+====== Musicbox ======
+
+[[https://music.home.arpa/|Musicbox öffnen]] · VM ''musicbox'', ''10.8.0.35:8095'', LDAP-Gateway.
+
+Die neue Musicbox ist ein schlanker mpv-Player mit Websteuerung und lokaler ALSA-Ausgabe. Sie ersetzt den früheren Host-Mopidy-/MPD-Weg und benötigt **nicht** das offline Host-''/data''.
+
+===== Musik abspielen =====
+
+  - Weboberfläche öffnen und anmelden.
+  - Einen öffentlichen HTTPS-Link von YouTube oder SoundCloud eingeben.
+  - Wiedergabe starten, Lautstärke zuerst vorsichtig einstellen.
+  - Am angeschlossenen Behringer/PCM2902-Audiogerät die passende Quelle und den Ausgang kontrollieren.
+
+Die USB-Audiohardware wird an QEMU durchgereicht. Die VM verwendet einen benannten PCI-USB-Controller, weil der frühere sysbus-xHCI-Pfad beim Stoppen von Audio ausfallen konnte.
+
+Die Oberfläche akzeptiert bewusst nur freigegebene YouTube-/SoundCloud-Adressen, nicht beliebige Stream-URLs, Spotify-Links oder lokale Dateien. Die genaue Bedienung mit Warteschlange und Lautstärke steht im [[:anleitungen:musik|Musik-Guide für Ubuntu und Fedora]].
+
+===== Kein Ton =====
+
+<code bash>
+# Im Gast:
+systemctl status musicbox-player musicbox-web --no-pager
+journalctl -u musicbox-player -u musicbox-web -b -n 100 --no-pager
+aplay -l
+</code>
+
+Erst Websteuerung, dann Player, dann Audiogerät und zuletzt analogen Signalweg prüfen. Wenn ''.35'' erreichbar ist, beweist das noch nicht, dass das USB-Gerät im Gast vorhanden ist. Die Wiedergabe verwendet standardmäßig ''plughw:CARD=CODEC,DEV=0''.
+
+Es gibt kein dediziertes Musicbox-Datenvolume. Keine dauerhafte Musikbibliothek im flüchtigen Gast-Root anlegen.
+
+Weiter: [[:betrieb:microvms|Gastbetrieb]] · [[:hilfe:diagnose|Diagnose]].
+
+Quellen: ''hosts/mireo/musicbox-microvm.nix'', ''hosts/mireo/musicbox-service.nix'', ''scripts/musicbox.py''.

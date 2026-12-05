@@ -1,0 +1,47 @@
+====== Adressen und Ports ======
+
+===== Infrastruktur =====
+
+^ System ^ Adresse ^
+| mireo LAN/Gateway | ''10.8.0.1'', ''fd00:cafe:1::1'' |
+| mireo WAN | ''192.168.178.25'' |
+| FritzBox | ''192.168.178.1'' |
+| Aruba AP 515 | ''10.8.0.141'' |
+| Freifunk ff-bb | ''10.8.0.193'' |
+| Lexmark | ''10.8.0.198'' |
+
+Das aktive Gastinventar mit RAM und VM-Namen steht unter [[:hosts:microvms|MicroVMs]]. Bei Gateway-Webnamen ist die DNS-Antwort mireo, nicht unbedingt die folgende Backendadresse.
+
+===== Reservierungen ohne eigene aktive Anwendung =====
+
+^ Reservierung ^ IP ^ Einordnung ^
+| pocket-id | 10.8.0.13 | Altreservierung; kein aktueller Loginweg |
+| nextcloud | 10.8.0.14 | reserviert, Cloud-Gast deaktiviert |
+| librenms | 10.8.0.15 | teilt management mit NetBox; ''.16'' bleibt frei |
+| woodpecker | 10.8.0.17 | DevOps-Gast deaktiviert |
+| hydra | 10.8.0.18 | DevOps-Gast deaktiviert |
+| registry | 10.8.0.19 | reserviert; artifacts betreibt aktuell Attic |
+| ntfy | 10.8.0.24 | Name/Reservierung; Dienst läuft gemeinsam mit Matrix in communication auf ''.23'' |
+| syncthing | 10.8.0.26 | Sync-Gast deaktiviert |
+| osm | 10.8.0.27 | Maps-Gast deaktiviert |
+| postgres | 10.8.0.28 | dedizierter Gast deaktiviert; mehrere Apps haben lokale DBs |
+| identity | 10.8.0.29 | Gast deaktiviert |
+
+===== Wichtige Protokolle =====
+
+^ Dienst ^ Port ^ Hinweis ^
+| SSH | TCP 22 | Host/Gast-Key prüfen |
+| HTTPS | TCP 443 | Caddy, zusätzlich HTTP/3 über UDP je nach Server |
+| DNS | UDP/TCP 53 | AdGuard und Hostresolver |
+| DHCPv4 | UDP 67/68 | dnsmasq auf Host |
+| NTP | UDP 123 | ''.11'' |
+| IPP/CUPS | TCP 631 | ''.6'' |
+| LDAP | TCP 3890 | ''.12'', nicht öffentlicher LDAPS-Endpunkt |
+| RADIUS | UDP 1812/1813 | ''.37'', AP-Client |
+| Mumble | TCP/UDP 64738 | öffentlicher SSH-Weg nur TCP |
+| Minecraft | TCP 25565 | Hostdienst / Reverse-Tunnel |
+| Jitsi-Medien | UDP 10000 | zusätzlicher öffentlicher Medienweg |
+
+Backendports sind keine Aufforderung zu globalen Firewallfreigaben. Details und URLs stehen im [[:dienste|Dienstekatalog]].
+
+Quellen: ''hosts/mireo/vm-ips.nix'', ''data/hosts/mireo/settings.nix'', ''hosts/mireo/communication-microvm.nix'', ''data/hosts/mireo/services.nix''.

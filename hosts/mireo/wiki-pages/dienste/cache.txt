@@ -1,0 +1,30 @@
+====== Nix-Caches ======
+
+Attic läuft in ''artifacts'' auf ''10.8.0.20'' und ist über [[https://attic.home.arpa/|attic.home.arpa]] erreichbar. Der konfigurierte Cache heißt ''homelab''. Uploads verwenden einen begrenzten Token, keinen LDAP-Browserlogin.
+
+===== Verwendung =====
+
+Nix benötigt einen korrekten Substituter und den passenden öffentlichen Signierschlüssel. Nur einen Cache einzutragen, ohne seinen Schlüssel zu vertrauen, macht signierte Ausgaben nicht nutzbar. Keine unbekannten Schlüssel aus Fehlermeldungen ungeprüft übernehmen.
+
+Die konkreten Einstellungen stehen in ''nix-settings.nix''. Zusätzlich gibt es Cachix-Einbindung; Attic und Cachix sind getrennte Angebote mit getrennten Schlüsseln und Berechtigungen.
+
+===== Persistenz und Rotation =====
+
+Das 4-GiB-Image ''attic-data.img'' ist im Gast unter ''/data/attic'' gemountet. Cachezustand und Signierschlüssel müssen erhalten bleiben. Das Bootstrap richtet den öffentlichen Cache ein und erzeugt einen scoped p53-Uploadtoken; dieser gehört nicht in Shell-History, Screenshots oder Wiki-Seiten.
+
+Ein neu generierter Signierschlüssel würde die auf Clients gepinnte Vertrauensbeziehung ändern. Vor Restore oder Neuaufbau deshalb Daten und Schlüssel zusammen betrachten.
+
+===== Diagnose =====
+
+<code bash>
+# Im artifacts-Gast:
+systemctl status atticd attic-cache-setup --no-pager
+journalctl -u atticd -u attic-cache-setup -b -n 80 --no-pager
+df -h /data/attic
+</code>
+
+Fehlende Cachetreffer können einen falschen Cache-Namen, fehlende Uploads oder einen nicht vertrauten Signierschlüssel bedeuten; sie sind nicht automatisch ein Buildfehler.
+
+Weiter: [[:betrieb:deployment|Builds]] · [[:betrieb:secrets|Tokens]].
+
+Quellen: ''hosts/mireo/artifacts-microvm.nix'', ''hosts/mireo/attic-cache.nix'', ''nix-settings.nix''.

@@ -1,0 +1,37 @@
+====== LDAP — Benutzer und Gruppen ======
+
+LLDAP ist die Passwort- und Gruppenquelle des Homelabs. Der Gast ''lldap'' verwendet ''10.8.0.12'', LDAP-Port 3890 und intern HTTP-Port 17170; die Oberfläche öffnet man unter [[https://lldap.home.arpa/|lldap.home.arpa]].
+
+^ Begriff ^ Wert ^
+| Base DN | ''dc=home,dc=arpa'' |
+| Benutzer | unter ''ou=people'' |
+| Gruppen | unter ''ou=groups'' |
+| Allgemeiner Zugang | Gruppe ''users'' |
+| Anwendungsadministration | Gruppe ''admins'', abhängig von der jeweiligen App |
+| Medien-Servicegruppe | ''media'' |
+
+===== Konten pflegen =====
+
+Benutzer, Gruppen und Zuordnungen sind in ''lldap-microvm.nix'' deklariert und werden beim Seed abgeglichen. Änderungen an diesen Feldern in der Weboberfläche können beim nächsten Seed zurückgesetzt werden. Passwörter stammen aus sops-Dateien, nicht aus der Nix-Konfiguration.
+
+Ein neues Konto benötigt einen Eintrag in der Benutzerliste, passende Mitgliedschaften und bei Bedarf ein verschlüsseltes Passwort-Secret. Änderungen an Adminrechten bewusst prüfen. Nicht jede Anwendung übersetzt ''admins'' identisch; beispielsweise richtet Paperless seinen Administrator gesondert ein.
+
+===== Bei Loginfehlern =====
+
+  - Benutzernamen statt frei erfundener E-Mail-Adresse verwenden.
+  - Mitgliedschaft in ''users'' prüfen.
+  - LLDAP selbst und danach den betroffenen Gateway beziehungsweise die App prüfen.
+  - Der Seed protokolliert Fehler, ohne den Verzeichnisdienst zwingend zu stoppen. Ein grüner VM-Status beweist deshalb keinen erfolgreichen Benutzerabgleich.
+
+<code bash>
+# Im LLDAP-Gast:
+systemctl status lldap lldap-secrets-setup --no-pager
+journalctl -u lldap-seed -b --no-pager
+df -h /var/lib/lldap
+</code>
+
+Die SQLite-Daten und Laufzeitschlüssel liegen auf ''lldap-data.img'' unter ''/var/lib/lldap''. LDAP-Port 3890 ist kein öffentliches LDAPS-Angebot.
+
+Weiter: [[:betrieb:secrets|Secrets]] · [[:netzwerk:wlan|RADIUS]] · [[:hilfe:anmeldung|Anmeldehilfe]].
+
+Quellen: ''hosts/mireo/lldap-microvm.nix'', ''modules/nixos/sso.nix''.

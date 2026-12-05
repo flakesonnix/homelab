@@ -1,0 +1,22 @@
+====== RustDesk ======
+
+Die VM ''remote'' unter ''10.8.0.25'' betreibt RustDesk-Signal- und Relaydienste. Ein Relay-Ziel ist ''gelbetasse.org:21117''. Dies ist kein allgemeines browserbasiertes Remote-Desktop-Portal.
+
+===== Client einrichten =====
+
+  - Den vorgesehenen RustDesk-Client installieren.
+  - ID-/Relayserver entsprechend dem tatsächlich erreichbaren LAN- oder öffentlichen Pfad eintragen.
+  - Den öffentlichen Serverschlüssel über einen vertrauenswürdigen Administrationsweg beschaffen.
+  - Eine Verbindung mit Zustimmung der Gegenstelle testen.
+
+RustDesk-Gerätepasswörter sind nicht automatisch LDAP-Passwörter. Für unbeaufsichtigten Zugang eigene, starke Zugangsdaten und bewusste Freigaben verwenden.
+
+===== Betrieb =====
+
+Die Ports TCP 21115–21119 und UDP 21116 sind im Gast vorgesehen. Signal und Relay benötigen jeweils einen funktionierenden Netzwerkpfad; ein erreichbarer Signalserver allein garantiert noch keine Bildübertragung.
+
+Das Image ''rustdesk-data.img'' (512 MiB) enthält den Zustand unter ''/data/rustdesk''. Schlüssel nicht beim Neuaufbau verlieren oder öffentlich weitergeben. Der Host mountet dieses Gastvolume nicht als sein offline ''/data''.
+
+Weiter: [[:netzwerk:fernzugriff|Fernzugriff]] · [[:betrieb:sicherung|Sicherung]].
+
+Quellen: ''hosts/mireo/remote-microvm.nix'', ''modules/nixos/rustdesk.nix''.

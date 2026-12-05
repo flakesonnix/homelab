@@ -1,0 +1,38 @@
+====== DNS und DHCP ======
+
+**dnsmasq läuft auf mireo**, nicht im Gast ''network-services''. Der Gast ''dns'' unter ''10.8.0.30'' betreibt AdGuard Home als filterndes DNS-Frontend.
+
+===== Auflösung =====
+
+DHCPv4 verteilt AdGuard als ersten Resolver und mireo als weiteren Resolver. Mehrere Resolver sind je nach Betriebssystem kein striktes Primär-/Sekundärpaar: Clients können den ungefilterten Hostresolver auch im Normalbetrieb verwenden. Die Domain ''home.arpa'' bleibt lokal und wird von dnsmasq nicht an öffentliche Resolver weitergereicht.
+
+Gateway-Webnamen wie ''wiki.home.arpa'' werden in beiden Resolvern zu ''10.8.0.1'' und ''fd00:cafe:1::1'' aufgelöst. Nicht zum Umgehen eines Proxyfehlers auf die Backend-IP ändern.
+
+===== Diagnose auf einem LAN-Client =====
+
+<code bash>
+getent ahosts wiki.home.arpa
+dig @10.8.0.30 wiki.home.arpa A
+dig @10.8.0.1 wiki.home.arpa A
+dig @10.8.0.1 wiki.home.arpa AAAA
+dig @10.8.0.1 example.org A
+</code>
+
+''dig'' ist im Paket ''dnsutils'' verfügbar. Wenn nur ein Resolver falsch antwortet, dessen Records beziehungsweise AdGuard-Konfiguration prüfen. Browser-DNS-over-HTTPS kann lokale Namen umgehen; für ''home.arpa'' den LAN-Resolver verwenden.
+
+===== DHCP und neue Reservierungen =====
+
+Serviceadressen werden in ''hosts/mireo/vm-ips.nix'' gepflegt. Pro IPv4-Adresse darf nur eine DHCP-Reservierung entstehen; NetBox und LibreNMS teilen sich ''.15''. Physische Geräte haben eigene MAC-Reservierungen, unter anderem Freifunk ''.193'' und Lexmark ''.198''.
+
+Auf mireo:
+
+<code bash>
+systemctl status dnsmasq --no-pager
+journalctl -u dnsmasq -b -n 80 --no-pager
+cat /var/lib/dnsmasq/dnsmasq.leases
+networkctl status br0
+</code>
+
+Leases enthalten Geräteinformationen; nicht ungeprüft öffentlich teilen. Ein zweiter DHCP-Server auf ''br0'' kann falsche Gateways und wechselnde DNS-Einstellungen verursachen.
+
+Quellen: ''data/hosts/mireo/settings.nix'', ''hosts/mireo/dns-microvm.nix'', ''hosts/mireo/vm-ips.nix'', ''data/network/ldap-web.nix''.

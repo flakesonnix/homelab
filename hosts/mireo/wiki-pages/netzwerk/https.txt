@@ -1,0 +1,32 @@
+====== HTTPS und LDAP-Gateway ======
+
+Interne Webdienste verwenden Dienstnamen unter ''home.arpa'' und ein Wildcard-Zertifikat der eigenen CA. Die öffentliche CA-Vertrauenswurzel muss auf dem Client vertrauenswürdig installiert sein; private CA-Schlüssel gehören niemals auf Clients oder ins Wiki.
+
+Schritt für Schritt: [[:anleitungen:zertifikate|CA beschaffen und prüfen]] · [[:anleitungen:ubuntu|Ubuntu]] · [[:anleitungen:fedora|Fedora]] · [[:anleitungen:firefox|Firefox einschließlich Snap/Flatpak]].
+
+===== Zwei Anmeldewege =====
+
+^ Weg ^ Beispiele ^ Verhalten ^
+| Zentraler Gateway | Wiki, Paperless, Dashboard, AdGuard, Prometheus, nixarr, Musicbox, Kuma | Caddy prüft über Authelia/LDAP und leitet Identität weiter |
+| Natives LDAP | Grafana, NetBox, LibreNMS, Jellyfin, LLDAP-Oberfläche | Anwendung zeigt ihre eigene Anmeldung |
+| Eigenes Anwendungsprotokoll | Immich, Attic, Firefox Sync | eigene Konten beziehungsweise Tokens; kein pauschaler Gateway davor |
+
+Immich verwendet private HTTPS-Erreichbarkeit und ein eigenes Konto, damit Mobilclients nicht an einer HTML-Anmeldeseite scheitern.
+
+===== Sichere Diagnose =====
+
+<code bash>
+curl -I --connect-timeout 3 --max-time 10 https://wiki.home.arpa/
+curl -I --resolve wiki.home.arpa:443:10.8.0.1 https://wiki.home.arpa/
+openssl s_client -connect 10.8.0.1:443 -servername wiki.home.arpa </dev/null
+</code>
+
+Eine Weiterleitung nach ''/ldap/'' ohne Sitzung ist richtig. Die zweite curl-Variante testet den Proxy ohne DNS-Abhängigkeit, behält aber Hostname und Zertifikatsprüfung bei. ''curl -k'' ist kein dauerhafter Fix.
+
+===== Schutz der Backend-Ports =====
+
+Der Gateway entfernt vom Client gelieferte Identitätsheader und setzt sie nach erfolgreicher Authentifizierung neu. Gäste erlauben geschützte Webports nur von mireo. Diese Firewall nicht öffnen, nur weil der direkte Browserzugriff nicht funktioniert.
+
+Bei HTTP 502 kann sowohl der Gateway als auch das Backend ausgefallen sein. [[:hilfe:webdienste|HTTP-Fehler eingrenzen]] beschreibt die Schichten.
+
+Quellen: ''data/network/ldap-web.nix'', ''modules/nixos/sso.nix'', ''hosts/mireo/ldap-web-guard.nix'', ''lib/certs.nix'', ''hosts/mireo/media-microvm.nix''.

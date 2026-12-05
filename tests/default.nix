@@ -1180,6 +1180,11 @@ in
   lldap = import ./lldap.nix { inherit pkgs lib self; };
   paperless = import ./paperless.nix { inherit pkgs lib self; };
   dokuwiki = import ./dokuwiki.nix { inherit pkgs lib self; };
+  wiki-content = pkgs.runCommand "wiki-content" { nativeBuildInputs = [ pkgs.python3 ]; } ''
+    python ${../scripts/check-wiki.py} ${../.}
+    python ${../.}/tests/test_wiki_content.py
+    touch "$out"
+  '';
   musicbox = import ./musicbox.nix { inherit pkgs lib self; };
   musicbox-usb-runner = pkgs.runCommand "musicbox-usb-runner" { } ''
     runner=${self.nixosConfigurations.mireo.config.microvm.vms.musicbox.config.config.microvm.declaredRunner}/bin/microvm-run
