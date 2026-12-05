@@ -427,6 +427,8 @@ assert lib.any (d: d.display_template == "mireo" && d.hostname == "10.8.0.1") li
 # LDAP is the only browser authentication source.
 assert host.lucy.services.sso.enable;
 assert host.services.authelia.instances.ldap.enable;
+assert host.services.authelia.instances.ldap.settings.session.inactivity == "24h";
+assert host.services.authelia.instances.ldap.settings.session.expiration == "7d";
 assert !(host.services.authelia.instances.ldap.settings ? identity_providers);
 assert !lib.any (name: lib.hasPrefix "oauth2-proxy" name) (lib.attrNames host.systemd.services);
 assert !(host.sops.secrets ? "sso/oauth2-proxy-client-secret");

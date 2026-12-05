@@ -185,8 +185,8 @@ in
         session = {
           name = "ldap_session";
           same_site = "lax";
-          inactivity = "30m";
-          expiration = "8h";
+          inactivity = "24h";
+          expiration = "7d";
           cookies = map (host: {
             domain = host;
             authelia_url = "https://${host}/ldap/";
