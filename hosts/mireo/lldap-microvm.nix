@@ -4,10 +4,10 @@
 # Admin password via host sops (shared read-only into the guest — same
 # pattern as voice passwordFiles, only the path enters the store).
 # Users AND groups below are declarative (GraphQL seed, idempotent
-# create/update + password set + group memberships; UI edits get
-# overwritten on next boot). Passwords come
-# from staged sops files (lldap/users/<id>); missing file = user without
-# password change, never a failure.
+# create/update + optional password set + group memberships; profile/group
+# edits get overwritten on next boot). Only users with passwordFile have
+# passwords managed from staged sops files (lldap/users/<id>); omitted or
+# missing file = no password change, never a failure.
 # Volume holds sqlite DB + auto-generated JWT secret. lldap runs
 # DynamicUser upstream, which fails on a mounted volume (same exit 238
 # trap as uptime-kuma) — static system user + forced off, like there.
@@ -19,9 +19,9 @@
 }:
 let
   # Declarative users. email/displayName/firstName are LLDAP-visible;
-  # passwordFile is staged from host sops (see lldap-secrets-setup).
-  # New person: append entry + add sops key lldap/users/<id> on a machine
-  # with the age key (sops set hosts/mireo/secrets.yaml '["lldap"]["users"]["<id>"]' '"<pw>"').
+  # Optional passwordFile is staged from host sops (see lldap-secrets-setup).
+  # Omit it to manage the password only in LLDAP, without boot-time resets.
+  # Only SOPS-managed passwords need a lldap/users/<id> secret.
   seedUsers = [
     {
       id = "mopidy";
@@ -45,7 +45,6 @@ let
       displayName = "Natasha";
       firstName = "Natasha";
       lastName = "";
-      passwordFile = "/run/lldap/users/natasha";
     }
     {
       id = "test";
@@ -259,8 +258,8 @@ in
               msg=$(jq -r '.errors | if . == null then empty else .[].message end' <<<"$out")
               if [ -n "$msg" ]; then err "user $id: $msg"; continue; fi
               say "user $id ensured"
-              pwfile=$(jq -r .passwordFile <<<"$user")
-              if [ -r "$pwfile" ]; then
+              pwfile=$(jq -r '.passwordFile // empty' <<<"$user")
+              if [ -n "$pwfile" ] && [ -r "$pwfile" ]; then
                 if LLDAP_USER_PASSWORD="$(cat "$pwfile")" ${pkgs.lldap}/bin/lldap_set_password \
                     --base-url "$url" --token "$token" --username "$id" >/dev/null 2>&1; then
                   say "user $id password set"
