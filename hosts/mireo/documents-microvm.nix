@@ -27,7 +27,7 @@
           ../../modules/nixos/paperless.nix
           (import ./ldap-web-guard.nix [ 28981 ])
           ({ config, ... }: {
-            # Provision the existing directory identity without a local password.
+            # Provision directory administrators without local passwords.
             # Run after migrations, before the first proxied request can create
             # an unprivileged account with the same name.
             systemd.services.paperless-admin-setup = {
@@ -49,13 +49,14 @@
                 paperless-manage shell <<'PY'
                 from django.contrib.auth import get_user_model
 
-                user, created = get_user_model().objects.get_or_create(username="lucy")
-                if created:
-                    user.set_unusable_password()
-                user.is_active = True
-                user.is_staff = True
-                user.is_superuser = True
-                user.save()
+                for username in ("lucy", "natasha"):
+                    user, created = get_user_model().objects.get_or_create(username=username)
+                    if created or not user.password:
+                        user.set_unusable_password()
+                    user.is_active = True
+                    user.is_staff = True
+                    user.is_superuser = True
+                    user.save()
                 PY
               '';
             };

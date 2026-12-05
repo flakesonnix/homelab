@@ -104,6 +104,8 @@ pkgs.testers.runNixOSTest {
 
     api = ("curl -fsS -H 'Host: paperless.home.arpa' -H 'Remote-User: lucy' "
            "http://127.0.0.1:28981")
+    natasha_api = ("curl -fsS -H 'Host: paperless.home.arpa' -H 'Remote-User: natasha' "
+                   "http://127.0.0.1:28981")
     wait_for_paperless()
 
     with subtest("authentication is required and LDAP administrator is usable"):
@@ -118,6 +120,40 @@ pkgs.testers.runNixOSTest {
         )
         assert json.loads(machine.succeed(api + "/api/documents/"))["count"] == 0
         machine.succeed(api + "/ | grep -i paperless")
+
+    with subtest("existing second LDAP administrator receives Paperless permissions"):
+        machine.succeed(
+            "paperless-manage shell -c 'from django.contrib.auth import get_user_model; "
+            'get_user_model().objects.filter(username="natasha").update('
+            'is_staff=False, is_superuser=False, password="", '
+            "first_name=\"Existing LDAP account\")'"
+        )
+        machine.succeed(
+            "curl -sS -o /dev/null -w '%{http_code}' -H 'Host: paperless.home.arpa' "
+            "-H 'Remote-User: natasha' http://127.0.0.1:28981/api/ui_settings/ | grep -Fx 403"
+        )
+        machine.succeed("systemctl restart paperless-admin-setup.service")
+        wait_for_paperless()
+        machine.succeed(
+            "paperless-manage shell -c 'from django.contrib.auth import get_user_model; "
+            'u = get_user_model().objects.get(username="natasha"); '
+            'assert u.is_active and u.is_staff and u.is_superuser; '
+            'assert u.first_name == "Existing LDAP account"; '
+            "assert not u.has_usable_password()'"
+        )
+        for endpoint in ["/api/ui_settings/", "/api/saved_views/", "/api/documents/"]:
+            machine.succeed(natasha_api + endpoint)
+
+    with subtest("ordinary remote identities do not gain administrator permissions"):
+        machine.succeed(
+            "curl -sS -o /dev/null -w '%{http_code}' -H 'Host: paperless.home.arpa' "
+            "-H 'Remote-User: ordinary' http://127.0.0.1:28981/api/ui_settings/ | grep -Fx 403"
+        )
+        machine.succeed(
+            "paperless-manage shell -c 'from django.contrib.auth import get_user_model; "
+            'u = get_user_model().objects.get(username="ordinary"); '
+            "assert not u.is_staff and not u.is_superuser'"
+        )
 
     with subtest("consume directory performs real OCR and stores the original"):
         machine.succeed("${imagePython}/bin/python3 ${scan}")
@@ -139,6 +175,8 @@ pkgs.testers.runNixOSTest {
         docs = json.loads(machine.succeed(api + "/api/documents/"))
         assert docs["count"] == 1
         assert "123" in docs["results"][0]["content"]
+        machine.succeed(natasha_api + "/api/ui_settings/")
+        assert json.loads(machine.succeed(natasha_api + "/api/documents/"))["count"] == 1
         machine.succeed("sha256sum -c /root/paperless-key.sha256")
         machine.succeed("test -z \"$(systemctl --failed --no-legend)\"")
   '';
