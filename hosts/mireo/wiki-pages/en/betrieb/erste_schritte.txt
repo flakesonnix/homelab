@@ -1,0 +1,31 @@
+====== Getting started ======
+
+===== As a user =====
+
+  - Connect to the LAN or intended Wi-Fi.
+  - Install the public internal CA from a trusted source on the device.
+  - Open the [[https://start.home.arpa/|dashboard]].
+  - Sign in with LDAP username and password; normal services require ''users'' membership.
+  - Choose the desired application in the [[:en:dienste|service catalogue]].
+
+Immich uses a separate account; Firefox Sync retains the Mozilla account. Each service page explains exceptions. Do not permanently dismiss browser warnings or enter passwords at unexpected hostnames.
+
+===== As an administrator =====
+
+The repository is at ''/home/lucy/Documents/dotfiles'' on p53. Check its state before changes:
+
+<code bash>
+git status --short
+nix eval --json .#nixosConfigurations --apply builtins.attrNames
+ssh root@10.8.0.1 'systemctl --failed --no-pager'
+</code>
+
+Neither discard unfamiliar changes nor include them in your own commit. When administering guests, distinguish [[:en:hosts:microvms|VM name from guest IP]].
+
+===== Existing setup =====
+
+Hosts and services are configured declaratively; application data lives on persistent volumes. This handbook configures no automatic backup service. The large host ''/data'' is offline; this is a known limitation, not a task for a blind rebuild.
+
+Next: [[:en:netzwerk:wlan|Wi-Fi]] · [[:en:netzwerk:https|Certificates and sign-in]] · [[:en:betrieb:deployment|First deployment]].
+
+Sources: ''flake/hosts.nix'', ''data/network/ldap-web.nix'', ''hosts/mireo/optional-data.nix''.

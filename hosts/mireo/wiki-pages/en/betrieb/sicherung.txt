@@ -1,0 +1,46 @@
+====== Manual backup ======
+
+**No automatic backup service is configured.** This guide describes a deliberately initiated backup. VM volumes survive restarts, not host failures or accidental deletion.
+
+===== Scope =====
+
+^ Data ^ Reason ^
+| Repository, lockfile and local changes | reproducible configuration |
+| Application VM images | documents, databases, photos and state |
+| Stable SSH host keys | server identity |
+| Private age and PKI keys | decryption and certificate identity |
+| Host application data | for example Minecraft worlds, soju and XMPP |
+
+Encrypt backups containing private keys or personal data and restrict access. This wiki contains no key values.
+
+===== Example: offline wiki backup =====
+
+Run as root on mireo. ''/mnt/backup'' is an example of an **already configured separate backup medium**, not offline ''/data''. Verify destination and free space before proceeding.
+
+<code bash>
+mountpoint -q /mnt/backup
+df -h /mnt/backup
+# Continue only if both checks identify the expected medium.
+backup="/mnt/backup/wiki-$(date +%F-%H%M%S)"
+install -d -m 0700 "$backup"
+systemctl stop microvm@wiki.service
+cp --archive --sparse=always /var/lib/microvms/wiki/wiki-data.img "$backup/"
+cp --archive /var/lib/microvms/wiki/ssh-host-keys "$backup/"
+sync
+systemctl start microvm@wiki.service
+sha256sum "$backup/wiki-data.img"
+</code>
+
+Run steps individually and inspect exit statuses. If copying fails, restart the VM, mark the backup set as failed and fix the cause. Only a stopped VM guarantees a coherent offline copy here.
+
+===== Other applications =====
+
+For ''management'', back up all four images together. Matrix needs its data and PostgreSQL; Immich needs media and database; Firefox Sync needs database and generated secrets. Blindly copying a live database file is not a consistent SQL backup.
+
+===== Verification =====
+
+Record date, source revision, application version, scope and checksums. Test restoration in isolation, without duplicate IPs or simultaneously writing instances. Checksums prove copy integrity, not functional completeness.
+
+Next: [[:en:betrieb:wiederherstellung|Restoring]] · [[:en:betrieb:speicher|Storage health]].
+
+Sources: ''hosts/mireo/wiki-microvm.nix'', ''hosts/mireo/management-microvm.nix'', ''hosts/mireo/communication-microvm.nix''.

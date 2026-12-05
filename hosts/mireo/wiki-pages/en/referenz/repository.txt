@@ -1,0 +1,36 @@
+====== Repository and data model ======
+
+''flake.nix'' composes the flake; output areas live under ''flake/''. The local framework generates host/home configuration from typed data.
+
+^ Path ^ Contents ^
+| ''flake/hosts.nix'' | registered NixOS configurations |
+| ''flake/deploy.nix'' | deploy-rs targets and activation |
+| ''flake/apps.nix'' | build/maintenance commands |
+| ''hosts/'' | hardware, imports and concrete service/VM definitions |
+| ''profiles/'' | shared base/desktop profiles |
+| ''modules/nixos/'' | NixOS features and options |
+| ''modules/home/'' | Home Manager modules |
+| ''data/hosts/'' | host settings, roles and packages |
+| ''data/home/'' | user-specific data |
+| ''data/roles/'', ''data/bundles/'', ''data/presets/'' | declarative composition |
+| ''lib/framework/'' | ''applyHost'' / ''applyHome'' |
+| ''tests/'' | evaluation, content and VM tests |
+| ''hosts/mireo/wiki-pages/'' | distributable DokuWiki articles |
+| ''pkgs/dokuwiki-cyberdeck/'' | custom wiki theme |
+| ''docs/'', ''wiki/'' | supplementary LaTeX books |
+
+===== Roles, bundles and presets =====
+
+Roles group capabilities and reference bundles, presets and module flags. Bundles group Home programs/packages; presets configure reusable host options. ''lib/types.nix'' and framework checks catch invalid combinations early.
+
+Extend a stable structure at its intended data location rather than rebuilding the framework for every change. New services additionally need explicit activation, firewall and persistence decisions.
+
+===== Source rather than memory =====
+
+For the current VM inventory, inspect imported host configuration; for addresses, ''vm-ips.nix''; for browser authentication, ''ldap-web.nix''. Comments, older books and DNS reservations can be older than effective configuration.
+
+The former Purr DSL workflow was removed. Do not treat old generator hooks or generated Nix files as current sources.
+
+Next: [[:en:referenz:befehle|Commands]] · [[:en:betrieb:deployment|Tests and deployment]].
+
+Sources: ''flake.nix'', ''flake/hosts.nix'', ''lib/types.nix'', ''hosts/mireo/host.nix'', ''home/lucy/default.nix''.

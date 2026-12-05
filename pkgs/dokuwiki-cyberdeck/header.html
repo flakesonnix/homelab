@@ -1,0 +1,12 @@
+<?php
+if (!defined('DOKU_INC')) die();
+$translation = plugin_load('helper', 'translation');
+if ($translation) {
+    $switcher = $translation->showTranslations();
+    if ($switcher !== '') {
+        echo '<nav class="deck-language-switcher" aria-label="Sprache / Language">';
+        echo $switcher;
+        echo '</nav>';
+    }
+}
+?>

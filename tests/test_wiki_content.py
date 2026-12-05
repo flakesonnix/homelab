@@ -56,6 +56,30 @@ class WikiContentTests(unittest.TestCase):
         self.write("nested/page", "====== Page ======\n<code bash>\necho test\n")
         self.assertTrue(any("unbalanced code blocks" in e for e in self.errors()))
 
+    def translate_fixture(self):
+        self.write("en/start", "====== Home ======\n[[:en:nested:page|Page]]\n")
+        self.write("en/sidebar", "[[:en:start|Home]]\n")
+        self.write("en/nested/page", "====== Page ======\n[[:en:start|Home]]\n")
+
+    def test_complete_bilingual_handbook(self):
+        self.translate_fixture()
+        self.assertEqual(self.errors(), [])
+
+    def test_missing_counterpart(self):
+        self.translate_fixture()
+        (self.pages / "en/nested/page.txt").unlink()
+        self.assertTrue(any("missing translation en:nested:page" in e for e in self.errors()))
+
+    def test_english_navigation_stays_english(self):
+        self.translate_fixture()
+        self.write("en/nested/page", "====== Page ======\n[[:start|Home]]\n")
+        self.assertTrue(any("leaves its language" in e for e in self.errors()))
+
+    def test_english_source_reference(self):
+        self.translate_fixture()
+        self.write("en/nested/page", "====== Page ======\nSource: ''absent.nix''.\n")
+        self.assertTrue(any("missing source file" in e for e in self.errors()))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,36 @@
+====== Infrastructure ======
+
+The homelab consists of the p53 workstation and mireo, the router/server host. Applications mostly run in small QEMU guests on a shared LAN bridge.
+
+^ System ^ Role ^ Access ^
+| [[:en:hosts:p53|p53]] | ThinkPad P53, desktop, development and local deployment | local workstation; LAN address via DHCP |
+| [[:en:hosts:mireo|mireo]] | router, DNS/DHCP, reverse proxy, host services and MicroVMs | ''root@10.8.0.1'' |
+| [[:en:hosts:microvms|MicroVMs]] | separate application environments | SSH to the respective guest IP |
+| [[:en:hosts:extern|External systems]] | public VPS and configuration remnants | not registered as complete NixOS hosts in this flake |
+
+===== Data flow =====
+
+<code>
+Internet / FritzBox (192.168.178.1)
+           |
+mireo WAN enp4s0 (192.168.178.25)
+           |
+mireo br0 (10.8.0.1 / fd00:cafe:1::1)
+           +-- LAN devices and wireless access point
+           +-- QEMU taps / MicroVMs
+           +-- Caddy HTTPS -> application or LDAP gateway
+</code>
+
+The physical LAN ports ''enp9s0'', ''enp3s0f0'' and ''enp3s0f1'' belong to ''br0''. Internet access uses IPv4 NAT or IPv6 NAT66; delegated IPv6 prefix routing is also prepared.
+
+===== Distinguish the storage layers =====
+
+  * **Nix store:** reproducible software and configuration, not an application-data backup.
+  * **MicroVM images:** files in ''/var/lib/microvms/<vm>/'' on mireo, mounted at application-specific paths inside guests.
+  * **Host ''/data'':** currently offline; the empty directory is not a substitute.
+  * **Guest ''/data/immich'' or ''/data/paperless'':** independent VM volumes, not the offline host mount.
+  * **''/run/secrets'':** secrets decrypted at runtime; do not copy them into the wiki or backup logs.
+
+Next: [[:en:netzwerk:start|Network]] · [[:en:betrieb:speicher|Storage operations]] · [[:en:referenz:adressen|Address plan]].
+
+Sources: ''flake/hosts.nix'', ''data/hosts/mireo/settings.nix'', ''hosts/mireo/optional-data.nix'', ''hosts/mireo/mk-microvm.nix''.

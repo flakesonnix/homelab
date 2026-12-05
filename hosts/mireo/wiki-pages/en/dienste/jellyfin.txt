@@ -1,0 +1,32 @@
+====== Jellyfin ======
+
+[[https://jellyfin.home.arpa/|Open Jellyfin]] · ''jellyfin'' VM, ''10.8.0.10:8096'', native LDAP sign-in.
+
+**Current limitation:** The media collection is on offline host ''/data''. Mount-protection conditions skip the guest. This is deliberate; do not force it to run by removing the condition.
+
+===== Data paths =====
+
+^ Host / image ^ Guest path ^ Contents ^
+| Host ''/data/Jellyfin'' | ''/media'', read-only | media library |
+| ''jellyfin-data.img'', 16 GiB | ''/var/lib/jellyfin'' | database, settings and other application data |
+| ''jellyfin-cache.img'', 4 GiB | ''/var/cache/jellyfin'' | cache and transcoding |
+
+After restoring the host mount, first verify that ''/data/Jellyfin'' contains the expected files. Then start the guest and inspect the ''/media'' library. Do not scan an empty substitute directory as a new library.
+
+===== Playback problems =====
+
+After checking sign-in and the library, test a known small item. Software transcoding consumes CPU; do not assume hardware acceleration without the appropriate guest devices.
+
+<code bash>
+# Inside the running Jellyfin guest:
+systemctl status jellyfin --no-pager
+journalctl -u jellyfin -b -n 100 --no-pager
+df -h /var/lib/jellyfin /var/cache/jellyfin
+findmnt /media
+</code>
+
+Jellyfin refuses to start with insufficient cache space. Distinguish cache and data volumes; never delete database files to free space.
+
+Next: [[:en:betrieb:speicher|Host storage]] · [[:en:dienste:nixarr|Media management]].
+
+Sources: ''hosts/mireo/jellyfin-microvm.nix'', ''hosts/mireo/optional-data.nix''.

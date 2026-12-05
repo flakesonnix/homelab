@@ -1,0 +1,26 @@
+====== PXE and netboot ======
+
+Pixiecore runs on the mireo host and provides a ProxyDHCP/TFTP entry point for netboot.xyz. dnsmasq continues assigning IP addresses; do not configure a second full DHCP server.
+
+===== Using network boot =====
+
+  - Connect the target device by Ethernet and select network boot in its firmware boot menu.
+  - Ensure a valid DHCP address and connectivity to mireo.
+  - Start the netboot menu and choose an appropriate installation or rescue system.
+  - **Before partitioning, identify the target device and disk unambiguously.** Opening an installer is not permission to erase a disk.
+
+The configuration pins netboot.xyz and includes its signature/CA files. Secure Boot support also depends on client firmware and boot chain; do not indiscriminately disable Secure Boot everywhere.
+
+===== Diagnostics on mireo =====
+
+<code bash>
+systemctl status pixiecore dnsmasq --no-pager
+journalctl -u pixiecore -u dnsmasq -b -n 100 --no-pager
+networkctl status br0
+</code>
+
+No menu despite working DHCP suggests ProxyDHCP/TFTP, client firmware or network filtering. A menu with failed downloads may instead indicate DNS or internet connectivity.
+
+Next: [[:en:netzwerk:dns|DHCP]] · [[:en:hilfe:netzwerk|Network diagnostics]].
+
+Source: ''data/hosts/mireo/settings.nix''.

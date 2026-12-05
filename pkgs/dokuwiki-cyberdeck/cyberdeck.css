@@ -30,6 +30,34 @@ body {
 
 #dokuwiki__site { padding: 0 2rem; }
 #dokuwiki__header { padding: 2rem 0 1.4rem; }
+#dokuwiki__header .deck-language-switcher {
+  display: flex;
+  justify-content: flex-end;
+  clear: both;
+  margin-bottom: .85rem;
+}
+.deck-language-switcher .plugin_translation { float: none; margin: 0; padding: 0; }
+.deck-language-switcher .plugin_translation ul {
+  display: flex;
+  gap: .3rem;
+  margin: 0;
+  padding: .2rem;
+  background: var(--deck-panel);
+  border: 1px solid var(--deck-border);
+  border-radius: 9px;
+}
+.deck-language-switcher .plugin_translation li { display: block; margin: 0; list-style: none; }
+.deck-language-switcher .plugin_translation li a,
+.deck-language-switcher .plugin_translation li span {
+  display: block;
+  padding: .2rem .7rem;
+  border-radius: 6px;
+  font-size: .8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.deck-language-switcher .plugin_translation li span { background: #342341; color: var(--deck-pink); }
+.deck-language-switcher .plugin_translation li a:hover { background: #342341; }
 #dokuwiki__header .logo { font-size: 1.9rem; font-weight: 750; letter-spacing: -.05em; }
 #dokuwiki__header .logo img { height: 56px; width: 56px; margin-right: .8rem; }
 #dokuwiki__header .logo span { padding-top: 8px; }

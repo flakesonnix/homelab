@@ -1,0 +1,39 @@
+====== Everyday homelab use ======
+
+===== Filing a scan =====
+
+  - Open [[https://paperless.home.arpa/|Paperless]] and sign in with LDAP.
+  - Upload the scan/PDF and wait for processing.
+  - Review OCR, date, correspondent, type and tags.
+  - Choose owner/sharing deliberately.
+
+Do not delete originals before successful archiving and an independent backup. See [[:en:dienste:paperless|Paperless]].
+
+===== Backing up phone photos =====
+
+Configure the Immich app with ''https://immich.home.arpa'' and your **Immich account**. Internal CA trust and network access must work on the phone. Upload a test photo and verify it through the web interface before enabling desired albums.
+
+A second copy on the homelab host is not an independent backup. Do not remove all phone photos after the first green upload counter. [[:en:dienste:immich|Immich handbook]].
+
+===== Controlling shared music =====
+
+Use [[:en:anleitungen:musik|Musicbox]] to append tracks rather than choosing “Direkt abspielen” without asking. Change volume gradually and stop playback when appropriate. It is a shared sound system.
+
+===== Checking for a known outage =====
+
+Review [[:en:dienste:monitoring|monitoring]] or the intended status page. When reporting problems, record service name, time and exact error — never passwords or screenshots of private documents.
+
+===== NFS and old guides =====
+
+The large host ''/data'' and its NFS consumers are currently offline. Do not treat old mount commands as working daily instructions. Installing a certificate cannot make a missing storage disk available.
+
+===== New-device checklist =====
+
+  * Correct CA installed system-wide and in the active Firefox profile?
+  * Wiki and Musicbox open without certificate warnings?
+  * LDAP sign-in succeeds?
+  * Test print succeeds where needed?
+  * Sync enabled only after deliberate setup?
+  * Important files still independently backed up?
+
+Back: [[:en:anleitungen:start|All guides]] · [[:en:dienste|Service catalogue]].

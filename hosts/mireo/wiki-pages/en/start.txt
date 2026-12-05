@@ -1,0 +1,38 @@
+====== Homelab ======
+
+Welcome to the Homelab Wiki — the handbook for Lucy's network, applications and NixOS systems.
+
+Find operating instructions, dependencies and help with outages here. The current dotfiles configuration is the source of truth; editorial snapshot: **5 December 2026**. Configured does not necessarily mean currently reachable.
+
+===== Quick access =====
+
+^ I want to … ^ Go here ^
+| open a service | [[:en:dienste|Service catalogue]] · [[https://start.home.arpa/|Dashboard]] |
+| sign in or configure Wi-Fi | [[:en:betrieb:erste_schritte|Getting started]] · [[:en:netzwerk:wlan|LDAP Wi-Fi]] |
+| set up Ubuntu/Fedora or listen to music | [[:en:anleitungen:start|Practical guides]] · [[:en:anleitungen:musik|Playing music]] |
+| fix something | [[:en:hilfe:diagnose|Diagnostic process]] · [[:en:hilfe:notfall|Emergency help]] |
+| update a host | [[:en:betrieb:deployment|Build and deployment]] |
+| back up or restore data | [[:en:betrieb:sicherung|Manual backup]] · [[:en:betrieb:wiederherstellung|Recovery]] |
+| contribute to the wiki | [[:en:betrieb:wiki_pflegen|Editing the wiki]] · [[:en:vorlagen:anleitung|Guide template]] |
+
+===== Explore the homelab =====
+
+  * [[:en:infrastruktur|Infrastructure]] — p53, mireo, MicroVMs and storage.
+  * [[:en:netzwerk:start|Network]] — DNS, DHCP, IPv6, HTTPS, remote access and PXE.
+  * [[:en:dienste|Applications]] — documents, photos, media, communication and monitoring.
+  * [[:en:betrieb|Operations]] — changes, updates, secrets and restarting services.
+  * [[:en:anleitungen:start|Client guides]] — Ubuntu, Fedora, Firefox, certificates, music and printing.
+  * [[:en:referenz:repository|Repository]] — files, modules and the data model.
+  * [[:en:referenz:befehle|Commands]] · [[:en:referenz:adressen|Address plan]] · [[:en:referenz:glossar|Glossary]].
+
+===== Important operating status =====
+
+**The large host disk mounted at ''/data'' is offline.** NFS and dependent guests, especially Jellyfin, are skipped without the mount. Wiki, Paperless, Immich, nixarr and the new Musicbox use other storage paths. Never try to “repair” this by writing into the unmounted ''/data'' directory.
+
+**Persistence is not a backup.** This wiki does not configure automatic backups. The repository does not replace VM volumes, database contents or private keys.
+
+===== Contributing =====
+
+Reading and editing require LDAP. Members of ''users'' may edit content and upload media; ''admins'' administers the wiki. Do not publish passwords, tokens, private keys or personal documents in pages or screenshots.
+
+Sources: ''flake/hosts.nix'', ''hosts/mireo/default.nix'', ''hosts/mireo/optional-data.nix'', ''hosts/mireo/wiki-service.nix''.

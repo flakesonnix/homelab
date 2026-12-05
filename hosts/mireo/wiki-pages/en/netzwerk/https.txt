@@ -1,0 +1,32 @@
+====== HTTPS and the LDAP gateway ======
+
+Internal web services use ''home.arpa'' service names and a wildcard certificate from the private CA. Install the CA's public trust anchor on clients from a trusted source; private CA keys must never go onto clients or into the wiki.
+
+Step by step: [[:en:anleitungen:zertifikate|Obtain and verify the CA]] · [[:en:anleitungen:ubuntu|Ubuntu]] · [[:en:anleitungen:fedora|Fedora]] · [[:en:anleitungen:firefox|Firefox including Snap/Flatpak]].
+
+===== Authentication methods =====
+
+^ Method ^ Examples ^ Behaviour ^
+| Central gateway | Wiki, Paperless, dashboard, AdGuard, Prometheus, nixarr, Musicbox, Kuma | Caddy validates through Authelia/LDAP and forwards identity |
+| Native LDAP | Grafana, NetBox, LibreNMS, Jellyfin, LLDAP UI | application displays its own sign-in |
+| Application's own protocol | Immich, Attic, Firefox Sync | separate accounts or tokens; no blanket browser gateway in front |
+
+Immich uses private HTTPS access and its own account so mobile clients do not receive an HTML login page instead of API responses.
+
+===== Safe diagnostics =====
+
+<code bash>
+curl -I --connect-timeout 3 --max-time 10 https://wiki.home.arpa/
+curl -I --resolve wiki.home.arpa:443:10.8.0.1 https://wiki.home.arpa/
+openssl s_client -connect 10.8.0.1:443 -servername wiki.home.arpa </dev/null
+</code>
+
+A redirect to ''/ldap/'' without a session is correct. The second curl command tests the proxy without depending on DNS while retaining hostname and certificate verification. ''curl -k'' is not a permanent fix.
+
+===== Backend port protection =====
+
+The gateway strips client-supplied identity headers and replaces them after authentication. Guests permit protected web ports only from mireo. Do not open those firewalls because direct browser access fails.
+
+HTTP 502 can mean either the gateway or backend has failed. [[:en:hilfe:webdienste|Isolating HTTP failures]] explains the layers.
+
+Sources: ''data/network/ldap-web.nix'', ''modules/nixos/sso.nix'', ''hosts/mireo/ldap-web-guard.nix'', ''lib/certs.nix'', ''hosts/mireo/media-microvm.nix''.

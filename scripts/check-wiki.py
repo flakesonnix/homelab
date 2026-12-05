@@ -21,7 +21,7 @@ def validate(root):
             errors.append(f"{page_id}: noncanonical page ID")
         if not text.endswith("\n"):
             errors.append(f"{page_id}: missing final newline")
-        if page_id != "sidebar" and not re.match(r"====== .+ ======\n", text):
+        if page_id.rsplit(":", 1)[-1] != "sidebar" and not re.match(r"====== .+ ======\n", text):
             errors.append(f"{page_id}: missing page title")
         if len(re.findall(r"^====== .+ ======$", text, re.M)) > 1:
             errors.append(f"{page_id}: multiple page titles")
@@ -43,17 +43,27 @@ def validate(root):
                 errors.append(f"{page_id}: use an absolute internal link: {raw}")
             if target not in pages:
                 errors.append(f"{page_id}: missing link target {target}")
+            if page_id.startswith("en:") and target in pages and not target.startswith("en:"):
+                errors.append(f"{page_id}: English navigation leaves its language: {target}")
             targets.add(target)
         graph[page_id] = targets
         for line in prose.splitlines():
-            if re.match(r"Quellen?:", line):
+            if re.match(r"(?:Quellen?|Sources?):", line):
                 for source in re.findall(r"''([^']+)''", line):
                     if not (root / source).is_file():
                         errors.append(f"{page_id}: missing source file {source}")
     if "start" not in pages or "sidebar" not in pages:
         errors.append("start and sidebar are required")
+    multilingual = any(page.startswith("en:") for page in pages)
+    if multilingual:
+        for page_id in sorted(pages):
+            counterpart = page_id[3:] if page_id.startswith("en:") else "en:" + page_id
+            if counterpart not in pages:
+                errors.append(f"{page_id}: missing translation {counterpart}")
     reachable = set()
     todo = ["start", "sidebar"]
+    if multilingual:
+        todo += ["en:start", "en:sidebar"]
     while todo:
         current = todo.pop()
         if current in reachable:

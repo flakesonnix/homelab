@@ -1,0 +1,36 @@
+====== DokuWiki ======
+
+^ Property ^ Value ^
+| Access | [[https://wiki.home.arpa/|wiki.home.arpa]] |
+| Authentication | LDAP gateway; ''users'' edits, ''admins'' administers |
+| Guest | ''wiki'', ''10.8.0.36'', 768 MiB RAM |
+| Backend | Caddy / PHP-FPM, port 8080, mireo only |
+| Guest data | ''/var/lib/dokuwiki/data'' |
+| Host volume | ''/var/lib/microvms/wiki/wiki-data.img'', 4 GiB |
+| Theme | custom Cyberdeck template with local assets |
+
+===== Using the wiki =====
+
+Choose “Edit this page”, make your changes, enter a summary and save. To create a page, link it first, then open the missing-page link. Revision history supports comparisons and restoring earlier versions; media is uploaded separately.
+
+There is no local wiki password management or self-registration. LDAP groups control permissions. Even behind a login, consider carefully before placing confidential files in a collaboratively editable wiki.
+
+===== Operating details =====
+
+The seed service creates missing repository pages and namespace directories without overwriting existing files. Browser edits survive rebuilds and restarts. A completely removed seed file may return on the next seed; an existing empty file is left untouched.
+
+DokuWiki does not need an SQL database. Pages, media, revisions and metadata share the same volume. The data directory must belong to ''dokuwiki:caddy''; a root-owned intermediate directory blocks tmpfiles and consequently PHP.
+
+<code bash>
+# Inside the wiki guest:
+findmnt /var/lib/dokuwiki
+systemctl status wiki-seed phpfpm-dokuwiki-wiki.home.arpa caddy --no-pager
+namei -l /var/lib/dokuwiki/data/pages
+df -h /var/lib/dokuwiki
+</code>
+
+Do not run the web installer or install packages manually inside the guest. Nix manages the theme and extensions.
+
+Next: [[:en:betrieb:wiki_pflegen|Editing and theme]] · [[:en:hilfe:wiki|Wiki problems]] · [[:en:betrieb:sicherung|Backup]].
+
+Sources: ''hosts/mireo/wiki-service.nix'', ''hosts/mireo/wiki-microvm.nix'', ''tests/dokuwiki.nix''.

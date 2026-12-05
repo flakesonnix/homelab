@@ -1,0 +1,50 @@
+====== Setting up Ubuntu, Debian and Linux Mint ======
+
+This guide covers conventional apt-based installations. Run commands in the **client's** terminal, not on mireo. System changes require sudo.
+
+===== 1. LAN and tools =====
+
+Connect Ethernet or homelab Wi-Fi. Ubuntu Desktop uses NetworkManager. DNS should resolve ''home.arpa'' through the LAN resolvers.
+
+<code bash>
+sudo apt update
+sudo apt install ca-certificates openssl curl
+ip route
+getent ahosts wiki.home.arpa
+</code>
+
+If resolution already fails, fix [[:en:hilfe:netzwerk|network/DNS]] first; importing a CA does not repair DNS.
+
+===== 2. Install the public CA =====
+
+Follow the [[:en:anleitungen:zertifikate|certificate guide to obtain and verify ''lucy-ca.crt'']]. These commands assume the terminal is open in the directory containing that file:
+
+<code bash>
+sudo install -m 0644 lucy-ca.crt /usr/local/share/ca-certificates/lucy-ca.crt
+sudo update-ca-certificates
+curl -I --max-time 10 https://wiki.home.arpa/
+</code>
+
+The ''.crt'' extension matters for ''update-ca-certificates''; the file should contain exactly the public PEM certificate. A 302 redirect to LDAP sign-in is a valid result.
+
+===== Alternative: existing .deb package =====
+
+Lucy can build the repository package using ''nix build .#lucy-ca-deb'' and provide ''lucy-ca_2026.10.18_all.deb''. In the download directory on the Ubuntu client:
+
+<code bash>
+sudo apt install ./lucy-ca_2026.10.18_all.deb
+</code>
+
+Manual and package installation are **alternatives**, not two required steps. Check which method was used before later removal.
+
+===== 3. Firefox and services =====
+
+Completely close and reopen Firefox. If curl works but Firefox still warns, [[:en:anleitungen:firefox|import the CA directly into Firefox]]. This particularly matters for separately managed profiles or sandboxed packages such as Ubuntu's common Firefox Snap.
+
+Then open the [[https://start.home.arpa/|dashboard]] and sign in with LDAP. Next: [[:en:anleitungen:musik|Music]] · [[:en:anleitungen:drucken|Printing]] · [[:en:anleitungen:sync|Firefox Sync]].
+
+===== Deliberate certificate removal =====
+
+For package installation use ''sudo apt remove lucy-ca''. For manual installation, remove only your own ''/usr/local/share/ca-certificates/lucy-ca.crt'' and run ''sudo update-ca-certificates --fresh''. Do not delete the whole trust store. If no longer trusting the CA, also remove a separate Firefox import inside the browser.
+
+Sources: ''pkgs/lucy-ca/deb.nix'', ''pkgs/lucy-ca/default.nix''.

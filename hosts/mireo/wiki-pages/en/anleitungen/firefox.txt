@@ -1,0 +1,47 @@
+====== Installing the CA in Firefox ======
+
+These steps work whether Firefox on Ubuntu, Fedora or another distribution uses its own or an integrated certificate store. Menu labels may vary slightly by version.
+
+===== Before starting =====
+
+Obtain ''lucy-ca.crt'' from a trusted source and check its fingerprint using the [[:en:anleitungen:zertifikate|certificate guide]]. This is the **CA**, not the individual wildcard server certificate.
+
+System trust is useful too, for curl, other browsers and applications: [[:en:anleitungen:ubuntu|Ubuntu]] · [[:en:anleitungen:fedora|Fedora]].
+
+===== Import through the interface =====
+
+  - Open Firefox **☰ → Settings**.
+  - Select **Privacy & Security**.
+  - Scroll to **Certificates** and open **“View Certificates…”**.
+  - Select **“Authorities”**, not “Your Certificates” or a server-exception list.
+  - Select **“Import…”** and open ''lucy-ca.crt''.
+  - Verify fingerprint/identity and enable **“Trust this CA to identify websites”**.
+  - Confirm, fully quit Firefox and restart it.
+  - Open the [[https://wiki.home.arpa/|wiki]] and [[https://music.home.arpa/|Musicbox]].
+
+This web CA does not need additional email trust. CA import requires neither a ''.p12''/''.pfx'' file nor a private-key password.
+
+===== Ubuntu Snap and Firefox Flatpak =====
+
+Place the file in your **Downloads** folder and use the file picker/portal. If it does not appear, switch the file filter to all files and check sandbox file access. Do not copy files into Snap/Flatpak internal profile paths or run the browser as root.
+
+An import applies to the current profile. Multiple Firefox profiles may have separate trust stores; inspect the active profile in ''about:profiles''. Do not delete existing profiles to troubleshoot.
+
+===== Managed Firefox =====
+
+''about:policies'' shows whether organisational policy installs certificates or locks settings. On p53/NixOS, the CA module explicitly installs the certificate. Fix the managed source rather than fighting policy.
+
+''security.enterprise_roots.enabled'' is not a universally sufficient Linux fix; explicit import remains a clear approach when package/system integration is uncertain.
+
+===== Warning persists =====
+
+^ Symptom ^ Check ^
+| unknown issuer | correct CA, active profile and website trust checkbox |
+| wrong hostname | exact ''wiki.home.arpa'' rather than guest IP |
+| expired / not yet valid | client clock and certificate validity |
+| curl works, Firefox does not | browser profile, sandbox or policy |
+| login loop after valid TLS | cookies/LDAP; no longer a CA issue |
+
+Do not create permanent server exceptions instead of importing the CA. Remove a manual CA import from the same Authorities tab; policy-installed entries must be managed at the policy source.
+
+Sources: ''modules/nixos/lucy-ca.nix'', ''pkgs/lucy-ca/default.nix''.

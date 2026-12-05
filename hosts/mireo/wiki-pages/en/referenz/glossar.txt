@@ -1,0 +1,36 @@
+====== Glossary ======
+
+^ Term ^ Meaning in this homelab ^
+| ACL | access rules, such as DokuWiki read/write permissions |
+| age / sops | key mechanism and tool for encrypted secret management |
+| Backend | actual application behind the reverse proxy |
+| Bridge / br0 | shared virtual LAN for physical ports and guest taps |
+| CA | certificate authority; distribute only its public trust anchor to clients |
+| Caddy | web server and reverse proxy |
+| DHCP | assigns addresses and network options |
+| DNS | resolves names to addresses; does not prove service health |
+| EAP-TTLS/PAP | encrypted Wi-Fi authentication with inner password checking |
+| Flake / lockfile | Nix project and pinned input versions |
+| Gateway | either LAN router or central web authentication gate; context matters |
+| LDAP / LLDAP | protocol / directory implementation for accounts and groups |
+| MicroVM | small QEMU guest with a separate service environment |
+| Namespace | wiki page area or isolated Linux network scope; not the same thing |
+| NAT / NAT66 | IPv4/IPv6 address translation for internet access |
+| PD | Prefix Delegation, a delegated IPv6 prefix |
+| Persistence | data survives guest restarts; not an independent backup |
+| RADIUS | authentication protocol between access point and server |
+| Reconcile | align application state with the intended Nix state |
+| Reverse proxy | receives browser requests and forwards them to applications |
+| Sparse image | logical virtual disk possibly using less actual host space |
+| ULA | stable local IPv6 address, here ''fd00:cafe:1::/64'' |
+| virtiofs | host-to-guest file sharing |
+| Volume | separate persistent virtual disk |
+
+===== Common confusions =====
+
+  * VM ''media'' means Immich; DNS alias ''media.home.arpa'' belongs to the Jellyfin web entry.
+  * Guest ''network-services'' is not the DHCP/DNS server.
+  * Guest ''/data/paperless'' is not host ''/data''.
+  * NixOS rollback is not database restoration.
+
+Next: [[:en:referenz:adressen|Addresses]] · [[:en:infrastruktur|Infrastructure]].

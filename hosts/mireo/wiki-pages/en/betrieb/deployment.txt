@@ -1,0 +1,43 @@
+====== Build and deployment ======
+
+Run these Nix commands from the dotfiles repository. **Build** creates artifacts; **deploy/switch** changes the running system.
+
+===== Preparation and checks =====
+
+<code bash>
+git status --short
+git diff --check
+nix run .#check-light
+nix build .#nixosConfigurations.mireo.config.system.build.toplevel
+</code>
+
+A full host build can be large. For targeted changes, first run relevant checks and build the affected guest, for example:
+
+<code bash>
+nix build --no-link .#checks.x86_64-linux.dokuwiki
+nix build --no-link .#checks.x86_64-linux.wiki-content
+nix build --no-link .#nixosConfigurations.mireo.config.microvm.vms.wiki.config.config.microvm.declaredRunner
+</code>
+
+New files must be known to Git for the Git-based flake. Stage only files explicitly belonging to your task; do not blindly use ''git add .''.
+
+===== Activation =====
+
+^ Target ^ Command ^ Effect ^
+| local p53 | ''nix run .#rebuild'' | ''nh os switch'' |
+| p53 through deploy-rs | ''nix run .#deploy-p53'' | localhost |
+| mireo | ''nix run .#deploy-mireo'' | SSH to ''10.8.0.1'' |
+
+A mireo deployment may affect multiple services or guests. Do not deploy the entire router for wiki text changes. Have a console and second session ready for network changes.
+
+===== Verify success =====
+
+After activation, check ''systemctl --failed'', relevant unit logs and a real application operation. A wiki test should include sign-in, reading a page and, where appropriate, making then reverting a test edit. An HTTP redirect alone does not demonstrate complete success.
+
+===== Rollback =====
+
+On the affected NixOS system, ''sudo nixos-rebuild switch --rollback'' can activate the previous generation; for boot failures, select a known generation in the boot menu. Check effects and available generations first.
+
+A system rollback does not revert files, secrets or database migrations. For data problems, use [[:en:betrieb:wiederherstellung|recovery]] rather than blindly starting an older application against a newer database.
+
+Sources: ''flake/deploy.nix'', ''flake/apps.nix'', ''justfile'', ''tests/default.nix''.

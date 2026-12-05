@@ -1,0 +1,30 @@
+====== Printing with the Lexmark MX410 ======
+
+^ Component ^ Address ^
+| CUPS guest | ''10.8.0.6:631'' |
+| Printer | ''lexmark.home.arpa'', ''10.8.0.198'' |
+| Queue | ''Lexmark-MX410'' |
+| Client URI | ''ipp://cups.home.arpa:631/printers/Lexmark-MX410'' |
+
+===== Client setup =====
+
+Add a network printer using the IPP URI above, selecting A4 and duplex as needed. p53 already declares this queue. The server uses a generic PPD for the PostScript-capable printer, so startup does not need to query a switched-off printer for driverless discovery.
+
+===== Checking print jobs =====
+
+<code bash>
+lpstat -t
+lpstat -h cups.home.arpa:631 -t
+# Deliberate test print of an existing document:
+# lp -d Lexmark-MX410 test.pdf
+</code>
+
+For failures, check power, paper and printer IP first, then the central queue. Do not add a separate direct queue on every client when the central queue is intended.
+
+===== Server operations =====
+
+CUPS configuration persists on ''cups-etc.img'' at ''/etc/cups'' in the guest. Check ''systemctl status cups'' and ''journalctl -u cups -b'' there. Printed contents and job names can be confidential; handle logs accordingly.
+
+Next: [[:en:hosts:p53|p53]] · [[:en:netzwerk:dns|Printer reservation]].
+
+Sources: ''hosts/mireo/cups-microvm.nix'', ''data/hosts/p53/settings.nix'', ''modules/nixos/cups.nix''.

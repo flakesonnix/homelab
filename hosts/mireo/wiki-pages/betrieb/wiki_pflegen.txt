@@ -17,6 +17,12 @@ Zweck, richtige URL, Anmeldung, zuständiger Host/Gast, Datenpfad, Abhängigkeit
 
 Bei technischen Angaben die betreffende Repository-Datei anführen und nach Änderungen prüfen. Die LaTeX-Bücher unter ''wiki/'' und ''docs/'' sind ergänzende Unterlagen; alte Aussagen nicht ungeprüft übernehmen.
 
+===== Deutsch und Englisch =====
+
+Oben im Seitenkopf verbindet **DE / EN** die Sprachversionen derselben Seite. Deutsche Seiten behalten ihre bisherigen IDs, Englisch ergänzt davor ''en:'', beispielsweise ''en:anleitungen:ubuntu''. Seitenleiste und Bedienelemente sind sprachabhängig; die Startseite wechselt nicht ungefragt anhand der Browsersprache.
+
+Übersetzungen werden redaktionell gepflegt, nicht automatisch erzeugt. Nach inhaltlichen Änderungen beide Versionen aktualisieren; das Translation-Plugin kann eine ältere englische Version als veraltet markieren. Neue Seiten in beiden Sprachen anlegen und englische interne Links im Namespace ''en:'' halten. Bestehende deutsche Seiten nicht nach ''de:'' verschieben.
+
 ===== Versionen, Medien und Suche =====
 
 Vor dem Speichern eine aussagekräftige Zusammenfassung eintragen. Über „Ältere Versionen“ vergleichen und einzelne Änderungen zurücknehmen. Dateien über den Medienmanager hochladen; Seitenrevisionen ersetzen keine vollständige Mediensicherung.

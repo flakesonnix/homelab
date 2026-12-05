@@ -6,6 +6,10 @@ pkgs.runCommand "cyberdeck" { } ''
   cp ${./cyberdeck.css} "$out/css/cyberdeck.css"
   cp ${./logo.svg} "$out/images/logo.svg"
   cp ${./template.info.txt} "$out/template.info.txt"
+  cp ${./header.html} "$out/header.html"
+  # Keep the logo's home link inside the selected language.
+  substituteInPlace "$out/tpl_header.php" \
+    --replace-fail 'wl(),' 'wl($conf["lang"] === "de" ? "start" : "en:start"),'
   # Distribute only the public, fingerprint-checked trust anchor.
   mkdir -p "$out/downloads"
   cp ${

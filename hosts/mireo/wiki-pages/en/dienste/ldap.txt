@@ -1,0 +1,37 @@
+====== LDAP — users and groups ======
+
+LLDAP supplies passwords and group membership for the homelab. The ''lldap'' guest uses ''10.8.0.12'', LDAP port 3890 and internal HTTP port 17170; open its interface at [[https://lldap.home.arpa/|lldap.home.arpa]].
+
+^ Term ^ Value ^
+| Base DN | ''dc=home,dc=arpa'' |
+| Users | under ''ou=people'' |
+| Groups | under ''ou=groups'' |
+| General access | ''users'' group |
+| Application administration | ''admins'' group, depending on the app |
+| Media service group | ''media'' |
+
+===== Maintaining accounts =====
+
+Users, groups and memberships are declared in ''lldap-microvm.nix'' and reconciled by the seed. Editing these fields in the web interface may be undone by the next seed. Passwords come from sops files, not Nix configuration strings.
+
+A new account needs a user-list entry, appropriate memberships and, where required, an encrypted password secret. Review administrative permissions deliberately. Not every application interprets ''admins'' identically; Paperless, for example, provisions administrators separately.
+
+===== Sign-in failures =====
+
+  - Use the username rather than an invented email address.
+  - Check ''users'' membership.
+  - Check LLDAP first, then the affected gateway or application.
+  - Seed errors are logged without necessarily stopping the directory service. A healthy VM does not prove a successful account reconciliation.
+
+<code bash>
+# Inside the LLDAP guest:
+systemctl status lldap lldap-secrets-setup --no-pager
+journalctl -u lldap-seed -b --no-pager
+df -h /var/lib/lldap
+</code>
+
+SQLite data and runtime keys live on ''lldap-data.img'' at ''/var/lib/lldap''. LDAP port 3890 is not a public LDAPS endpoint.
+
+Next: [[:en:betrieb:secrets|Secrets]] · [[:en:netzwerk:wlan|RADIUS]] · [[:en:hilfe:anmeldung|Sign-in help]].
+
+Sources: ''hosts/mireo/lldap-microvm.nix'', ''modules/nixos/sso.nix''.

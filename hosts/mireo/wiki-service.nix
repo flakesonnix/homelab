@@ -20,10 +20,14 @@ in
     sites."wiki.home.arpa" = {
       inherit stateDir;
       usersFile = null;
-      plugins = [ authGateway ];
+      plugins = [
+        authGateway
+        (import ../../pkgs/dokuwiki-translation { inherit pkgs; })
+      ];
       templates = [ (import ../../pkgs/dokuwiki-cyberdeck { inherit pkgs; }) ];
       pluginsConfig = {
         authgateway = true;
+        translation = true;
         authplain = false;
         authldap = false;
         authad = false;
@@ -51,6 +55,15 @@ in
         updatecheck = false;
         remote = false;
         sidebar = "sidebar";
+        plugin.translation = {
+          # German stays at the root: existing URLs and edit history survive.
+          translations = "en";
+          translateui = true;
+          redirectstart = false;
+          checkage = true;
+          display = "langcode";
+          dropdown = false;
+        };
       };
       acl = [
         {

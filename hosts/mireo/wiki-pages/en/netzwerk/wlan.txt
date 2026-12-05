@@ -1,0 +1,35 @@
+====== Wi-Fi with WPA-Enterprise ======
+
+The RADIUS VM uses ''10.8.0.37''; the configured Aruba AP 515 uses ''10.8.0.141''. Authentication checks the LDAP password by binding as the user; only members of ''users'' are accepted.
+
+===== Client settings =====
+
+^ Field ^ Value ^
+| Security | WPA-Enterprise / 802.1X |
+| EAP method | TTLS |
+| Inner authentication | PAP |
+| User | LDAP username |
+| Password | LDAP password, not the AP shared secret |
+| CA | RADIUS CA obtained through a trusted channel |
+| Expected server name | ''radius.nix2twink.gay'' |
+| SSID | configured on the access point; not specified in the repository |
+
+**Do not disable CA or server-name verification.** PAP is intended only inside a validated encrypted TTLS tunnel. PEAP/MSCHAPv2 does not fit LLDAP's stored password hashes.
+
+===== Access point and certificate =====
+
+The AP uses UDP 1812 for authentication and UDP 1813 for accounting. Its shared secret comes from sops; this is not the user password. The public CA file is ''/var/lib/freeradius/tls/ca.pem'' in the guest; distribute only that public file, never ''ca.key'' or ''server.key''.
+
+**Current limitation:** The RADIUS VM has no dedicated persistent volume. Locally generated TLS files in ''/var/lib/freeradius'' therefore cannot be assumed persistent; a full VM restart may generate a new CA. Afterwards verify its fingerprint through a trusted administrative channel. Do not blindly accept a certificate change.
+
+===== Troubleshooting =====
+
+  - Are EAP TTLS and inner PAP selected?
+  - Is the public CA correct and the server name exact?
+  - Is the account in ''users'', and does its LDAP login work?
+  - Does the AP send to ''.37'' with the correct shared secret?
+  - Check VM status on mireo, then the FreeRADIUS service and logs in the guest.
+
+Never put real credentials into password-testing command lines, shell history or tickets.
+
+Sources: ''hosts/mireo/radius-microvm.nix'', ''modules/nixos/radius-ldap.nix'', ''hosts/mireo/lldap-microvm.nix''.

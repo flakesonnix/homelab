@@ -17,6 +17,10 @@ assert site.settings.superuser == "@admins";
 assert site.usersFile == null && !site.pluginsConfig.authplain;
 assert site.settings.template == "cyberdeck";
 assert builtins.length site.templates == 1;
+assert site.pluginsConfig.translation;
+assert site.settings.plugin.translation.translations == "en";
+assert site.settings.plugin.translation.translateui;
+assert !site.settings.plugin.translation.redirectstart;
 assert site.stateDir == "/var/lib/dokuwiki/data";
 assert lib.elem "d ${site.stateDir} 0750 dokuwiki caddy - -" guest.systemd.tmpfiles.rules;
 assert lib.hasInfix "php_fastcgi" guest.services.caddy.virtualHosts."wiki.home.arpa".extraConfig;
@@ -173,7 +177,7 @@ pkgs.testers.runNixOSTest {
     import json
     import re
     import shlex
-    from urllib.parse import urlencode
+    from urllib.parse import parse_qs, unquote, urlencode
 
     start_all()
 
@@ -223,6 +227,8 @@ pkgs.testers.runNixOSTest {
         for headers in ["", "-H 'Remote-User: lucy' -H 'Remote-Groups: admins'"]:
             body, status = request("/", headers)
             assert status in ["302", "303"] and "Willkommen" not in body, (status, body)
+            body, status = request("/doku.php?id=en:start", headers)
+            assert status in ["302", "303"] and "Welcome to the Homelab Wiki" not in body, status
         _, status = login("lucy", "wrong-password", "/tmp/bad-cookie")
         assert status == "401", status
         client.fail("curl -fsS --max-time 3 "
@@ -242,7 +248,7 @@ pkgs.testers.runNixOSTest {
         body, status = request("/", "-H 'Remote-User: forged'", "/tmp/admin-cookie")
         assert status == "200" and "Willkommen im Homelab-Wiki" in body, (status, body)
         assert "do=admin" in body and "lucy" in body
-        for path in ["/conf/local.php", "/data/pages/start.txt", "/inc/init.php",
+        for path in ["/conf/local.php", "/data/pages/start.txt", "/data/pages/en/start.txt", "/inc/init.php",
                      "/bin/indexer.php", "/vendor/autoload.php", "/install.php"]:
             _, status = request(path, cookie="/tmp/admin-cookie")
             assert status == "404", (path, status)
@@ -281,6 +287,36 @@ pkgs.testers.runNixOSTest {
             "stat -c '%U:%G:%a' /var/lib/dokuwiki/data/pages/netzwerk | grep -Fx dokuwiki:caddy:750"
         )
 
+    with subtest("DE/EN switch stays on the same page and translates navigation and UI"):
+        def language_targets(body):
+            switcher = re.search(r'<nav class="deck-language-switcher".*?</nav>', body, re.S)
+            assert switcher, body
+            return {
+                parse_qs(urlsplit(unescape(link)).query).get("id", ["start"])[0]
+                for link in re.findall(r'href="([^"]+)"', switcher.group())
+            }
+
+        body, status = request("/doku.php?id=en:netzwerk:dns", cookie="/tmp/writer-cookie")
+        assert status == "200" and '<html lang="en"' in body and "DNS and DHCP" in body, body
+        assert language_targets(body) == {"netzwerk:dns"}, language_targets(body)
+        assert "betrieb:deployment" in unquote(body) and "Build &amp; deploy" in body, body
+        assert "Knowledge" in body and "lang=en" in body, body
+        logo = re.search(r'<h1 class="logo">.*?</h1>', body, re.S)
+        assert logo and "en:start" in unquote(logo.group()), body
+        body, status = request("/doku.php?id=netzwerk:dns", cookie="/tmp/writer-cookie")
+        assert status == "200" and '<html lang="de"' in body and "DNS und DHCP" in body, body
+        assert language_targets(body) == {"en:netzwerk:dns"}, language_targets(body)
+        assert "Build &amp; Deploy" in body, body
+        assert "Wissen" in body and "lang=de" in body, body
+        logo = re.search(r'<h1 class="logo">.*?</h1>', body, re.S)
+        assert logo and 'id=start"' in unquote(logo.group()), body
+        body, status = request("/doku.php?id=en:anleitungen:musik", cookie="/tmp/writer-cookie")
+        assert status == "200" and "Playing music" in body and "SoundCloud" in body
+        assert language_targets(body) == {"anleitungen:musik"}
+        body, status = request("/doku.php?id=en:start", "-H 'Accept-Language: de-DE,de;q=0.9'",
+                               "/tmp/writer-cookie")
+        assert status == "200" and '<html lang="en"' in body, body
+
     with subtest("ordinary LDAP user edits pages and uploads media"):
         body, status = request("/doku.php?id=start&do=edit", cookie="/tmp/writer-cookie")
         assert status == "200", (status, body)
@@ -306,11 +342,32 @@ pkgs.testers.runNixOSTest {
         machine.succeed("cmp ${attachment} /var/lib/dokuwiki/data/media/attachment.png")
         machine.succeed("test -n \"$(find /var/lib/dokuwiki/data/attic -type f -print -quit)\"")
 
+    with subtest("English edits do not replace the German original"):
+        body, status = request(
+            "/doku.php?id=en:anleitungen:musik&do=edit", cookie="/tmp/writer-cookie"
+        )
+        assert status == "200"
+        match = re.search(r'name="sectok" value="([^"]+)"', body)
+        assert match is not None
+        token = match.group(1)
+        data = urlencode({
+            "id": "en:anleitungen:musik", "do": "save", "sectok": token,
+            "wikitext": "====== Persistent English edit ======\nSaved through LDAP.\n",
+            "summary": "English persistence fixture",
+        })
+        _, status = request("/doku.php", cookie="/tmp/writer-cookie", data=data)
+        assert status in ["200", "302", "303"], status
+        machine.succeed(
+            "cmp ${../hosts/mireo/wiki-pages/anleitungen/musik.txt} "
+            "/var/lib/dokuwiki/data/pages/anleitungen/musik.txt"
+        )
+
     with subtest("recursive seeding preserves edited and empty pages and restores missing pages"):
         machine.succeed(
             "printf 'Nested user edit\\n' > /var/lib/dokuwiki/data/pages/netzwerk/dns.txt; "
             "truncate -s 0 /var/lib/dokuwiki/data/pages/netzwerk/ipv6.txt; "
-            "rm /var/lib/dokuwiki/data/pages/hilfe/wiki.txt"
+            "truncate -s 0 /var/lib/dokuwiki/data/pages/en/netzwerk/ipv6.txt; "
+            "rm /var/lib/dokuwiki/data/pages/hilfe/wiki.txt /var/lib/dokuwiki/data/pages/en/hilfe/wiki.txt"
         )
         for _ in range(2):
             machine.succeed("systemctl restart wiki-seed.service")
@@ -318,6 +375,11 @@ pkgs.testers.runNixOSTest {
             machine.succeed("grep -Fx 'Nested user edit' /var/lib/dokuwiki/data/pages/netzwerk/dns.txt")
             machine.succeed("test ! -s /var/lib/dokuwiki/data/pages/netzwerk/ipv6.txt")
             machine.succeed("test -s /var/lib/dokuwiki/data/pages/hilfe/wiki.txt")
+            machine.succeed("test -s /var/lib/dokuwiki/data/pages/en/hilfe/wiki.txt")
+            machine.succeed("test ! -s /var/lib/dokuwiki/data/pages/en/netzwerk/ipv6.txt")
+            machine.succeed(
+                "grep -q 'Persistent English edit' /var/lib/dokuwiki/data/pages/en/anleitungen/musik.txt"
+            )
             machine.succeed("grep -q 'Persistent wiki edit' /var/lib/dokuwiki/data/pages/start.txt")
 
     with subtest("missing identity never reuses a wiki session"):
@@ -345,6 +407,11 @@ pkgs.testers.runNixOSTest {
         machine.succeed("test -e /var/lib/dokuwiki/data/pages/betrieb.txt")
         machine.succeed("grep -Fx 'Nested user edit' /var/lib/dokuwiki/data/pages/netzwerk/dns.txt")
         machine.succeed("test ! -s /var/lib/dokuwiki/data/pages/netzwerk/ipv6.txt")
+        body, status = request(
+            "/doku.php?id=en:anleitungen:musik", cookie="/tmp/reboot-cookie"
+        )
+        assert status == "200" and "Persistent English edit" in body and '<html lang="en"' in body
+        machine.succeed("test ! -s /var/lib/dokuwiki/data/pages/en/netzwerk/ipv6.txt")
         machine.succeed("cmp ${attachment} /var/lib/dokuwiki/data/media/attachment.png")
         machine.succeed("test -z \"$(systemctl --failed --no-legend)\"")
 

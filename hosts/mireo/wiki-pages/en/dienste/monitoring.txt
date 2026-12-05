@@ -1,0 +1,36 @@
+====== Monitoring ======
+
+Monitoring combines measurements, dashboards and availability checks. A successful ping is not a full application test; an LDAP redirect can show HTTP reachability even while the backend is broken.
+
+^ Tool ^ Access ^ Purpose ^
+| Grafana | [[https://grafana.home.arpa/|Grafana]] | dashboards, native LDAP |
+| Prometheus | [[https://prometheus.home.arpa/|Prometheus]] | metrics and targets, gateway |
+| Uptime Kuma | [[https://uptime-kuma.home.arpa/|Kuma]] | ping/port/HTTP monitors, gateway |
+
+===== Investigating metrics =====
+
+Grafana and Prometheus share the ''grafana'' VM at ''10.8.0.2''. For missing graphs, first check time range and dashboard variables, then Prometheus targets and the relevant exporter. Host metrics are available on port 9100, for example.
+
+Possible PromQL starting points:
+
+<code>
+up
+rate(node_cpu_seconds_total{mode="idle"}[5m])
+node_filesystem_avail_bytes
+</code>
+
+''up = 0'' means a scrape failed, not why it failed.
+
+===== Kuma monitors =====
+
+''services.uptime-kuma-sync'' reconciles the monitor list declaratively. Changes only in the Kuma interface can be overwritten by the next reconciliation. A technical API account remains for synchronisation even though browser access exclusively uses the gateway.
+
+The public status page publishes selected information only. Do not add internal addresses, screenshots or private outage notes indiscriminately. An NFS alarm during the known ''/data'' outage is not a reason to bypass mount protection.
+
+===== Persistence =====
+
+Grafana: ''grafana-data.img''; Prometheus: ''prometheus-data.img''; Kuma: ''uptime-kuma-data.img''. These live in their respective VM directories. Nix configuration does not fully replace their databases and history.
+
+Next: [[:en:dienste:management|LibreNMS]] · [[:en:hilfe:diagnose|Isolating failures]].
+
+Sources: ''hosts/mireo/grafana-microvm.nix'', ''hosts/mireo/uptime-kuma-microvm.nix'', ''data/hosts/mireo/services.nix''.

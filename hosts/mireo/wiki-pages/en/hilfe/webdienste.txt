@@ -1,0 +1,43 @@
+====== HTTP and proxy failures ======
+
+^ Observation ^ Meaning / checks ^
+| 302/303 to ''/ldap/'' | normal without a valid session |
+| Certificate warning | check CA, hostname and clock |
+| 401 | missing or incorrect authentication |
+| 403 | check source network, group or application permissions |
+| 404 | incorrect path or deliberately blocked private file |
+| 502 | gateway or backend unreachable/failing |
+| 504 | upstream timeout; check load, network and application |
+
+===== Wiki example =====
+
+On the client:
+
+<code bash>
+curl -I --max-time 10 https://wiki.home.arpa/
+curl -I --max-time 10 --resolve wiki.home.arpa:443:10.8.0.1 https://wiki.home.arpa/
+</code>
+
+On mireo:
+
+<code bash>
+systemctl status caddy authelia-ldap microvm@wiki --no-pager
+journalctl -u caddy -u authelia-ldap -b -n 100 --no-pager
+</code>
+
+Inside the wiki guest:
+
+<code bash>
+systemctl status wiki-seed phpfpm-dokuwiki-wiki.home.arpa caddy --no-pager
+journalctl -u wiki-seed -u phpfpm-dokuwiki-wiki.home.arpa -b -n 100 --no-pager
+</code>
+
+Direct client access to a protected guest port is supposed to fail. Such failure is not a reason to remove the firewall protection.
+
+===== Order of changes =====
+
+Repair the first failing service, then deliberately start its dependents. Do not sequentially restart every VM and the router; that removes evidence and causes unnecessary outages.
+
+Next: [[:en:hilfe:wiki|Wiki-specific failures]] · [[:en:netzwerk:https|Proxy design]].
+
+Sources: ''hosts/mireo/wiki-service.nix'', ''modules/nixos/sso.nix'', ''hosts/mireo/ldap-web-guard.nix''.
