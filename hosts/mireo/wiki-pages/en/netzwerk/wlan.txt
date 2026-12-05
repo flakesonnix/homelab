@@ -1,35 +1,101 @@
 ====== Wi-Fi with WPA-Enterprise ======
 
-The RADIUS VM uses ''10.8.0.37''; the configured Aruba AP 515 uses ''10.8.0.141''. Authentication checks the LDAP password by binding as the user; only members of ''users'' are accepted.
+The RADIUS VM is named ''radius'' and uses ''10.8.0.37''. The configured Aruba AP 515 has ''10.8.0.141''. Authentication checks the LDAP password by binding as the user against LLDAP; only members of ''users'' are accepted.
 
-===== Client settings =====
+===== Quick profile =====
 
 ^ Field ^ Value ^
-| Security | WPA-Enterprise / 802.1X |
+| SSID | set on the access point, for example ''nix2twink'' |
+| Security | WPA2-Enterprise / 802.1X, AES/CCMP |
 | EAP method | TTLS |
 | Inner authentication | PAP |
-| User | LDAP username |
+| Username | LDAP username, for example ''lucy'' |
 | Password | LDAP password, not the AP shared secret |
-| CA | RADIUS CA obtained through a trusted channel |
-| Expected server name | ''radius.nix2twink.gay'' |
-| SSID | configured on the access point; not specified in the repository |
+| Anonymous identity | ''anonymous@nix2twink.gay'' |
+| RADIUS server | ''10.8.0.37'', UDP 1812 (accounting optionally 1813) |
+| Shared secret | sops key ''radius/ap515-secret'' |
+| Server certificate | Let's Encrypt for ''nix2twink.gay'' |
+| Expected server name | ''nix2twink.gay'' |
+| CA | system CA store; no dedicated RADIUS CA certificate needed |
 
-**Do not disable CA or server-name verification.** PAP is intended only inside a validated encrypted TTLS tunnel. PEAP/MSCHAPv2 does not fit LLDAP's stored password hashes.
+**Do not disable CA or server-name verification.** PAP is intended only inside a validated encrypted TTLS tunnel. PEAP/MSCHAPv2 does not fit LLDAP's stored password hashes. Using ''lucy@nix2twink.gay'' as the username does not work without additional realm mapping.
 
-===== Access point and certificate =====
+===== Deploy the server =====
 
-The AP uses UDP 1812 for authentication and UDP 1813 for accounting. Its shared secret comes from sops; this is not the user password. The public CA file is ''/var/lib/freeradius/tls/ca.pem'' in the guest; distribute only that public file, never ''ca.key'' or ''server.key''.
+A successful deploy to mireo is required first:
 
-**Current limitation:** The RADIUS VM has no dedicated persistent volume. Locally generated TLS files in ''/var/lib/freeradius'' therefore cannot be assumed persistent; a full VM restart may generate a new CA. Afterwards verify its fingerprint through a trusted administrative channel. Do not blindly accept a certificate change.
+<code bash>
+# on p53, in the repository
+nix run .#deploy-mireo
+</code>
+
+FreeRADIUS runs in the ''radius'' guest. It fetches the Let's Encrypt certificate and private key over SSH from the Caddy installation on ''gelbetasse.org''. A timer refreshes them every 12 hours and restarts the service when they change. In the guest the files are ''/var/lib/freeradius/tls/nix2twink.gay.crt'' and ''.key''. The private key is readable only by the ''radius'' user and never enters the Nix store.
+
+To verify in the guest:
+
+<code bash>
+ssh root@10.8.0.37
+systemctl status radius-certificates freeradius --no-pager
+openssl x509 -in /var/lib/freeradius/tls/nix2twink.gay.crt -noout -dates -subject -issuer
+</code>
+
+The certificate must match ''nix2twink.gay'', be issued by Let's Encrypt and still be valid. Clients do not need a separate CA file.
+
+===== Configure the Aruba AP515 =====
+
+Create a new wireless/SSID configuration in the Aruba interface. Menu names differ between Instant and Instant On; the values are what matter:
+
+  - SSID: for example ''nix2twink''. The client profile must use the same SSID.
+  - Security level/suite: WPA2-Enterprise with 802.1X and AES/CCMP. Use WPA3-Enterprise only if all clients support it.
+  - Authentication server: external RADIUS server, address ''10.8.0.37'', port UDP ''1812''.
+  - Shared secret: value from ''hosts/mireo/secrets.yaml'' under ''radius/ap515-secret''. Do not use the LDAP user password.
+  - Optional accounting: address ''10.8.0.37'', port UDP ''1813'', same secret.
+  - EAP termination on the AP: disabled. TTLS/PAP is negotiated between the client and FreeRADIUS.
+  - MAC authentication and local AP termination: disabled for this profile.
+
+Start with a separate test SSID alongside the existing network. Only switch the old network after laptops and daily devices work. The AP must send RADIUS packets from ''10.8.0.141''. If a controller or virtual controller uses a different source IP, add it as another client in ''modules/nixos/radius-ldap.nix''.
+
+The AP admin password is stored encrypted as ''radius/ap515-admin-pw'' in ''hosts/mireo/secrets.yaml''. It is only needed to log into the AP interface; RADIUS uses ''radius/ap515-secret'' instead. Never copy either secret into tickets, chat or shell history.
+
+===== Configure a laptop with NetworkManager =====
+
+NetworkManager is enabled on the P53. Example with the SSID ''nix2twink'' and connection name ''nix2twink-home'':
+
+<code bash>
+nmcli connection add type wifi ifname '*' \
+  con-name nix2twink-home ssid nix2twink \
+  wifi-sec.key-mgmt wpa-eap \
+  802-1x.eap ttls \
+  802-1x.phase2-auth pap \
+  802-1x.identity lucy \
+  802-1x.anonymous-identity anonymous@nix2twink.gay \
+  802-1x.ca-cert /etc/ssl/certs/ca-certificates.crt \
+  802-1x.domain-match nix2twink.gay \
+  802-1x.password-flags 2
+
+nmcli --ask connection up nix2twink-home
+</code>
+
+Enter the LDAP password when prompted. ''password-flags 2'' means NetworkManager does not store the password permanently. For a daily-use device, use the system keyring instead by entering the password once in the graphical network dialog.
+
+Show and adjust the connection later with:
+
+<code bash>
+nmcli connection show nix2twink-home
+nmcli connection modify nix2twink-home 802-1x.identity lucy
+</code>
+
+Android, iOS and other clients use the same values: EAP-TTLS, inner PAP, username without domain, LDAP password, server name ''nix2twink.gay'' and the normal system certificates.
 
 ===== Troubleshooting =====
 
-  - Are EAP TTLS and inner PAP selected?
-  - Is the public CA correct and the server name exact?
+  - Do SSID, EAP TTLS and inner PAP match?
+  - Is the server name exactly ''nix2twink.gay'' and the certificate valid?
   - Is the account in ''users'', and does its LDAP login work?
-  - Does the AP send to ''.37'' with the correct shared secret?
+  - Does the AP send from ''10.8.0.141'' to ''.37'' with the correct shared secret?
+  - Did ''radius-certificates.service'' succeed and did FreeRADIUS load the certificate?
   - Check VM status on mireo, then the FreeRADIUS service and logs in the guest.
 
 Never put real credentials into password-testing command lines, shell history or tickets.
 
-Sources: ''hosts/mireo/radius-microvm.nix'', ''modules/nixos/radius-ldap.nix'', ''hosts/mireo/lldap-microvm.nix''.
+Sources: ''hosts/mireo/radius-microvm.nix'', ''modules/nixos/radius-ldap.nix'', ''tests/radius-ldap.nix'', ''hosts/mireo/lldap-microvm.nix''.
