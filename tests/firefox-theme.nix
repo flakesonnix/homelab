@@ -19,8 +19,9 @@ assert !home.home.file."${firefox.configPath}/profiles.ini".enable;
 assert home.home.file."${profilePath}/chrome/userChrome.css".enable;
 assert home.home.file."${profilePath}/user.js".enable;
 assert profile.settings."toolkit.legacyUserProfileCustomizations.stylesheets";
-assert profile.settings."browser.compactmode.show";
-assert profile.settings."browser.uidensity" == 1;
+assert !profile.settings."browser.compactmode.show";
+assert profile.settings."browser.uidensity" == 0;
+assert !profile.settings."browser.download.autohideButton";
 assert !profile.settings."sidebar.verticalTabs";
 pkgs.runCommand "firefox-theme"
   {
@@ -30,10 +31,10 @@ pkgs.runCommand "firefox-theme"
       browser
     ];
     expectedBackground = home.lib.stylix.colors.withHashtag.base00;
+    expectedSelected = home.lib.stylix.colors.withHashtag.base01;
     expectedText = home.lib.stylix.colors.withHashtag.base05;
-    expectedFont = home.stylix.fonts.monospace.name;
     FONTCONFIG_FILE = pkgs.makeFontsConf {
-      fontDirectories = [ home.stylix.fonts.monospace.package ];
+      fontDirectories = [ home.stylix.fonts.sansSerif.package ];
     };
   }
   ''

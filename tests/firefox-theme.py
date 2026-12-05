@@ -1,9 +1,8 @@
-"""Exercise the shipped wmfox/Cyberdeck chrome in a disposable Firefox profile."""
+"""Exercise native Firefox controls with the custom palette in a disposable profile."""
 
 import json
 import os
 from pathlib import Path
-import re
 import shutil
 import sys
 import tempfile
@@ -18,26 +17,28 @@ import tinycss2
 
 chrome = Path(sys.argv[1]).read_text()
 user_js = Path(sys.argv[2]).read_text()
-upstream_path = re.search(r'@import url\("file://([^"]+)"\);', chrome).group(1)
-upstream = Path(upstream_path).read_text()
 
 
 def validate_css(source):
     rules = tinycss2.parse_stylesheet(source, skip_comments=True, skip_whitespace=True)
     for rule in rules:
         assert rule.type != "error", rule
+        assert rule.type != "at-rule", "The theme must not import a replacement layout"
         if rule.type == "qualified-rule":
             declarations = tinycss2.parse_declaration_list(
                 rule.content, skip_comments=True, skip_whitespace=True
             )
             assert all(item.type != "error" for item in declarations), declarations
+            for item in declarations:
+                assert item.name.startswith("--") or item.name in {
+                    "background-color",
+                    "color",
+                    "color-scheme",
+                }, f"Only palette changes belong in the theme: {item.name}"
 
 
-validate_css(upstream)
 validate_css(chrome)
-assert "counter-increment: tab-counter" in upstream
 assert "${" not in chrome
-assert "IBM Plex Mono" not in chrome
 
 
 def rgb(hex_color):
@@ -69,6 +70,7 @@ with tempfile.TemporaryDirectory() as temporary:
         log_output=sys.stdout,
     )
     with webdriver.Firefox(options=options, service=service) as browser:
+        browser.set_window_size(1280, 900)
         browser.get(
             "data:text/html,<a id='link' href='https://example.org/'>Link preview test</a>"
         )
@@ -103,56 +105,91 @@ with tempfile.TemporaryDirectory() as temporary:
                 document.querySelector(selector).getBoundingClientRect();
               return { top, bottom, height };
             };
-            // data: pages have no tracking shield; simulate a supported page
-            // without bypassing the stylesheet under test.
-            const tracking = document.querySelector("#tracking-protection-icon-container");
-            const wasHidden = tracking.hidden;
-            tracking.hidden = false;
-            const trackingDisplay = getComputedStyle(tracking).display;
-            tracking.hidden = wasHidden;
-            const indicator = document.querySelector(
-              ".private-browsing-indicator-with-label, #private-browsing-indicator-with-label"
-            );
-            const indicatorStyle = getComputedStyle(indicator);
-            const indicatorRect = indicator.getBoundingClientRect();
+            const visible = selector => {
+              const element = document.querySelector(selector);
+              if (!element) return false;
+              const style = getComputedStyle(element);
+              const rect = element.getBoundingClientRect();
+              return style.display !== "none" && style.visibility === "visible" &&
+                Number(style.opacity) > 0 && rect.width > 0 && rect.height > 0;
+            };
+            // data: pages lack security controls. Simulate a supported page's
+            // DOM state, retaining native CSS and the active security UI.
+            const securitySelector = Services.prefs.getBoolPref(
+              "browser.urlbar.trustPanel.featureGate", false
+            ) ? "#trust-icon-container" : "#tracking-protection-icon-container";
+            const security = document.querySelector(securitySelector);
+            const hidden = security.getAttribute("hidden");
+            const wasChromeUI = security.classList.contains("chromeUI");
+            const proxyStates = [...document.querySelectorAll(
+              "#urlbar, #urlbar .urlbar-input-container"
+            )].map(element => [element, element.getAttribute("pageproxystate")]);
+            for (const [element] of proxyStates) element.setAttribute("pageproxystate", "valid");
+            security.removeAttribute("hidden");
+            security.classList.remove("chromeUI");
+            const securityVisible = visible(securitySelector);
+            if (hidden !== null) security.setAttribute("hidden", hidden);
+            security.classList.toggle("chromeUI", wasChromeUI);
+            for (const [element, state] of proxyStates) {
+              if (state === null) element.removeAttribute("pageproxystate");
+              else element.setAttribute("pageproxystate", state);
+            }
+            const privateIndicatorVisible = [...document.querySelectorAll(
+              ".private-browsing-indicator-with-label, .private-browsing-indicator-button"
+            )].some(indicator => {
+              const style = getComputedStyle(indicator);
+              const rect = indicator.getBoundingClientRect();
+              return style.display !== "none" && style.visibility === "visible" &&
+                rect.width > 0 && rect.height > 0;
+            });
             const { PrivateBrowsingUtils } = ChromeUtils.importESModule(
               "resource://gre/modules/PrivateBrowsingUtils.sys.mjs"
             );
             return {
               privateMode: PrivateBrowsingUtils.isWindowPrivate(window),
-              privateIndicatorVisible: indicatorStyle.display !== "none" &&
-                indicatorStyle.visibility === "visible" &&
-                indicatorRect.width > 0 && indicatorRect.height > 0,
+              privateIndicatorVisible,
               tabs: bounds("#TabsToolbar"),
+              nav: bounds("#nav-bar"),
               content: bounds("#browser"),
               viewport: window.innerHeight,
-              font: style("#navigator-toolbox").fontFamily,
-              background: style("#TabsToolbar").backgroundColor,
+              background: style("body").backgroundColor,
+              toolbar: style("#nav-bar").backgroundColor,
+              selectedBackground: style(".tabbrowser-tab[selected] .tab-background").backgroundColor,
               selected: style(".tabbrowser-tab[selected] .tab-content").color,
-              badge: getComputedStyle(
+              tabDecoration: getComputedStyle(
                 document.querySelector(".tabbrowser-tab[selected] .tab-content"), "::before"
-              ).backgroundImage,
-              tracking: trackingDisplay,
+              ).content,
+              security: securityVisible,
               status: style("#statuspanel").display,
-              nav: style("#nav-bar").opacity,
+              navOpacity: style("#nav-bar").opacity,
               counter: style(".tabbrowser-tab").counterIncrement,
+              buttons: Object.fromEntries([
+                "#back-button", "#forward-button", "#reload-button",
+                "#downloads-button", "#unified-extensions-button",
+                "#PanelUI-menu-button", "#star-button-box",
+                "#tabs-newtab-button", ".tabbrowser-tab[selected] .tab-close-button",
+              ].map(selector => [selector, visible(selector)])),
             };
             """
         )
         print(json.dumps(result, indent=2))
         assert not result["privateMode"], result
         assert not result["privateIndicatorVisible"], result
-        assert os.environ["expectedFont"] in result["font"], result
         assert result["background"] == rgb(os.environ["expectedBackground"]), result
+        assert result["toolbar"] == rgb(os.environ["expectedBackground"]), result
+        assert result["selectedBackground"] == rgb(os.environ["expectedSelected"]), result
         assert result["selected"] == rgb(os.environ["expectedText"]), result
-        assert "linear-gradient" in result["badge"], result
-        assert "tab-counter" in result["counter"], result
-        assert result["tracking"] != "none", result
+        assert result["tabDecoration"] in ("none", "normal"), result
+        assert "tab-counter" not in result["counter"], result
+        assert result["security"], result
         assert result["status"] != "none", result
-        assert result["nav"] == "0", result
-        assert 26 <= result["tabs"]["height"] <= 30, result
-        assert abs(result["tabs"]["bottom"] - result["viewport"]) <= 1, result
-        assert result["content"]["bottom"] <= result["tabs"]["top"] + 1, result
+        assert result["navOpacity"] == "1", result
+        assert all(result["buttons"].values()), result
+        assert result["tabs"]["height"] >= 36, result
+        assert result["tabs"]["top"] >= 0, result
+        assert result["tabs"]["bottom"] <= result["nav"]["top"] + 1, result
+        assert result["nav"]["bottom"] <= result["content"]["top"] + 1, result
+        assert abs(result["content"]["bottom"] - result["viewport"]) <= 1, result
 
         # A genuine private window must still show the privacy marker.
         private_window = browser.execute_async_script(
@@ -166,15 +203,17 @@ with tempfile.TemporaryDirectory() as temporary:
               if (subject !== privateWindow) return;
               Services.obs.removeObserver(ready, "browser-delayed-startup-finished");
               privateWindow.requestAnimationFrame(() => privateWindow.requestAnimationFrame(() => {
-                const indicator = privateWindow.document.querySelector(
-                  ".private-browsing-indicator-with-label, #private-browsing-indicator-with-label"
-                );
-                const style = privateWindow.getComputedStyle(indicator);
-                const rect = indicator.getBoundingClientRect();
+                const indicatorVisible = [...privateWindow.document.querySelectorAll(
+                  ".private-browsing-indicator-with-label, .private-browsing-indicator-button"
+                )].some(indicator => {
+                  const style = privateWindow.getComputedStyle(indicator);
+                  const rect = indicator.getBoundingClientRect();
+                  return style.display !== "none" && style.visibility === "visible" &&
+                    rect.width > 0 && rect.height > 0;
+                });
                 const result = {
                   privateMode: PrivateBrowsingUtils.isWindowPrivate(privateWindow),
-                  indicatorVisible: style.display !== "none" &&
-                    style.visibility === "visible" && rect.width > 0 && rect.height > 0,
+                  indicatorVisible,
                 };
                 privateWindow.close();
                 done(result);
@@ -187,7 +226,21 @@ with tempfile.TemporaryDirectory() as temporary:
         print("private window:", json.dumps(private_window))
         assert private_window == {"privateMode": True, "indicatorVisible": True}, private_window
 
-        # Ctrl+L's underlying focus action must reveal the auto-hidden toolbar.
+        # Native menus must still open through their visible toolbar buttons.
+        browser.find_element("id", "PanelUI-menu-button").click()
+        WebDriverWait(browser, 5).until(
+            lambda driver: driver.execute_script(
+                'return document.querySelector("#appMenu-popup").state === "open";'
+            )
+        )
+        browser.execute_script('document.querySelector("#appMenu-popup").hidePopup();')
+        WebDriverWait(browser, 5).until(
+            lambda driver: driver.execute_script(
+                'return document.querySelector("#appMenu-popup").state === "closed";'
+            )
+        )
+
+        # Ctrl+L keeps the already-visible native toolbar usable.
         focused = browser.execute_script(
             """
             gURLBar.focus();
@@ -196,8 +249,8 @@ with tempfile.TemporaryDirectory() as temporary:
         )
         assert focused == "1", focused
 
-        # Bottom chrome must open suggestions upward, not outside the window.
-        browser.execute_script('gURLBar.search("https://example.org/wmfox-theme-test");')
+        # Suggestions open below the native top toolbar, inside the viewport.
+        browser.execute_script('gURLBar.search("https://example.org/firefox-theme-test");')
         WebDriverWait(browser, 10).until(
             lambda driver: driver.execute_script("return gURLBar.view.isOpen;")
         )
@@ -207,7 +260,8 @@ with tempfile.TemporaryDirectory() as temporary:
             const input = document.querySelector("#urlbar-input").getBoundingClientRect();
             return {
               top: view.top, bottom: view.bottom, height: view.height,
-              inputTop: input.top, viewport: window.innerHeight,
+              inputCenter: input.top + input.height / 2,
+              inputBottom: input.bottom, viewport: window.innerHeight,
               opacity: getComputedStyle(document.querySelector("#urlbar")).opacity,
             };
             """
@@ -216,9 +270,12 @@ with tempfile.TemporaryDirectory() as temporary:
         assert suggestions["opacity"] == "1", suggestions
         assert suggestions["height"] > 0, suggestions
         assert suggestions["top"] >= 0, suggestions
-        assert suggestions["bottom"] <= suggestions["inputTop"] + 1, suggestions
+        # Native rounded popup padding can slightly overlap the input's edge.
+        assert suggestions["top"] >= suggestions["inputCenter"], suggestions
+        assert suggestions["bottom"] > suggestions["inputBottom"], suggestions
+        assert suggestions["bottom"] <= suggestions["viewport"] + 1, suggestions
 
-        # F11 must keep keyboard navigation usable even with auto-hidden chrome.
+        # Leave F11's layout and keyboard navigation to Firefox.
         fullscreen_navigation = browser.execute_script(
             """
             gURLBar.view.close();
@@ -242,16 +299,15 @@ with tempfile.TemporaryDirectory() as temporary:
             "transform": "none",
         }, fullscreen_navigation
 
-        # Check video fullscreen without needing a window manager in the sandbox.
+        # Native video fullscreen must not leave the old bottom-toolbar margin.
         fullscreen = browser.execute_script(
             """
             document.documentElement.setAttribute("inDOMFullscreen", "true");
             return {
-              visibility: getComputedStyle(
-                document.querySelector("#navigator-toolbox")
-              ).visibility,
               gap: getComputedStyle(document.querySelector("#browser")).marginBottom,
+              position: getComputedStyle(document.querySelector("#navigator-toolbox")).position,
             };
             """
         )
-        assert fullscreen == {"visibility": "collapse", "gap": "0px"}, fullscreen
+        assert fullscreen["gap"] == "0px", fullscreen
+        assert fullscreen["position"] != "fixed", fullscreen
