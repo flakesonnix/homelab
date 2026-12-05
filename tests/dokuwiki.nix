@@ -16,6 +16,7 @@ assert site.settings.useacl && site.settings.authtype == "authgateway";
 assert site.settings.superuser == "@admins";
 assert site.usersFile == null && !site.pluginsConfig.authplain;
 assert site.stateDir == "/var/lib/dokuwiki/data";
+assert lib.elem "d ${site.stateDir} 0750 dokuwiki caddy - -" guest.systemd.tmpfiles.rules;
 assert lib.hasInfix "php_fastcgi" guest.services.caddy.virtualHosts."wiki.home.arpa".extraConfig;
 assert lib.hasSuffix ":8080" guest.services.caddy.virtualHosts."wiki.home.arpa".hostName;
 assert lib.hasInfix "ldap-web-only" guest.networking.firewall.extraCommands;
@@ -39,6 +40,31 @@ pkgs.testers.runNixOSTest {
         ../modules/nixos/sso.nix
       ];
       virtualisation.memorySize = 2048;
+      virtualisation.emptyDiskImages = [ 512 ];
+      virtualisation.fileSystems."/var/lib/dokuwiki" = {
+        device = "/dev/vdb";
+        fsType = "ext4";
+        autoFormat = true;
+      };
+      systemd.tmpfiles.rules = [ "d /var/lib/dokuwiki 0750 dokuwiki caddy - -" ];
+      # Reproduce the first-deploy failure: an existing root-owned data
+      # directory beneath the user-owned volume. Do not reset it on reboot.
+      systemd.services.wiki-volume-fixture = {
+        before = [ "systemd-tmpfiles-setup.service" ];
+        requiredBy = [ "systemd-tmpfiles-setup.service" ];
+        after = [
+          "local-fs.target"
+          "systemd-sysusers.service"
+        ];
+        unitConfig.DefaultDependencies = false;
+        serviceConfig.Type = "oneshot";
+        script = ''
+          if [ ! -e /var/lib/dokuwiki/data ]; then
+            install -d -o root -g root -m 0755 /var/lib/dokuwiki/data
+          fi
+          install -d -o dokuwiki -g caddy -m 0750 /var/lib/dokuwiki
+        '';
+      };
       networking.interfaces.lo.ipv4.addresses = [
         {
           address = "10.8.0.1";
@@ -182,6 +208,15 @@ pkgs.testers.runNixOSTest {
         )
 
     wait_for_wiki()
+    with subtest("mounted volume repairs root-owned data directory before seeding"):
+        machine.succeed("mountpoint -q /var/lib/dokuwiki")
+        for path in ["/var/lib/dokuwiki", "/var/lib/dokuwiki/data",
+                     "/var/lib/dokuwiki/data/pages"]:
+            machine.succeed("stat -c '%U:%G:%a' " + path + " | grep -Fx dokuwiki:caddy:750")
+        machine.succeed(
+            "systemctl show systemd-tmpfiles-setup.service -p ExecMainStatus --value | grep -Fx 0"
+        )
+
     with subtest("LDAP required, spoofed headers and direct guest access rejected"):
         for headers in ["", "-H 'Remote-User: lucy' -H 'Remote-Groups: admins'"]:
             body, status = request("/", headers)

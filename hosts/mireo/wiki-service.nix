@@ -11,6 +11,9 @@ in
   imports = [ (import ./ldap-web-guard.nix [ 8080 ]) ];
 
   time.timeZone = "Europe/Berlin";
+  # tmpfiles creates implicit parents as root. On the user-owned volume
+  # this would be an unsafe ownership transition, preventing every child.
+  systemd.tmpfiles.rules = [ "d ${stateDir} 0750 dokuwiki caddy - -" ];
   services.dokuwiki = {
     # Keep upstream PHP handling and restrictions on configuration/data files.
     webserver = "caddy";
