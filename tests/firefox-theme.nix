@@ -2,6 +2,7 @@
 let
   home = self.nixosConfigurations.p53.config.home-manager.users.lucy;
   firefox = home.programs.firefox;
+  colors = home.lib.stylix.colors.withHashtag;
   profile = firefox.profiles.lucy;
   profilePath = "${firefox.profilesPath}/${profile.path}";
   python = pkgs.python3.withPackages (ps: [
@@ -30,9 +31,10 @@ pkgs.runCommand "firefox-theme"
       pkgs.geckodriver
       browser
     ];
-    expectedBackground = home.lib.stylix.colors.withHashtag.base00;
-    expectedSelected = home.lib.stylix.colors.withHashtag.base01;
-    expectedText = home.lib.stylix.colors.withHashtag.base05;
+    expectedBackground = colors.base00;
+    expectedToolbar = "color-mix(in srgb, ${colors.base00} 88%, ${colors.base01})";
+    expectedSelected = "color-mix(in srgb, ${colors.base00} 64%, ${colors.base01})";
+    expectedText = colors.base05;
     FONTCONFIG_FILE = pkgs.makeFontsConf {
       fontDirectories = [ home.stylix.fonts.sansSerif.package ];
     };

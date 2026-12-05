@@ -1,4 +1,4 @@
-"""Exercise native Firefox controls with the custom palette in a disposable profile."""
+"""Exercise the custom Firefox shell and native controls in a disposable profile."""
 
 import json
 import os
@@ -32,9 +32,17 @@ def validate_css(source):
             for item in declarations:
                 assert item.name.startswith("--") or item.name in {
                     "background-color",
+                    "border",
+                    "border-color",
+                    "border-radius",
+                    "box-shadow",
                     "color",
                     "color-scheme",
-                }, f"Only palette changes belong in the theme: {item.name}"
+                    "font-weight",
+                    "margin",
+                    "padding-block",
+                    "padding-inline",
+                }, f"Do not hide or reposition native controls: {item.name}"
 
 
 validate_css(chrome)
@@ -70,6 +78,20 @@ with tempfile.TemporaryDirectory() as temporary:
         log_output=sys.stdout,
     )
     with webdriver.Firefox(options=options, service=service) as browser:
+        def css_color(value):
+            """Resolve expected color-mix values using the browser's CSS engine."""
+            return browser.execute_script(
+                """
+                const swatch = document.createElementNS("http://www.w3.org/1999/xhtml", "span");
+                swatch.style.color = arguments[0];
+                document.documentElement.append(swatch);
+                const color = getComputedStyle(swatch).color;
+                swatch.remove();
+                return color;
+                """,
+                value,
+            )
+
         browser.set_window_size(1280, 900)
         browser.get(
             "data:text/html,<a id='link' href='https://example.org/'>Link preview test</a>"
@@ -101,9 +123,9 @@ with tempfile.TemporaryDirectory() as temporary:
             """
             const style = selector => getComputedStyle(document.querySelector(selector));
             const bounds = selector => {
-              const { top, bottom, height } =
+              const { top, bottom, left, right, height } =
                 document.querySelector(selector).getBoundingClientRect();
-              return { top, bottom, height };
+              return { top, bottom, left, right, height };
             };
             const visible = selector => {
               const element = document.querySelector(selector);
@@ -111,7 +133,8 @@ with tempfile.TemporaryDirectory() as temporary:
               const style = getComputedStyle(element);
               const rect = element.getBoundingClientRect();
               return style.display !== "none" && style.visibility === "visible" &&
-                Number(style.opacity) > 0 && rect.width > 0 && rect.height > 0;
+                Number(style.opacity) > 0 && rect.width > 0 && rect.height > 0 &&
+                rect.left >= 0 && rect.right <= window.innerWidth;
             };
             // data: pages lack security controls. Simulate a supported page's
             // DOM state, retaining native CSS and the active security UI.
@@ -152,6 +175,7 @@ with tempfile.TemporaryDirectory() as temporary:
               nav: bounds("#nav-bar"),
               content: bounds("#browser"),
               viewport: window.innerHeight,
+              width: window.innerWidth,
               background: style("body").backgroundColor,
               toolbar: style("#nav-bar").backgroundColor,
               selectedBackground: style(".tabbrowser-tab[selected] .tab-background").backgroundColor,
@@ -162,6 +186,12 @@ with tempfile.TemporaryDirectory() as temporary:
               security: securityVisible,
               status: style("#statuspanel").display,
               navOpacity: style("#nav-bar").opacity,
+              navRadius: style("#nav-bar").borderTopLeftRadius,
+              navBorder: style("#nav-bar").borderTopWidth,
+              tabRadius: style(".tabbrowser-tab[selected] .tab-background").borderTopLeftRadius,
+              tabShadow: style(".tabbrowser-tab[selected] .tab-background").boxShadow,
+              tabWeight: style(".tabbrowser-tab[selected] .tab-label").fontWeight,
+              urlbarRadius: style("#urlbar").getPropertyValue("--urlbar-border-radius").trim(),
               counter: style(".tabbrowser-tab").counterIncrement,
               buttons: Object.fromEntries([
                 "#back-button", "#forward-button", "#reload-button",
@@ -176,15 +206,23 @@ with tempfile.TemporaryDirectory() as temporary:
         assert not result["privateMode"], result
         assert not result["privateIndicatorVisible"], result
         assert result["background"] == rgb(os.environ["expectedBackground"]), result
-        assert result["toolbar"] == rgb(os.environ["expectedBackground"]), result
-        assert result["selectedBackground"] == rgb(os.environ["expectedSelected"]), result
+        assert result["toolbar"] == css_color(os.environ["expectedToolbar"]), result
+        assert result["selectedBackground"] == css_color(os.environ["expectedSelected"]), result
         assert result["selected"] == rgb(os.environ["expectedText"]), result
         assert result["tabDecoration"] in ("none", "normal"), result
         assert "tab-counter" not in result["counter"], result
         assert result["security"], result
         assert result["status"] != "none", result
         assert result["navOpacity"] == "1", result
+        assert result["navRadius"] == "16px", result
+        assert result["navBorder"] == "1px", result
+        assert result["tabRadius"] == "12px", result
+        assert "inset" in result["tabShadow"], result
+        assert result["tabWeight"] == "600", result
+        assert result["urlbarRadius"] == "12px", result
         assert all(result["buttons"].values()), result
+        assert result["nav"]["left"] >= 8, result
+        assert result["nav"]["right"] <= result["width"] - 8, result
         assert result["tabs"]["height"] >= 36, result
         assert result["tabs"]["top"] >= 0, result
         assert result["tabs"]["bottom"] <= result["nav"]["top"] + 1, result
@@ -233,6 +271,19 @@ with tempfile.TemporaryDirectory() as temporary:
                 'return document.querySelector("#appMenu-popup").state === "open";'
             )
         )
+        panel_shape = browser.execute_script(
+            """
+            return {
+              radius: getComputedStyle(document.querySelector("#appMenu-popup"))
+                .getPropertyValue("--panel-border-radius").trim(),
+              transparency: matchMedia("(-moz-gtk-csd-transparency-available)").matches,
+            };
+            """
+        )
+        # Headless/no-alpha Linux deliberately retains Firefox's square fallback.
+        assert panel_shape["radius"] == (
+            "16px" if panel_shape["transparency"] else "0px"
+        ), panel_shape
         browser.execute_script('document.querySelector("#appMenu-popup").hidePopup();')
         WebDriverWait(browser, 5).until(
             lambda driver: driver.execute_script(
@@ -275,6 +326,26 @@ with tempfile.TemporaryDirectory() as temporary:
         assert suggestions["bottom"] > suggestions["inputBottom"], suggestions
         assert suggestions["bottom"] <= suggestions["viewport"] + 1, suggestions
 
+        # Insets must not push navigation controls out of a narrower window.
+        browser.execute_script("gURLBar.view.close();")
+        browser.set_window_size(820, 740)
+        narrow = browser.execute_script(
+            """
+            return Object.fromEntries([
+              "#back-button", "#forward-button", "#reload-button",
+              "#PanelUI-menu-button", "#urlbar-input",
+            ].map(selector => {
+              const element = document.querySelector(selector);
+              const style = getComputedStyle(element);
+              const rect = element.getBoundingClientRect();
+              return [selector, style.display !== "none" && style.visibility === "visible" &&
+                rect.width > 0 && rect.left >= 0 && rect.right <= window.innerWidth];
+            }));
+            """
+        )
+        assert all(narrow.values()), narrow
+        browser.set_window_size(1280, 900)
+
         # Leave F11's layout and keyboard navigation to Firefox.
         fullscreen_navigation = browser.execute_script(
             """
@@ -290,6 +361,8 @@ with tempfile.TemporaryDirectory() as temporary:
               transform: getComputedStyle(
                 document.querySelector("#navigator-toolbox")
               ).transform,
+              navMargin: getComputedStyle(document.querySelector("#nav-bar")).marginLeft,
+              navRadius: getComputedStyle(document.querySelector("#nav-bar")).borderTopLeftRadius,
             };
             """
         )
@@ -297,6 +370,8 @@ with tempfile.TemporaryDirectory() as temporary:
             "visibility": "visible",
             "opacity": "1",
             "transform": "none",
+            "navMargin": "0px",
+            "navRadius": "0px",
         }, fullscreen_navigation
 
         # Native video fullscreen must not leave the old bottom-toolbar margin.
