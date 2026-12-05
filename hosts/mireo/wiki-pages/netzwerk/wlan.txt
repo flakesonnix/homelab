@@ -2,10 +2,12 @@
 
 Die RADIUS-VM heißt ''radius'' und nutzt ''10.8.0.37''. Der konfigurierte Aruba AP 515 hat ''10.8.0.141''. Die Anmeldung prüft das LDAP-Passwort durch Bind-as-User gegen LLDAP; nur Mitglieder der Gruppe ''users'' sind zugelassen.
 
+**Stand:** Die Enterprise-SSID ''nix2twink'' ist auf dem AP eingerichtet und aktiv (''Per User''-Authentifizierung, WPA2-AES). Die bisherige PSK-SSID ''AP-solut Vodka'' bleibt parallel bestehen. Am AP sind der externe RADIUS-Server ''nix2twink-radius'' auf ''10.8.0.37'' und das dazugehörige ''wlan access-rule nix2twink'' konfiguriert.
+
 ===== Kurzprofil =====
 
 ^ Feld ^ Wert ^
-| SSID | am Access Point festgelegt, zum Beispiel ''nix2twink'' |
+| SSID | ''nix2twink'' (auf dem AP eingerichtet) |
 | Sicherheit | WPA2-Enterprise / 802.1X, AES/CCMP |
 | EAP-Methode | TTLS |
 | Innere Authentifizierung | PAP |
@@ -43,17 +45,17 @@ Das Zertifikat muss auf ''nix2twink.gay'' passen, von Let’s Encrypt stammen un
 
 ===== Aruba AP515 einrichten =====
 
-Im Aruba-Interface eine neue WLAN-/SSID-Konfiguration anlegen. Die genauen Menünamen hängen von Instant beziehungsweise Instant On ab; die Werte sind entscheidend:
+Die Einrichtung ist auf dem AP bereits erfolgt. Die following Werte sind aktiv; sie lassen sich im Aruba-Interface unter ''Configuration → Networks'' und im CLI mit ''show network'' beziehungsweise ''show radius-servers'' prüfen:
 
-  - SSID: zum Beispiel ''nix2twink''. Wenn der clientsseitige Profilname abweicht, muss die SSID übereinstimmen.
-  - Security level/suite: WPA2-Enterprise mit 802.1X und AES/CCMP. WPA3-Enterprise nur verwenden, wenn die Clients das unterstützen.
-  - Authentication server: externer RADIUS-Server, Adresse ''10.8.0.37'', Port UDP ''1812''.
-  - Shared secret: Wert aus ''hosts/mireo/secrets.yaml'' unter ''radius.ap515-secret''. Nicht das LDAP-Benutzerpasswort verwenden.
-  - Optional accounting: Adresse ''10.8.0.37'', Port UDP ''1813'', gleiches Secret.
+  - SSID: ''nix2twink'' (Profilname ''nix2twink'', ''Per User'', WPA2-AES).
+  - Authentication server: ''nix2twink-radius'', Adresse ''10.8.0.37'', Port UDP ''1812'', Accounting UDP ''1813''.
+  - Shared secret: SOPS-Key ''radius/ap515-secret''. Nicht das LDAP-Benutzerpasswort verwenden.
+  - Access rule: ''nix2twink'' erlaubt den Datenverkehr.
   - EAP termination auf dem AP: deaktiviert. TTLS/PAP wird zwischen Client und FreeRADIUS ausgehandelt.
-  - MAC-Authentifizierung und lokale AP-Terminierung: für dieses Profil aus.
 
-Zuerst ein separates Test-WLAN neben dem bestehenden Netz anlegen. Erst wenn Laptop und Alltagsgeräte funktionieren, das alte WLAN umstellen. Der AP muss RADIUS-Pakete von ''10.8.0.141'' senden. Nutzt ein Controller oder Virtual Controller eine andere Quell-IP, muss diese zusätzlich als Client in ''modules/nixos/radius-ldap.nix'' eingetragen werden.
+Zum Nachschlagen der lokalen AP-Befehle: Im Instant-CLI (''admin''-Anmeldung, ''enable'') zeigen ''show running-config'', ''show network'' und ''show radius-servers'' den Zustand. Die Web-Oberfläche läuft auf ''https://10.8.0.141:4343''. Das Admin-Passwort liegt als ''radius/ap515-admin-pw'' in SOPS.
+
+Die alte PSK-SSID ''AP-solut Vodka'' ist absichtlich noch aktiv, damit Geräte während der Umstellung nicht ohne WLAN sind. Erst wenn Laptop und Alltagsgeräte über ''nix2twink'' funktionieren, sollte sie deaktiviert oder umgestellt werden. Der AP sendet RADIUS-Pakete von ''10.8.0.141''. Nutzt ein Controller oder Virtual Controller eine andere Quell-IP, muss diese zusätzlich als Client in ''modules/nixos/radius-ldap.nix'' eingetragen werden.
 
 Das Admin-Passwort des APs liegt verschlüsselt als ''radius/ap515-admin-pw'' in ''hosts/mireo/secrets.yaml''. Es wird nur für die AP-Oberfläche benötigt; RADIUS nutzt ''radius/ap515-secret''. Beide Secrets nie in Tickets, Chat oder Shell-History kopieren. Das Shared Secret ist im Repository verschlüsselt und wird zur Laufzeit in den Gast gereicht.
 
