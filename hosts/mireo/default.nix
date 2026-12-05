@@ -2,6 +2,7 @@
   imports = [
     ./hardware-configuration.nix
     ./host.nix
+    ./libvirt-remote.nix
     ./microvm-wait.nix
     ./optional-data.nix
     ./soju.nix
