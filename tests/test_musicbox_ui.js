@@ -18,10 +18,12 @@ function element() {
   };
 }
 const elements = {};
-for (const id of ['form', 'url', 'choice', 'pending-url', 'play-now', 'queue', 'cancel', 'pause', 'pause-label', 'pause-icon', 'play-icon', 'state-dot', 'previous', 'next', 'stop', 'volume', 'volume-value', 'message', 'title', 'status', 'seek', 'elapsed', 'duration', 'queue-list', 'queue-meta', 'queue-empty', 'queue-clear']) {
+for (const id of ['form', 'url', 'choice', 'pending-url', 'play-now', 'queue', 'cancel', 'pause', 'pause-label', 'pause-icon', 'play-icon', 'state-dot', 'previous', 'next', 'stop', 'volume', 'volume-value', 'message', 'login', 'title', 'status', 'seek', 'elapsed', 'duration', 'queue-list', 'queue-meta', 'queue-empty', 'queue-clear']) {
   elements[id] = element();
 }
+elements.login.hidden = true;
 const calls = [];
+const requests = [];
 const state = {
   title: 'Aktueller Titel', idle: false, paused: false, volume: 70,
   position: 35, duration: 120, seekable: true, can_previous: true,
@@ -31,15 +33,29 @@ const state = {
     {id: 6, title: 'Dritter Titel', current: false, played: false},
   ],
 };
-const fetch = async (_url, options) => {
-  if (options) calls.push(JSON.parse(options.body));
-  return {ok: true, json: async () => state};
+function mockResponse({
+  status = 200, body = JSON.stringify(state), contentType = 'application/json; charset=utf-8',
+  redirected = false, url = 'https://music.home.arpa/api/status',
+} = {}) {
+  return {
+    ok: status >= 200 && status < 300, status, redirected, url, jsonCalls: 0,
+    headers: {get: name => name.toLowerCase() === 'content-type' ? contentType : null},
+    async json() { this.jsonCalls++; return JSON.parse(body); },
+  };
+}
+let nextResponse;
+const fetch = async (url, options) => {
+  requests.push({url, options});
+  if (options?.method === 'POST') calls.push(JSON.parse(options.body));
+  const response = nextResponse || mockResponse();
+  nextResponse = null;
+  return response;
 };
 let interval;
 let confirmed = false;
 vm.runInNewContext(script, {
   document: {getElementById: id => elements[id], createElement: element, activeElement: null},
-  fetch, setInterval: callback => { interval = callback; }, confirm: () => confirmed,
+  fetch, URL, setInterval: callback => { interval = callback; }, confirm: () => confirmed,
 });
 
 async function main() {
@@ -115,5 +131,92 @@ async function main() {
   assert.equal(elements['queue-clear'].disabled, true);
   assert.equal(elements.next.disabled, true);
   assert.equal(elements['queue-empty'].hidden, false);
+
+  async function controlResponse(response, button = elements.pause) {
+    nextResponse = response;
+    const before = requests.length;
+    button.fire('click');
+    await new Promise(setImmediate);
+    assert.equal(requests.length, before + 1, 'failed controls must not be retried or followed by a refresh');
+  }
+  async function recover() {
+    interval();
+    await new Promise(setImmediate);
+    assert.equal(elements.login.hidden, true, 'successful API responses clear the login prompt');
+    assert.equal(elements['state-dot'].dataset.state, state.paused ? 'paused' : state.idle ? 'idle' : 'playing');
+  }
+
+  elements.url.value = 'https://youtu.be/keep-this-link';
+  const unauthorized = mockResponse({status: 401, contentType: 'text/html', body: '<html>Unauthorized</html>'});
+  elements.form.fire('submit');
+  await controlResponse(unauthorized, elements['play-now']);
+  assert.equal(unauthorized.jsonCalls, 0, 'authentication failures must not be parsed as JSON');
+  assert.equal(elements.login.hidden, false);
+  assert.match(elements.message.textContent, /neu anmelden/i);
+  assert.equal(elements.url.value, 'https://youtu.be/keep-this-link', 'session expiry must preserve the entered URL');
+  assert.match(html, /<a href="\/ldap\/">Neu anmelden<\/a>/);
+  await recover();
+
+  const loginPage = mockResponse({
+    contentType: 'text/html; charset=utf-8', body: '<!doctype html><title>Login</title>',
+    redirected: true, url: 'https://music.home.arpa/ldap/?rd=https%3A%2F%2Fmusic.home.arpa%2Fapi%2Fcontrol',
+  });
+  await controlResponse(loginPage);
+  assert.equal(loginPage.jsonCalls, 0, 'followed login redirects must not be parsed as JSON');
+  assert.equal(elements.login.hidden, false);
+  assert.match(elements.message.textContent, /neu anmelden/i);
+  await recover();
+
+  for (const response of [
+    mockResponse({status: 401, contentType: 'text/html', body: 'Unauthorized'}),
+    loginPage,
+  ]) {
+    nextResponse = response;
+    interval();
+    await new Promise(setImmediate);
+    assert.equal(response.jsonCalls, 0);
+    assert.equal(elements.login.hidden, false, 'status polling must also expose session expiry');
+    assert.match(elements.status.textContent, /neu anmelden/i);
+    assert.equal(elements['state-dot'].dataset.state, 'disconnected');
+    await recover();
+  }
+
+  for (const contentType of ['text/html', 'text/plain', '']) {
+    const proxyError = mockResponse({status: 502, contentType, body: '<html>Bad Gateway</html>'});
+    await controlResponse(proxyError);
+    assert.equal(proxyError.jsonCalls, 0);
+    assert.match(elements.message.textContent, /HTTP 502/);
+    assert.equal(elements.login.hidden, true, 'proxy failures are not authentication failures');
+  }
+  await controlResponse(mockResponse({body: '{"broken":'}));
+  assert.match(elements.message.textContent, /Ungültige Serverantwort/);
+  await controlResponse(mockResponse({contentType: 'text/html', body: '<html>Error</html>'}));
+  assert.match(elements.message.textContent, /Ungültige Serverantwort/);
+  await controlResponse(mockResponse({status: 400, body: '{"error":"Ungültige Lautstärke"}'}));
+  assert.equal(elements.message.textContent, 'Ungültige Lautstärke');
+  await controlResponse(mockResponse({status: 403, body: '{"error":"Anfrage abgelehnt"}'}));
+  assert.equal(elements.message.textContent, 'Anfrage abgelehnt');
+  assert.equal(elements.login.hidden, true, 'backend validation errors must not force a new login');
+  await controlResponse(mockResponse({status: 503, body: '{"error":"Player nicht erreichbar"}'}));
+  assert.equal(elements.message.textContent, 'Player nicht erreichbar');
+  for (const [response, message] of [
+    [mockResponse({status: 502, contentType: 'text/plain', body: 'Bad Gateway'}), /HTTP 502/],
+    [mockResponse({body: 'not JSON'}), /Ungültige Serverantwort/],
+    [mockResponse({status: 503, body: '{"error":"Player nicht erreichbar"}'}), /Player nicht erreichbar/],
+  ]) {
+    nextResponse = response;
+    interval();
+    await new Promise(setImmediate);
+    assert.match(elements.status.textContent, message);
+    assert.equal(elements['state-dot'].dataset.state, 'disconnected');
+    await recover();
+  }
+  for (const request of requests) {
+    assert.equal(request.options.headers.Accept, 'application/json', 'request JSON so LDAP returns 401 instead of redirecting');
+    if (request.options.method === 'POST') {
+      assert.equal(request.options.headers['Content-Type'], 'application/json');
+      assert.equal(request.options.headers['X-Musicbox'], '1', 'preserve the CSRF protection header');
+    }
+  }
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });

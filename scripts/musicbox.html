@@ -72,7 +72,8 @@
     .queue-actions { display: flex; gap: 5px; }
     .queue-actions button { min-width: 36px; min-height: 36px; padding: 5px; font-size: 16px; }
     .queue-empty { margin: 18px 0 0; color: #9eada1; font-size: 13px; line-height: 1.5; }
-    #message { min-height: 1.5em; margin: 12px 2px 0; color: #d7d4a9; font-size: 13px; }
+    #message, #login { min-height: 1.5em; margin: 12px 2px 0; color: #d7d4a9; font-size: 13px; }
+    #login a { color: #a9dec0; }
     .footer { margin-top: 28px; color: #748278; font-size: 12px; }
     dialog { width: min(440px, calc(100% - 32px)); max-width: none; color: #f0f3ed; background: #1d2720; border: 1px solid #46574a; border-radius: 18px; padding: 25px; box-shadow: 0 28px 80px #0008; }
     dialog::backdrop { background: #000b; backdrop-filter: blur(4px); }
@@ -148,6 +149,7 @@
     </div>
   </dialog>
   <p id="message" role="status"></p>
+  <p id="login" hidden><a href="/ldap/">Neu anmelden</a></p>
   <footer class="footer">Musik für dein Zuhause.</footer>
 </main>
 <script>
@@ -220,11 +222,26 @@
       list.append(row);
     });
   }
+  async function api(path, options = {}) {
+    const response = await fetch(path, {...options, headers: {Accept: 'application/json', ...options.headers}});
+    // LDAP normally returns 401 for JSON clients; also handle followed login redirects.
+    if (response.status === 401 || (response.redirected && new URL(response.url).pathname.startsWith('/ldap/'))) {
+      $('login').hidden = false;
+      throw new Error('Anmeldung abgelaufen. Bitte neu anmelden.');
+    }
+    const fallback = response.ok ? 'Ungültige Serverantwort. Bitte Seite neu laden.' : 'Anfrage fehlgeschlagen (HTTP ' + response.status + ').';
+    const contentType = (response.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase();
+    if (contentType !== 'application/json') throw new Error(fallback);
+    let result;
+    try { result = await response.json(); }
+    catch (_) { throw new Error(fallback); }
+    $('login').hidden = true;
+    if (!response.ok) throw new Error(typeof result?.error === 'string' && result.error ? result.error : fallback);
+    return result;
+  }
   async function send(action, extra = {}) {
     try {
-      const response = await fetch('/api/control', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Musicbox': '1'}, body: JSON.stringify({action, ...extra})});
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error);
+      await api('/api/control', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Musicbox': '1'}, body: JSON.stringify({action, ...extra})});
       $('message').textContent = action === 'play' || action === 'queue' ? 'Titel wurde hinzugefügt.' : '';
       if ((action === 'play' || action === 'queue') && $('url').value.trim() === extra.url) $('url').value = '';
       await refresh();
@@ -234,9 +251,7 @@
     if (refreshing) return;
     refreshing = true;
     try {
-      const response = await fetch('/api/status');
-      if (!response.ok) throw new Error();
-      const state = await response.json();
+      const state = await api('/api/status');
       $('title').textContent = state.idle ? 'Nichts wird abgespielt' : (state.title || 'Wird geladen …');
       $('status').textContent = state.paused ? 'Pausiert' : state.idle ? 'Wartet auf Musik' : 'Wiedergabe läuft';
       $('state-dot').dataset.state = state.paused ? 'paused' : state.idle ? 'idle' : 'playing';
@@ -257,7 +272,7 @@
         $('volume').value = Math.round(state.volume);
         $('volume-value').textContent = $('volume').value + ' %';
       }
-    } catch (_) { $('status').textContent = 'Player nicht erreichbar'; $('state-dot').dataset.state = 'disconnected'; }
+    } catch (error) { $('status').textContent = error.message || 'Player nicht erreichbar'; $('state-dot').dataset.state = 'disconnected'; }
     finally { refreshing = false; }
   }
   let pendingUrl = '';
