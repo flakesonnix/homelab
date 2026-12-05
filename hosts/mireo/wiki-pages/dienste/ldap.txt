@@ -9,12 +9,31 @@ LLDAP ist die Passwort- und Gruppenquelle des Homelabs. Der Gast ''lldap'' verwe
 | Allgemeiner Zugang | Gruppe ''users'' |
 | Anwendungsadministration | Gruppe ''admins'', abhängig von der jeweiligen App |
 | Medien-Servicegruppe | ''media'' |
+| Linux-Anmeldung | ''users'' und ''linux-users''; LDAPS ''10.8.0.12:6360'' |
 
 ===== Konten pflegen =====
 
 Benutzer, Gruppen und Zuordnungen sind in ''lldap-microvm.nix'' deklariert und werden beim Seed abgeglichen. Änderungen an diesen Feldern in der Weboberfläche können beim nächsten Seed zurückgesetzt werden. Passwörter stammen aus sops-Dateien, nicht aus der Nix-Konfiguration.
 
 Ein neues Konto benötigt einen Eintrag in der Benutzerliste, passende Mitgliedschaften und bei Bedarf ein verschlüsseltes Passwort-Secret. Änderungen an Adminrechten bewusst prüfen. Nicht jede Anwendung übersetzt ''admins'' identisch; beispielsweise richtet Paperless seinen Administrator gesondert ein.
+
+===== Linux-Anmeldung =====
+
+''smolkitten'' unter ''10.8.0.122'' verwendet SSSD für SSH und Plasma Login. Benutzername und bestehendes LDAP-Passwort genügen; Home-Verzeichnisse werden beim ersten Login mit Modus 0700 angelegt. Lokale Konten bleiben erhalten, LDAP verleiht keine zusätzlichen sudo-Rechte.
+
+Die festen UIDs sind ''lucy=20001'', ''natasha=20002'' und ''test=20003''; die Gruppe ''linux-users'' hat GID ''20000''. Weitere Linux-Konten brauchen zusätzlich einen Eintrag in ''posixJson'' in ''lldap-microvm.nix''. IDs nach der ersten Nutzung niemals umnummerieren: Dateien behalten ihre numerischen Eigentümer. Der POSIX-Abgleich verweigert solche Änderungen.
+
+SSSD verwendet ausschließlich LDAPS mit Zertifikatsprüfung und das Konto ''sssd-smolkitten'' aus ''lldap_strict_readonly'', nicht das LDAP-Administratorkonto. Das dedizierte Zertifikat liegt im Gast unter ''/var/lib/lldap/linux/ldaps.crt'' und auf dem Client unter ''/etc/sssd/pki/lldap.crt''; es wurde über SSH übertragen. Bei Zertifikatserneuerung auch die Client-Kopie aktualisieren. Private Schlüssel und Client-Passwort bleiben außerhalb des Nix-Stores.
+
+Auf Fedora muss TCP-Port 6360 den SELinux-Typ ''ldap_port_t'' erhalten; SELinux bleibt aktiviert:
+
+<code bash>
+semanage port -a -t ldap_port_t -p tcp 6360
+sssctl config-check
+sssctl domain-status home.arpa
+getent passwd lucy
+authselect check
+</code>
 
 ===== Bei Loginfehlern =====
 
@@ -34,4 +53,4 @@ Die SQLite-Daten und Laufzeitschlüssel liegen auf ''lldap-data.img'' unter ''/v
 
 Weiter: [[:betrieb:secrets|Secrets]] · [[:netzwerk:wlan|RADIUS]] · [[:hilfe:anmeldung|Anmeldehilfe]].
 
-Quellen: ''hosts/mireo/lldap-microvm.nix'', ''modules/nixos/sso.nix''.
+Quellen: ''hosts/mireo/lldap-microvm.nix'', ''scripts/lldap-posix.py'', ''modules/nixos/sso.nix''.

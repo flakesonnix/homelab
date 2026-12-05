@@ -7,12 +7,21 @@ let
   host = self.nixosConfigurations.mireo.config;
   guest = host.microvm.vms.lldap.config.config;
   seedScript = pkgs.writeText "lldap-seed.sh" guest.systemd.services.lldap-seed.script;
+  posixConfig = lib.last (
+    lib.splitString " " guest.systemd.services.lldap-posix-seed.serviceConfig.ExecStart
+  );
   nativeBuildInputs = [
     pkgs.python3
     pkgs.jq
   ];
 in
 assert guest.services.lldap.enable;
+assert guest.services.lldap.settings.ldaps_options.enabled;
+assert guest.services.lldap.settings.ldaps_options.port == 6360;
+assert builtins.elem 6360 guest.networking.firewall.allowedTCPPorts;
+assert guest.systemd.services.lldap-linux-setup.serviceConfig.UMask == "0077";
+assert guest.systemd.services.lldap-linux-setup.serviceConfig.User == "lldap";
+assert builtins.elem "lldap-seed.service" guest.systemd.services.lldap-posix-seed.after;
 assert !(host.sops.secrets ? "lldap/users/natasha");
 assert lib.any (share: share.source == "/run/secrets/lldap" && share.readOnly) guest.microvm.shares;
 pkgs.runCommand "lldap-seed-check" { inherit nativeBuildInputs; } ''
@@ -47,12 +56,19 @@ pkgs.runCommand "lldap-seed-check" { inherit nativeBuildInputs; } ''
       "firstName": "Natasha",
       "lastName": "",
   }
-  assert {"admins", "users"} <= set(seed("groups"))
+  assert {"admins", "users", "linux-users", "lldap_strict_readonly"} <= set(seed("groups"))
   assert {
       membership["group"]
       for membership in seed("memberships")
       if membership["user"] == "natasha"
-  } == {"admins", "users"}
+  } == {"admins", "users", "linux-users"}
+  lookup = next(user for user in users if user["id"] == "sssd-smolkitten")
+  assert lookup["passwordFile"] == "/var/lib/lldap/linux/sssd-smolkitten-password"
+  assert {
+      membership["group"]
+      for membership in seed("memberships")
+      if membership["user"] == lookup["id"]
+  } == {"lldap_strict_readonly"}
   with TemporaryDirectory() as directory:
       root = Path(directory)
       bin_dir = root / "bin"
@@ -111,9 +127,10 @@ pkgs.runCommand "lldap-seed-check" { inherit nativeBuildInputs; } ''
       for call in calls.read_text().splitlines():
           args = shlex.split(call)
           changed.add(args[args.index("--username") + 1])
-      assert changed == {"lucy", "mopidy", "test"}, changed
+      assert changed == {"lucy", "mopidy", "test", "sssd-smolkitten"}, changed
       assert "user natasha has no password file, skipped" in result.stdout
   print("Natasha identity and admin groups verified; unmanaged password is never reset")
   PY
+  python3 ${./lldap-posix.py} ${../scripts/lldap-posix.py} ${posixConfig}
   touch "$out"
 ''

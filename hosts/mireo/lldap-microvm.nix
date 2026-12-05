@@ -1,6 +1,6 @@
 # LDAP directory for the homelab (microVM on br0, lldap).
-# Identity DATA source (users/groups for Pocket ID OIDC + future RADIUS),
-# not an auth platform. Base DN dc=home,dc=arpa matches home.arpa.
+# Shared passwords/groups and POSIX identities for Linux clients.
+# Base DN dc=home,dc=arpa matches home.arpa.
 # Admin password via host sops (shared read-only into the guest — same
 # pattern as voice passwordFiles, only the path enters the store).
 # Users AND groups below are declarative (GraphQL seed, idempotent
@@ -54,6 +54,14 @@ let
       lastName = "User";
       passwordFile = "/run/lldap/users/test";
     }
+    {
+      id = "sssd-smolkitten";
+      email = "sssd-smolkitten@home.arpa";
+      displayName = "Smolkitten LDAP lookup";
+      firstName = "Smolkitten";
+      lastName = "";
+      passwordFile = "/var/lib/lldap/linux/sssd-smolkitten-password";
+    }
   ];
   # Shared LDAP groups: admins grants app administration; users grants
   # normal access. No OIDC sync or alternate identity provider.
@@ -61,6 +69,8 @@ let
     "media"
     "admins"
     "users"
+    "linux-users"
+    "lldap_strict_readonly"
   ];
   seedMemberships = [
     {
@@ -87,11 +97,41 @@ let
       user = "test";
       group = "users";
     }
+    {
+      user = "lucy";
+      group = "linux-users";
+    }
+    {
+      user = "natasha";
+      group = "linux-users";
+    }
+    {
+      user = "test";
+      group = "linux-users";
+    }
+    {
+      user = "sssd-smolkitten";
+      group = "lldap_strict_readonly";
+    }
   ];
   seedJson = pkgs.writeText "lldap-seed-users.json" (builtins.toJSON seedUsers);
   seedGroupsJson = pkgs.writeText "lldap-seed-groups.json" (builtins.toJSON seedGroups);
   seedMembershipsJson = pkgs.writeText "lldap-seed-memberships.json" (
     builtins.toJSON seedMemberships
+  );
+  posixJson = pkgs.writeText "lldap-posix.json" (
+    builtins.toJSON {
+      # Persistent IDs: never renumber after a client has created files.
+      users = {
+        lucy = 20001;
+        natasha = 20002;
+        test = 20003;
+      };
+      group = {
+        name = "linux-users";
+        gid = 20000;
+      };
+    }
   );
 in
 {
@@ -105,6 +145,7 @@ in
       tcpPorts = [
         22
         3890
+        6360
         17170
       ];
       volumes = [
@@ -175,6 +216,65 @@ in
             ldap_user_pass_file = "/run/lldap/admin-password";
             force_ldap_user_pass_reset = false;
             http_url = "https://lldap.home.arpa";
+            ldaps_options = {
+              enabled = true;
+              port = 6360;
+              cert_file = "/var/lib/lldap/linux/ldaps.crt";
+              key_file = "/var/lib/lldap/linux/ldaps.key";
+            };
+          };
+        };
+        # A dedicated pinned certificate avoids distributing the shared wildcard
+        # private key. Copy only ldaps.crt to each client's SSSD trust bundle.
+        systemd.services.lldap-linux-setup = {
+          description = "Create persistent LDAPS certificate and read-only client credential";
+          before = [
+            "lldap.service"
+            "lldap-seed.service"
+          ];
+          requiredBy = [
+            "lldap.service"
+            "lldap-seed.service"
+          ];
+          serviceConfig = {
+            Type = "oneshot";
+            RemainAfterExit = true;
+            User = "lldap";
+            Group = "lldap";
+            UMask = "0077";
+          };
+          path = [ pkgs.openssl ];
+          script = ''
+            set -eu
+            dir=/var/lib/lldap/linux
+            install -d -m0700 "$dir"
+            if [ ! -e "$dir/ldaps.crt" ] && [ ! -e "$dir/ldaps.key" ]; then
+              openssl req -x509 -newkey rsa:3072 -nodes -sha256 -days 3650 \
+                -subj /CN=lldap.home.arpa \
+                -addext "subjectAltName=DNS:lldap.home.arpa,IP:10.8.0.12" \
+                -addext "basicConstraints=critical,CA:FALSE" \
+                -keyout "$dir/ldaps.key.new" -out "$dir/ldaps.crt.new"
+              mv "$dir/ldaps.key.new" "$dir/ldaps.key"
+              mv "$dir/ldaps.crt.new" "$dir/ldaps.crt"
+            fi
+            test -s "$dir/ldaps.key"
+            test -s "$dir/ldaps.crt"
+            if [ ! -e "$dir/sssd-smolkitten-password" ]; then
+              openssl rand -hex 32 > "$dir/sssd-smolkitten-password"
+            fi
+            test -s "$dir/sssd-smolkitten-password"
+          '';
+        };
+        systemd.services.lldap-posix-seed = {
+          description = "Reconcile stable Linux UID/GID attributes";
+          after = [ "lldap-seed.service" ];
+          requires = [ "lldap-seed.service" ];
+          wantedBy = [ "multi-user.target" ];
+          serviceConfig = {
+            Type = "oneshot";
+            User = "lldap";
+            Group = "lldap";
+            ExecStart = "${pkgs.python3}/bin/python3 ${../../scripts/lldap-posix.py} ${posixJson}";
           };
         };
         # Declarative user seed via GraphQL (subset of upstream
