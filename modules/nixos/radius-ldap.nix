@@ -21,8 +21,15 @@ let
   configDir = "${stateDir}/raddb";
   ldapServer = "ldap://10.8.0.12:3890";
   ldapBase = "dc=home,dc=arpa";
-  serverName = "radius.nix2twink.gay";
+  # The AP and the laptop validate this name in the Let's Encrypt certificate.
+  serverName = "nix2twink.gay";
   radiusd = "${pkgs.freeradius}/bin/radiusd";
+  # APs are LAN-only; no public listener in front of the RADIUS ports.
+  listenAddress = "10.8.0.37";
+  # Public certificate + key, synced from the Caddy installation on gelbetasse.
+  # The certificate file contains the full chain (leaf + intermediates).
+  certBase = "/var/lib/caddy/.local/share/caddy/certificates/acme-v02.api.letsencrypt.org-directory/nix2twink.gay/nix2twink.gay";
+  tlsDir = "${stateDir}/tls";
 
   radiusdConf = ''
     prefix = ${pkgs.freeradius}
@@ -83,10 +90,8 @@ let
       ignore_unknown_eap_types = no
       max_sessions = 256
       tls-config tls-common {
-        private_key_file = ${stateDir}/tls/server.key
-        certificate_file = ${stateDir}/tls/server.pem
-        ca_file = ${stateDir}/tls/ca.pem
-        ca_path = ${stateDir}/tls
+        private_key_file = ${tlsDir}/nix2twink.gay.key
+        certificate_file = ${tlsDir}/nix2twink.gay.crt
         cipher_list = "DEFAULT"
         tls_min_version = "1.2"
       }
@@ -118,12 +123,12 @@ let
     server default {
       listen {
         type = auth
-        ipaddr = *
+        ipaddr = ${listenAddress}
         port = 1812
       }
       listen {
         type = acct
-        ipaddr = *
+        ipaddr = ${listenAddress}
         port = 1813
       }
 
@@ -262,7 +267,65 @@ in
       configDir = configDir;
     };
 
+    # Fetch the public Let's Encrypt certificate from the Caddy installation
+    # on gelbetasse over SSH. DNS-01 renewal happens there; this only copies
+    # the renewed material in (same pattern as the XMPP certificate sync).
+    systemd.services.radius-certificates = {
+      description = "Sync Let's Encrypt certificate for RADIUS from gelbetasse";
+      after = [ "network-online.target" ];
+      wants = [ "network-online.target" ];
+      wantedBy = [ "multi-user.target" ];
+      serviceConfig = {
+        Type = "oneshot";
+        UMask = "0077";
+      };
+      path = with pkgs; [
+        coreutils
+        diffutils
+        openssh
+        openssl
+      ];
+      script = ''
+        set -eu
+        install -d -m 0750 -o radius -g radius ${tlsDir}
+        tmp=$(mktemp -d ${tlsDir}/.certs.XXXXXXXX)
+        trap 'rm -rf "$tmp"' EXIT
+        base=${certBase}
+        for ext in crt key; do
+          runuser -u lucy -- ${pkgs.openssh}/bin/ssh \
+            -o BatchMode=yes -o ConnectTimeout=15 -o StrictHostKeyChecking=yes \
+            root@gelbetasse.org "cat $base.$ext" > "$tmp/nix2twink.gay.$ext"
+        done
+        openssl x509 -in "$tmp/nix2twink.gay.crt" -noout \
+          -checkhost ${serverName} -checkend 86400 >/dev/null
+        openssl x509 -in "$tmp/nix2twink.gay.crt" -pubkey -noout > "$tmp/cert.pub"
+        openssl pkey -in "$tmp/nix2twink.gay.key" -pubout > "$tmp/key.pub"
+        cmp -s "$tmp/cert.pub" "$tmp/key.pub"
+        changed=0
+        for ext in crt key; do
+          dest="${tlsDir}/nix2twink.gay.$ext"
+          if ! cmp -s "$tmp/nix2twink.gay.$ext" "$dest"; then
+            install -m 0640 -o radius -g radius "$tmp/nix2twink.gay.$ext" "$dest.new"
+            mv -f "$dest.new" "$dest"
+            changed=1
+          fi
+        done
+        if [ "$changed" = 1 ] && systemctl is-active --quiet freeradius.service; then
+          systemctl --no-block restart freeradius.service
+        fi
+      '';
+    };
+    systemd.timers.radius-certificates = {
+      wantedBy = [ "timers.target" ];
+      timerConfig = {
+        OnBootSec = "1min";
+        OnUnitActiveSec = "12h";
+      };
+    };
+
     systemd.services.freeradius = {
+      after = [ "radius-certificates.service" ];
+      wants = [ "radius-certificates.service" ];
       serviceConfig = lib.mkMerge [
         {
           LoadCredential = [
@@ -293,26 +356,13 @@ in
                 install -o radius -g radius -m 0640 ${sitesConf} ${configDir}/sites/default
                 install -o radius -g radius -m 0640 ${policyFilter} ${configDir}/policy.d/filter
 
-                # Dedicated CA + server certificate, generated on first boot.
-                # The CA is exported for client trust; keys stay radius-only.
-                if [ ! -s ${stateDir}/tls/ca.pem ] || [ ! -s ${stateDir}/tls/server.pem ]; then
-                  openssl req -x509 -newkey rsa:3072 -nodes -days 3650 -sha256 \
-                    -keyout ${stateDir}/tls/ca.key -out ${stateDir}/tls/ca.pem \
-                    -subj "/CN=${serverName} CA" -addext "basicConstraints=critical,CA:TRUE"
-                  openssl req -newkey rsa:3072 -nodes -sha256 \
-                    -keyout ${stateDir}/tls/server.key -out ${stateDir}/tls/server.csr \
-                    -subj "/CN=${serverName}"
-                  printf 'subjectAltName=DNS:${serverName}\nextendedKeyUsage=serverAuth\n' \
-                    > ${stateDir}/tls/server.ext
-                  openssl x509 -req -in ${stateDir}/tls/server.csr \
-                    -CA ${stateDir}/tls/ca.pem -CAkey ${stateDir}/tls/ca.key \
-                    -CAcreateserial -out ${stateDir}/tls/server.pem -days 3650 -sha256 \
-                    -extfile ${stateDir}/tls/server.ext
-                  chmod 0644 ${stateDir}/tls/ca.pem
-                  chmod 0640 ${stateDir}/tls/server.pem
-                  chmod 0600 ${stateDir}/tls/ca.key ${stateDir}/tls/server.key
-                fi
-                chown -R radius:radius ${stateDir}/tls ${stateDir}/log ${configDir}
+                # Let's Encrypt leaf + chain and key are staged by
+                # radius-certificates.service. Fail loudly if missing.
+                test -s ${tlsDir}/nix2twink.gay.crt
+                test -s ${tlsDir}/nix2twink.gay.key
+                openssl x509 -in ${tlsDir}/nix2twink.gay.crt -noout \
+                  -checkhost ${serverName} -checkend 86400 >/dev/null
+                chown -R radius:radius ${tlsDir} ${stateDir}/log ${configDir}
 
                 # Bind password and AP secret only exist in credential files.
                 ldap_pw=$(cat /run/credentials/freeradius.service/ldap-bind-password)

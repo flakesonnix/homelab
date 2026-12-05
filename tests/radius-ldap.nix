@@ -24,8 +24,16 @@ assert lib.hasInfix "Auth-Type LDAP" configText;
 assert lib.hasInfix "memberOf=cn=users,ou=groups" (
   builtins.readFile ../modules/nixos/radius-ldap.nix
 );
-assert lib.hasInfix "radius.nix2twink.gay" configText;
+assert lib.hasInfix "nix2twink.gay" configText;
+assert !lib.hasInfix "radius.nix2twink.gay" configText;
+assert lib.hasInfix "checkhost nix2twink.gay" configText;
 assert lib.hasInfix "LoadCredential" (builtins.readFile ../modules/nixos/radius-ldap.nix);
+# Public Let's Encrypt certificate, synced from gelbetasse for both services.
+assert lib.hasInfix "gelbetasse.org" (toString guest.systemd.services.radius-certificates.script);
+assert guest.systemd.timers.radius-certificates.wantedBy == [ "timers.target" ];
+assert lib.hasInfix "radius-certificates.service" (
+  toString guest.systemd.services.freeradius.wants
+);
 pkgs.testers.runNixOSTest {
   name = "radius-ldap";
   nodes.machine = { pkgs, ... }: {
