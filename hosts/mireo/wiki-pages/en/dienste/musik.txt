@@ -7,7 +7,7 @@ The new Musicbox is a lightweight mpv player with web controls and local ALSA ou
 ===== Playing music =====
 
   - Open the web interface and sign in.
-  - Enter a public HTTPS link from YouTube or SoundCloud.
+  - Under “Musik suchen”, select YouTube or SoundCloud and search by title/artist; choose “Hinzufügen” beside a result with its thumbnail. Alternatively, enter a public HTTPS link.
   - Start playback, initially keeping the volume low.
   - Check the input and output on the connected Behringer/PCM2902 audio device.
 

@@ -12,15 +12,17 @@
 ===== Starting the first track =====
 
   - Open [[https://music.home.arpa/|music.home.arpa]] and sign in through the LDAP gateway.
-  - Open a **public track** on YouTube or SoundCloud and copy its HTTPS link.
-  - Paste it into Musicbox under **“Etwas abspielen”** (play something).
-  - Select **“Hinzufügen”** (add).
+  - Under **“Musik suchen”** (search music), enter a title or artist, select **YouTube** or **SoundCloud**, and choose **“Suchen”** (search).
+  - Results show the title, artist and, where available, a thumbnail and duration.
+  - Select **“Hinzufügen”** (add) beside a result. Alternatively, paste a public HTTPS link under **“Schon einen Link parat?”** (already have a link?).
   - In the dialog choose **“Direkt abspielen”** (play now) to start immediately.
   - Check track/status information and increase volume gradually.
 
 **“Direkt abspielen” replaces the current queue.** If someone is already listening, choose “Zur Warteschlange” (add to queue) instead. “Abbrechen” (cancel) leaves playback unchanged.
 
 Audio comes from the USB audio device/mixer passed through from mireo. Your Ubuntu/Fedora browser is only the remote control; its local volume and speakers are not the Musicbox output.
+
+Search and playback sit side by side on desktop and stack on phones. Search needs no YouTube/SoundCloud account or API key. If a platform blocks search, try again later or paste a public link. Thumbnails load directly from the platforms' image servers.
 
 ===== Queue and controls =====
 

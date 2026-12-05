@@ -5,6 +5,8 @@ import argparse
 import json
 import math
 import socket
+import subprocess
+import tempfile
 import threading
 import time
 from collections import OrderedDict
@@ -20,6 +22,112 @@ ALLOWED_HOSTS = {
     "m.soundcloud.com", "on.soundcloud.com",
 }
 MAX_BODY = 8192
+SEARCH_SOURCES = {"youtube": "ytsearch10", "soundcloud": "scsearch10"}
+IMAGE_HOSTS = ("ytimg.com", "sndcdn.com")
+
+
+def valid_thumbnail(value):
+    if not isinstance(value, str) or len(value) > 4096:
+        return False
+    try:
+        url = urlsplit(value)
+        return (
+            url.scheme == "https"
+            and url.username is None and url.password is None
+            and url.port in (None, 443)
+            and bool(url.hostname)
+            and any(url.hostname == host or url.hostname.endswith("." + host) for host in IMAGE_HOSTS)
+            and not any(c.isspace() or ord(c) < 32 for c in value)
+        )
+    except ValueError:
+        return False
+
+
+class Search:
+    """Bounded, cached provider searches using the existing yt-dlp extractor."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.slots = threading.BoundedSemaphore(2)
+        self.cache = OrderedDict()
+
+    def search(self, source, query):
+        if not isinstance(source, str) or source not in SEARCH_SOURCES:
+            raise ValueError("Bitte YouTube oder SoundCloud auswählen")
+        if not isinstance(query, str) or not 1 <= len(query) <= 200 or any(ord(c) < 32 for c in query):
+            raise ValueError("Bitte einen Suchbegriff mit höchstens 200 Zeichen eingeben")
+        query = " ".join(query.split())
+        if not query:
+            raise ValueError("Bitte einen Suchbegriff eingeben")
+        key = (source, query)
+        with self.lock:
+            cached = self.cache.get(key)
+            if cached and cached[0] > time.monotonic():
+                self.cache.move_to_end(key)
+                return cached[1]
+        if not self.slots.acquire(blocking=False):
+            raise RuntimeError("Die Suche ist ausgelastet. Bitte gleich erneut versuchen.")
+        try:
+            # Flat extraction avoids resolving/downloading every stream. Keep
+            # subprocess output off the web process's heap and cap JSON reads.
+            with tempfile.TemporaryFile() as output:
+                subprocess.run(
+                    [
+                        "yt-dlp", "--ignore-config", "--no-cache-dir", "--flat-playlist",
+                        "--dump-single-json", "--skip-download", "--no-warnings",
+                        "--socket-timeout", "8", "--retries", "1", "--extractor-retries", "1",
+                        "--", SEARCH_SOURCES[source] + ":" + query,
+                    ],
+                    stdout=output, stderr=subprocess.DEVNULL, timeout=25, check=True,
+                )
+                output.seek(0)
+                data = output.read(2 * 1024 * 1024 + 1)
+            if len(data) > 2 * 1024 * 1024:
+                raise ValueError("Search response too large")
+            entries = json.loads(data).get("entries")
+            if not isinstance(entries, list):
+                raise ValueError("Invalid search response")
+            items = self.results(source, entries)
+        except (OSError, ValueError, AttributeError, subprocess.SubprocessError) as error:
+            raise RuntimeError("Suche momentan nicht verfügbar. Bitte später erneut versuchen oder einen Link einfügen.") from error
+        finally:
+            self.slots.release()
+        with self.lock:
+            self.cache[key] = (time.monotonic() + 300, items)
+            self.cache.move_to_end(key)
+            while len(self.cache) > 50:
+                self.cache.popitem(last=False)
+        return items
+
+    @staticmethod
+    def results(source, entries):
+        items = []
+        seen = set()
+        for entry in entries[:10]:
+            if not isinstance(entry, dict):
+                continue
+            url = next((entry.get(key) for key in ("webpage_url", "original_url", "url") if valid_url(entry.get(key))), None)
+            if not url or url in seen or ("soundcloud.com" in urlsplit(url).hostname) != (source == "soundcloud"):
+                continue
+            title = entry.get("title")
+            if not isinstance(title, str) or not title.strip():
+                continue
+            thumbnails = entry.get("thumbnails")
+            candidates = [entry.get("thumbnail")]
+            if isinstance(thumbnails, list):
+                candidates.extend(thumb.get("url") for thumb in reversed(thumbnails) if isinstance(thumb, dict))
+            thumbnail = next((value for value in candidates if valid_thumbnail(value)), None)
+            author = entry.get("uploader") or entry.get("channel")
+            duration = entry.get("duration")
+            items.append({
+                "url": url,
+                "title": " ".join(title.split())[:300],
+                "author": " ".join(author.split())[:200] if isinstance(author, str) else "",
+                "thumbnail": thumbnail,
+                "duration": duration if type(duration) in (int, float) and math.isfinite(duration) and duration >= 0 else None,
+            })
+            seen.add(url)
+        return items
 
 
 def fallback_title(url):
@@ -133,6 +241,7 @@ def mpv_command(socket_path, command):
 def make_handler(socket_path, html):
     player_lock = threading.Lock()
     titles = TitleResolver()
+    search = Search()
 
     class Handler(BaseHTTPRequestHandler):
         def setup(self):
@@ -147,13 +256,23 @@ def make_handler(socket_path, html):
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
-            self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'")
+            self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src https://*.ytimg.com https://*.sndcdn.com; base-uri 'none'; frame-ancestors 'none'")
+            self.send_header("Referrer-Policy", "no-referrer")
             self.end_headers()
             self.wfile.write(body)
 
         def do_GET(self):
             if self.path == "/":
                 return self.respond(200, html, "text/html; charset=utf-8")
+            if urlsplit(self.path).path == "/api/search":
+                try:
+                    params = parse_qs(urlsplit(self.path).query, max_num_fields=4)
+                    items = search.search(params.get("source", [""])[0], params.get("q", [""])[0])
+                    return self.respond(200, {"items": items})
+                except ValueError as error:
+                    return self.respond(400, {"error": str(error)})
+                except RuntimeError as error:
+                    return self.respond(503, {"error": str(error)})
             if self.path != "/api/status":
                 return self.respond(404, {"error": "Nicht gefunden"})
             try:

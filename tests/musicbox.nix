@@ -13,6 +13,18 @@ let
         tone.writeframes(b'\0\0' * 8000 * 20)
   '';
   fakeYtdlp = pkgs.writeShellScriptBin "yt-dlp" ''
+    for arg in "$@"; do
+      case "$arg" in
+        ytsearch10:*)
+          printf '%s\n' '{"entries":[{"url":"https://www.youtube.com/watch?v=test","title":"YouTube search result","uploader":"Test artist","duration":120,"thumbnails":[{"url":"https://i.ytimg.com/vi/test/hqdefault.jpg"}]}]}'
+          exit 0
+          ;;
+        scsearch10:*)
+          printf '%s\n' '{"entries":[{"url":"https://soundcloud.com/artist/track","title":"SoundCloud search result","uploader":"Test artist","thumbnail":"https://i1.sndcdn.com/artworks-test-large.jpg"}]}'
+          exit 0
+          ;;
+      esac
+    done
     touch /run/musicbox/extractor-called
     printf '%s\n' '{"id":"test","title":"Test tone","url":"http://127.0.0.1:8123/tone.wav","ext":"wav","protocol":"http"}'
   '';
@@ -24,6 +36,7 @@ pkgs.testers.runNixOSTest {
     virtualisation.memorySize = guest.microvm.mem;
     environment.systemPackages = [ pkgs.curl ];
     systemd.services.musicbox-player.path = lib.mkBefore [ fakeYtdlp ];
+    systemd.services.musicbox-web.path = lib.mkBefore [ fakeYtdlp ];
     # The QEMU tablet stands in for the Behringer. Reuse the production
     # trigger, targeting the tablet's IDs to exercise stale USB permissions.
     services.udev.extraRules = ''
@@ -69,6 +82,11 @@ pkgs.testers.runNixOSTest {
         machine.succeed("systemctl start musicbox-usb-permissions.service")
         machine.succeed(f"test \"$(stat -c '%U:%G %a' {device})\" = 'root:kvm 660'")
     machine.succeed("curl --fail http://127.0.0.1:8095/ | grep Musicbox")
+    for source, title in [("youtube", "YouTube search result"), ("soundcloud", "SoundCloud search result")]:
+        result = json.loads(machine.succeed(f"curl -fsS 'http://127.0.0.1:8095/api/search?source={source}&q=test'"))
+        assert result["items"][0]["title"] == title, result
+        assert result["items"][0]["thumbnail"].startswith("https://"), result
+    machine.succeed("test $(curl -s -o /dev/null -w '%{http_code}' 'http://127.0.0.1:8095/api/search?source=other&q=test') = 400")
     machine.wait_until_succeeds("test -S /run/musicbox/mpv.sock")
     machine.succeed("runuser -u musicbox -- ${pkgs.python3}/bin/python3 ${createTone}")
     machine.succeed("curl -fsS -X POST -H 'Content-Type: application/json' -H 'X-Musicbox: 1' -d '{\"action\":\"play\",\"url\":\"https://youtu.be/example\"}' http://127.0.0.1:8095/api/control")

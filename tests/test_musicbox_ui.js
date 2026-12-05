@@ -18,7 +18,7 @@ function element() {
   };
 }
 const elements = {};
-for (const id of ['form', 'url', 'choice', 'pending-url', 'play-now', 'queue', 'cancel', 'pause', 'pause-label', 'pause-icon', 'play-icon', 'state-dot', 'previous', 'next', 'stop', 'volume', 'volume-value', 'message', 'login', 'title', 'status', 'seek', 'elapsed', 'duration', 'queue-list', 'queue-meta', 'queue-empty', 'queue-clear']) {
+for (const id of ['form', 'url', 'choice', 'pending-url', 'pending-title', 'play-now', 'queue', 'cancel', 'pause', 'pause-label', 'pause-icon', 'play-icon', 'state-dot', 'previous', 'next', 'stop', 'volume', 'volume-value', 'message', 'login', 'title', 'status', 'seek', 'elapsed', 'duration', 'queue-list', 'queue-meta', 'queue-empty', 'queue-clear', 'search-form', 'search-source', 'search-query', 'search-submit', 'search-results', 'search-status']) {
   elements[id] = element();
 }
 elements.login.hidden = true;
@@ -44,10 +44,12 @@ function mockResponse({
   };
 }
 let nextResponse;
+let pendingResponse;
 const fetch = async (url, options) => {
   requests.push({url, options});
   if (options?.method === 'POST') calls.push(JSON.parse(options.body));
-  const response = nextResponse || mockResponse();
+  const response = pendingResponse || nextResponse || mockResponse();
+  pendingResponse = null;
   nextResponse = null;
   return response;
 };
@@ -211,6 +213,83 @@ async function main() {
     assert.equal(elements['state-dot'].dataset.state, 'disconnected');
     await recover();
   }
+
+  const results = [
+    {url: 'https://youtu.be/found', title: '<img src=x onerror=alert(1)>', author: 'Artist', duration: 123, thumbnail: 'https://i.ytimg.com/vi/found/default.jpg'},
+    {url: 'https://soundcloud.com/artist/song', title: 'SoundCloud song', author: 'Other artist', duration: null, thumbnail: 'https://i1.sndcdn.com/artworks-test-large.jpg'},
+    {url: 'https://youtu.be/no-picture', title: 'No picture', author: '', duration: null, thumbnail: 'https://127.0.0.1/private'},
+  ];
+  elements['search-source'].value = 'youtube';
+  elements['search-query'].value = ' artist & title ';
+  nextResponse = mockResponse({body: JSON.stringify({items: results})});
+  const beforeSearch = calls.length;
+  elements['search-form'].fire('submit');
+  assert.equal(elements['search-submit'].disabled, true);
+  assert.equal(elements['search-results'].attributes['aria-busy'], 'true');
+  await new Promise(setImmediate);
+  assert.equal(requests.at(-1).url, '/api/search?source=youtube&q=artist%20%26%20title');
+  assert.equal(elements['search-submit'].disabled, false);
+  assert.equal(elements['search-results'].attributes['aria-busy'], 'false');
+  assert.equal(elements['search-status'].textContent, '3 Treffer');
+  assert.equal(calls.length, beforeSearch, 'search must not control playback');
+  const firstResult = elements['search-results'].children[0];
+  assert.equal(firstResult.children[1].children[0].textContent, results[0].title, 'untrusted titles must be rendered as text');
+  assert.equal(firstResult.children[1].children[1].textContent, 'Artist · 2:03');
+  const image = firstResult.children[0].children[0];
+  assert.equal(image.src, results[0].thumbnail);
+  assert.equal(image.referrerPolicy, 'no-referrer');
+  image.fire('error');
+  assert.equal(image.hidden, true, 'broken thumbnails must fall back gracefully');
+  assert.equal(elements['search-results'].children[2].children[0].children.length, 0, 'reject non-provider images');
+  firstResult.children[2].fire('click');
+  assert.equal(elements.choice.open, true);
+  assert.equal(elements['pending-title'].textContent, results[0].title);
+  assert.equal(elements['pending-url'].textContent, results[0].url);
+  assert.equal(calls.length, beforeSearch, 'adding a result requires confirmation');
+  elements.queue.fire('click');
+  assert.deepEqual(calls.at(-1), {action: 'queue', url: results[0].url});
+  await new Promise(setImmediate);
+  assert.equal(elements['search-query'].value, ' artist & title ', 'keep the query when adding a result');
+  elements.form.fire('submit');
+  assert.equal(elements['pending-title'].hidden, true, 'pasting a URL must clear the previous search title');
+  elements.cancel.fire('click');
+
+  elements['search-source'].value = 'soundcloud';
+  nextResponse = mockResponse({body: '{"items":[]}'});
+  elements['search-form'].fire('submit');
+  await new Promise(setImmediate);
+  assert.match(requests.at(-1).url, /source=soundcloud/);
+  assert.equal(elements['search-results'].children.length, 0);
+  assert.match(elements['search-status'].textContent, /Keine Titel/);
+  for (const [response, message] of [
+    [mockResponse({status: 503, body: '{"error":"Suche momentan nicht verfügbar"}'}), /nicht verfügbar/],
+    [mockResponse({body: '{}'}), /Ungültige Serverantwort/],
+    [mockResponse({status: 401, contentType: 'text/html'}), /neu anmelden/i],
+  ]) {
+    nextResponse = response;
+    elements['search-form'].fire('submit');
+    await new Promise(setImmediate);
+    assert.match(elements['search-status'].textContent, message);
+    assert.equal(elements['search-submit'].disabled, false);
+    assert.equal(elements['search-results'].attributes['aria-busy'], 'false');
+  }
+  assert.equal(elements.login.hidden, false, 'search must also expose expired sessions');
+  await recover();
+
+  let resolveFirst;
+  pendingResponse = new Promise(resolve => { resolveFirst = resolve; });
+  elements['search-form'].fire('submit');
+  nextResponse = mockResponse({body: '{"items":[]}'});
+  elements['search-form'].fire('submit');
+  await new Promise(setImmediate);
+  resolveFirst(mockResponse({body: JSON.stringify({items: results})}));
+  await new Promise(setImmediate);
+  assert.equal(elements['search-results'].children.length, 0, 'outdated searches must not replace newer results');
+  const beforeEmptySearch = requests.length;
+  elements['search-query'].value = '  ';
+  elements['search-form'].fire('submit');
+  assert.equal(requests.length, beforeEmptySearch, 'blank searches must not make requests');
+
   for (const request of requests) {
     assert.equal(request.options.headers.Accept, 'application/json', 'request JSON so LDAP returns 401 instead of redirecting');
     if (request.options.method === 'POST') {

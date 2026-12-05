@@ -70,6 +70,7 @@
     wantedBy = [ "multi-user.target" ];
     requires = [ "musicbox-player.service" ];
     after = [ "musicbox-player.service" ];
+    path = [ pkgs.yt-dlp ];
     serviceConfig = {
       User = "musicbox";
       Group = "musicbox";
