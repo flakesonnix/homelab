@@ -34,6 +34,33 @@ let
           handle /ldap/* {
             reverse_proxy ${address}
           }
+          ${lib.optionalString (hc.loginBypassNetworks != [ ]) ''
+            # Match the direct peer, never browser-supplied forwarding headers.
+            @local remote_ip ${lib.concatStringsSep " " hc.loginBypassNetworks}
+            handle @local {
+              # Guests do not depend on LDAP. If a session is present, resolve
+              # its identity without turning an expired cookie into a login wall.
+              @session header Cookie *ldap_session=*
+              reverse_proxy @session ${address} {
+                method GET
+                rewrite /ldap/api/authz/forward-auth
+                header_up X-Forwarded-Method {method}
+                header_up X-Forwarded-Uri {uri}
+                header_up Accept application/json
+                @authenticated status 2xx
+                handle_response @authenticated {
+                  request_header Remote-User {rp.header.Remote-User}
+                  request_header Remote-Groups {rp.header.Remote-Groups}
+                  request_header Remote-Email {rp.header.Remote-Email}
+                  request_header Remote-Name {rp.header.Remote-Name}
+                }
+                handle_response {
+                  request_header -Remote-User
+                }
+              }
+              ${upstreamBlock hc}
+            }
+          ''}
           ${lib.optionalString (hc.publicPaths != [ ]) ''
             @public {
               method GET HEAD
@@ -100,6 +127,11 @@ in
                 type = lib.types.listOf lib.types.str;
                 default = [ ];
                 description = "Deliberately public GET/HEAD endpoints only.";
+              };
+              loginBypassNetworks = lib.mkOption {
+                type = lib.types.listOf lib.types.str;
+                default = [ ];
+                description = "Direct client IP ranges allowed as guests, with optional LDAP session identity; forwarded headers are never trusted.";
               };
             };
           }

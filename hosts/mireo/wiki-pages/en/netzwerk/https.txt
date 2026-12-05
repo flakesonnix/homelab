@@ -7,7 +7,8 @@ Step by step: [[:en:anleitungen:zertifikate|Obtain and verify the CA]] · [[:en:
 ===== Authentication methods =====
 
 ^ Method ^ Examples ^ Behaviour ^
-| Central gateway | Wiki, Paperless, dashboard, AdGuard, Prometheus, nixarr, Musicbox, Kuma | Caddy validates through Authelia/LDAP and forwards identity |
+| Central gateway | Wiki, Paperless, dashboard, AdGuard, Prometheus, nixarr, Kuma | Caddy validates through Authelia/LDAP and forwards identity |
+| LAN exception | Musicbox | guests may append tracks; optional LDAP sign-in unlocks controls; Authelia/LDAP remains required elsewhere |
 | Native LDAP | Grafana, NetBox, LibreNMS, Jellyfin, LLDAP UI | application displays its own sign-in |
 | Application's own protocol | Immich, Attic, Firefox Sync | separate accounts or tokens; no blanket browser gateway in front |
 

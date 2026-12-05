@@ -16,7 +16,15 @@ in
     "adguard.home.arpa".upstream = "http://${ips.dns}:3000";
     "dash.home.arpa".upstream = "http://${ips.dash}:8082";
     "start.home.arpa".upstream = "http://${ips.dash}:8082";
-    "music.home.arpa".upstream = "http://${(import ../../hosts/mireo/vm-ips.nix).musicbox}:8095";
+    "music.home.arpa" = {
+      upstream = "http://${ips.musicbox}:8095";
+      loginBypassNetworks = [
+        "127.0.0.1"
+        "::1"
+        "10.8.0.0/24"
+        "fd00:cafe:1::/64"
+      ];
+    };
     "uptime-kuma.home.arpa" = {
       upstream = "http://${ips.uptime-kuma}:3001";
       publicPaths = [

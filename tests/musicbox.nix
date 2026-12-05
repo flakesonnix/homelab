@@ -1,11 +1,43 @@
 {
   pkgs,
+  lib,
   self,
   ...
 }:
 let
   host = self.nixosConfigurations.mireo.config;
   guest = host.microvm.vms.musicbox.config.config;
+  certs = import ../lib/certs.nix;
+  web = import ../data/network/ldap-web.nix;
+  proxy = name: {
+    extraConfig =
+      lib.replaceStrings
+        [
+          "tls ${certs.wildcardCertPath} ${certs.wildcardKeyPath}"
+          web.gateway.${name}.upstream
+        ]
+        [
+          "tls internal"
+          "http://127.0.0.1:8095"
+        ]
+        host.services.caddy.virtualHosts."https://${name}".extraConfig;
+  };
+  authFixture = pkgs.writeText "musicbox-auth-fixture.py" ''
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            authenticated = self.headers.get("Cookie") == "ldap_session=fixture-user"
+            denied = self.headers.get("Cookie") == "ldap_session=denied-group"
+            self.send_response(200 if authenticated else 403 if denied else 401)
+            if authenticated:
+                self.send_header("Remote-User", "lucy")
+                self.send_header("Remote-Groups", "users")
+            self.end_headers()
+            self.wfile.write(b"LDAP login required")
+
+    HTTPServer(("127.0.0.1", 9091), Handler).serve_forever()
+  '';
   createTone = pkgs.writeText "musicbox-create-tone.py" ''
     import wave
     with wave.open('/run/musicbox/tone.wav', 'wb') as tone:
@@ -35,6 +67,42 @@ pkgs.testers.runNixOSTest {
     imports = [ (import ../hosts/mireo/musicbox-service.nix { audioArgs = [ "--ao=null" ]; }) ];
     virtualisation.memorySize = guest.microvm.mem;
     environment.systemPackages = [ pkgs.curl ];
+    networking.firewall.allowedTCPPorts = [
+      80
+      443
+    ];
+    networking.interfaces.lo = {
+      ipv4.addresses = [
+        {
+          address = "10.8.0.100";
+          prefixLength = 32;
+        }
+      ];
+      ipv6.addresses = [
+        {
+          address = "fd00:cafe:1::100";
+          prefixLength = 128;
+        }
+      ];
+    };
+    networking.hosts."127.0.0.1" = [
+      "music.home.arpa"
+      "wiki.home.arpa"
+    ];
+    services.caddy = {
+      enable = true;
+      globalConfig = "auto_https disable_redirects";
+      virtualHosts = {
+        "http://music.home.arpa" = host.services.caddy.virtualHosts."http://music.home.arpa";
+        "https://music.home.arpa" = proxy "music.home.arpa";
+        # A second production gateway must still require LDAP, even on LAN.
+        "https://wiki.home.arpa" = proxy "wiki.home.arpa";
+      };
+    };
+    systemd.services.test-auth = {
+      wantedBy = [ "multi-user.target" ];
+      serviceConfig.ExecStart = "${pkgs.python3}/bin/python3 ${authFixture}";
+    };
     systemd.services.musicbox-player.path = lib.mkBefore [ fakeYtdlp ];
     systemd.services.musicbox-web.path = lib.mkBefore [ fakeYtdlp ];
     # The QEMU tablet stands in for the Behringer. Reuse the production
@@ -58,12 +126,16 @@ pkgs.testers.runNixOSTest {
       };
     };
   };
+  nodes.outsider = {
+    virtualisation.memorySize = 512;
+    environment.systemPackages = [ pkgs.curl ];
+  };
   testScript = ''
     import json
 
     def control(action, **kwargs):
         data = json.dumps({"action": action, **kwargs})
-        machine.succeed("curl -fsS -X POST -H 'Content-Type: application/json' -H 'X-Musicbox: 1' -d " + repr(data) + " http://127.0.0.1:8095/api/control")
+        machine.succeed("curl -fsS -X POST -H 'Content-Type: application/json' -H 'X-Musicbox: 1' -H 'Remote-User: lucy' -d " + repr(data) + " http://127.0.0.1:8095/api/control")
 
     def status():
         return json.loads(machine.succeed("curl -fsS http://127.0.0.1:8095/api/status"))
@@ -71,8 +143,63 @@ pkgs.testers.runNixOSTest {
     machine.start()
     machine.wait_for_unit("musicbox-player.service")
     machine.wait_for_unit("musicbox-web.service")
+    machine.wait_for_unit("caddy.service")
+    machine.wait_for_unit("test-auth.service")
     machine.wait_for_open_port(8095)
     machine.wait_for_open_port(8123)
+    machine.wait_for_open_port(443)
+    machine.wait_for_open_port(9091)
+    with subtest("LAN and loopback can use the Musicbox without LDAP"):
+        machine.succeed("curl --noproxy '*' -sSI http://music.home.arpa/ | grep -F 'Location: https://music.home.arpa/'")
+        for address, connect in [
+            ("127.0.0.1", "127.0.0.1"), ("10.8.0.100", "127.0.0.1"),
+            ("::1", "[::1]"), ("fd00:cafe:1::100", "[::1]"),
+        ]:
+            curl = f"curl --noproxy '*' -kfSs --interface {address} --connect-to music.home.arpa:443:{connect}:443"
+            machine.succeed(curl + " https://music.home.arpa/ | grep 'Musik suchen'")
+            result = json.loads(machine.succeed(curl + " 'https://music.home.arpa/api/search?source=youtube&q=test'"))
+            assert result["items"][0]["title"] == "YouTube search result", result
+            state = json.loads(machine.succeed(curl + " https://music.home.arpa/api/status"))
+            assert state["user"] is None and not state["permissions"]["control"], state
+            machine.succeed(curl.replace("-kfSs", "-ksS") + " -H 'Content-Type: application/json' -H 'X-Musicbox: 1' -d '{\"action\":\"volume\",\"value\":50}' -o /dev/null -w '%{http_code}' https://music.home.arpa/api/control | grep -Fx 403")
+            authenticated = curl + " -H 'Cookie: ldap_session=fixture-user'"
+            state = json.loads(machine.succeed(authenticated + " https://music.home.arpa/api/status"))
+            assert state["user"] == "lucy" and state["permissions"]["control"], state
+            machine.succeed(authenticated + " -H 'Content-Type: application/json' -H 'X-Musicbox: 1' -d '{\"action\":\"volume\",\"value\":50}' https://music.home.arpa/api/control")
+        for headers in [
+            "-H 'Remote-User: lucy' -H 'Remote-Groups: admins'",
+            "-H 'Cookie: ldap_session=expired' -H 'Remote-User: lucy'",
+            "-H 'Cookie: ldap_session=denied-group' -H 'Remote-User: lucy'",
+        ]:
+            state = json.loads(machine.succeed("curl --noproxy '*' -kfSs " + headers + " https://music.home.arpa/api/status"))
+            assert state["user"] is None and not state["permissions"]["control"], state
+            machine.succeed("curl --noproxy '*' -ksS " + headers + " -H 'Content-Type: application/json' -H 'X-Musicbox: 1' -d '{\"action\":\"next\"}' -o /dev/null -w '%{http_code}' https://music.home.arpa/api/control | grep -Fx 403")
+        machine.succeed("curl --noproxy '*' -ksS -X POST -H 'Content-Type: application/json' -d '{\"action\":\"stop\"}' -o /dev/null -w '%{http_code}' https://music.home.arpa/api/control | grep -Fx 403")
+        machine.succeed("curl --noproxy '*' -ksS -o /dev/null -w '%{http_code}' https://wiki.home.arpa/ | grep -Fx 401")
+    with subtest("non-LAN clients cannot bypass LDAP using forwarded headers"):
+        outsider.start()
+        outsider.wait_for_unit("multi-user.target")
+        for headers in [
+            "",
+            "-H 'X-Forwarded-For: 10.8.0.100' -H 'X-Real-IP: 10.8.0.100' -H 'Forwarded: for=10.8.0.100' -H 'Remote-User: lucy'",
+            "-H 'X-Forwarded-For: fd00:cafe:1::100'",
+        ]:
+            for path, options in [
+                ("/", ""), ("/api/status", ""), ("/api/search?source=youtube&q=test", ""),
+                ("/api/control", "-X POST -H 'Content-Type: application/json' -H 'X-Musicbox: 1' -d '{\"action\":\"stop\"}'"),
+            ]:
+                outsider.succeed(
+                    "curl --noproxy '*' -ksS --connect-to music.home.arpa:443:machine:443 "
+                    + headers + " " + options + " -o /dev/null -w '%{http_code}' 'https://music.home.arpa"
+                    + path + "' | grep -Fx 401"
+                )
+        outsider.fail("curl --noproxy '*' -fsS --connect-timeout 3 http://machine:8095/api/status")
+        state = json.loads(outsider.succeed("curl --noproxy '*' -kfSs --connect-to music.home.arpa:443:machine:443 -H 'Cookie: ldap_session=fixture-user' https://music.home.arpa/api/status"))
+        assert state["user"] == "lucy" and state["permissions"]["control"], state
+    with subtest("auth outages do not block LAN access or open external access"):
+        machine.succeed("systemctl stop test-auth.service")
+        machine.succeed("curl --noproxy '*' -kfSs https://music.home.arpa/ | grep 'Musik suchen'")
+        outsider.succeed("curl --noproxy '*' -ksS --connect-to music.home.arpa:443:machine:443 -o /dev/null -w '%{http_code}' https://music.home.arpa/ | grep -Fx 502")
     node = machine.succeed("udevadm trigger --verbose --dry-run --subsystem-match=usb --attr-match=idVendor=0627 --attr-match=idProduct=0001").strip()
     assert node, "QEMU USB tablet not found"
     device = "/dev/" + machine.succeed(f"udevadm info --query=name --path={node}").strip()
@@ -89,13 +216,13 @@ pkgs.testers.runNixOSTest {
     machine.succeed("test $(curl -s -o /dev/null -w '%{http_code}' 'http://127.0.0.1:8095/api/search?source=other&q=test') = 400")
     machine.wait_until_succeeds("test -S /run/musicbox/mpv.sock")
     machine.succeed("runuser -u musicbox -- ${pkgs.python3}/bin/python3 ${createTone}")
-    machine.succeed("curl -fsS -X POST -H 'Content-Type: application/json' -H 'X-Musicbox: 1' -d '{\"action\":\"play\",\"url\":\"https://youtu.be/example\"}' http://127.0.0.1:8095/api/control")
+    machine.succeed("curl -fsS -X POST -H 'Content-Type: application/json' -H 'X-Musicbox: 1' -H 'Remote-User: lucy' -d '{\"action\":\"play\",\"url\":\"https://youtu.be/example\"}' http://127.0.0.1:8095/api/control")
     machine.wait_until_succeeds("test -f /run/musicbox/extractor-called", timeout=30)
     machine.wait_until_succeeds("curl -fsS http://127.0.0.1:8095/api/status | grep '\"idle\": false'", timeout=30)
-    machine.succeed("curl -fsS -X POST -H 'Content-Type: application/json' -H 'X-Musicbox: 1' -d '{\"action\":\"pause\"}' http://127.0.0.1:8095/api/control")
+    machine.succeed("curl -fsS -X POST -H 'Content-Type: application/json' -H 'X-Musicbox: 1' -H 'Remote-User: lucy' -d '{\"action\":\"pause\"}' http://127.0.0.1:8095/api/control")
     machine.wait_until_succeeds("curl -fsS http://127.0.0.1:8095/api/status | grep '\"paused\": true'", timeout=30)
     machine.succeed("runuser -u musicbox -- rm /run/musicbox/extractor-called")
-    machine.succeed("curl -fsS -X POST -H 'Content-Type: application/json' -H 'X-Musicbox: 1' -d '{\"action\":\"play\",\"url\":\"https://soundcloud.com/artist/track\"}' http://127.0.0.1:8095/api/control")
+    machine.succeed("curl -fsS -X POST -H 'Content-Type: application/json' -H 'X-Musicbox: 1' -H 'Remote-User: lucy' -d '{\"action\":\"play\",\"url\":\"https://soundcloud.com/artist/track\"}' http://127.0.0.1:8095/api/control")
     machine.wait_until_succeeds("test -f /run/musicbox/extractor-called", timeout=30)
     machine.wait_until_succeeds("curl -fsS http://127.0.0.1:8095/api/status | grep '\"idle\": false'", timeout=30)
     machine.wait_until_succeeds("curl -fsS http://127.0.0.1:8095/api/status | grep '\"paused\": false'", timeout=30)
@@ -105,6 +232,12 @@ pkgs.testers.runNixOSTest {
     assert len(items) == 3, items
     current, second, third = [item["id"] for item in items]
     assert items[0]["current"]
+    with subtest("guests can append tracks, but cannot interrupt playback"):
+        guest_control = "curl --noproxy '*' -kfSs -H 'Content-Type: application/json' -H 'X-Musicbox: 1'"
+        machine.succeed(guest_control + " -d '{\"action\":\"queue\",\"url\":\"https://youtu.be/guest\"}' https://music.home.arpa/api/control")
+        queued = status()["items"]
+        assert len(queued) == 4 and queued[0]["id"] == current and queued[0]["current"], queued
+        control("remove-item", id=queued[-1]["id"])
     control("move-down", id=second)
     assert [item["id"] for item in status()["items"]] == [current, third, second]
     control("move-up", id=second)
@@ -117,11 +250,23 @@ pkgs.testers.runNixOSTest {
     control("queue", url="https://soundcloud.com/artist/another")
     control("clear-queue")
     assert [item["id"] for item in status()["items"]] == [current, third]
-    machine.succeed("curl -fsS -X POST -H 'Content-Type: application/json' -H 'X-Musicbox: 1' -d '{\"action\":\"volume\",\"value\":42}' http://127.0.0.1:8095/api/control")
+    machine.succeed("curl -fsS -X POST -H 'Content-Type: application/json' -H 'X-Musicbox: 1' -H 'Remote-User: lucy' -d '{\"action\":\"volume\",\"value\":42}' http://127.0.0.1:8095/api/control")
     machine.wait_until_succeeds("curl -fsS http://127.0.0.1:8095/api/status | grep '\"volume\": 42'", timeout=30)
+    with subtest("LDAP sessions can pause and skip through the production proxy"):
+        machine.succeed("systemctl start test-auth.service")
+        machine.wait_for_open_port(9091)
+        authenticated = "curl --noproxy '*' -kfSs -H 'Cookie: ldap_session=fixture-user' -H 'Content-Type: application/json' -H 'X-Musicbox: 1'"
+        machine.succeed(authenticated + " -d '{\"action\":\"pause\"}' https://music.home.arpa/api/control")
+        assert status()["paused"]
+        machine.succeed(authenticated + " -d '{\"action\":\"pause\"}' https://music.home.arpa/api/control")
+        assert not status()["paused"]
+        control("queue", url="https://youtu.be/skip-target")
+        target = status()["items"][-1]["id"]
+        machine.succeed(authenticated + " -d '{\"action\":\"next\"}' https://music.home.arpa/api/control")
+        assert next(item["id"] for item in status()["items"] if item["current"]) == target
     machine.succeed("test $(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{\"action\":\"stop\"}' http://127.0.0.1:8095/api/control) = 403")
-    machine.succeed("test $(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -H 'X-Musicbox: 1' -d '{\"action\":\"play\",\"url\":\"https://127.0.0.1/\"}' http://127.0.0.1:8095/api/control) = 400")
-    machine.succeed("curl -fsS -X POST -H 'Content-Type: application/json' -H 'X-Musicbox: 1' -d '{\"action\":\"stop\"}' http://127.0.0.1:8095/api/control")
+    machine.succeed("test $(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -H 'X-Musicbox: 1' -H 'Remote-User: lucy' -d '{\"action\":\"play\",\"url\":\"https://127.0.0.1/\"}' http://127.0.0.1:8095/api/control) = 400")
+    machine.succeed("curl -fsS -X POST -H 'Content-Type: application/json' -H 'X-Musicbox: 1' -H 'Remote-User: lucy' -d '{\"action\":\"stop\"}' http://127.0.0.1:8095/api/control")
     machine.wait_until_succeeds("curl -fsS http://127.0.0.1:8095/api/status | grep '\"idle\": true'", timeout=30)
   '';
 }

@@ -4,10 +4,11 @@ Interne Webdienste verwenden Dienstnamen unter ''home.arpa'' und ein Wildcard-Ze
 
 Schritt für Schritt: [[:anleitungen:zertifikate|CA beschaffen und prüfen]] · [[:anleitungen:ubuntu|Ubuntu]] · [[:anleitungen:fedora|Fedora]] · [[:anleitungen:firefox|Firefox einschließlich Snap/Flatpak]].
 
-===== Zwei Anmeldewege =====
+===== Zugriff und Anmeldung =====
 
 ^ Weg ^ Beispiele ^ Verhalten ^
-| Zentraler Gateway | Wiki, Paperless, Dashboard, AdGuard, Prometheus, nixarr, Musicbox, Kuma | Caddy prüft über Authelia/LDAP und leitet Identität weiter |
+| Zentraler Gateway | Wiki, Paperless, Dashboard, AdGuard, Prometheus, nixarr, Kuma | Caddy prüft über Authelia/LDAP und leitet Identität weiter |
+| LAN-Ausnahme | Musicbox | Gäste dürfen Titel hinzufügen; optionale LDAP-Anmeldung für Steuerung; außerhalb weiterhin Authelia/LDAP |
 | Natives LDAP | Grafana, NetBox, LibreNMS, Jellyfin, LLDAP-Oberfläche | Anwendung zeigt ihre eigene Anmeldung |
 | Eigenes Anwendungsprotokoll | Immich, Attic, Firefox Sync | eigene Konten beziehungsweise Tokens; kein pauschaler Gateway davor |
 

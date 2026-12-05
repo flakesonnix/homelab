@@ -1,12 +1,12 @@
 ====== Musicbox ======
 
-[[https://music.home.arpa/|Open Musicbox]] · ''musicbox'' VM, ''10.8.0.35:8095'', LDAP gateway.
+[[https://music.home.arpa/|Open Musicbox]] · ''musicbox'' VM, ''10.8.0.35:8095'', no login on LAN, LDAP elsewhere.
 
 The new Musicbox is a lightweight mpv player with web controls and local ALSA output. It replaces the former host Mopidy/MPD setup and **does not require** offline host ''/data''.
 
 ===== Playing music =====
 
-  - Open the web interface and sign in.
+  - Open the web interface; no sign-in is needed on the local network.
   - Under “Musik suchen”, select YouTube or SoundCloud and search by title/artist; choose “Hinzufügen” beside a result with its thumbnail. Alternatively, enter a public HTTPS link.
   - Start playback, initially keeping the volume low.
   - Check the input and output on the connected Behringer/PCM2902 audio device.
@@ -14,6 +14,10 @@ The new Musicbox is a lightweight mpv player with web controls and local ALSA ou
 USB audio hardware is passed through to QEMU. The VM uses a named PCI USB controller because the former sysbus xHCI path could fail when stopping playback.
 
 The interface deliberately accepts only allowlisted YouTube/SoundCloud addresses, not arbitrary streams, Spotify links or local files. The [[:en:anleitungen:musik|Ubuntu and Fedora music guide]] explains the actual controls, queue and volume.
+
+The login exception applies only to Musicbox and direct connections from ''10.8.0.0/24'', ''fd00:cafe:1::/64'' and loopback. Caddy checks the actual source address, not client-supplied forwarding headers. HTTPS, cross-origin control protections and the restriction of the backend port to mireo remain in place.
+
+Guests can search, view status and append tracks. **“Mit LDAP anmelden”** is optional and unlocks pause, skip and the remaining player controls for authorised LDAP users. Caddy checks existing LDAP sessions and strips forged identity headers. The backend enforces permissions independently of the interface; expired sessions fall back to guest permissions on the LAN.
 
 ===== No sound =====
 

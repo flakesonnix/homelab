@@ -166,6 +166,13 @@ assert !(builtins.elem 8095 (vm "musicbox").networking.firewall.allowedTCPPorts)
 assert lib.hasInfix "-s 10.8.0.1 --dport 8095" (vm "musicbox").networking.firewall.extraCommands;
 assert lib.hasInfix "10.8.0.35:8095"
   host.services.caddy.virtualHosts."https://music.home.arpa".extraConfig;
+assert lib.hasInfix "remote_ip 127.0.0.1 ::1 10.8.0.0/24 fd00:cafe:1::/64"
+  host.services.caddy.virtualHosts."https://music.home.arpa".extraConfig;
+assert lib.hasInfix "forward_auth"
+  host.services.caddy.virtualHosts."https://music.home.arpa".extraConfig;
+assert lib.all (
+  name: name == "music.home.arpa" || (ldapWeb.gateway.${name}.loginBypassNetworks or [ ]) == [ ]
+) (lib.attrNames ldapWeb.gateway);
 assert lib.hasInfix ''ATTR{idVendor}=="08bb", ATTR{idProduct}=="2902"''
   host.services.udev.extraRules;
 assert builtins.elem "musicbox-usb-permissions.service"

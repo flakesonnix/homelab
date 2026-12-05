@@ -18,13 +18,14 @@ function element() {
   };
 }
 const elements = {};
-for (const id of ['form', 'url', 'choice', 'pending-url', 'pending-title', 'play-now', 'queue', 'cancel', 'pause', 'pause-label', 'pause-icon', 'play-icon', 'state-dot', 'previous', 'next', 'stop', 'volume', 'volume-value', 'message', 'login', 'title', 'status', 'seek', 'elapsed', 'duration', 'queue-list', 'queue-meta', 'queue-empty', 'queue-clear', 'search-form', 'search-source', 'search-query', 'search-submit', 'search-results', 'search-status']) {
+for (const id of ['form', 'url', 'choice', 'pending-url', 'pending-title', 'choice-note', 'play-now', 'queue', 'cancel', 'pause', 'pause-label', 'pause-icon', 'play-icon', 'state-dot', 'previous', 'next', 'stop', 'volume', 'volume-value', 'message', 'login', 'title', 'status', 'seek', 'elapsed', 'duration', 'queue-list', 'queue-meta', 'queue-empty', 'queue-clear', 'search-form', 'search-source', 'search-query', 'search-submit', 'search-results', 'search-status', 'account-label', 'sign-in', 'control-hint']) {
   elements[id] = element();
 }
 elements.login.hidden = true;
 const calls = [];
 const requests = [];
 const state = {
+  user: 'lucy', permissions: {queue: true, control: true},
   title: 'Aktueller Titel', idle: false, paused: false, volume: 70,
   position: 35, duration: 120, seekable: true, can_previous: true,
   items: [
@@ -67,6 +68,8 @@ async function main() {
   assert.equal(elements.duration.textContent, '2:00');
   assert.equal(elements.seek.disabled, false);
   assert.equal(elements.previous.disabled, false);
+  assert.equal(elements['account-label'].textContent, 'Angemeldet als lucy');
+  assert.equal(elements['sign-in'].hidden, true);
   assert.equal(elements['queue-list'].children.length, 3);
   const firstQueued = elements['queue-list'].children[1];
   assert.equal(firstQueued.children[1].children[0].textContent, '<img src=x onerror=alert(1)>');
@@ -289,6 +292,50 @@ async function main() {
   elements['search-query'].value = '  ';
   elements['search-form'].fire('submit');
   assert.equal(requests.length, beforeEmptySearch, 'blank searches must not make requests');
+
+  state.user = null;
+  state.permissions.control = false;
+  state.idle = false;
+  state.seekable = true;
+  state.items = [
+    {id: 4, title: 'Current', current: true},
+    {id: 5, title: 'Next', current: false},
+  ];
+  interval();
+  await new Promise(setImmediate);
+  assert.equal(elements['account-label'].textContent, 'Gastmodus');
+  assert.equal(elements['sign-in'].hidden, false);
+  assert.equal(elements['control-hint'].hidden, false);
+  assert.equal(elements['play-now'].hidden, true);
+  for (const id of ['pause', 'stop', 'previous', 'next', 'volume', 'seek', 'queue-clear', 'play-now']) {
+    assert.equal(elements[id].disabled, true, id + ' is unavailable to guests');
+  }
+  assert.equal(elements['queue-list'].children[1].children.length, 2, 'guests must not see reorder/play/remove actions');
+  assert.equal(elements.duration.textContent, '2:00', 'guests can still see the playback timeline');
+  const guestCalls = calls.length;
+  elements.pause.fire('click');
+  elements['play-now'].fire('click');
+  assert.equal(calls.length, guestCalls, 'manually triggering disabled controls must not make requests');
+  elements.url.value = 'https://youtu.be/guest-track';
+  elements.form.fire('submit');
+  assert.match(elements['choice-note'].textContent, /hinten angehängt/);
+  elements.queue.fire('click');
+  await new Promise(setImmediate);
+  assert.deepEqual(calls.at(-1), {action: 'queue', url: 'https://youtu.be/guest-track'});
+
+  state.user = '<img src=x onerror=alert(1)>';
+  state.permissions.control = true;
+  interval();
+  await new Promise(setImmediate);
+  assert.equal(elements['account-label'].textContent, 'Angemeldet als ' + state.user, 'identity must be rendered as text');
+  assert.equal(elements.pause.disabled, false);
+  assert.equal(elements.next.disabled, false);
+  assert.equal(elements['play-now'].hidden, false);
+  assert.equal(elements['queue-list'].children[1].children.length, 3, 'login restores authenticated queue controls');
+  state.permissions = undefined;
+  interval();
+  await new Promise(setImmediate);
+  assert.equal(elements.pause.disabled, true, 'missing permissions must fail closed');
 
   for (const request of requests) {
     assert.equal(request.options.headers.Accept, 'application/json', 'request JSON so LDAP returns 401 instead of redirecting');

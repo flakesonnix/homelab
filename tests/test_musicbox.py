@@ -194,6 +194,59 @@ class MusicboxTest(unittest.TestCase):
             server.server_close()
             thread.join()
 
+    def test_identity_is_only_accepted_from_the_gateway(self):
+        handler = object.__new__(musicbox.make_handler("unused", b"musicbox"))
+        handler.headers = {"Remote-User": "lucy"}
+        for address, expected in (("10.8.0.1", "lucy"), ("127.0.0.1", "lucy"), ("10.8.0.100", None)):
+            handler.client_address = (address, 1234)
+            self.assertEqual(handler.user(), expected)
+        handler.client_address = ("127.0.0.1", 1234)
+        for user in ("", "  ", "x" * 201, "lucy\nforged"):
+            handler.headers = {"Remote-User": user}
+            self.assertIsNone(handler.user())
+
+    def test_guests_can_only_append_tracks(self):
+        commands = []
+        properties = {"playlist": [], "idle-active": False}
+        def fake_mpv(_socket, command):
+            commands.append(command)
+            return properties.get(command[-1])
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), musicbox.make_handler("unused", b"musicbox"))
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        base = f"http://127.0.0.1:{server.server_port}"
+        headers = {"Content-Type": "application/json", "X-Musicbox": "1"}
+        try:
+            with patch.object(musicbox, "mpv_command", fake_mpv):
+                with urlopen(base + "/api/status") as response:
+                    state = json.load(response)
+                self.assertIsNone(state["user"])
+                self.assertEqual(state["permissions"], {"queue": True, "control": False})
+                for action in ("play", "pause", "stop", "next", "previous", "clear-queue",
+                               "volume", "play-item", "remove-item", "move-up", "move-down", "seek"):
+                    before = list(commands)
+                    request = Request(base + "/api/control", data=json.dumps({
+                        "action": action, "url": "https://youtu.be/song", "id": 0, "value": 50,
+                    }).encode(), headers=headers)
+                    with self.assertRaises(HTTPError) as response:
+                        urlopen(request)
+                    self.assertEqual(response.exception.code, 403, action)
+                    response.exception.close()
+                    self.assertEqual(commands, before, action + " must not touch the player")
+                request = Request(base + "/api/control", data=b'{"action":"queue","url":"https://youtu.be/song"}', headers=headers)
+                with urlopen(request) as response:
+                    self.assertEqual(response.status, 200)
+                self.assertEqual(commands[-1], ["loadfile", "https://youtu.be/song", "append-play"])
+                with urlopen(Request(base + "/api/status", headers={"Remote-User": "lucy"})) as response:
+                    state = json.load(response)
+                self.assertEqual(state["user"], "lucy")
+                self.assertEqual(state["permissions"], {"queue": True, "control": True})
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join()
+
     def test_http_and_mpv_commands(self):
         commands = []
         playlist = [
@@ -225,7 +278,7 @@ class MusicboxTest(unittest.TestCase):
 
         try:
             with patch.object(musicbox, "mpv_command", fake_mpv), patch.object(musicbox.TitleResolver, "title", return_value=None):
-                headers = {"Content-Type": "application/json", "X-Musicbox": "1"}
+                headers = {"Content-Type": "application/json", "X-Musicbox": "1", "Remote-User": "lucy"}
                 self.assertEqual(post({"action": "stop"}), 403)
                 self.assertEqual(post({"action": "play", "url": "https://127.0.0.1/"}, headers), 400)
                 self.assertEqual(post({"action": "volume", "value": True}, headers), 400)

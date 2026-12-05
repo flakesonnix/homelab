@@ -6,25 +6,29 @@
 
   * Connection to the homelab LAN or authorised Wi-Fi.
   * [[:en:anleitungen:zertifikate|Internal web CA]] installed in the system and, where needed, [[:en:anleitungen:firefox|Firefox]].
-  * LDAP account with Musicbox access.
+  * No login is needed on the homelab LAN. Outside it, an LDAP account with Musicbox access is still required.
   * Sound system/mixer powered on; start with low output volume.
 
 ===== Starting the first track =====
 
-  - Open [[https://music.home.arpa/|music.home.arpa]] and sign in through the LDAP gateway.
+  - Open [[https://music.home.arpa/|music.home.arpa]]. On the local network, the interface opens without signing in.
   - Under **“Musik suchen”** (search music), enter a title or artist, select **YouTube** or **SoundCloud**, and choose **“Suchen”** (search).
   - Results show the title, artist and, where available, a thumbnail and duration.
   - Select **“Hinzufügen”** (add) beside a result. Alternatively, paste a public HTTPS link under **“Schon einen Link parat?”** (already have a link?).
-  - In the dialog choose **“Direkt abspielen”** (play now) to start immediately.
+  - In the dialog choose **“Zur Warteschlange”** (add to queue). Guests only append tracks and do not interrupt music already playing.
   - Check track/status information and increase volume gradually.
 
-**“Direkt abspielen” replaces the current queue.** If someone is already listening, choose “Zur Warteschlange” (add to queue) instead. “Abbrechen” (cancel) leaves playback unchanged.
+Choose **“Mit LDAP anmelden”** (sign in with LDAP) if you want to sign in voluntarily. An authorised LDAP account unlocks pause, skip and the other player controls. Without signing in, search, status and adding tracks to the queue remain available.
+
+**“Direkt abspielen” is only available after signing in and replaces the current queue.** If someone is already listening, choose “Zur Warteschlange” (add to queue) instead. “Abbrechen” (cancel) leaves playback unchanged.
 
 Audio comes from the USB audio device/mixer passed through from mireo. Your Ubuntu/Fedora browser is only the remote control; its local volume and speakers are not the Musicbox output.
 
 Search and playback sit side by side on desktop and stack on phones. Search needs no YouTube/SoundCloud account or API key. If a platform blocks search, try again later or paste a public link. Thumbnails load directly from the platforms' image servers.
 
 ===== Queue and controls =====
+
+Guests can only append tracks to the queue. All other controls in the table require LDAP sign-in; permissions are also enforced on direct API requests.
 
 ^ Control ^ Effect ^
 | “Zur Warteschlange” | append the new track after existing tracks |
@@ -49,7 +53,7 @@ Not supported: Spotify/Apple Music links, local paths, arbitrary radio streams o
 ===== No sound or “Anfrage fehlgeschlagen” =====
 
   - Certificate warning: check [[:en:anleitungen:firefox|Firefox trust]] rather than ignoring it.
-  - Login page instead of player: sign in with LDAP and reload.
+  - Login page instead of player: check the homelab LAN connection; outside it, LDAP sign-in is still required.
   - “Verbinde …” persists: ask for backend/player checks.
   - Track plays but there is no sound: check player volume, mixer channel, main/USB routing and speakers.
   - Only one link fails: try another public single track.

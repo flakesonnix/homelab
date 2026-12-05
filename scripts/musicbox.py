@@ -24,6 +24,9 @@ ALLOWED_HOSTS = {
 MAX_BODY = 8192
 SEARCH_SOURCES = {"youtube": "ytsearch10", "soundcloud": "scsearch10"}
 IMAGE_HOSTS = ("ytimg.com", "sndcdn.com")
+# The guest firewall only permits mireo to reach this service. Identity is
+# injected by its Caddy/LDAP gateway, never accepted from arbitrary peers.
+TRUSTED_PROXIES = {"127.0.0.1", "::1", "10.8.0.1", "fd00:cafe:1::1"}
 
 
 def valid_thumbnail(value):
@@ -244,6 +247,12 @@ def make_handler(socket_path, html):
     search = Search()
 
     class Handler(BaseHTTPRequestHandler):
+        def user(self):
+            user = self.headers.get("Remote-User")
+            if self.client_address[0] not in TRUSTED_PROXIES or not user or len(user) > 200 or any(ord(c) < 32 for c in user):
+                return None
+            return user.strip() or None
+
         def setup(self):
             super().setup()
             self.connection.settimeout(10)
@@ -286,6 +295,8 @@ def make_handler(socket_path, html):
                     playlist = prop("playlist") or []
                     current = next((i for i, item in enumerate(playlist) if item.get("current")), -1)
                     state = {
+                        "user": self.user(),
+                        "permissions": {"queue": True, "control": self.user() is not None},
                         "title": prop("media-title"),
                         "paused": prop("pause"),
                         "idle": prop("idle-active"),
@@ -325,6 +336,8 @@ def make_handler(socket_path, html):
                 if not isinstance(request, dict):
                     raise ValueError("Ungültige Anfrage")
                 action = request.get("action")
+                if action != "queue" and self.user() is None:
+                    return self.respond(403, {"error": "Bitte mit LDAP anmelden, um den Player zu steuern. Gäste können nur Titel zur Warteschlange hinzufügen."})
                 if action in ("play", "queue"):
                     url = request.get("url")
                     if not valid_url(url):

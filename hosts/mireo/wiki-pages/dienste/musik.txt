@@ -1,12 +1,12 @@
 ====== Musicbox ======
 
-[[https://music.home.arpa/|Musicbox öffnen]] · VM ''musicbox'', ''10.8.0.35:8095'', LDAP-Gateway.
+[[https://music.home.arpa/|Musicbox öffnen]] · VM ''musicbox'', ''10.8.0.35:8095'', im LAN ohne Login, außerhalb mit LDAP.
 
 Die neue Musicbox ist ein schlanker mpv-Player mit Websteuerung und lokaler ALSA-Ausgabe. Sie ersetzt den früheren Host-Mopidy-/MPD-Weg und benötigt **nicht** das offline Host-''/data''.
 
 ===== Musik abspielen =====
 
-  - Weboberfläche öffnen und anmelden.
+  - Weboberfläche öffnen; im lokalen Netz ist keine Anmeldung nötig.
   - Unter „Musik suchen“ YouTube oder SoundCloud auswählen und nach Titel/Künstler suchen; einen Treffer mit Vorschaubild über „Hinzufügen“ auswählen. Alternativ einen öffentlichen HTTPS-Link eingeben.
   - Wiedergabe starten, Lautstärke zuerst vorsichtig einstellen.
   - Am angeschlossenen Behringer/PCM2902-Audiogerät die passende Quelle und den Ausgang kontrollieren.
@@ -14,6 +14,10 @@ Die neue Musicbox ist ein schlanker mpv-Player mit Websteuerung und lokaler ALSA
 Die USB-Audiohardware wird an QEMU durchgereicht. Die VM verwendet einen benannten PCI-USB-Controller, weil der frühere sysbus-xHCI-Pfad beim Stoppen von Audio ausfallen konnte.
 
 Die Oberfläche akzeptiert bewusst nur freigegebene YouTube-/SoundCloud-Adressen, nicht beliebige Stream-URLs, Spotify-Links oder lokale Dateien. Die genaue Bedienung mit Warteschlange und Lautstärke steht im [[:anleitungen:musik|Musik-Guide für Ubuntu und Fedora]].
+
+Die Login-Ausnahme gilt nur für die Musicbox und direkte Verbindungen aus ''10.8.0.0/24'', ''fd00:cafe:1::/64'' und Loopback. Caddy prüft die tatsächliche Quelladresse, nicht vom Client gesetzte Forwarded-Header. HTTPS, der Schutz vor fremden Steuerungsanfragen und die Beschränkung des Backend-Ports auf mireo bleiben bestehen.
+
+Gäste können suchen, den Status sehen und Titel hinten anstellen. **„Mit LDAP anmelden“** ist optional und schaltet für berechtigte LDAP-Benutzer Pause, Skip und die übrige Player-Steuerung frei. Caddy prüft vorhandene LDAP-Sitzungen und entfernt gefälschte Identitätsheader. Das Backend erzwingt die Rechte unabhängig von der Oberfläche; eine abgelaufene Sitzung fällt im LAN auf Gastrechte zurück.
 
 ===== Kein Ton =====
 

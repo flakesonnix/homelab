@@ -66,6 +66,7 @@ pkgs.testers.runNixOSTest {
     networking.hosts."127.0.0.1" = [
       "app.home.arpa"
       "other.home.arpa"
+      "music.home.arpa"
     ];
     lucy.services.sso = {
       enable = true;
@@ -78,6 +79,10 @@ pkgs.testers.runNixOSTest {
           publicPaths = [ "/status/*" ];
         };
         "other.home.arpa".upstream = "http://127.0.0.1:8097";
+        "music.home.arpa" = {
+          upstream = "http://127.0.0.1:8097";
+          inherit (web.gateway."music.home.arpa") loginBypassNetworks;
+        };
       };
     };
     services.openldap = {
@@ -260,16 +265,17 @@ pkgs.testers.runNixOSTest {
         )
         return result.rsplit("\n", 1)
 
-    def login(user, password, cookie):
+    def login(user, password, cookie, host="app.home.arpa"):
         data = json.dumps({
             "username": user, "password": password, "keepMeLoggedIn": False,
-            "targetURL": "https://app.home.arpa/", "requestMethod": "GET",
+            "targetURL": "https://" + host + "/", "requestMethod": "GET",
         })
         return request(
             "/ldap/api/firstfactor",
-            "-H 'Content-Type: application/json' -H 'Origin: https://app.home.arpa' "
-            + "-H 'Referer: https://app.home.arpa/ldap/' -c " + cookie
+            "-H 'Content-Type: application/json' -H 'Origin: https://" + host + "' "
+            + "-H 'Referer: https://" + host + "/ldap/' -c " + cookie
             + " --data " + shlex.quote(data),
+            host=host,
         )
 
     with subtest("fail closed, including spoofed identity headers"):
@@ -298,6 +304,17 @@ pkgs.testers.runNixOSTest {
         assert status == "200" and body == "backend::/status/example", (status, body)
         body, status = request("/status/example", "-X POST")
         assert status in ["302", "303"] and "backend:" not in body, (status, body)
+
+    with subtest("Musicbox supports guests and optional real LDAP sessions"):
+        body, status = request("/private", "-H 'Remote-User: forged'", host="music.home.arpa")
+        assert (status, body) == ("200", "backend::/private"), (status, body)
+        body, status = login("lucy", "fixture-user-password", "/tmp/music-cookie", host="music.home.arpa")
+        assert status == "200", (status, body)
+        body, status = request("/private", "-b /tmp/music-cookie -H 'Remote-User: forged'", host="music.home.arpa")
+        assert (status, body) == ("200", "backend:lucy:/private"), (status, body)
+        for headers in ["-H 'Cookie: ldap_session=expired'", "-b /tmp/outsider-cookie"]:
+            body, status = request("/private", headers, host="music.home.arpa")
+            assert (status, body) == ("200", "backend::/private"), (status, body)
 
     with subtest("native Grafana LDAP works but existing local passwords do not"):
         machine.wait_for_unit("grafana.service", timeout=120)
@@ -335,5 +352,7 @@ pkgs.testers.runNixOSTest {
         machine.succeed("systemctl stop authelia-ldap.service")
         body, status = request("/private", "-b /tmp/ldap-cookie")
         assert status in ["502", "503"], (status, body)
+        body, status = request("/private", host="music.home.arpa")
+        assert (status, body) == ("200", "backend::/private"), (status, body)
   '';
 }
