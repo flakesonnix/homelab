@@ -20,6 +20,11 @@ in
             type = types.listOf types.nonEmptyStr;
             default = [ ];
           };
+          evalValues = mkOption {
+            type = types.attrsOf types.str;
+            default = { };
+            description = "Flake values to force while evaluating the app, without starting another evaluator.";
+          };
           buildTargets = mkOption {
             type = types.listOf types.nonEmptyStr;
             default = [ ];
@@ -27,13 +32,15 @@ in
         };
       }) spec;
     in
-    pkgs.writeShellApplication {
-      inherit (s) name;
-      text =
-        lib.concatStringsSep "\n" (map evalCmd s.evalTargets)
-        + lib.optionalString (s.buildTargets != [ ]) "\n"
-        + lib.concatStringsSep "\n" (map buildCmd s.buildTargets);
-    };
+    builtins.deepSeq s.evalValues (
+      pkgs.writeShellApplication {
+        inherit (s) name;
+        text =
+          lib.concatStringsSep "\n" (map evalCmd s.evalTargets)
+          + lib.optionalString (s.buildTargets != [ ]) "\n"
+          + lib.concatStringsSep "\n" (map buildCmd s.buildTargets);
+      }
+    );
 
   # Bundles named check derivations into one aggregate derivation.
   mkCiCheckBundle =

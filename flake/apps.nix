@@ -1,6 +1,7 @@
 {
   pkgs,
   system,
+  self,
   deploy-rs,
   dotfilesLib,
 }:
@@ -22,22 +23,20 @@ let
       runtimeInputs = [ deploy-rs.packages.${system}.default ];
       text = "deploy .#${host}";
     };
-  evalTargets = [
-    ".#formatter.x86_64-linux.drvPath"
-    ".#devShells.x86_64-linux.default.drvPath"
-    ".#apps.x86_64-linux.rebuild.type"
-  ];
+  evalValues = {
+    formatter = self.formatter.${system}.drvPath;
+    devShell = self.devShells.${system}.default.drvPath;
+    rebuild = self.apps.${system}.rebuild.type;
+  };
   check = dotfilesLib.ciScripts.mkCheckApp {
     name = "check";
-    inherit evalTargets;
-    buildTargets = [
-      ".#full-ci-checks"
-      ".#checks.x86_64-linux.dotfiles-tests"
-    ];
+    inherit evalValues;
+    # full-ci-checks already includes dotfiles-tests.
+    buildTargets = [ ".#full-ci-checks" ];
   };
   checkLight = dotfilesLib.ciScripts.mkCheckApp {
     name = "check-light";
-    inherit evalTargets;
+    inherit evalValues;
   };
   checkFull = dotfilesLib.ciScripts.mkCheckApp {
     name = "check-full";

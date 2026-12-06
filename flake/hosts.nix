@@ -15,14 +15,23 @@ let
       modules,
       specialArgs ? { },
     }:
-    nixpkgs.lib.nixosSystem {
-      system = "x86_64-linux";
-      inherit modules;
-      specialArgs = {
-        inherit inputs;
-      }
-      // specialArgs;
-    };
+    let
+      host = nixpkgs.lib.nixosSystem {
+        system = "x86_64-linux";
+        inherit modules;
+        specialArgs = {
+          inherit inputs;
+          # Keep this outside _module.args: host validation needs the registry
+          # before the module system can finish collecting config definitions.
+          systemPackageRegistry = import ../lib/package-registry.nix {
+            inherit (nixpkgs) lib;
+            inherit (host) pkgs;
+          } "system";
+        }
+        // specialArgs;
+      };
+    in
+    host;
   p53SpecialArgs = {
     inherit
       wrappers

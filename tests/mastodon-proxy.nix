@@ -52,6 +52,8 @@ let
 in
 assert lib.elem "mastodon" host.systemd.services.caddy.serviceConfig.SupplementaryGroups;
 assert fixtureVhost.extraConfig != vhost.extraConfig;
+# Static routes must precede the backend fallback regardless of module order.
+assert lib.hasPrefix "# Rails does not serve public assets" vhost.extraConfig;
 pkgs.testers.runNixOSTest {
   name = "mastodon-proxy";
   nodes.machine = {

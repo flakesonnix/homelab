@@ -7,10 +7,7 @@
 }:
 let
   projectLib = frameworkLib;
-  inherit (import ../../lib/types.nix { inherit lib; }) checked packageRegistryType;
-  packageRegistry = checked packageRegistryType (
-    import ../../data/packages/home.nix { inherit pkgs; }
-  );
+  packageRegistry = import ../../lib/package-registry.nix { inherit lib pkgs; } "home";
   homeData = projectLib.framework.home.loadHomeDirectory {
     inherit lib;
     root = ../../data/home/lucy;
@@ -22,7 +19,7 @@ in
     ./shell.nix
     ./git.nix
     ./editor.nix
-    ./programs/packages.nix
+    (import ./programs/packages.nix packageRegistry)
     ./programs/alacritty
     ./programs/terminal.nix
     ./programs/fuzzel.nix

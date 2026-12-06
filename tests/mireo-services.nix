@@ -60,6 +60,14 @@ let
     HTTPServer(("127.0.0.1", 8097), Handler).serve_forever()
   '';
 in
+# Import deduplication must not move the Minecraft grant ahead of base auth.
+assert lib.hasInfix ''action.lookup("unit") == "minecraft.service"''
+  host.security.polkit.extraConfig;
+assert lib.hasInfix "polkit.Result.AUTH_ADMIN_KEEP" (
+  builtins.head (
+    lib.splitString ''action.lookup("unit") == "minecraft.service"'' host.security.polkit.extraConfig
+  )
+);
 assert !(host.microvm.vms ? maps);
 assert !(host.microvm.vms ? monerod);
 assert (vm "communication").services.matrix-synapse.enable;

@@ -1,4 +1,4 @@
-{
+args@{
   lib,
   config,
   pkgs,
@@ -8,10 +8,9 @@
 let
   projectLib = frameworkLib;
   packageFramework = projectLib.framework.package;
-  inherit (import ../../lib/types.nix { inherit lib; }) checked packageRegistryType;
-  packageRegistry = checked packageRegistryType (
-    import ../../data/packages/system.nix { inherit pkgs; }
-  );
+  packageRegistry =
+    args.systemPackageRegistry
+      or (import ../../lib/package-registry.nix { inherit lib pkgs; } "system");
 in
 {
   options = with lib; {

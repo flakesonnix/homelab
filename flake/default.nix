@@ -1,4 +1,4 @@
-{ inputs, ... }:
+{ inputs, self, ... }:
 {
   imports = [
     ./hosts.nix
@@ -15,7 +15,7 @@
     { pkgs, system, ... }:
     {
       apps = import ./apps.nix {
-        inherit pkgs system;
+        inherit pkgs system self;
         inherit (inputs) deploy-rs;
         dotfilesLib = import ../lib pkgs;
       };

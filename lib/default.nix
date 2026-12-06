@@ -1,7 +1,6 @@
 pkgs:
 let
   inherit (pkgs) lib;
-  inherit (import ./types.nix { inherit lib; }) checked packageRegistryType;
   servicesLib = import ./services.nix { inherit lib pkgs; };
   identityLib = import ./identity.nix { inherit lib pkgs; };
   networkLib = import ./network.nix { inherit lib pkgs; };
@@ -12,9 +11,7 @@ in
   # ── Package registry helper ──────────────────────────
   # Imports data/packages/<type>.nix and validates it against the typed
   # registry schema; unknown fields or bad types abort evaluation.
-  mkPackageRegistry =
-    type:
-    checked packageRegistryType (import (./. + "/../data/packages/${type}.nix") { inherit pkgs; });
+  mkPackageRegistry = import ./package-registry.nix { inherit lib pkgs; };
 
   # ── Service helpers ──────────────────────────────────
   inherit (servicesLib)
