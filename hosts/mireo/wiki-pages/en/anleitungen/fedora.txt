@@ -1,0 +1,49 @@
+====== Setting up Fedora Workstation ======
+
+This guide covers conventional Fedora installations with dnf. On Silverblue/Kinoite and other Atomic desktops, account for their management model and package layering; do not blindly apply every dnf step.
+
+===== 1. LAN and tools =====
+
+In the Fedora client's terminal:
+
+<code bash>
+sudo dnf install ca-certificates openssl curl
+ip route
+getent ahosts wiki.home.arpa
+</code>
+
+The device must resolve homelab names through LAN DNS. For wireless access, follow the [[:en:netzwerk:wlan|TTLS/PAP guide]].
+
+===== 2. Install the public CA =====
+
+First [[:en:anleitungen:zertifikate|obtain and verify ''lucy-ca.crt'']]. In the directory containing that file:
+
+<code bash>
+sudo install -m 0644 lucy-ca.crt /etc/pki/ca-trust/source/anchors/lucy-ca.crt
+sudo update-ca-trust extract
+curl -I --max-time 10 https://wiki.home.arpa/
+</code>
+
+A successful TLS connection followed by an LDAP redirect is correct. The file contains only the public trust anchor, never a private key.
+
+===== Alternative: existing RPM package =====
+
+Lucy can use ''nix build .#lucy-ca-rpm''. With the provided package in the download directory:
+
+<code bash>
+sudo dnf install ./lucy-ca-2026.10.18-1.noarch.rpm
+</code>
+
+Independently verify the source of unsigned local RPMs; do not globally disable signature verification for repositories. Package and manual installation are alternatives.
+
+===== 3. Firefox and applications =====
+
+Restart Firefox completely and open the wiki. Fedora Firefox may use system trust depending on packaging/integration; if a warning remains, follow the [[:en:anleitungen:firefox|explicit Firefox import guide]]. Do not assume Flatpak or other sandbox versions automatically share the host trust store.
+
+Then test [[https://music.home.arpa/|Musicbox]]. Next: [[:en:anleitungen:drucken|Printing]] · [[:en:anleitungen:sync|Sync]] · [[:en:anleitungen:alltag|Daily use]].
+
+===== Deliberate certificate removal =====
+
+For package installation use ''sudo dnf remove lucy-ca''. For manual installation, remove only your own anchor file and run ''sudo update-ca-trust extract''. Remove any additional Firefox import separately if needed.
+
+Sources: ''pkgs/lucy-ca/rpm.nix'', ''pkgs/lucy-ca/default.nix''.

@@ -1,0 +1,147 @@
+diff --git a/crates/engine/src/live.rs b/crates/engine/src/live.rs
+--- a/crates/engine/src/live.rs
++++ b/crates/engine/src/live.rs
+@@ -148,6 +148,10 @@ impl LiveFrameStream {
+         self.source_kind
+     }
+ 
++    pub fn has_stopped(&self) -> bool {
++        self._worker.thread.is_finished()
++    }
++
+     pub fn latest_frame(&self) -> SpectrumFrame {
+         match self.latest.lock() {
+             Ok(frame) => frame.clone(),
+@@ -159,11 +163,20 @@ impl LiveFrameStream {
+ struct LiveWorker {
+     stop: Arc<AtomicBool>,
+     child: Option<Arc<Mutex<Option<Child>>>>,
++    thread: thread::JoinHandle<()>,
+ }
+ 
+ impl LiveWorker {
+-    fn new(stop: Arc<AtomicBool>, child: Option<Arc<Mutex<Option<Child>>>>) -> Self {
+-        Self { stop, child }
++    fn new(
++        stop: Arc<AtomicBool>,
++        child: Option<Arc<Mutex<Option<Child>>>>,
++        thread: thread::JoinHandle<()>,
++    ) -> Self {
++        Self {
++            stop,
++            child,
++            thread,
++        }
+     }
+ }
+ 
+@@ -186,7 +199,7 @@ fn spawn_dummy_thread(
+     let stop = Arc::new(AtomicBool::new(false));
+     let thread_stop = Arc::clone(&stop);
+ 
+-    thread::spawn(move || {
++    let worker = thread::spawn(move || {
+         let mut source = DummySineSource::new(bar_count);
+         while !thread_stop.load(Ordering::Acquire) {
+             let frame = source.next_frame();
+@@ -197,7 +210,7 @@ fn spawn_dummy_thread(
+         }
+     });
+ 
+-    LiveWorker::new(stop, None)
++    LiveWorker::new(stop, None, worker)
+ }
+ 
+ fn spawn_pipewire_thread(
+@@ -251,7 +264,7 @@ fn spawn_pipewire_thread(
+     let child = Arc::new(Mutex::new(Some(child)));
+     let thread_child = Arc::clone(&child);
+ 
+-    thread::spawn(move || {
++    let worker = thread::spawn(move || {
+         let mut reader = BufReader::new(stdout);
+         let mut read_buf = vec![0_u8; 8192];
+         let mut pending = Vec::<u8>::new();
+@@ -288,7 +301,7 @@ fn spawn_pipewire_thread(
+         cleanup_child(&thread_child, thread_stop.load(Ordering::Acquire));
+     });
+ 
+-    Ok(LiveWorker::new(stop, Some(child)))
++    Ok(LiveWorker::new(stop, Some(child), worker))
+ }
+ 
+ fn spawn_cava_thread(
+@@ -334,7 +347,7 @@ fn spawn_cava_thread(
+     let child = Arc::new(Mutex::new(Some(child)));
+     let thread_child = Arc::clone(&child);
+ 
+-    thread::spawn(move || {
++    let worker = thread::spawn(move || {
+         let mut reader = BufReader::new(stdout);
+         let mut line = String::new();
+         let mut smoothed = vec![0.0_f32; bar_count];
+@@ -362,7 +375,7 @@ fn spawn_cava_thread(
+         cleanup_child(&thread_child, thread_stop.load(Ordering::Acquire));
+     });
+ 
+-    Ok(LiveWorker::new(stop, Some(child)))
++    Ok(LiveWorker::new(stop, Some(child), worker))
+ }
+ 
+ fn spawn_frame_socket_thread(
+@@ -374,7 +387,7 @@ fn spawn_frame_socket_thread(
+ 
+     let stop = Arc::new(AtomicBool::new(false));
+     let thread_stop = Arc::clone(&stop);
+-    thread::spawn(move || {
++    let worker = thread::spawn(move || {
+         let mut reader = BufReader::new(stream);
+         let mut line = String::new();
+         while !thread_stop.load(Ordering::Acquire) {
+@@ -404,7 +417,7 @@ fn spawn_frame_socket_thread(
+         }
+     });
+ 
+-    Ok(LiveWorker::new(stop, None))
++    Ok(LiveWorker::new(stop, None, worker))
+ }
+ 
+ fn cleanup_child(child: &Arc<Mutex<Option<Child>>>, terminate: bool) {
+diff --git a/crates/daemon/src/lib.rs b/crates/daemon/src/lib.rs
+--- a/crates/daemon/src/lib.rs
++++ b/crates/daemon/src/lib.rs
+@@ -4,7 +4,9 @@ mod process;
+ #[cfg(test)]
+ mod tests;
+ use activity::{ActivityState, ActivityTracker};
+-use kwybars_common::config::{self, DaemonConfig, OverlayConfig, VisualizerConfig};
++use kwybars_common::config::{
++    self, DaemonConfig, OverlayConfig, VisualizerBackend, VisualizerConfig,
++};
+ use kwybars_common::notify::notify_error_with_cooldown;
+ use kwybars_engine::ipc::FrameSocketServer;
+ use kwybars_engine::live::{LiveFrameStream, SourceKind};
+@@ -213,6 +215,23 @@ pub fn run(config_path: PathBuf) -> Result<(), DaemonError> {
+             }
+         }
+ 
++        // A stopped capture is not silence. Exit so systemd can retry after
++        // PipeWire recovers, rather than retaining a frozen or dummy frame.
++        let capture_failed = stream
++            .lock()
++            .map(|stream| {
++                stream.has_stopped()
++                    || (stream.source_kind() == SourceKind::Dummy
++                        && !matches!(runtime.visualizer.backend, VisualizerBackend::Dummy))
++            })
++            .unwrap_or(true);
++        if capture_failed {
++            overlay.stop().map_err(DaemonError::Runtime)?;
++            return Err(DaemonError::Runtime(std::io::Error::other(
++                "audio capture stopped; restarting required",
++            )));
++        }
++
+         let peak = latest_peak(&stream);
+         let mut instantaneous_active = peak >= runtime.daemon.activity_threshold;
+         if !instantaneous_active

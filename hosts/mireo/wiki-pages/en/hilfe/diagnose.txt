@@ -1,0 +1,41 @@
+====== Troubleshooting systematically ======
+
+Do not begin with a full reboot. First record scope, last successful use, exact error and recent changes.
+
+===== Outside in =====
+
+^ Layer ^ Question ^ Next step ^
+| Client | Only one device affected? | check another browser/client, address and clock |
+| LAN | Gateway reachable? | [[:en:hilfe:netzwerk|Network diagnostics]] |
+| DNS | Correct A/AAAA address? | compare both LAN resolvers |
+| TLS | Hostname, clock and CA valid? | inspect certificate rather than disabling checks |
+| Sign-in | Gateway or native app? | [[:en:hilfe:anmeldung|Authentication help]] |
+| Proxy | 502/504? | [[:en:hilfe:webdienste|Isolate backend issues]] |
+| Guest | Unit running, mount present? | inspect guest journal and filesystem |
+| Data | Full, read-only or migrated? | [[:en:betrieb:speicher|Storage health]] |
+
+===== Basic checks =====
+
+On a LAN client:
+
+<code bash>
+ip address
+ip route
+ping -c 3 10.8.0.1
+getent ahosts wiki.home.arpa
+curl -I --connect-timeout 3 --max-time 10 https://wiki.home.arpa/
+</code>
+
+On mireo:
+
+<code bash>
+systemctl --failed
+systemctl status caddy authelia-ldap microvm@wiki --no-pager
+df -h /
+</code>
+
+===== Record findings =====
+
+Note date, service, client network, exact status codes and relevant log excerpts. Remove session cookies, Authorization headers and personal information before sharing. Make one targeted change at a time, then measure again.
+
+For total outages: [[:en:hilfe:notfall|Emergency help]]. For records: [[:en:vorlagen:stoerung|Incident template]].

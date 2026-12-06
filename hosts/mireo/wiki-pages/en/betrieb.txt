@@ -1,0 +1,31 @@
+====== Operations handbook ======
+
+System changes belong in the repository; content and application data remain persistent. Inspect first, then make targeted changes. Deploying the entire host is not a normal repair for a single page.
+
+===== Instructions =====
+
+  * [[:en:betrieb:erste_schritte|Getting started]] — sign-in, certificates and access.
+  * [[:en:betrieb:deployment|Build and deployment]] — tests, activation and rollback.
+  * [[:en:betrieb:updates|Updates]] — flake inputs, checks and package maintenance.
+  * [[:en:betrieb:microvms|Operating MicroVMs]] — builds, logs, restarts and SSH trust.
+  * [[:en:betrieb:speicher|Storage operations]] — volumes and offline ''/data''.
+  * [[:en:betrieb:secrets|Secrets]] — sops/age without plaintext in Git.
+  * [[:en:betrieb:sicherung|Manual backup]] — consistent offline copies.
+  * [[:en:betrieb:wiederherstellung|Recovery]] — service recovery and data restoration.
+  * [[:en:betrieb:wiki_pflegen|Maintaining the wiki]] — pages, revisions, templates and theme.
+
+===== Routine checks =====
+
+  - Check ''systemctl --failed'' on mireo.
+  - Check free space on the root filesystem and VM volumes; Immich and downloads can grow quickly.
+  - Review Uptime Kuma and Grafana; a working HTTP login does not prove a healthy database.
+  - Record changes and manual interventions with dates, without logging secrets.
+  - Before risky changes, create a recoverable backup. No automatic backup service is configured here.
+
+===== Before changing mireo =====
+
+mireo is both router and DNS server. Network changes can interrupt your SSH session and all services. Have a second session or local console ready; do not change networking, the directory and storage simultaneously. Rolling back a NixOS generation does not undo database migrations.
+
+Help: [[:en:hilfe:diagnose|Diagnostics]] · [[:en:hilfe:notfall|Emergency help]] · [[:en:vorlagen:stoerung|Incident template]].
+
+Sources: ''justfile'', ''flake/deploy.nix'', ''hosts/mireo/optional-data.nix''.

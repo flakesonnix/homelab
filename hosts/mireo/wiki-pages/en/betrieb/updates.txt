@@ -1,0 +1,39 @@
+====== Updates ======
+
+''flake.lock'' pins inputs. An update can change kernel, modules, PHP, databases and applications together; do not deploy without review.
+
+===== Safe procedure =====
+
+  - Check the working tree and existing changes.
+  - Create a current backup for stateful services.
+  - Deliberately run ''nix run .#update'' or ''nix flake update''.
+  - Read the lockfile diff and relevant upstream migration notes.
+  - Run formatting, evaluation, service tests and target builds.
+  - Only then activate the intended system and verify functionality.
+
+<code bash>
+git status --short
+nix flake update
+git diff -- flake.lock
+nix fmt -- --check
+nix run .#check-light
+nix run .#check-full
+</code>
+
+These are instructions, not an automatic update job. A full check can take time and download substantial data.
+
+===== Particular care =====
+
+  * Immich and Matrix: consider database and application versions together.
+  * PostgreSQL: a major upgrade is not just a package replacement.
+  * Firefox Sync: review local build-compatibility adjustments when changing packages.
+  * DokuWiki: the template builds on the bundled standard template; test editor, media manager, search and mobile layout.
+  * Jitsi: reassess the deliberately permitted package marked insecure.
+
+===== Follow-up =====
+
+Keep the previous working revision and backup until functional checks pass. Do not immediately garbage-collect or delete old volumes while rollback may still be necessary.
+
+Next: [[:en:betrieb:deployment|Deployment]] · [[:en:betrieb:sicherung|Backup]].
+
+Sources: ''flake.lock'', ''flake/apps.nix'', ''hosts/mireo/fxsync-microvm.nix'', ''data/hosts/mireo/services.nix''.

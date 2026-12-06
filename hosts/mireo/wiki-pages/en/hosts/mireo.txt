@@ -1,0 +1,37 @@
+====== mireo — router and server ======
+
+^ Property ^ Configuration ^
+| Role | router, reverse proxy, MicroVM host and host services |
+| LAN | ''br0'', ''10.8.0.1/24'', ''fd00:cafe:1::1/64'' |
+| WAN | ''enp4s0'', ''192.168.178.25/24'', gateway ''192.168.178.1'' |
+| Network management | systemd-networkd, not NetworkManager |
+| Administrative access | ''ssh root@10.8.0.1'' with a known host key |
+| Deployment | ''nix run .#deploy-mireo'' from the repository |
+
+===== Host responsibilities =====
+
+dnsmasq assigns LAN addresses, answers local DNS queries and sends IPv6 router advertisements. Caddy terminates HTTPS; the LDAP gateway also runs on the host. Pixiecore provides PXE entry. Minecraft, Mumble and Jitsi are host services; most applications run in [[:en:hosts:microvms|MicroVMs]].
+
+===== Daily diagnostics =====
+
+Run these commands on mireo:
+
+<code bash>
+systemctl --failed
+systemctl list-units 'microvm@*' --no-pager
+systemctl status dnsmasq caddy authelia-ldap --no-pager
+networkctl status br0 enp4s0
+ip route
+ip -6 route
+df -h / /var/lib/microvms
+</code>
+
+Asterisk/VoIP is currently disabled. The large ''/data'' disk is offline; NFS and Jellyfin have protective conditions. A skipped service is not a reason to remove those protections.
+
+===== Files and changes =====
+
+''hosts/mireo/configuration.nix'' imports profiles and modules. ''hosts/mireo/default.nix'' enables most guests; Grafana is additionally imported through ''configuration.nix''. Network definitions live in ''data/hosts/mireo/settings.nix'', host applications in ''data/hosts/mireo/services.nix''.
+
+Next: [[:en:netzwerk:start|Network]] · [[:en:betrieb:deployment|Deployment]] · [[:en:betrieb:speicher|Storage]].
+
+Sources: ''hosts/mireo/configuration.nix'', ''hosts/mireo/default.nix'', ''data/hosts/mireo/settings.nix'', ''data/hosts/mireo/services.nix''.

@@ -1,13 +1,14 @@
-{
+{ pkgs, ... }: {
   # --- Voice stack (Asterisk PJSIP + services.voip abstraction) ---
-  # Lives on mireo (always-on server). asteriskLocal + voip are ENABLED:
-  # the next deploy starts Asterisk and registers 4309 at Eventphone.
-  # Secrets: only sops KEY NAMES are referenced here; passwords live
-  # encrypted in hosts/mireo/secrets.yaml and decrypted in /run/secrets
-  # (tmpfs, never in the Nix store). See docs/secrets.md ("VoIP secrets").
+  # DISABLED for now: not used in prod, and building Asterisk from source
+  # (incl. spandsp for fax) blocks the mireo deploy for many minutes.
+  # The full config below is kept so re-enabling is a one-line flip of both
+  # `enable` flags. Secrets: only sops KEY NAMES are referenced here;
+  # passwords live encrypted in hosts/mireo/secrets.yaml and decrypted in
+  # /run/secrets (tmpfs, never in the Nix store). See docs/secrets.tex.
   # No firewall changes: br0 is trusted, SIP/RTP are outbound-initiated.
   services.asteriskLocal = {
-    enable = true;
+    enable = false;
     secrets.enable = true; # sops-template rendering (passwords stay out of the store)
 
     # Local SIP phones (softphones/IP phones register here, then dial
@@ -41,7 +42,7 @@
   # Password rotation: update sops, then
   #   systemctl restart voip-render-trunks && asterisk -rx 'core reload'
   services.voip = {
-    enable = true;
+    enable = false; # follows asteriskLocal; see note above
     localTest.enable = true; # dial 999 from any internal phone
     # clients.easybell-main = {
     #   provider = "easybell";
@@ -64,7 +65,12 @@
       # EPVPN dialplan: 0-prefix specials (0310, 09…, 01999…) + 2100-7999
       # user range + emergency. Local numbers must avoid these (999/100/
       # phones do — no 0XXX/2XXX-7XXX locals, see module docs).
-      localPatterns = ["_0X." "_[2-7]XXX" "110" "112"];
+      localPatterns = [
+        "_0X."
+        "_[2-7]XXX"
+        "110"
+        "112"
+      ];
     };
     # Fax-only client (2nd EPVPN extension, no phone target): inbound to
     # its own number loops back into [fax-in]. Hairpin test: poller sends
@@ -75,195 +81,515 @@
       passwordFile = "/run/secrets/voip/eventphone-fax";
       did = "6983";
       inboundExtension = null; # fax-only (see faxDids)
-      faxDids = ["6983"];
+      faxDids = [ "6983" ];
     };
   };
   # sops.secrets."voip/easybell-main" = {};
-  sops.secrets."voip/eventphone" = {};
-  sops.secrets."voip/eventphone-fax" = {};
+  sops.secrets."voip/eventphone" = { };
+  sops.secrets."voip/eventphone-fax" = { };
+
+  # --- Minecraft server (Paper + Geyser, manual ~/mcserver dir) ---
+  # Only the SERVICE is declarative (modules/nixos/minecraft.nix): the unit
+  # runs `java -jar server.jar nogui` as lucy in /home/lucy/mcserver, world,
+  # plugins and configs stay manual files. Reachable on the trusted LAN
+  # without opening WAN ports. lucy manages the unit without root
+  # (polkit): systemctl start/stop/restart/status minecraft.
+  lucy.services.minecraft = {
+    enable = true;
+    # Tailnet players connect to the mireo Tailscale IP on :25565.
+    tailscale = true;
+    # Public players connect to gelbetasse.org:25565; an SSH reverse tunnel
+    # from mireo carries that port to the local server. Requires SSH key auth
+    # as root there, `GatewayPorts clientspecified` in the VPS sshd, and the
+    # VPS provider's firewall/security group to allow TCP 25565.
+    tailscaleForwardHost = "gelbetasse.org";
+  };
+
+  # --- Mumble voice server (NixOS murmur, TCP+UDP 64738) ---
+  # `password` bleibt leer und clientCertRequired ist false: jeder im LAN
+  # (br0 trusted), im Tailnet oder über den Public-Tunnel darf ohne Passwort
+  # joinen. Kein WAN-Port auf mireo: openFirewall=false, nur tailscale0 unten
+  # explizit öffnen. Clients: mumble://mireo.home.arpa (LAN),
+  # mumble://<tailnet-ip> (Tailscale), mumble://gelbetasse.org (TCP-Tunnel).
+  services.murmur = {
+    enable = true;
+    openFirewall = false;
+    registerName = "Mireo";
+    welcometext = "Willkommen auf dem Mireo Mumble-Server - jeder ist willkommen.";
+  };
+  # Jitsi videobridge media (UDP 10000) additionally on the tailnet.
+  networking.firewall.interfaces."tailscale0".allowedUDPPorts = [
+    64738
+    10000
+  ];
+
+  # Public ohne Tailscale: SSH-Reverse-Tunnel gelbetasse.org:64738/TCP ->
+  # 127.0.0.1:64738 auf mireo (gleicher Mechanismus wie Minecraft :25565).
+  # OpenSSH beherrscht kein UDP-Forwarding: Voice läuft über TCP (leicht
+  # erhöhte Latenz, Mumble-Clients zeigen "UDP nicht verfügbar" — Connection
+  # funktioniert trotzdem, notfalls "Force TCP" in den Client-Einstellungen).
+  # VPS-Voraussetzungen: GatewayPorts clientspecified (bereits für Minecraft),
+  # TCP 64738 im Provider-Firewall freigeben, lucys SSH-Key in root@gelbetasse
+  # authorized_keys + Host-Key in ~lucy/.ssh/known_hosts.
+  systemd.services."mumble-gelbetasse-forward" = {
+    description = "Forward gelbetasse.org:64738/TCP to local Mumble";
+    wantedBy = [ "multi-user.target" ];
+    after = [
+      "network-online.target"
+      "murmur.service"
+    ];
+    wants = [
+      "network-online.target"
+      "murmur.service"
+    ];
+    serviceConfig = {
+      Type = "simple";
+      User = "lucy";
+      # Leere Bind-Adresse = Wildcard (GatewayPorts clientspecified).
+      # Explizites 0.0.0.0 wird von OpenSSH 10 hier als Loopback behandelt.
+      ExecStart = "${pkgs.openssh}/bin/ssh -N -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -o StrictHostKeyChecking=yes -R ':64738:127.0.0.1:64738' root@gelbetasse.org";
+      Restart = "always";
+      RestartSec = "10s";
+    };
+  };
+
+  # --- Jitsi Meet (public: https://radmobil.casa) ---
+  # Kompletter NixOS-Stack: Prosody + Jicofo + Videobridge + Web-Assets.
+  # hostName MUSS der öffentliche DNS-Name sein (radmobil.casa zeigt auf den
+  # gelbetasse.org-VPS). Der VPS terminiert TLS und proxyt über Tailscale auf
+  # mireo:80 — gleiches Muster wie cuddles.jetzt / helianthus.jetzt. Caddy auf
+  # mireo serviert die Web-App therefore plain HTTP (auto_https ist aus).
+  services.jitsi-meet = {
+    enable = true;
+    hostName = "radmobil.casa";
+    nginx.enable = false; # Caddy auf mireo besitzt :80
+    caddy.enable = true;
+    prosody.lockdown = true; # Jitsi-only XMPP: kein Federation, kein File-Proxy
+    config = {
+      enableWelcomePage = false;
+      # Direkt ins Meeting, Mikrofon an: kein "gemuted" durch Prejoin-Screen
+      # oder serverseitige Start-Mute-Defaults.
+      prejoinPageEnabled = false;
+      startWithAudioMuted = false;
+      # Zwei Clients sollen nicht P2P über externen STUN versuchen, sondern
+      # immer über den JVB (der Public-Pfad läuft über den VPS-DNAT).
+      p2p.enabled = false;
+      defaultLang = "de";
+      # Kein Jibri auf mireo: UI-Buttons für Aufnahme/Streaming ausblenden.
+      fileRecordingsEnabled = false;
+      liveStreamingEnabled = false;
+    };
+    interfaceConfig = {
+      SHOW_JITSI_WATERMARK = false;
+      SHOW_WATERMARK_FOR_GUESTS = false;
+    };
+  };
+  # Jitsi discovers TURN through XMPP extdisco, not config.externalServices.
+  # coturn on the VPS is no-auth and restricted to the JVB peer. WebRTC still
+  # requires a username and credential in the RTCIceServer, so use placeholders.
+  services.prosody.virtualHosts."radmobil.casa".extraConfig = ''
+    external_services = {
+      { type = "turn", host = "radmobil.casa", port = 443, transport = "tcp", username = "unused", password = "unused" };
+    }
+  '';
+  # Das Jitsi-Modul erzeugt den VHost ohne Scheme -> Caddy behandelt ihn als
+  # HTTPS (:443). Der VPS proxyt aber auf :80, daher die Site-Adresse explizit
+  # auf http:// setzen (extraConfig des Moduls bleibt erhalten).
+  services.caddy.virtualHosts."radmobil.casa".hostName = "http://radmobil.casa";
+  # Media: UDP 10000. Der VPS DNATet UDP 10000 auf diese Tailnet-Adresse;
+  # publicAddress ist die radmobil.casa-A (VPS), damit Remote-Clients den
+  # Public-Endpunkt als ICE-Kandidaten bekommen (iptables-Regel auf dem VPS,
+  # siehe wiki/10-Hosts/mireo.tex).
+  services.jitsi-videobridge = {
+    openFirewall = false; # br0 trusted, tailnet see above, WAN via VPS DNAT
+    nat.localAddress = "100.97.199.70"; # mireo Tailscale-IP
+    nat.publicAddress = "77.68.49.160"; # gelbetasse.org / radmobil.casa A
+  };
+  # nixpkgs markiert die gepackte Jitsi-Web-App wegen gebündeltem libolm als
+  # insecure. Version hier explizit erlauben; bei flake-update prüfen.
+  nixpkgs.config.permittedInsecurePackages = [ "jitsi-meet-1.0.9365" ];
+
+  # Retain the credential for the existing seeded LDAP account; the host
+  # Mopidy service is replaced by the musicbox VM.
+  sops.secrets."mopidy/jellyfin-password" = { };
 
   # --- Declarative Uptime Kuma monitors (authoritative API sync) ---
   # Targets verified live 2026-09-16 (only 2xx/3xx + reachable hosts).
-  # Skipped deliberately: x270 (roaming), notifications (no channel yet).
+  # Skipped deliberately: p53 (roaming), notifications (no channel yet).
   services.uptime-kuma-sync = {
     enable = true;
     apiUrl = "http://10.8.0.9:3001";
     username = "lucy";
     passwordFile = "/run/secrets/uptime-kuma/admin-password";
-    statusPage.enable = true; # public page /status/homelab (+ status.home.arpa)
+    # Browser login is exclusively LDAP at Caddy. The technical API account
+    # remains for reconciliation; direct browser access is firewalled.
+    disableLocalAuth = true;
+    statusPage.enable = true; # /status/homelab, public via status.helianthus.jetzt
+    # Groups: Homelab (host/network) / Platform (identity, management,
+    # observability, devops) / Apps (user-facing) / Internet / Remote.
+    # Disabled stub VMs (identity, postgres, devops, cloud, sync, media,
+    # documents, maps) are deliberately NOT monitored — no false DOWNs.
     monitors = {
-      grafana = {
-        type = "http";
-        target = "http://10.8.0.2:3000/";
-      };
-      prometheus = {
-        type = "http";
-        target = "http://10.8.0.2:9090/";
-      };
-      yammat = {
-        type = "http";
-        target = "http://10.8.0.5:3000/";
-      };
-      cups = {
-        type = "http";
-        target = "http://10.8.0.6:631/";
-      };
-      sshkeys = {
-        type = "http";
-        target = "http://10.8.0.7/";
-      };
-      jellyfin = {
-        type = "http";
-        target = "http://10.8.0.10:8096/";
-      };
-      uptime-self = {
-        type = "http";
-        target = "http://10.8.0.9:3001/";
-      };
-      uptime-vhost = {
-        type = "http";
-        target = "http://uptime-kuma.home.arpa/";
-      };
-      grafana-vhost = {
-        type = "http";
-        target = "http://grafana.home.arpa/";
-      };
-      grafana-public = {
-        type = "http";
-        target = "https://grafana.db210.org/";
-      };
-      yammat-public = {
-        type = "http";
-        target = "https://yammat.db210.org/";
-      };
-      aptcache = {
-        type = "port";
-        target = "10.8.0.8";
-        port = 3142;
-      };
-      monero-orport = {
-        type = "port";
-        target = "10.8.0.4";
-        port = 9001;
-      };
-      minecraft = {
-        type = "port";
-        target = "10.66.0.2";
-        port = 25565;
-      };
-      nfs = {
-        type = "port";
+      # --- Homelab: host, network, storage ---
+      mireo = {
+        type = "ping";
         target = "10.8.0.1";
-        port = 2049;
+        tags.role = "host";
       };
       ssh-mireo = {
         type = "port";
         target = "10.8.0.1";
         port = 22;
+        tags.role = "host";
       };
-      mireo = {
-        type = "ping";
+      nfs = {
+        type = "port";
         target = "10.8.0.1";
+        port = 2049;
+        tags.role = "storage";
+      };
+      mireo-metrics = {
+        type = "http";
+        target = "http://10.8.0.1:9100/metrics";
+        tags.role = "metrics";
       };
       network-services = {
         type = "ping";
         target = "10.8.0.3";
-      };
-      monerod = {
-        type = "ping";
-        target = "10.8.0.4";
+        tags.role = "network";
       };
       ntp = {
         type = "ping";
         target = "10.8.0.11";
+        tags.role = "network";
       };
       fritzbox = {
         type = "ping";
         target = "192.168.178.1";
+        tags.role = "network";
       };
-      internet = {
+      ff-bb = {
         type = "ping";
-        target = "1.1.1.1";
+        target = "10.8.0.193";
+        tags.role = "network";
       };
-      nyagate = {
+      dns-host = {
         type = "ping";
-        target = "188.220.148.24";
+        target = "10.8.0.30";
+        tags.role = "network";
       };
       lan-dns = {
         type = "dns";
         target = "grafana.home.arpa";
+        tags.role = "network";
       };
-      uplink-dns = {
+      lan-dns-adguard = {
         type = "dns";
-        target = "google.com";
-        dnsServer = "1.1.1.1";
+        target = "music.home.arpa";
+        dnsServer = "10.8.0.30";
+        tags.role = "network";
+      };
+      # Unprotected browser ports accept mireo only. Kuma checks the TLS
+      # entry/login pages rather than bypassing LDAP from another guest.
+      adguard = {
+        type = "http";
+        target = "https://adguard.home.arpa/ldap/";
+        tags.role = "network";
+      };
+      adguard-dns-port = {
+        type = "port";
+        target = "10.8.0.30";
+        port = 53;
+        tags.role = "network";
+      };
+      # Kuma self-check on the app port (not the vhost: a VM cannot reach a
+      # Caddy vhost resolving to its own IP — bridge hairpin kills the SYN).
+      uptime-self = {
+        type = "http";
+        target = "http://10.8.0.9:3001/";
+        tags.role = "monitoring";
+      };
+      uptime-kuma-app = {
+        type = "http";
+        target = "http://10.8.0.9:3001/";
+        tags.role = "monitoring";
+      };
+
+      # --- Platform: identity, observability, management, devops ---
+      wiki = {
+        type = "http";
+        target = "https://wiki.home.arpa/ldap/";
+        group = "Apps";
+        tags.role = "documentation";
+      };
+      grafana = {
+        type = "http";
+        target = "https://grafana.home.arpa/login";
+        group = "Platform";
+        tags.role = "metrics";
+      };
+      grafana-vhost = {
+        type = "http";
+        target = "http://grafana.home.arpa/";
+        group = "Platform";
+        tags.role = "metrics";
+      };
+      prometheus = {
+        type = "http";
+        target = "https://prometheus.home.arpa/ldap/";
+        group = "Platform";
+        tags.role = "metrics";
+      };
+      # Network inventory + monitoring (management microVM, .15).
+      netbox = {
+        type = "http";
+        target = "http://netbox.home.arpa/";
+        group = "Platform";
+        tags.role = "ipam";
+      };
+      librenms = {
+        type = "http";
+        target = "http://librenms.home.arpa/";
+        group = "Platform";
+        tags.role = "nms";
       };
       lldap-ui = {
         type = "http";
-        target = "http://10.8.0.12:17170/";
-      };
-      pocket-id = {
-        type = "http";
-        target = "http://10.8.0.13:1411/";
-      };
-      pocket-id-port = {
-        type = "port";
-        target = "10.8.0.13";
-        port = 1411;
+        target = "https://lldap.home.arpa/";
+        group = "Platform";
+        tags.role = "identity";
       };
       ldap-port = {
         type = "port";
         target = "10.8.0.12";
         port = 3890;
+        group = "Platform";
+        tags.role = "identity";
+      };
+      ntfy = {
+        type = "http";
+        target = "http://ntfy.home.arpa/v1/health";
+        group = "Platform";
+        tags.role = "notifications";
+      };
+      attic = {
+        type = "http";
+        target = "https://attic.home.arpa/";
+        group = "Platform";
+        tags.role = "artifacts";
+      };
+
+      # --- Apps: media, gaming, documents, dashboards ---
+      jellyfin = {
+        type = "http";
+        target = "http://10.8.0.10:8096/";
+        group = "Apps";
+        tags.role = "media";
+      };
+      cups = {
+        type = "http";
+        target = "http://10.8.0.6:631/";
+        group = "Apps";
+        tags.role = "printing";
+      };
+      cups-vhost = {
+        type = "http";
+        target = "http://cups.home.arpa/";
+        group = "Apps";
+        tags.role = "printing";
+      };
+      sshkeys = {
+        type = "http";
+        target = "http://10.8.0.7/";
+        group = "Apps";
+        tags.role = "keys";
+      };
+      minecraft = {
+        type = "port";
+        target = "10.8.0.1";
+        port = 25565;
+        group = "Apps";
+        tags.role = "gaming";
+      };
+      dash = {
+        type = "http";
+        target = "https://dash.home.arpa/ldap/";
+        group = "Apps";
+        tags.role = "dashboard";
+      };
+      dash-start = {
+        type = "http";
+        target = "http://start.home.arpa/";
+        group = "Apps";
+        tags.role = "dashboard";
+      };
+      mpd = {
+        type = "port";
+        target = "10.8.0.1";
+        port = 6600;
+        group = "Apps";
+        tags.role = "media";
+      };
+      music = {
+        type = "http";
+        target = "http://music.home.arpa/";
+        group = "Apps";
+        tags.role = "media";
+      };
+
+      # --- Internet / Remote ---
+      internet = {
+        type = "ping";
+        target = "9.9.9.9";
+        group = "Internet";
+        tags.role = "uplink";
+      };
+      uplink-dns = {
+        type = "dns";
+        target = "google.com";
+        dnsServer = "9.9.9.9";
+        group = "Internet";
+        tags.role = "uplink";
+      };
+      rustdesk-relay = {
+        type = "port";
+        target = "10.8.0.25";
+        port = 21117;
+        group = "Remote";
+        tags.role = "remote-access";
       };
     };
   };
-  sops.secrets."uptime-kuma/admin-password" = {};
+  sops.secrets."uptime-kuma/admin-password" = { };
   # LLDAP admin password -> shared read-only into the lldap guest; the
   # guest-side staging unit (root) copies it to tmpfs, so host ownership
   # stays default (no uid pinning needed). Key must exist in
   # hosts/mireo/secrets.yaml (verified present).
-  sops.secrets."lldap/admin-password" = {};
+  sops.secrets."lldap/admin-password" = { };
   # Per-user passwords for the declarative seed (lldap-microvm.nix).
-  sops.secrets."lldap/users/lucy" = {};
-  # OIDC client secret for Grafana (created in the Pocket ID UI, step 3 of
-  # hosts/mireo/pocket-id-microvm.nix bootstrap). Placeholder first:
-  #   sops set hosts/mireo/secrets.yaml '["grafana"]["oidc-client-secret"]' '"CHANGEME"'
-  # then the real secret after the OIDC client exists. Grafana keeps
-  # anonymous Viewer access until then — no lockout while bootstrapping.
-  sops.secrets."grafana/oidc-client-secret" = {};
+  sops.secrets."lldap/users/lucy" = { };
+  sops.secrets."lldap/users/test" = { };
+  # One password source: LLDAP. Apps without LDAP support use Caddy's
+  # LDAP-backed gateway; native clients use the same directory directly.
+  lucy.services.sso = {
+    enable = true;
+    protectedHosts = (import ../../network/ldap-web.nix).gateway;
+  };
+
+  # --- Cuddles (Mastodon GLITCH EDITION, cuddles.jetzt) ---
+  # Backend lives on mireo; public TLS terminates on the gelbetasse.org VPS
+  # (Caddy + Let's Encrypt), which reverse-proxies here over Tailscale to
+  # mireo's Caddy vhost `http://cuddles.jetzt` (Host header preserved). That
+  # vhost serves /system/ media from disk, streams from the unix socket and
+  # proxies everything else to Mastodon's web process on 127.0.0.1:3000.
+  #
+  # VPS steps (outside this repo):
+  #   cuddles.jetzt  -> <mireo tailnet IP>:80   (Host header unchanged)
+  # After the first LDAP login, promote that account with:
+  #   mastodon-tootctl accounts modify <user> --role Owner
+  lucy.tailscale = {
+    enable = true;
+    authKeySecret = "tailscale/auth-key";
+  };
+  # :80 for VPS-terminated public web UIs, 25565/19132 for Minecraft,
+  # 64738 for Mumble (TCP+UDP; UDP list in the Mumble block above).
+  networking.firewall.interfaces."tailscale0".allowedTCPPorts = [
+    80
+    64738
+  ];
+  # Caddy needs read access to /var/lib/mastodon/public-system (0750).
+  users.groups.mastodon.members = [ "caddy" ];
+
+  # Cachix Deploy pulls new generations from the meow binary cache.
+  # /etc/cachix-agent.token must contain CACHIX_AGENT_TOKEN=... (sops).
+  services.cachix-agent = {
+    enable = true;
+    credentialsFile = "/run/secrets/cachix/agent-token";
+  };
+  sops.secrets."cachix/agent-token" = { };
+
+  services.postgresql.enable = true;
+
+  # --- apt-cacher-ng on the host (10.8.0.1:3142) ---
+  # The old aptcache VM (10.8.0.8) was retired 2026-10-05; caching now runs
+  # here with an explicit config (upstream had CacheDir=/var/tmp). The static
+  # lucy-ca apt repo is served separately via Caddy at https://apt.home.arpa/.
+  lucy.services.aptCache.enable = true;
+
+  services.mastodon = {
+    enable = true;
+    # LDAP failure must terminate authentication, not try a local password.
+    package = pkgs.mastodon-glitch.overrideAttrs (old: {
+      patches = (old.patches or [ ]) ++ [ ../../../patches/mastodon-ldap-only.patch ];
+    });
+    localDomain = "cuddles.jetzt";
+    configureNginx = false; # Caddy on mireo owns :80; VPS terminates TLS
+    enableUnixSocket = false; # web reachable via TCP from local Caddy
+    webPort = 3000;
+    webProcesses = 2;
+    webThreads = 5;
+    streamingProcesses = 1;
+    smtp.fromAddress = "mastodon@cuddles.jetzt";
+    extraEnvFiles = [ "/run/secrets/rendered/mastodon/ldap-env" ];
+    extraConfig = {
+      BIND = "0.0.0.0";
+      # Glitch Edition: 10k chars instead of Mastodon's 500/5000 default.
+      MAX_TOOT_CHARS = "10000";
+      LDAP_ENABLED = "true";
+      LDAP_HOST = "10.8.0.12";
+      LDAP_PORT = "3890";
+      LDAP_METHOD = "plain";
+      LDAP_BASE = "ou=people,dc=home,dc=arpa";
+      LDAP_BIND_DN = "uid=admin,ou=people,dc=home,dc=arpa";
+      LDAP_UID = "uid";
+      LDAP_MAIL = "mail";
+      LDAP_SEARCH_FILTER = "(&(objectClass=person)(|(uid=%<email>s)(mail=%<email>s)))";
+      OIDC_ENABLED = "false";
+      ONE_CLICK_SSO_LOGIN = "false";
+      OMNIAUTH_ONLY = "false"; # LDAP uses the normal username/password form
+      SINGLE_USER_MODE = "true"; # no public signups
+    };
+  };
 
   # ── Homelab platform secrets ──────────────────────
   # LDAP
-  sops.secrets."ldap/replication-password" = {};
+  sops.secrets."ldap/replication-password" = { };
   # PostgreSQL databases
-  sops.secrets."database/keycloak" = {};
-  sops.secrets."database/nextcloud" = {};
-  sops.secrets."database/immich" = {};
-  sops.secrets."database/paperless" = {};
-  sops.secrets."database/netbox" = {};
-  sops.secrets."database/hydra" = {};
-  sops.secrets."database/woodpecker" = {};
-  sops.secrets."database/librenms" = {};
-  sops.secrets."database/matrix" = {};
+  sops.secrets."database/keycloak" = { };
+  sops.secrets."database/nextcloud" = { };
+  sops.secrets."database/immich" = { };
+  sops.secrets."database/paperless" = { };
+  sops.secrets."database/netbox" = { };
+  sops.secrets."database/hydra" = { };
+  sops.secrets."database/woodpecker" = { };
+  sops.secrets."database/librenms" = { };
+  sops.secrets."database/matrix" = { };
   # Keycloak
-  sops.secrets."database/keycloak-admin" = {};
+  sops.secrets."database/keycloak-admin" = { };
   # Devops
-  sops.secrets."devops/woodpecker-secret" = {};
-  sops.secrets."devops/netbox-secret" = {};
-  sops.secrets."devops/hydra-secret" = {};
+  sops.secrets."devops/woodpecker-secret" = { };
+  sops.secrets."devops/netbox-secret" = { };
+  sops.secrets."devops/hydra-secret" = { };
   # Registry
-  sops.secrets."registry/auth" = {};
+  sops.secrets."registry/auth" = { };
   # Matrix
-  sops.secrets."matrix/registration_shared_secret" = {};
-  sops.secrets."matrix/macaroon_secret" = {};
-  sops.secrets."matrix/form_secret" = {};
+  sops.secrets."matrix/registration_shared_secret" = { };
+  sops.secrets."matrix/macaroon_secret" = { };
+  sops.secrets."matrix/form_secret" = { };
   # ntfy
-  sops.secrets."ntfy/admin-token" = {};
+  sops.secrets."ntfy/admin-token" = { };
   # Backups
-  sops.secrets."backup/postgres" = {};
-  sops.secrets."backup/hydra" = {};
-  sops.secrets."backup/nextcloud" = {};
+  sops.secrets."backup/postgres" = { };
+  sops.secrets."backup/hydra" = { };
+  sops.secrets."backup/nextcloud" = { };
   # Nextcloud admin
-  sops.secrets."database/nextcloud-admin" = {};
+  sops.secrets."database/nextcloud-admin" = { };
+  # Attic binary cache token secret (artifacts VM, environmentFile).
+  sops.secrets."artifacts/attic-env" = { };
+  # Management VM API tokens (least privilege: per-VM dir, not shared).
+  # PLACEHOLDERS — mint real tokens in the LibreNMS/NetBox UIs, then:
+  #   sops set hosts/mireo/secrets.yaml '["management"]["librenms-api-key"]' '"<token>"'
+  #   sops set hosts/mireo/secrets.yaml '["management"]["netbox-api-token"]' '"<token>"'
+  sops.secrets."management/librenms-api-key" = { };
+  sops.secrets."management/netbox-api-token" = { };
 }

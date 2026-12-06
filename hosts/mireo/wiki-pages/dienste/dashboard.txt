@@ -1,0 +1,20 @@
+====== Dashboard ======
+
+[[https://start.home.arpa/|start.home.arpa]] und [[https://dash.home.arpa/|dash.home.arpa]] öffnen dieselbe Homepage-Anwendung. Sie läuft in ''dash'' auf ''10.8.0.32:8082'' und verwendet den LDAP-Gateway.
+
+===== Wofür das Dashboard da ist =====
+
+Die Kacheln bündeln Anwendungen und LAN-Inventar. Eine Adresse kann als Inventareintrag erscheinen, ohne einen Weblink zu besitzen. Reservierungen sind keine Verfügbarkeitsgarantie; bei Ausfällen [[:dienste:monitoring|Monitoring]] und [[:hosts:microvms|Gaststatus]] prüfen.
+
+Die Kacheln sind deklarativ in ''dash-microvm.nix'' definiert. Änderungen an Titeln, Links und Gruppen gehören ins Repository. Das Datenvolume ''dash-data.img'' liegt unter dem VM-Verzeichnis; im Gast ist es ''/var/lib/homepage-dashboard''.
+
+===== Link oder Login funktioniert nicht =====
+
+  - Beide Aliasnamen müssen auf den Proxy zeigen.
+  - Ohne Sitzung ist die LDAP-Weiterleitung normal.
+  - Ein 502 für beide Namen deutet eher auf Backend/Gateway als auf einen einzelnen Link.
+  - Veraltete Beschreibung einer Kachel anhand des verlinkten Diensthandbuchs und seiner Nix-Konfiguration prüfen.
+
+Weiter: [[:dienste|Dienstekatalog]] · [[:netzwerk:https|HTTPS]].
+
+Quelle: ''hosts/mireo/dash-microvm.nix''.

@@ -1,0 +1,31 @@
+====== Betriebshandbuch ======
+
+Änderungen an Systemen erfolgen im Repository, Inhalte und Anwendungsdaten bleiben persistent. Zuerst prüfen, dann gezielt ändern; ein kompletter Host-Deploy ist keine normale Reparaturmaßnahme für eine einzelne Seite.
+
+===== Anleitungen =====
+
+  * [[:betrieb:erste_schritte|Erste Schritte]] — Anmeldung, Zertifikate und Zugänge.
+  * [[:betrieb:deployment|Build und Deployment]] — Tests, Aktivierung und Rollback.
+  * [[:betrieb:updates|Updates]] — Flake-Inputs, Prüfung und Paketpflege.
+  * [[:betrieb:microvms|MicroVMs betreiben]] — Build, Logs, Neustarts und SSH-Vertrauen.
+  * [[:betrieb:speicher|Speicherbetrieb]] — Volumes und das offline ''/data''.
+  * [[:betrieb:secrets|Secrets]] — sops/age ohne Klartext in Git.
+  * [[:betrieb:sicherung|Manuelle Sicherung]] — konsistente Offline-Kopien.
+  * [[:betrieb:wiederherstellung|Wiederherstellung]] — Wiederanlauf und Daten-Restore.
+  * [[:betrieb:wiki_pflegen|Wiki pflegen]] — Seiten, Versionen, Vorlagen und Theme.
+
+===== Regelmäßige Kontrolle =====
+
+  - Auf mireo ''systemctl --failed'' prüfen.
+  - Platzverbrauch von Root-Dateisystem und VM-Volumes prüfen; Immich und Downloads können schnell wachsen.
+  - Uptime Kuma und Grafana prüfen; ein erfolgreicher HTTP-Login beweist noch keine gesunde Datenbank.
+  - Änderungen und manuelle Eingriffe mit Datum dokumentieren, ohne Geheimnisse zu protokollieren.
+  - Vor einer riskanten Änderung eine wiederherstellbare Sicherung erstellen. Es gibt hier keinen eingerichteten automatischen Backup-Dienst.
+
+===== Vor Änderungen an mireo =====
+
+mireo ist zugleich Router und DNS-Server. Netzwerkarbeiten können die eigene SSH-Verbindung und alle Dienste trennen. Zweite Sitzung oder lokale Konsole bereithalten; nicht gleichzeitig Netzwerk, Verzeichnisdienst und Speicher umbauen. Ein Rollback der NixOS-Generation rollt Datenbankmigrationen nicht zurück.
+
+Hilfe: [[:hilfe:diagnose|Diagnose]] · [[:hilfe:notfall|Notfallhilfe]] · [[:vorlagen:stoerung|Störung dokumentieren]].
+
+Quellen: ''justfile'', ''flake/deploy.nix'', ''hosts/mireo/optional-data.nix''.

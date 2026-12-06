@@ -1,0 +1,29 @@
+* {
+  font-family: "@font@", "Symbols Nerd Font Mono", sans-serif;
+  font-size: 13px;
+  border: none;
+  border-radius: 0;
+  min-height: 0;
+}
+window#waybar {
+  background: rgba(30, 33, 40, 0.62);
+  color: #edf1fa;
+}
+tooltip {
+  background: #202733;
+  color: #edf1fa;
+  border: 1px solid #424e65;
+  border-radius: 10px;
+}
+tooltip label { padding: 6px; }
+#custom-aqua { color: #edf1fa; font-size: 17px; padding: 0 17px; }
+#custom-active-app { padding: 0 8px; color: #edf1fa; font-weight: 600; }
+#custom-app-menu { color: #edf1fa; padding: 0 8px 0 0; }
+#clock { color: #edf1fa; padding: 0 14px 0 9px; }
+#network, #pulseaudio, #bluetooth, #battery, #custom-notifications, #idle_inhibitor, #tray, #custom-spotlight {
+  padding: 0 8px;
+}
+#battery.warning { color: #e5c99f; }
+#battery.critical { color: #f0a4b4; }
+#custom-spotlight { font-size: 20px; color: #edf1fa; }
+#idle_inhibitor.activated { color: #b9c5f5; }

@@ -1,0 +1,37 @@
+====== mireo — Router und Server ======
+
+^ Merkmal ^ Konfiguration ^
+| Rolle | Router, Reverse Proxy, MicroVM-Host und Hostdienste |
+| LAN | ''br0'', ''10.8.0.1/24'', ''fd00:cafe:1::1/64'' |
+| WAN | ''enp4s0'', ''192.168.178.25/24'', Gateway ''192.168.178.1'' |
+| Netzwerkverwaltung | systemd-networkd, nicht NetworkManager |
+| Administrativer Zugang | ''ssh root@10.8.0.1'' mit bekanntem Host-Key |
+| Deployment | ''nix run .#deploy-mireo'' im Repository |
+
+===== Aufgaben auf dem Host =====
+
+dnsmasq verteilt LAN-Adressen, beantwortet lokale DNS-Abfragen und sendet IPv6 Router Advertisements. Caddy terminiert HTTPS; der LDAP-Gateway läuft ebenfalls auf dem Host. Pixiecore stellt den PXE-Einstieg bereit. Minecraft, Mumble und Jitsi sind Hostdienste; die meisten Anwendungen liegen in [[:hosts:microvms|MicroVMs]].
+
+===== Tägliche Diagnose =====
+
+Die folgenden Befehle auf mireo ausführen:
+
+<code bash>
+systemctl --failed
+systemctl list-units 'microvm@*' --no-pager
+systemctl status dnsmasq caddy authelia-ldap --no-pager
+networkctl status br0 enp4s0
+ip route
+ip -6 route
+df -h / /var/lib/microvms
+</code>
+
+Asterisk/VoIP ist aktuell deaktiviert. Der große Datenträger ''/data'' ist offline; NFS und Jellyfin hängen an Schutzbedingungen. Ein übersprungener Dienst ist in diesem Fall kein Grund, den Schutz zu entfernen.
+
+===== Dateien und Änderungen =====
+
+''hosts/mireo/configuration.nix'' importiert die Profile und Module. ''hosts/mireo/default.nix'' aktiviert die meisten Gäste; Grafana wird zusätzlich über ''configuration.nix'' importiert. Netzdefinitionen liegen in ''data/hosts/mireo/settings.nix'', Hostanwendungen in ''data/hosts/mireo/services.nix''.
+
+Weiter: [[:netzwerk:start|Netzwerk]] · [[:betrieb:deployment|Deployment]] · [[:betrieb:speicher|Speicher]].
+
+Quellen: ''hosts/mireo/configuration.nix'', ''hosts/mireo/default.nix'', ''data/hosts/mireo/settings.nix'', ''data/hosts/mireo/services.nix''.

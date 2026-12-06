@@ -1,0 +1,28 @@
+====== Vorlage — Störung ======
+
+===== Kurzfassung =====
+
+^ Feld ^ Eintrag ^
+| Beginn / Ende | Datum, Uhrzeit und Zeitzone |
+| Betroffen | Anwendung, Geräte und Benutzerumfang |
+| Symptom | exakter Fehler, Statuscode, Beispiel ohne private Daten |
+| Letzte Änderung | Deployment, Update, Secretrotation oder Hardware |
+| Status | offen, eingegrenzt, behoben oder eingeschränkt |
+
+===== Befunde =====
+
+Messungen mit Zeitpunkt, Ausführungsort und Ergebnis sammeln. Logauszüge auf das Nötigste begrenzen und Cookies, Tokens sowie persönliche Informationen entfernen.
+
+===== Maßnahmen =====
+
+Eine chronologische Liste tatsächlich ausgeführter Änderungen führen. Nicht ausgeführte Ideen klar von Maßnahmen trennen.
+
+===== Ursache und Prüfung =====
+
+Bestätigte Ursache nennen, Vermutungen kennzeichnen. Nach Reparatur Login, Datenbestand und betroffene Benutzerfunktion prüfen; gegebenenfalls Neustart-/Persistenztest dokumentieren.
+
+===== Offene Punkte =====
+
+Verbleibende Einschränkungen und nötige Nacharbeit notieren. Eine grüne Statusseite ersetzt keine vollständige Wiederherstellungsprüfung.
+
+Weiter: [[:hilfe:diagnose|Diagnoseweg]] · [[:betrieb:wiederherstellung|Wiederherstellung]].

@@ -1,0 +1,53 @@
+====== Dienstekatalog ======
+
+Für Browser immer den Dienstnamen verwenden, nicht die Backend-IP. Bei **Gateway** erscheint die zentrale LDAP-Anmeldung; **nativ** bedeutet Anmeldung in der Anwendung. Die Tabelle beschreibt konfigurierte Dienste, keinen garantierten Live-Status.
+
+===== Alltag =====
+
+^ Anwendung ^ Öffnen ^ Handbuch / Anmeldung ^
+| Homepage | [[https://start.home.arpa/|Dashboard]] | [[:dienste:dashboard|Startseite]] · Gateway |
+| DokuWiki | [[https://wiki.home.arpa/|Wiki]] | [[:dienste:wiki|Wiki]] · Gateway |
+| Paperless-ngx | [[https://paperless.home.arpa/|Dokumente]] | [[:dienste:paperless|Scannen und Archivieren]] · Gateway |
+| Immich | [[https://immich.home.arpa/|Fotos]] | [[:dienste:immich|Fotos und Mobilgeräte]] · eigenes Konto |
+| Jellyfin | [[https://jellyfin.home.arpa/|Medien]] | [[:dienste:jellyfin|Wiedergabe]] · natives LDAP; benötigt Host-''/data'' |
+| Musicbox | [[https://music.home.arpa/|Musiksteuerung]] | [[:dienste:musik|Audio am Mischpult]] · Gateway |
+| CUPS | [[http://cups.home.arpa:631/|Druckserver]] | [[:dienste:drucken|Lexmark drucken]] · IPP |
+
+===== Verwaltung und Netz =====
+
+^ Anwendung ^ Öffnen ^ Handbuch / Anmeldung ^
+| LLDAP | [[https://lldap.home.arpa/|Verzeichnis]] | [[:dienste:ldap|Benutzer und Gruppen]] · nativ |
+| Grafana | [[https://grafana.home.arpa/|Dashboards]] | [[:dienste:monitoring|Monitoring]] · natives LDAP |
+| Prometheus | [[https://prometheus.home.arpa/|Metriken]] | [[:dienste:monitoring|Monitoring]] · Gateway |
+| Uptime Kuma | [[https://uptime-kuma.home.arpa/|Erreichbarkeit]] | [[:dienste:monitoring|Monitore]] · Gateway |
+| NetBox | [[https://netbox.home.arpa/|IPAM/DCIM]] | [[:dienste:management|Inventar]] · natives LDAP |
+| LibreNMS | [[https://librenms.home.arpa/|Netzwerkmonitoring]] | [[:dienste:management|Inventar und Poller]] · natives LDAP |
+| AdGuard Home | [[https://adguard.home.arpa/|DNS-Filter]] | [[:netzwerk:dns|DNS und DHCP]] · Gateway |
+| SSH-Public-Keys | [[http://sshkeys.home.arpa/|Öffentliche Schlüssel]] | [[:dienste:infrastrukturdienste|SSH-Keys und Zeit]] |
+| RADIUS | kein Webinterface | [[:netzwerk:wlan|WPA-Enterprise]] |
+| Apt-Repo & Cache | [[https://apt.home.arpa/|CA-Pakete]] | [[:dienste:apt|Repository und apt-cache]] · nur LAN |
+
+===== Medienverwaltung =====
+
+Alle folgenden Weboberflächen liegen in der VM ''nixarr'' und benutzen den LDAP-Gateway. API-Schlüssel bleiben für die Verbindungen zwischen den Anwendungen erforderlich.
+
+  * [[https://prowlarr.home.arpa/|Prowlarr]] — Indexer.
+  * [[https://sonarr.home.arpa/|Sonarr]] — Serien.
+  * [[https://radarr.home.arpa/|Radarr]] — Filme.
+  * [[https://bazarr.home.arpa/|Bazarr]] — Untertitel.
+  * [[https://qbittorrent.home.arpa/|qBittorrent / qui]] — Downloads.
+  * [[:dienste:nixarr|Einrichtung, Pfade und VPN-Diagnose]].
+
+===== Kommunikation und Synchronisation =====
+
+  * [[:dienste:kommunikation|Matrix, Mumble, Jitsi, IRC und XMPP]] — öffentliche und interne Kommunikationswege.
+  * [[:dienste:sync|Firefox Sync und ntfy]] — Browserdaten und Benachrichtigungen.
+  * [[:dienste:remote|RustDesk]] — Fernwartungsserver.
+  * [[:dienste:cache|Attic und Nix-Caches]] — [[https://attic.home.arpa/|Attic-Endpunkt]], Token-Anmeldung.
+  * [[:dienste:i2p|I2P]] — Router und interne Website.
+
+===== Nicht mit laufenden Diensten verwechseln =====
+
+DNS-Reservierungen für Pocket ID, Nextcloud, dediziertes PostgreSQL, Woodpecker, Hydra, Registry, Syncthing oder OSM sind kein Nachweis einer aktiven Anwendung. ''network-services'' läuft als leerer Gast; DHCP/DNS/PXE laufen auf dem Host. [[:hosts:microvms|VM-Inventar]] und [[:referenz:adressen|Reservierungen]] zeigen die Unterscheidung.
+
+Quellen: ''data/network/ldap-web.nix'', ''hosts/mireo/default.nix'', ''hosts/mireo/dash-microvm.nix''.

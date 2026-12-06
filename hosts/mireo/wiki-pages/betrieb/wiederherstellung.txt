@@ -1,0 +1,42 @@
+====== Wiederherstellung ======
+
+Zuerst klären: Ist nur ein Dienst gestoppt, die Konfiguration defekt oder sind Daten beschädigt? Nicht bei einem Proxyfehler ein intaktes Datenvolume durch eine alte Sicherung ersetzen.
+
+===== Einzelne Anwendung wiederherstellen =====
+
+  - Ausfallzeit abstimmen und betroffenen Gast stoppen.
+  - Den aktuellen Zustand separat sichern, auch wenn er defekt erscheint.
+  - Richtige Anwendung, Sicherungsdatum und kompatible Version prüfen.
+  - Alle zusammengehörenden Volumes wiederherstellen, Eigentümer und Dateirechte erhalten.
+  - Stabile Host-Keys und erforderliche Secrets bereitstellen.
+  - Gast starten, Logs prüfen und einen fachlichen Funktionstest durchführen.
+
+Beim Wiki ist das ''wiki-data.img'' samt Host-Key-Verzeichnis. Seiten, Medien und Versionsgeschichte liegen im selben Image. Für einen einzelnen irrtümlich geänderten Artikel genügt dagegen meist die Wiki-Versionsgeschichte.
+
+===== Kompletter mireo-Ausfall =====
+
+Die Wiederanlaufreihenfolge orientiert sich an Abhängigkeiten:
+
+  - Host, Datenträger und Zeit.
+  - Bridge, WAN, Routing, DNS/DHCP.
+  - benötigte sops-/age-Schlüssel und Secretbereitstellung.
+  - LLDAP.
+  - Caddy und LDAP-Gateway.
+  - Anwendungs-Gäste mit ihren vorhandenen Volumes.
+  - Monitoring, danach Benutzertests.
+
+Das offline ''/data'' nicht als Startvoraussetzung aller unabhängigen Gäste behandeln. NFS/Jellyfin bleiben geschützt, bis der echte Mount gesund vorhanden ist.
+
+===== Typische Restore-Fallen =====
+
+  * Alte Anwendung gegen bereits migrierte neue Datenbank starten.
+  * Nur Dokumentdateien, aber nicht deren Datenbank zurückspielen.
+  * CA-/Signing Keys neu erzeugen und dadurch Clients oder Federation brechen.
+  * Sparse-Image ohne Platzprüfung kopieren.
+  * Wiederherstellungstest mit derselben produktiven IP gleichzeitig starten.
+
+Ein Restore ist erst abgeschlossen, wenn Anmeldung, Lesen/Schreiben und Persistenz nach kontrolliertem Neustart geprüft wurden. Zeitpunkt und tatsächlich verwendete Sicherung dokumentieren.
+
+Weiter: [[:hilfe:notfall|Notfallhilfe]] · [[:vorlagen:stoerung|Störungsprotokoll]].
+
+Quellen: ''hosts/mireo/optional-data.nix'', ''hosts/mireo/wiki-microvm.nix'', ''hosts/mireo/lldap-microvm.nix''.

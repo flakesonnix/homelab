@@ -1,0 +1,57 @@
+{ inputs, ... }:
+let
+  inherit (inputs)
+    nixpkgs
+    wrappers
+    stylix
+    nix-flatpak
+    nixos-hardware
+    nixGaming
+    ewm
+    ;
+  frameworkLib = import ../lib/framework;
+  mkHost =
+    {
+      modules,
+      specialArgs ? { },
+    }:
+    nixpkgs.lib.nixosSystem {
+      system = "x86_64-linux";
+      inherit modules;
+      specialArgs = {
+        inherit inputs;
+      }
+      // specialArgs;
+    };
+  p53SpecialArgs = {
+    inherit
+      wrappers
+      stylix
+      nix-flatpak
+      nixos-hardware
+      nixGaming
+      frameworkLib
+      ewm
+      ;
+  };
+  mireoSpecialArgs = {
+    inherit
+      wrappers
+      nixpkgs
+      frameworkLib
+      ;
+  };
+in
+{
+  flake.nixosConfigurations = {
+    p53 = mkHost {
+      specialArgs = p53SpecialArgs;
+      modules = [ ../hosts/p53/configuration.nix ];
+    };
+    mireo = mkHost {
+      specialArgs = mireoSpecialArgs;
+      modules = [ ../hosts/mireo/configuration.nix ];
+    };
+    # scaffold:host-registrations
+  };
+}

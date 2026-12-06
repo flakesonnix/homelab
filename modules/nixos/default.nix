@@ -2,16 +2,24 @@
   lib,
   config,
   ...
-}: {
+}:
+{
   imports = [
     ./base.nix
+    ./lucy-ca.nix
+    ./lucy-wildcard.nix
+    ./dwl-scroll.nix
+    ./aqua.nix
     ./packages.nix
     ./lucy-services.nix
     ./postgres.nix
     ./identity-openldap.nix
     ./identity-keycloak.nix
     ./dns-adguard.nix
+    ./apt-cache.nix
     ./reverse-proxy.nix
+    ./sso.nix
+    ./mastodon.nix
     ./nextcloud.nix
     ./syncthing.nix
     ./immich.nix
@@ -23,9 +31,11 @@
     ./netbox.nix
     ./librenms.nix
     ./matrix.nix
+    ./tailscale.nix
     ./ntfy.nix
     ./rustdesk.nix
-    ./kodi-box.nix
+    ./minecraft.nix
+    ./mopidy.nix
     ./osm.nix
   ];
 }

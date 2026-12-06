@@ -1,13 +1,21 @@
 # Remote microVM: RustDesk
 # Remote desktop server.
-{...}: {
+{ pkgs, ... }: {
   imports = [
     (import ./mk-microvm.nix {
       name = "remote";
       ip = (import ./vm-ips.nix).rustdesk;
       mem = 512;
       vcpu = 1;
-      tcpPorts = [22 21115 21116 21118 21119 21121 21122 21123 21124];
+      tcpPorts = [
+        22
+        21115
+        21116
+        21117
+        21118
+        21119
+      ];
+      udpPorts = [ 21116 ];
       volumes = [
         {
           image = "rustdesk-data.img";
@@ -18,12 +26,47 @@
         }
       ];
       config = {
-        imports = [(import ../../modules/nixos/rustdesk.nix)];
+        imports = [ (import ../../modules/nixos/rustdesk.nix) ];
         lucy.services.rustdesk = {
           enable = true;
           dataDir = "/data/rustdesk";
         };
+        services.rustdesk-server = {
+          signal = {
+            relayHosts = [ "gelbetasse.org:21117" ];
+            extraArgs = [
+              "-k"
+              "_"
+            ];
+          };
+          relay.extraArgs = [
+            "-k"
+            "_"
+          ];
+        };
+        # SSH forwards TCP, not UDP. Force relay rather than advertising
+        # unusable peer-to-peer candidates behind the reverse tunnel.
+        systemd.services.rustdesk-signal.environment.ALWAYS_USE_RELAY = "Y";
       };
     })
   ];
+
+  systemd.services.rustdesk-gelbetasse-forward = {
+    description = "Forward public RustDesk TCP ports from gelbetasse to the remote VM";
+    wantedBy = [ "multi-user.target" ];
+    after = [
+      "network-online.target"
+      "microvm@remote.service"
+    ];
+    wants = [
+      "network-online.target"
+      "microvm@remote.service"
+    ];
+    serviceConfig = {
+      User = "lucy";
+      ExecStart = "${pkgs.openssh}/bin/ssh -N -o BatchMode=yes -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -o StrictHostKeyChecking=yes -R ':21115:10.8.0.25:21115' -R ':21116:10.8.0.25:21116' -R ':21117:10.8.0.25:21117' -R ':21118:10.8.0.25:21118' -R ':21119:10.8.0.25:21119' root@gelbetasse.org";
+      Restart = "always";
+      RestartSec = "10s";
+    };
+  };
 }

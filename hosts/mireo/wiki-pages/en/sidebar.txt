@@ -1,0 +1,30 @@
+===== Homelab =====
+
+  * [[:en:start|Overview]]
+  * [[:en:betrieb:erste_schritte|Getting started]]
+  * [[:en:anleitungen:start|Practical guides]]
+  * [[:en:anleitungen:musik|Playing music]]
+  * [[:en:anleitungen:zertifikate|Install the certificate]]
+  * [[:en:dienste|All services]]
+
+===== Infrastructure =====
+
+  * [[:en:infrastruktur|Hosts & storage]]
+  * [[:en:hosts:microvms|MicroVMs]]
+  * [[:en:netzwerk:start|Network]]
+  * [[:en:referenz:adressen|Addresses & ports]]
+
+===== Operations =====
+
+  * [[:en:betrieb|Operations handbook]]
+  * [[:en:betrieb:deployment|Build & deploy]]
+  * [[:en:betrieb:sicherung|Backup]]
+  * [[:en:hilfe:diagnose|Troubleshooting]]
+  * [[:en:hilfe:notfall|Emergency help]]
+
+===== Knowledge =====
+
+  * [[:en:referenz:repository|Repository]]
+  * [[:en:referenz:befehle|Commands]]
+  * [[:en:referenz:glossar|Glossary]]
+  * [[:en:betrieb:wiki_pflegen|Editing the wiki]]

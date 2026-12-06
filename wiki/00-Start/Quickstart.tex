@@ -1,0 +1,62 @@
+
+\chapter{Quickstart}\label{wiki--00-Start-Quickstart}\label{wiki--00-Start-Quickstart-quickstart}
+
+\hyperref[wiki--Home]{\textleftarrow{} Home} · \hyperref[wiki--00-Start-Welcome]{Welcome} · \hyperref[wiki--00-Start-Just-Cheatsheet]{Cheatsheet}
+
+\section{1. Rebuild p53 locally (default)}\label{wiki--00-Start-Quickstart-1-rebuild-p53-locally-default}
+
+\begin{lstlisting}[language=bash]
+nix run .#rebuild
+# = nh os switch, same as: just rebuild
+\end{lstlisting}
+
+Or explicitly:
+
+\begin{lstlisting}[language=bash]
+sudo nixos-rebuild switch --flake .#p53
+\end{lstlisting}
+
+\section{2. Deploy}\label{wiki--00-Start-Quickstart-2-deploy}
+
+\begin{lstlisting}[language=bash]
+nix run .#deploy-p53    # localhost, sshUser root
+nix run .#deploy-mireo   # 10.8.0.1, sshUser root
+just deploy-all          # p53 and mireo in sequence
+\end{lstlisting}
+
+Details: \hyperref[wiki--40-Guides-Deploy-Rebuild]{Deploy \& rebuild}.
+
+\section{3. Check / format / lint}\label{wiki--00-Start-Quickstart-3-check--format--lint}
+
+\begin{lstlisting}[language=bash]
+nix run .#check-light   # eval surface: formatter, devShell, apps
+nix run .#check         # full: + dotfiles-tests build
+nix run .#check-full    # builds only
+nix fmt                 # RFC 166 nixfmt, tracked non-generated source
+nix fmt -- --check      # formatting check, no writes
+statix check            # lint (just lint)
+\end{lstlisting}
+
+CI: 6 jobs --- see \hyperref[wiki--60-Reference-Flake-CI-Topology]{Flake · CI · topology}.
+
+\section{4. Host overview}\label{wiki--00-Start-Quickstart-4-host-overview}
+
+\begin{longtable}[]{@{}p{0.240\linewidth}p{0.587\linewidth}p{0.142\linewidth}@{}}
+\toprule\noalign{}
+Host & What & IP / deploy \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\hyperref[wiki--10-Hosts-p53]{p53} & Currently ThinkPad P50, dwl-scroll only (no other desktop), gaming & dynamic (DHCP) / \passthrough{\lstinline!deploy-p53!} \\
+\hyperref[wiki--10-Hosts-mireo]{mireo} & Router/\hspace{0pt}server + 17 configured VMs (nine more specs disabled) & 10.8.0.1 / \passthrough{\lstinline!deploy-mireo!} \\
+\end{longtable}
+
+Network map: \hyperref[wiki--10-Hosts-Network]{Network}.
+
+\section{5. Data model in 30 seconds}\label{wiki--00-Start-Quickstart-5-data-model-in-30-seconds}
+
+\passthrough{\lstinline!data/roles/!} \textrightarrow{} \passthrough{\lstinline!data/bundles/!} + \passthrough{\lstinline!data/presets/!} \textrightarrow{} \passthrough{\lstinline!data/hosts/<host>/!} + \passthrough{\lstinline!data/home/lucy/!} \textrightarrow{} framework \passthrough{\lstinline!lib/framework!} (\passthrough{\lstinline!applyHost!}/\hspace{0pt}\passthrough{\lstinline!applyHome!}) resolves it.
+
+In depth: \hyperref[wiki--30-Data-Model-Data-Model]{Data model}.
+

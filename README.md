@@ -2,42 +2,65 @@
 
 My NixOS setup (2026).
 
-It started as some dotfiles and somehow turned into a small framework for managing my machines and a control plane. At this point I'm mostly trying to keep it from becoming worse.
+It started as some dotfiles and somehow turned into a small framework for managing my machines. At this point I'm mostly trying to keep it from becoming worse.
 
 ## What's in here?
 
 * ❄️ NixOS + Home Manager
-* 🖥️ `x270` — my desktop/laptop
-* 🏠 `mireo` — my home server/router with 10 microVMs
-* ☁️ `nyagate` — remote VPS, public edge (WireGuard transit to mireo)
+* 🖥️ `p53` — my desktop/laptop (hostname retained, currently a ThinkPad P50)
+* 🏠 `mireo` — my home server/router with 17 configured microVMs; nine more specs are disabled
 * 📦 roles, bundles and presets for composing hosts
 * 🔐 sops-nix / age for secrets
 * 🌐 networking, NFS, PXE, microVMs (via microvm.nix)
-* 🐾 NixFleet — M1 runtime control plane (Go API + agent for mireo observability)
 
 The framework stuff lives mostly under `lib/` and `data/`.
 
 ## Hosts
 
-### x270
+### p53
 
-ThinkPad X270.
+The `p53` configuration currently runs on a ThinkPad P50 with Intel graphics and a Quadro M1000M using the legacy 580 NVIDIA driver for PRIME offload.
 
-Desktop setup, Niri, gaming stuff, Wayland things and the usual amount of configuration required to make Linux do what I want.
+GDM boots straight into [dwl-scroll](docs/dwl-scroll.tex), the only desktop session on the host. GNOME, SwayFX, Plasma, EWM, Aqua and Niri are not enabled. Iosevka fonts, gaming and Sunshine streaming remain.
 
 ### mireo
 
 My little home server/router.
 
-It handles networking and hosts a bunch of services and microVMs.
+It handles DHCP/DNS, IPv4 NAT, IPv6 via the FritzBox, NFS, Pixiecore/netboot.xyz PXE and a bunch of services and microVMs. `/data` is optional at boot, so a missing data disk does not take down the router. Firefox Sync uses LAN-only HTTPS; the shared `lucy-ca` package/module distributes its public trust anchor. A CA-signed wildcard cert for `home.arpa`/`*.home.arpa` is deployed via `lucy-wildcard`; Ubuntu/Fedora clients can install the same root with `nix build .#lucy-ca-deb` / `.#lucy-ca-rpm`.
 
-### nyagate
+## Common commands
 
-Remote VPS (db210.org). Holds the public IPv4 and forwards 80/443/25565 through a WireGuard transit network to mireo.
+Run from the repository root. Rebuild and deploy commands activate configurations; checks do not.
+
+```sh
+nix develop                 # tools, including just, nixfmt and statix
+just check-light            # evaluate formatter/devShell/app outputs
+just check-full             # build the aggregate CI checks
+just rebuild                # switch the local p53 configuration via nh
+just deploy-mireo           # deploy-rs over SSH; builds on mireo
+just pxe-boot               # build optional custom Xfce installer, not default PXE
+```
+
+## Documentation
+
+Documentation lives in two LaTeX books, built as PDFs with `just docs-pdf` / `just wiki-pdf` (pdfLaTeX via latexmk):
+
+* [Hosts, networking and Firefox Sync enrollment](docs/hosts.tex)
+* [NixOS and Home Manager modules](docs/modules.tex)
+* [dwl-scroll configuration, shortcuts and verification](docs/dwl-scroll.tex)
+* [Roles, bundles, presets and package registries](docs/data-model.tex)
+* [Secrets](docs/secrets.tex), [printing](docs/printing.tex), [gaming](docs/gaming-p53.tex) and [NFS clients](docs/nfs-ubuntu-client.tex)
+* [Wiki book](wiki/main.tex) — conceptual chapters and operational summaries
+* [Experimental NixBSD bootstrap](nixbsd/README.md) — isolated subflake, not a Linux deploy target
+* [Contributing and repository conventions](CONTRIBUTING.md) — layout, RFC-based formatting and checks
 
 ## Structure
 
 ```text
+flake.nix                   # inputs + flake-parts entry point
+flake/                      # hosts, packages, checks, apps, deploy, topology
+
 data/
 ├── hosts/
 ├── roles/
@@ -53,26 +76,21 @@ modules/
 └── home/
 
 hosts/
-├── x270/
+├── p53/
 ├── mireo/
-└── nyagate/
+└── pxe-desktop/             # optional installer package
 
 home/
 └── lucy/
 
-nixfleet/
-└── ...
+pkgs/                       # dwl-scroll, lucy-ca
+docs/                       # detailed guides (LaTeX book)
+wiki/                       # conceptual wiki (LaTeX book)
+nixbsd/                     # independent experimental flake
 ```
 
+Each machine's `hosts/<name>/configuration.nix` selects its complete module stack.
 The idea is that hosts mostly describe **what they are**, rather than containing a giant pile of unrelated NixOS options.
-
-## NixFleet
-
-NixFleet is my attempt at having a small UI/API for the machines managed by this flake.
-
-**M1 status (Sep 2026):** Runtime control plane for mireo. Go API (`:8443`) + agent (`systemd`+`journal`+`metrics` plugins) on mireo itself. Endpoints: `/hosts`, `/:host/{health,resources,network,vms,systemd/failed}`. Frontend: `HostOverview` + `VMTable` + `SystemdFailed` widgets. Manifest (`manifest.json`/`ui.json`) generated by pure Nix, committed via CI. No WebSocket/auth yet — observability first.
-
-Eventually: deployment orchestration, browser terminals, more hosts/VMs.
 
 ## Why?
 
@@ -85,7 +103,7 @@ And because I wanted to see how far I could push Nix before deciding I should pr
 This is **my actual homelab** (started March 2026, actively developed).
 
 Things will change.
-Some parts are over-engineered (NixFleet).
+Some parts are over-engineered.
 Some parts are probably bad ideas (still TBD).
 
 If something looks weird, there's a good chance there's a reason — or I just haven't fixed it yet.

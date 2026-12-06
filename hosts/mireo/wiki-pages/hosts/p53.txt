@@ -1,0 +1,43 @@
+====== p53 — Arbeitsplatz ======
+
+Der ThinkPad P53 ist der lokale NixOS-Arbeitsplatz und übliche Ausgangspunkt für Builds und Deployments. Die Hardware ist ein i7-9750H mit Intel-Grafik und NVIDIA Quadro T1000; die separate GPU wird über PRIME-Offload verwendet.
+
+===== Desktop und lokale Dienste =====
+
+  * Netzwerkverwaltung über NetworkManager.
+  * IPv6 ist auf p53 ausdrücklich deaktiviert; das restliche LAN behält IPv6.
+  * Shortcuts hängen von der ausgewählten Sitzung ab. dwl-scroll verwendet Super statt der früheren Alt-Belegung von Niri.
+  * PipeWire für Audio; lokale Virtualisierung über libvirt und rootless Podman.
+  * Druckstandard ''Lexmark-MX410'' über die zentrale CUPS-Warteschlange.
+  * Firefox erhält die interne Sync-Server-Adresse als Policy; das Mozilla-Konto bleibt bei Mozilla.
+
+===== System aktualisieren =====
+
+Im Verzeichnis ''/home/lucy/Documents/dotfiles'':
+
+<code bash>
+git status --short
+nix run .#check-light
+nix build .#nixosConfigurations.p53.config.system.build.toplevel
+nix run .#rebuild
+</code>
+
+Der letzte Befehl aktiviert das lokale System über ''nh os switch''. Alternativ gibt es ''nix run .#deploy-p53'' über deploy-rs an localhost. Nicht beide Wege gleichzeitig ausführen.
+
+===== Boot und Grafik =====
+
+Secure Boot verwendet Lanzaboote und den lokalen PKI-Bestand unter ''/var/lib/sbctl''. Die kleine EFI-Partition hält höchstens drei Bootgenerationen. Bei Platzproblemen zuerst Belegung und Generationen prüfen, nicht wahllos EFI-Dateien löschen.
+
+Bei Grafikproblemen zuerst Sitzung und Renderer feststellen, dann Logs prüfen. Die dwl-Sitzung setzt ihre DRM-Geräte explizit; ein global gesetztes ''WLR_DRM_DEVICES'' kann dagegen stören.
+
+<code bash>
+echo "$XDG_CURRENT_DESKTOP"
+journalctl -b -p warning --no-pager
+wpctl status
+nmcli device status
+df -h /boot
+</code>
+
+Weiter: [[:dienste:drucken|Drucken]] · [[:dienste:sync|Firefox Sync]] · [[:betrieb:deployment|Rollback]].
+
+Quellen: ''hosts/p53/configuration.nix'', ''data/hosts/p53/settings.nix'', ''data/home/lucy/settings.nix''.

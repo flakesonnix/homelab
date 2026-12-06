@@ -1,0 +1,34 @@
+====== MicroVMs betreiben ======
+
+===== Status und Logs =====
+
+Auf mireo:
+
+<code bash>
+systemctl list-units 'microvm@*' --no-pager
+systemctl status microvm@wiki.service --no-pager
+journalctl -u microvm@wiki.service -b -n 100 --no-pager
+readlink -f /var/lib/microvms/wiki/current
+</code>
+
+Die Host-Unit zeigt QEMU/Serienkonsole. Anwendungsspezifische Journale liegen im Gast; bei Wiki-Problemen dort ''wiki-seed'', PHP-FPM und Caddy prüfen.
+
+===== Neustart ist eine Änderung =====
+
+Ein gezielter ''systemctl restart microvm@wiki.service'' auf mireo unterbricht das Wiki und beendet aktive Requests. Vorher Benutzer informieren und offene Bearbeitungen speichern. Nicht alle MicroVMs neu starten, um eine einzelne Anwendung zu reparieren.
+
+Ein Neustart lädt den aktuell auf dem Host referenzierten Runner. Ein lokal gebauter neuer Runner ist nicht allein durch seinen Build aktiviert.
+
+===== SSH-Vertrauen =====
+
+Der stabile öffentliche Host-Key liegt auf mireo unter ''/var/lib/microvms/wiki/ssh-host-keys/ssh_host_ed25519_key.pub''. Über eine bereits verifizierte Hostverbindung beschaffen und Fingerprint abgleichen. Nur den Public-Key ausgeben, nie den privaten Schlüssel ohne ''.pub''.
+
+===== Neuer Gast =====
+
+''just new-vm name'' verwendet das vorhandene Scaffold. Danach IP-Reservierung, Imports, Ressourcen, Firewall, Volumes, Secrets und Host-Key-Provisionierung prüfen. Linux-Interfacenamen sind auf 15 Zeichen begrenzt; längere VM-Namen brauchen gegebenenfalls einen kurzen ''interfaceId''.
+
+Ein neu angelegtes Gastverzeichnis oder eine IP-Reservierung genügt nicht: der Gast muss in der Hostkonfiguration aktiviert und gebaut werden. Keine realen Dienste in ''network-services'' annehmen, solange der Gast ein Stub ist.
+
+Weiter: [[:hosts:microvms|Inventar]] · [[:betrieb:speicher|Volumes]] · [[:netzwerk:fernzugriff|SSH]].
+
+Quellen: ''hosts/mireo/mk-microvm.nix'', ''hosts/mireo/microvm-base.nix'', ''scripts/new-host.sh''.

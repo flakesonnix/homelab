@@ -1,0 +1,36 @@
+====== Repository und Datenmodell ======
+
+Die Flake wird in ''flake.nix'' zusammengesetzt; einzelne Outputbereiche liegen unter ''flake/''. Das lokale Framework erzeugt Host-/Home-Konfiguration aus typisierten Daten.
+
+^ Pfad ^ Inhalt ^
+| ''flake/hosts.nix'' | registrierte NixOS-Konfigurationen |
+| ''flake/deploy.nix'' | deploy-rs-Ziele und Aktivierung |
+| ''flake/apps.nix'' | Build-/Wartungsprogramme |
+| ''hosts/'' | Hardware, Imports und konkrete Dienst-/VM-Definitionen |
+| ''profiles/'' | gemeinsam genutzte Basis-/Desktopprofile |
+| ''modules/nixos/'' | NixOS-Funktionen und Optionen |
+| ''modules/home/'' | Home-Manager-Module |
+| ''data/hosts/'' | Hosteinstellungen, Rollen und Paketwahl |
+| ''data/home/'' | benutzerspezifische Daten |
+| ''data/roles/'', ''data/bundles/'', ''data/presets/'' | deklarative Zusammenstellung |
+| ''lib/framework/'' | ''applyHost'' / ''applyHome'' |
+| ''tests/'' | Evaluations-, Inhalts- und VM-Tests |
+| ''hosts/mireo/wiki-pages/'' | auslieferbare DokuWiki-Artikel |
+| ''pkgs/dokuwiki-cyberdeck/'' | eigenes Wiki-Theme |
+| ''docs/'', ''wiki/'' | ergänzende LaTeX-Bücher |
+
+===== Rollen, Bundles und Presets =====
+
+Rollen bündeln Fähigkeiten und referenzieren Bundles, Presets und Modulflags. Bundles fassen Home-Programme/Pakete zusammen; Presets konfigurieren wiederverwendbare Hostoptionen. ''lib/types.nix'' und Framework-Prüfungen fangen ungültige Kombinationen früh ab.
+
+Eine stabile Struktur zuerst an der vorgesehenen Datenstelle erweitern, statt für jede Änderung das Framework umzubauen. Neue Dienste benötigen zusätzlich konkrete Aktivierung, Firewall- und Persistenzentscheidungen.
+
+===== Quelle statt Erinnerung =====
+
+Für den aktuellen VM-Bestand die importierte Hostkonfiguration prüfen; für Adressen ''vm-ips.nix''; für Browserauthentifizierung ''ldap-web.nix''. Kommentare, alte Bücher und DNS-Reservierungen können älter sein als die wirksame Konfiguration.
+
+Der frühere Purr-DSL-Weg wurde entfernt. Keine alten Generator-Hooks oder generierten Nix-Dateien wieder als aktuelle Quelle behandeln.
+
+Weiter: [[:referenz:befehle|Befehle]] · [[:betrieb:deployment|Tests und Deployment]].
+
+Quellen: ''flake.nix'', ''flake/hosts.nix'', ''lib/types.nix'', ''hosts/mireo/host.nix'', ''home/lucy/default.nix''.

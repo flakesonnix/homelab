@@ -1,0 +1,33 @@
+====== IPv6 ======
+
+mireo und die Gäste verwenden die stabile ULA ''fd00:cafe:1::/64''. p53 hat IPv6 bewusst deaktiviert; dort sind IPv6-Testfehler erwartbar und kein Beweis eines Routerfehlers.
+
+===== Adressvergabe und Internet =====
+
+dnsmasq sendet Router Advertisements und bietet zusätzlich zustandsbehaftetes DHCPv6 im Bereich ''fd00:cafe:1::100–fd00:cafe:1::1ff'' an. Clients erhalten als IPv6-DNS den Host ''fd00:cafe:1::1''.
+
+Der IPv6-Internetzugang verwendet NAT66: ULA-Verkehr wird hinter der aktuellen globalen WAN-Adresse von ''enp4s0'' maskiert. systemd-networkd fordert außerdem ein delegiertes Präfix von der FritzBox an und könnte ein /64 auf ''br0'' zuweisen. Diese Vorbereitung ist **kein Beleg**, dass der Provider oder die FritzBox tatsächlich delegiert.
+
+===== Prüfen auf mireo =====
+
+<code bash>
+ip -6 address show dev enp4s0
+ip -6 address show dev br0
+ip -6 route
+networkctl status enp4s0 br0
+sysctl net.ipv6.conf.all.forwarding
+nft list table ip6 nat66
+</code>
+
+Für funktionsfähigen Egress werden eine globale WAN-Adresse, eine Default-Route, Forwarding und die NAT66-Regel benötigt. Nur eine ULA auf dem Client reicht nicht.
+
+===== Typische Fehler =====
+
+  * AAAA erreichbar, Anwendung nicht: Proxy/Firewall mitprüfen.
+  * IPv4 schnell, Browser mit IPv6 langsam: zuerst Route und Rückweg untersuchen, nicht wahllos AAAA-Records löschen.
+  * Keine delegierte Adresse: FritzBox-DHCPv6/PD und Providerpräfix prüfen; NAT66 ist davon unabhängig.
+  * Link-Local-Adressen brauchen eine Schnittstellenzone; für interne Diagnosen bevorzugt die stabile ULA verwenden.
+
+Weiter: [[:hilfe:netzwerk|Netzwerkfehler]] · [[:netzwerk:dns|DNS]].
+
+Quellen: ''data/hosts/mireo/settings.nix'', ''data/hosts/p53/settings.nix'', ''hosts/mireo/microvm-base.nix''.

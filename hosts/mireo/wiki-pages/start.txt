@@ -1,0 +1,38 @@
+====== Homelab ======
+
+Willkommen im Homelab-Wiki — das Handbuch für Lucys Netzwerk, Anwendungen und NixOS-Systeme.
+
+Hier stehen Bedienung, Abhängigkeiten und Hilfe bei Ausfällen. Grundlage ist die aktuelle Konfiguration im dotfiles-Repository; redaktioneller Stand: **5. Dezember 2026**. Konfiguriert bedeutet nicht automatisch gerade erreichbar.
+
+===== Schnell zum Ziel =====
+
+^ Ich möchte … ^ Hier geht es weiter ^
+| einen Dienst öffnen | [[:dienste|Dienstekatalog]] · [[https://start.home.arpa/|Dashboard]] |
+| mich anmelden oder WLAN einrichten | [[:betrieb:erste_schritte|Erste Schritte]] · [[:netzwerk:wlan|WLAN mit LDAP]] |
+| Ubuntu/Fedora einrichten oder Musik hören | [[:anleitungen:start|Praktische Guides]] · [[:anleitungen:musik|Musik abspielen]] |
+| etwas reparieren | [[:hilfe:diagnose|Diagnoseweg]] · [[:hilfe:notfall|Notfallhilfe]] |
+| einen Host aktualisieren | [[:betrieb:deployment|Build und Deployment]] |
+| Daten sichern oder wiederherstellen | [[:betrieb:sicherung|Manuelle Sicherung]] · [[:betrieb:wiederherstellung|Wiederherstellung]] |
+| im Wiki schreiben | [[:betrieb:wiki_pflegen|Wiki pflegen]] · [[:vorlagen:anleitung|Anleitungsvorlage]] |
+
+===== Das Homelab im Überblick =====
+
+  * [[:infrastruktur|Infrastruktur]] — p53, mireo, MicroVMs und Speicher.
+  * [[:netzwerk:start|Netzwerk]] — DNS, DHCP, IPv6, HTTPS, Fernzugriff und PXE.
+  * [[:dienste|Anwendungen]] — Dokumente, Fotos, Medien, Kommunikation und Monitoring.
+  * [[:betrieb|Betrieb]] — Änderungen, Updates, Secrets und Wiederanlauf.
+  * [[:anleitungen:start|Client-Guides]] — Ubuntu, Fedora, Firefox, Zertifikate, Musik und Drucken.
+  * [[:referenz:repository|Repository]] — Dateien, Module und Datenmodell.
+  * [[:referenz:befehle|Befehle]] · [[:referenz:adressen|Adressplan]] · [[:referenz:glossar|Glossar]].
+
+===== Wichtiger Betriebsstand =====
+
+**Der große Host-Datenträger ''/data'' ist offline.** NFS und davon abhängige Gäste, insbesondere Jellyfin, werden ohne Mount übersprungen. Wiki, Paperless, Immich, nixarr und die neue Musicbox verwenden andere Speicherwege. Niemals zum „Reparieren“ in das ungemountete ''/data'' schreiben.
+
+**Persistenz ist kein Backup.** Dieses Wiki richtet keine automatische Sicherung ein. Das Repository ersetzt weder VM-Volumes noch Datenbankinhalte oder private Schlüssel.
+
+===== Gemeinsam pflegen =====
+
+Lesen und Bearbeiten erfordern LDAP. Die Gruppe ''users'' darf Inhalte bearbeiten und Medien hochladen; ''admins'' verwaltet das Wiki. Keine Passwörter, Tokens, privaten Schlüssel oder personenbezogenen Dokumente in Seiten oder Screenshots veröffentlichen.
+
+Quellen: ''flake/hosts.nix'', ''hosts/mireo/default.nix'', ''hosts/mireo/optional-data.nix'', ''hosts/mireo/wiki-service.nix''.

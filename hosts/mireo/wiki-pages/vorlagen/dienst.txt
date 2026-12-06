@@ -1,0 +1,28 @@
+====== Vorlage — Dienst ======
+
+Diese Struktur in eine neue Seite kopieren und alle Platzhalter ersetzen. Keine Zugangsdaten eintragen.
+
+===== Steckbrief =====
+
+^ Feld ^ Eintrag ^
+| Zweck | Was leistet die Anwendung? |
+| URL / Protokoll | verifizierter Einstieg, keine geratene URL |
+| Anmeldung | Gateway, natives LDAP, eigenes Konto oder Token |
+| Host / VM / IP | tatsächlicher Ausführungsort |
+| Daten | Host-Image und Gast-Mount |
+| Abhängigkeiten | DNS, LDAP, Datenbank, Mount, externe Weiterleitung |
+| Quelle | maßgebliche Repository-Datei |
+
+===== Bedienung =====
+
+Den üblichen Arbeitsablauf in wenigen überprüfbaren Schritten erklären. Rechte, Freigaben und Datenverlustgefahren nennen.
+
+===== Betrieb und Fehlersuche =====
+
+Relevante Units, Logs und Tests mit Ausführungsort angeben. Zwischen aktueller Erreichbarkeit und bloßer Konfiguration unterscheiden.
+
+===== Sicherung und Wiederherstellung =====
+
+Zusammengehörende Dateien, Datenbanken und Schlüssel nennen; keine automatische Sicherung behaupten, wenn sie nicht konfiguriert ist.
+
+Weiter: [[:betrieb:wiki_pflegen|Redaktionsregeln]] · [[:vorlagen:anleitung|Anleitungsvorlage]].

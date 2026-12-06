@@ -1,0 +1,37 @@
+====== Communication and games ======
+
+===== Matrix =====
+
+The active homeserver is ''nix2twink.gay''; user IDs follow ''@username:nix2twink.gay''. The ''communication'' VM at ''10.8.0.23'' runs Synapse, PostgreSQL and ntfy. Matrix uses LDAP passwords, not the DokuWiki gateway login.
+
+Public TLS/media paths partly run on gelbetasse. MatrixRTC uses ''rtc.nix2twink.gay'', TURN uses ''turn.nix2twink.gay''. Chat can work while calls fail because of TURN/LiveKit. For missing audio, check client, RTC JWT, LiveKit and TURN separately.
+
+''matrix-nix2twink-data.img'' and ''matrix-nix2twink-postgres.img'' hold the current server. The old ''matrix-data.img'' is deliberately not reused. Never replace server identity or signing keys as a supposed “fresh start”.
+
+===== Mumble =====
+
+mireo runs Murmur on TCP/UDP 64738. Use ''mireo.home.arpa'' on the LAN and ''gelbetasse.org'' publicly. The public SSH tunnel carries only TCP; “UDP unavailable” may be expected there.
+
+The configured server currently requires no general join password. Do not confuse this with LDAP-protected administration. Check ''systemctl status murmur mumble-gelbetasse-forward'' on the host.
+
+===== Jitsi =====
+
+[[https://radmobil.casa/|radmobil.casa]] provides Jitsi. Web frontend/TLS runs on the VPS; the Jitsi stack runs on mireo. Videobridge media uses UDP 10000; TURN additionally matters for restricted networks. P2P is disabled so media should pass through the bridge.
+
+If a meeting loads without audio, do not just restart Caddy: check browser permissions and media ports.
+
+===== IRC and XMPP =====
+
+soju provides an IRC bouncer at ''mireo.home.arpa:6697'' with TLS and LDAP. Remote access is intended through Tailscale. Persistent IRC history is stored with soju data.
+
+A separate Prosody instance serves XMPP for ''nix2twink.gay'' and MUC name ''chat.nix2twink.gay''. It is separate from Jitsi's internal Prosody and checks the LDAP ''users'' group. Public access depends on VPS tunnels and certificate synchronisation.
+
+===== Minecraft and telephony =====
+
+Minecraft is a host service with manually maintained data in ''/home/lucy/mcserver''; only the systemd unit is declarative. Public TCP access is through ''gelbetasse.org:25565''. Back up worlds, plugins and server configuration separately.
+
+Asterisk and ''services.voip'' are currently disabled. Existing Eventphone/fax configuration and secrets do not mean telephony is running.
+
+Next: [[:en:hosts:extern|VPS]] · [[:en:netzwerk:fernzugriff|Tunnels]] · [[:en:dienste:sync|ntfy]].
+
+Sources: ''hosts/mireo/communication-microvm.nix'', ''data/hosts/mireo/services.nix'', ''hosts/mireo/soju.nix'', ''hosts/mireo/xmpp.nix''.

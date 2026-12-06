@@ -3,56 +3,70 @@
   config,
   pkgs,
   ...
-}: let
+}:
+let
   cfg = config.lucy.services.netbox;
-  domain =
-    if config.networking.domain == null
-    then "home.arpa"
-    else config.networking.domain;
-in {
+in
+{
+  # The NetBox service itself comes from nixpkgs' services.netbox module in
+  # the management microVM; this module only keeps the Nix -> NetBox sync.
   config = lib.mkIf cfg.enable {
-    networking.firewall.allowedTCPPorts = [443];
-    networking.firewall.interfaces."vm-management" = {
-      allowedTCPPorts = [443];
-    };
-    systemd.services.netbox = {
-      description = "NetBox network inventory";
-      wantedBy = ["multi-user.target"];
-      after = ["postgresql.service"];
-      serviceConfig = {Type = "simple";};
-    };
     systemd.services.netbox-reconcile = {
-      description = "Reconcile NetBox inventory from Nix data (idempotent)";
-      after = ["netbox.service"];
-      requires = ["netbox.service"];
-      wantedBy = ["multi-user.target"];
+      description = "Reconcile NetBox IPAM addresses from Nix data (idempotent)";
+      after = [ "netbox.service" ];
+      requires = [ "netbox.service" ];
+      wantedBy = [ "multi-user.target" ];
       serviceConfig = {
         Type = "oneshot";
         RemainAfterExit = true;
       };
-      environment.NETBOX_URL = "https://netbox.${domain}";
-      environment.NETBOX_TOKEN_FILE = "/run/secrets/devops/netbox-api-token";
-      path = with pkgs; [curl jq];
+      # Loopback avoids guest DNS; Host must still match ALLOWED_HOSTS.
+      environment.NETBOX_URL = "http://127.0.0.1:8000";
+      # Per-VM secrets dir (least privilege); key: management/netbox-api-token.
+      environment.NETBOX_TOKEN_FILE = "/run/secrets/management/netbox-api-token";
+      path = with pkgs; [
+        curl
+        jq
+      ];
       script = ''
-        set -eu
+        set -euo pipefail
+        # netbox.service is considered started before gunicorn listens.
+        # Retry connection failures without hiding authentication/API errors.
+        curl -sS --retry 30 --retry-connrefused --retry-delay 2 \
+          --retry-max-time 120 --max-time 5 -o /dev/null \
+          -H "Host: netbox.home.arpa" "$NETBOX_URL/api/"
         token=$(cat "$NETBOX_TOKEN_FILE")
-        devices='${builtins.toJSON (import ../../data/network/devices.nix {inherit lib;}).devices}'
-        echo "$devices" | jq -c '.[]' | while read -r device; do
-          name=$(jq -r '.name' <<<"$device")
-          curl -sf -X PUT "https://netbox.${domain}/api/dcim/devices/" \
-            -H "Authorization: Token $token" \
-            -H "Content-Type: application/json" \
-            -d "$device" || \
-          curl -sf -X POST "https://netbox.${domain}/api/dcim/devices/" \
-            -H "Authorization: Token $token" \
-            -H "Content-Type: application/json" \
-            -d "$device" || true
+        addresses='${
+          builtins.toJSON (lib.attrValues (import ../../data/network/devices.nix { inherit lib; }).addresses)
+        }'
+        echo "$addresses" | jq -c '.[]' | while read -r record; do
+          address=$(jq -r '.address' <<<"$record")
+          dnsName=$(jq -r '.dns_name' <<<"$record")
+          # Idempotent: patch an existing IPAM entry instead of creating
+          # duplicates on every run (Nix state wins for the DNS name).
+          id=$(curl -sf -G "$NETBOX_URL/api/ipam/ip-addresses/" \
+            -H "Host: netbox.home.arpa" \
+            -H "Authorization: Bearer $token" \
+            --data-urlencode "address=$address" | jq -r '.results[0].id // empty')
+          if [ -n "$id" ]; then
+            curl -sf -X PATCH "$NETBOX_URL/api/ipam/ip-addresses/$id/" \
+              -H "Host: netbox.home.arpa" \
+              -H "Authorization: Bearer $token" \
+              -H "Content-Type: application/json" \
+              -d "{\"dns_name\":\"$dnsName\"}"
+          else
+            curl -sf -X POST "$NETBOX_URL/api/ipam/ip-addresses/" \
+              -H "Host: netbox.home.arpa" \
+              -H "Authorization: Bearer $token" \
+              -H "Content-Type: application/json" \
+              -d "{\"address\":\"$address\",\"dns_name\":\"$dnsName\",\"status\":\"active\"}"
+          fi
         done
       '';
     };
     systemd.timers.netbox-reconcile = {
       description = "Daily NetBox inventory convergence";
-      wantedBy = ["timers.target"];
+      wantedBy = [ "timers.target" ];
       timerConfig = {
         OnCalendar = "daily";
         Persistent = true;

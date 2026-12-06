@@ -1,0 +1,39 @@
+====== Alltag im Homelab ======
+
+===== Einen Scan ablegen =====
+
+  - [[https://paperless.home.arpa/|Paperless]] öffnen und LDAP anmelden.
+  - Scan/PDF hochladen, Verarbeitung abwarten.
+  - OCR, Datum, Korrespondent, Typ und Tags prüfen.
+  - Besitzer/Freigaben bewusst wählen.
+
+Originale nicht vor der erfolgreichen Archivierung und unabhängigen Sicherung löschen. Mehr dazu: [[:dienste:paperless|Paperless]].
+
+===== Fotos vom Telefon sichern =====
+
+Die Immich-App mit ''https://immich.home.arpa'' und dem **Immich-Konto** einrichten. Interne CA und Netzweg müssen auf dem Telefon funktionieren. Erst ein Testfoto hochladen und in der Weboberfläche prüfen, dann gewünschte Alben aktivieren.
+
+Eine zweite Kopie auf dem Homelab-Host ersetzt keine unabhängige Sicherung. Nicht alle Fotos nach dem ersten grünen Uploadzähler vom Telefon entfernen. [[:dienste:immich|Immich-Handbuch]].
+
+===== Gemeinsame Musik steuern =====
+
+In der [[:anleitungen:musik|Musicbox]] neue Titel zur Queue hinzufügen, statt ungefragt „Direkt abspielen“ zu wählen. Lautstärke langsam ändern und am Ende gegebenenfalls stoppen. Es handelt sich um eine gemeinsame Anlage.
+
+===== Schnell prüfen, ob ein Ausfall bekannt ist =====
+
+Den [[:dienste:monitoring|Monitoring-Bereich]] beziehungsweise die vorgesehene Statusseite prüfen. Bei Problemen Dienstname, Zeitpunkt und exakten Fehler notieren — keine Passwörter oder Screenshots mit privaten Dokumenten teilen.
+
+===== NFS und alte Anleitungen =====
+
+Das große Host-''/data'' und seine NFS-Verbraucher sind derzeit offline. Alte Mountbefehle nicht als funktionierende Alltagsanleitung übernehmen. Ein Gerät mit installiertem Zertifikat kann trotzdem keine fehlende Speicherplatte erreichen.
+
+===== Neues Gerät fertig? =====
+
+  * CA systemweit und im verwendeten Firefox-Profil korrekt?
+  * Wiki und Musicbox ohne Zertifikatswarnung?
+  * LDAP-Anmeldung erfolgreich?
+  * Testdruck bei Bedarf erfolgreich?
+  * Sync nur nach bewusstem Einrichten aktiviert?
+  * Wichtige Dateien weiterhin unabhängig gesichert?
+
+Zurück: [[:anleitungen:start|Alle Guides]] · [[:dienste|Dienstekatalog]].

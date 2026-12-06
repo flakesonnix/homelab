@@ -1,0 +1,39 @@
+====== Storage and volumes ======
+
+===== Known outage: host /data =====
+
+The host ''/data'' mount has been offline since the temporary configuration change on 28 November. Its filesystem declaration is currently removed. Consumers check ''ConditionPathIsMountPoint=/data''; additional conditions prevent writes to read-only or ''emergency_ro'' storage.
+
+**Never remove the mount guard or copy data into the empty mountpoint.** That would fill the root filesystem and could later be hidden by the restored mount.
+
+Begin with read-only checks on mireo:
+
+<code bash>
+findmnt --mountpoint /data
+lsblk -f
+journalctl -k -b -p warning --no-pager
+systemctl status mireo-data-setup nfs-server microvm@jellyfin --no-pager
+</code>
+
+Do not test damaged ext4 by attempting writes. Perform filesystem repair only offline, on an unambiguously identified device and after a backup or recovery decision.
+
+===== Reconnecting storage =====
+
+  - Check hardware and disk identity.
+  - Assess filesystem health; for damage, prioritise recovery/backup.
+  - Restore the correct mount declarations in the intended configuration locations.
+  - Verify the build and activate carefully.
+  - Check the real mount, mount options and expected contents.
+  - Then start consumers selectively and verify operation.
+
+===== Guest volumes =====
+
+''/data/immich'', ''/data/paperless'' and ''/media'' in the nixarr guest are separate virtual disks. Similar path names do not identify the host disk.
+
+On the host, ''df'' and ''du'' describe image-file storage; inside the guest, ''df'' describes the image's filesystem capacity. Sparse files can occupy less host space than their logical size.
+
+Increasing ''size'' in the repository does not universally prove that an existing image and filesystem have grown. Stop and back up the guest, and check its actual image format before resizing.
+
+Next: [[:en:betrieb:sicherung|Manual backup]] · [[:en:betrieb:wiederherstellung|Restore]].
+
+Sources: ''hosts/mireo/optional-data.nix'', ''data/hosts/mireo/settings.nix'', ''hosts/mireo/media-microvm.nix'', ''hosts/mireo/nixarr-microvm.nix''.

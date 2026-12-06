@@ -1,0 +1,36 @@
+====== Infrastruktur ======
+
+Das Homelab besteht aus dem Arbeitsplatz p53 und dem Router-/Serverhost mireo. Anwendungen laufen überwiegend in kleinen QEMU-Gästen auf einer gemeinsamen LAN-Bridge.
+
+^ System ^ Aufgabe ^ Zugang ^
+| [[:hosts:p53|p53]] | ThinkPad P53, Desktop, Entwicklung und lokales Deployment | lokaler Arbeitsplatz; LAN-Adresse per DHCP |
+| [[:hosts:mireo|mireo]] | Router, DNS/DHCP, Reverse Proxy, Hostdienste und MicroVMs | ''root@10.8.0.1'' |
+| [[:hosts:microvms|MicroVMs]] | getrennte Anwendungsumgebungen | SSH an die jeweilige Gast-IP |
+| [[:hosts:extern|Externe Systeme]] | öffentlicher VPS und Konfigurationsreste | nicht als vollständiger NixOS-Host in dieser Flake registriert |
+
+===== Datenfluss =====
+
+<code>
+Internet / FritzBox (192.168.178.1)
+           |
+mireo WAN enp4s0 (192.168.178.25)
+           |
+mireo br0 (10.8.0.1 / fd00:cafe:1::1)
+           +-- LAN-Geräte und WLAN-Access-Point
+           +-- QEMU-Taps / MicroVMs
+           +-- Caddy HTTPS -> Anwendung oder LDAP-Gateway
+</code>
+
+Die drei physischen LAN-Ports ''enp9s0'', ''enp3s0f0'' und ''enp3s0f1'' gehören zu ''br0''. Internetzugang erfolgt über IPv4-NAT beziehungsweise IPv6-NAT66; eine delegierte IPv6-Präfixroute ist zusätzlich vorbereitet.
+
+===== Speicher richtig unterscheiden =====
+
+  * **Nix Store:** reproduzierbare Software und Konfiguration, keine Sicherung der Anwendungsdaten.
+  * **MicroVM-Images:** Dateien unter ''/var/lib/microvms/<vm>/'' auf mireo; im Gast anwendungsspezifisch gemountet.
+  * **Host-''/data'':** derzeit offline; kein Ersatz durch das gleichnamige leere Verzeichnis.
+  * **Gast-''/data/immich'' oder ''/data/paperless'':** eigene VM-Volumes, nicht der offline Host-Mount.
+  * **''/run/secrets'':** zur Laufzeit entschlüsselte Geheimnisse; nicht ins Wiki oder ins Backup-Log kopieren.
+
+Weiter: [[:netzwerk:start|Netzwerk]] · [[:betrieb:speicher|Speicherbetrieb]] · [[:referenz:adressen|Adressplan]].
+
+Quellen: ''flake/hosts.nix'', ''data/hosts/mireo/settings.nix'', ''hosts/mireo/optional-data.nix'', ''hosts/mireo/mk-microvm.nix''.

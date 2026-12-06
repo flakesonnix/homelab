@@ -1,0 +1,91 @@
+
+\chapter{p53}\label{wiki--10-Hosts-p53}\label{wiki--10-Hosts-p53-p53}
+
+\begin{quote}
+{[}!info{]} Profile
+\textbf{Role:} primary desktop / gaming · \textbf{HW:} currently ThinkPad P50 i7-6700HQ (\passthrough{\lstinline!p53!} hostname retained) · \textbf{IP:} \passthrough{\lstinline!dynamic via DHCP!} (dnsmasq on mireo)
+\textbf{Deploy:} \passthrough{\lstinline!nix run .\#rebuild!} (nh, preferred) or \passthrough{\lstinline!nix run .\#deploy-p53!}
+\end{quote}
+
+\hyperref[wiki--10-Hosts-Hosts-MOC]{\textleftarrow{} Hosts} · \hyperref[wiki--10-Hosts-Network]{Network} · \hyperref[wiki--20-Modules-Gaming-Stack]{Gaming} · \hyperref[wiki--40-Guides-Deploy-Rebuild]{Deploy guide}
+
+\section{Features}\label{wiki--10-Hosts-p53-features}
+
+\begin{itemize}
+\tightlist
+\item
+  GDM starts \textbf{dwl-scroll}, the only desktop session; GNOME, SwayFX, Plasma, EWM, Aqua and Niri are not enabled.
+\item
+  Stylix cyberdeck dark, Iosevka desktop/\hspace{0pt}app fonts
+\item
+  Intel display rendering + Quadro M1000M PRIME offload (\passthrough{\lstinline!nvidia-offload!}), proprietary legacy 580 driver
+\item
+  Secure Boot via lanzaboote (\passthrough{\lstinline!/var/lib/sbctl!}), suspend-then-hibernate (lid, 30 min timer on battery)
+\item
+  Smartcard reader (pcscd+ccid), fingerprint reader (fprintd+PAM/\hspace{0pt}GDM, enroll with \passthrough{\lstinline!fprintd-enroll!}), Tailscale, Bluetooth, Waydroid (GAPPS oneshot)
+\item
+  Gaming: Steam, GameMode, Gamescope (capSysNice), MangoHud, performance governor
+\item
+  Audio streaming \textrightarrow{} remote tunnel sink; Sunshine/\hspace{0pt}Moonlight streaming and OBS with virtual camera. Asterisk/\hspace{0pt}VoIP lives on mireo; Deskflow is disabled.
+\item
+  Firefox uses mireo\textquotesingle s HTTPS Sync endpoint and the packaged public CA; enrollment steps in \href{../docs/main.pdf}{\texttt{docs/hosts}}.
+\end{itemize}
+
+\section{Session shortcuts and locking}\label{wiki--10-Hosts-p53-session-shortcuts-and-locking}
+
+\begin{itemize}
+\tightlist
+\item
+  dwl-scroll uses \textbf{Super}: \passthrough{\lstinline!Super+D!} built-in launcher, \passthrough{\lstinline!Super+W!} close, \passthrough{\lstinline!Super+F!} maximize column, \passthrough{\lstinline!Super+Shift+F!} fullscreen, \passthrough{\lstinline!Super+Ctrl+Escape!} manual lock. No idle locker is configured for dwl-scroll.
+\item
+  dwl-scroll runs dwlb plus a tray/\hspace{0pt}clock companion and reads its wallpaper from \passthrough{\lstinline!/home/lucy/Pictures/wallpaper.webp!} at runtime. Discord presence includes the focused app on p53; disable \texttt{lucy.dwlScro\allowbreak{}ll.settings.\allowbreak{}discordRpc.s\allowbreak{}howApp} to hide it. Full settings/\hspace{0pt}keys: \href{../docs/main.pdf}{\texttt{docs/dwl-scroll}}.
+\item
+  dwl-scroll prefers the Intel DRM device and adds NVIDIA when present; this selection is session-local (no global \passthrough{\lstinline!WLR_DRM_DEVICES!}).
+\end{itemize}
+
+\section{Data}\label{wiki--10-Hosts-p53-data}
+
+\begin{itemize}
+\tightlist
+\item
+  \passthrough{\lstinline!data/hosts/p53/settings.nix!} --- network, Bluetooth, dwl GPUs/settings, OBS and printing
+\item
+  \passthrough{\lstinline!data/hosts/p53/roles.nix!} --- \passthrough{\lstinline![desktop dev gaming]!}
+\item
+  \passthrough{\lstinline!data/hosts/p53/module-flags.nix!} --- dwl-only desktop/GDM, shared desktop services, smartcard, fonts, waydroid\ldots{}
+\item
+  \passthrough{\lstinline!data/hosts/p53/packages.nix!}, \passthrough{\lstinline!power.nix!}, \passthrough{\lstinline!services.nix!}
+\item
+  \passthrough{\lstinline!hosts/p53/host.nix!} --- \passthrough{\lstinline!applyHost!} call · \passthrough{\lstinline!hosts/p53/hardware-configuration.nix!}
+\item
+  \passthrough{\lstinline!hosts/p53/default.nix!} --- P50/\hspace{0pt}X270 hardware profiles, local wheel PolicyKit rule, v4l2loopback build override
+\end{itemize}
+
+\section{Modules (hosts/p53/configuration.nix)}\label{wiki--10-Hosts-p53-modules-flakenix}
+
+Shared modules include \passthrough{\lstinline!dwl-scroll!} and \passthrough{\lstinline!lucy-ca!}. Additional imports include \passthrough{\lstinline!audio-stream!}, \passthrough{\lstinline!fonts!}, \passthrough{\lstinline!gaming!}, \passthrough{\lstinline!sunshine!}, \passthrough{\lstinline!nvidia!}, \passthrough{\lstinline!nvidia-resume!}, \passthrough{\lstinline!serial-getty!}, \passthrough{\lstinline!sops!}, \passthrough{\lstinline!waybar!}, \passthrough{\lstinline!hm-base!}, \passthrough{\lstinline!deskflow!}, \passthrough{\lstinline!waydroid!}, \passthrough{\lstinline!lanzaboote!} and \passthrough{\lstinline!run0-sudo-shim!}. GNOME, Plasma, EWM, Niri and Aqua are not imported. Imports do not imply activation; Deskflow is disabled here. Voice stack \passthrough{\lstinline!asterisk!}+\passthrough{\lstinline!voip!} lives on mireo.
+
+Details: \hyperref[wiki--20-Modules-NixOS-Modules]{NixOS modules}.
+
+\section{Virtualisation}\label{wiki--10-Hosts-p53-virtualisation}
+
+Lokaler libvirtd an (\passthrough{\lstinline!enable=true!}, \passthrough{\lstinline!qemu.swtpm.enable=true!} in \passthrough{\lstinline!data/hosts/p53/settings.nix!}; \passthrough{\lstinline!/dev/tpmrm0!} vorhanden --- alter 12.4-\passthrough{\lstinline!243/CREDENTIALS!}-Workaround mit \passthrough{\lstinline!mkForce false!} obsolet). virt-manager zeigt lokal \passthrough{\lstinline!qemu:///system!} + remote \passthrough{\lstinline!qemu+ssh://root@10.8.0.1/system!} (mireo, see \hyperref[wiki--10-Hosts-mireo-libvirt-virt-manager-remote-target-weg-a]{mireo libvirt}). Recovery bei \passthrough{\lstinline!243/CREDENTIALS!}: \passthrough{\lstinline!rm /var/lib/libvirt/secrets/secrets-encryption-key!} + reboot.
+
+\section{Deploy}\label{wiki--10-Hosts-p53-deploy}
+
+\begin{lstlisting}[language=bash]
+nix run .#rebuild
+sudo nixos-rebuild switch --flake .#p53
+nix run .#deploy-p53
+\end{lstlisting}
+
+\section{Links}\label{wiki--10-Hosts-p53-links}
+
+\begin{itemize}
+\tightlist
+\item
+  Original: \href{../docs/main.pdf}{\texttt{docs/hosts}}, \href{../docs/main.pdf}{\texttt{docs/gaming-p53}}
+\item
+  Session keys: \hyperref[wiki--00-Start-Just-Cheatsheet]{Cheatsheet}, \href{../docs/main.pdf}{\texttt{docs/dwl-scroll}}
+\end{itemize}
+

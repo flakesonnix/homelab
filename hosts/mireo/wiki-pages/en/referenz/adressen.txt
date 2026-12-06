@@ -1,0 +1,47 @@
+====== Addresses and ports ======
+
+===== Infrastructure =====
+
+^ System ^ Address ^
+| mireo LAN/gateway | ''10.8.0.1'', ''fd00:cafe:1::1'' |
+| mireo WAN | ''192.168.178.25'' |
+| FritzBox | ''192.168.178.1'' |
+| Aruba AP 515 | ''10.8.0.141'' |
+| Freifunk ff-bb | ''10.8.0.193'' |
+| Lexmark | ''10.8.0.198'' |
+
+See [[:en:hosts:microvms|MicroVMs]] for active guest inventory, RAM and VM names. Gateway web names resolve to mireo, not necessarily the backend address below.
+
+===== Reservations without their own active application =====
+
+^ Reservation ^ IP ^ Classification ^
+| pocket-id | 10.8.0.13 | old reservation; not a current login method |
+| nextcloud | 10.8.0.14 | reserved, cloud guest disabled |
+| librenms | 10.8.0.15 | shares management with NetBox; ''.16'' stays free |
+| woodpecker | 10.8.0.17 | DevOps guest disabled |
+| hydra | 10.8.0.18 | DevOps guest disabled |
+| registry | 10.8.0.19 | reserved; artifacts currently runs Attic |
+| ntfy | 10.8.0.24 | name/reservation; service shares communication with Matrix at ''.23'' |
+| syncthing | 10.8.0.26 | sync guest disabled |
+| osm | 10.8.0.27 | maps guest disabled |
+| postgres | 10.8.0.28 | dedicated guest disabled; multiple applications have local DBs |
+| identity | 10.8.0.29 | guest disabled |
+
+===== Important protocols =====
+
+^ Service ^ Port ^ Note ^
+| SSH | TCP 22 | verify host/guest key |
+| HTTPS | TCP 443 | Caddy, possibly HTTP/3 over UDP depending on server |
+| DNS | UDP/TCP 53 | AdGuard and host resolver |
+| DHCPv4 | UDP 67/68 | dnsmasq on host |
+| NTP | UDP 123 | ''.11'' |
+| IPP/CUPS | TCP 631 | ''.6'' |
+| LDAP | TCP 3890 | ''.12'', not a public LDAPS endpoint |
+| RADIUS | UDP 1812/1813 | ''.37'', AP client |
+| Mumble | TCP/UDP 64738 | public SSH path is TCP only |
+| Minecraft | TCP 25565 | host service / reverse tunnel |
+| Jitsi media | UDP 10000 | additional public media path |
+
+Backend ports are not an invitation to add global firewall allowances. Find details and URLs in the [[:en:dienste|service catalogue]].
+
+Sources: ''hosts/mireo/vm-ips.nix'', ''data/hosts/mireo/settings.nix'', ''hosts/mireo/communication-microvm.nix'', ''data/hosts/mireo/services.nix''.

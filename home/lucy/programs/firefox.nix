@@ -1,26 +1,43 @@
 {
   config,
   lib,
+  pkgs,
   frameworkLib,
   ...
-}: let
+}:
+let
   theme = frameworkLib.theme.fromStylix config;
-  inherit (theme) colors gradient;
-in {
+  inherit (theme) colors;
+  ca = pkgs.callPackage ../../../pkgs/lucy-ca { };
+in
+{
   config = lib.mkIf config.programs.firefox.enable {
     programs.firefox = {
+      # Firefox launched from the existing nix profile still uses the legacy
+      # directory. Keep the populated profile rather than creating an empty one.
+      configPath = ".mozilla/firefox";
+      # Public trust anchor only; the private CA key stays on mireo.
+      # The shared NixOS module also sets the higher-priority system policy.
+      policies.Certificates.Install = [ "${ca}/${ca.certificateFile}" ];
       profiles.${config.home.username} = {
+        name = "default";
+        path = "v521bqb2.default-1791635253675";
         isDefault = true;
         settings = {
-          "browser.compactmode.show" = true;
+          # Mozilla still handles the account; mireo stores encrypted Sync data.
+          # Disconnect an existing Sync account before changing its endpoint.
+          "identity.sync.tokenserver.uri" = "https://fxsync.home.arpa/1.0/sync/1.5";
+          "browser.compactmode.show" = false;
           "browser.newtabpage.enabled" = false;
           "browser.startup.homepage" = "about:blank";
           "browser.tabs.inTitlebar" = 1;
           "browser.toolbars.bookmarks.visibility" = "never";
           "toolkit.legacyUserProfileCustomizations.stylesheets" = true;
-          "browser.uidensity" = 1;
+          "browser.uidensity" = 0;
           "sidebar.revamp" = false;
+          "sidebar.verticalTabs" = false;
           "browser.download.useDownloadDir" = false;
+          "browser.download.autohideButton" = false;
           "browser.download.always_ask_before_handling_new_types" = true;
           "browser.shell.checkDefaultBrowser" = false;
           "browser.startup.page" = lib.mkDefault 0;
@@ -30,8 +47,10 @@ in {
           "browser.urlbar.showSearchSuggestionsFirst" = false;
           "browser.urlbar.autoFill" = false;
 
-          # Hardware acceleration on NVIDIA 555+
-          "media.ffmpeg.vaapi.enabled" = true;
+          # Kein VAAPI-Backend auf dieser Kiste (NVIDIA proprietär ohne
+          # nvidia-vaapi-driver): true lässt den HW-Decoder scheitern und
+          # YouTube-Videos spielen nicht (Seite lädt, Video steht).
+          "media.ffmpeg.vaapi.enabled" = false;
 
           "privacy.donottrackheader.enabled" = true;
           "privacy.trackingprotection.enabled" = true;
@@ -43,69 +62,89 @@ in {
           "permissions.default.notification" = 2;
         };
         userChrome = ''
+          /* A soft Cyberdeck shell over native Firefox: tab cards and an inset
+             navigation panel, without reordering or hiding any controls. */
           :root {
-            --toolbar-bgcolor: ${colors.base00}e0 !important;
-            --toolbar-color: ${colors.base05} !important;
-            --toolbar-field-background-color: ${colors.base01}e0 !important;
-            --toolbar-field-color: ${colors.base05} !important;
-            --tab-selected-bgcolor: ${colors.base0E} !important;
-            --tab-selected-textcolor: ${colors.base00} !important;
+            color-scheme: dark !important;
+            --lucy-surface: color-mix(in srgb, ${colors.base00} 88%, ${colors.base01});
+            --lucy-surface-raised: color-mix(in srgb, ${colors.base00} 64%, ${colors.base01});
+            --lucy-border: color-mix(in srgb, ${colors.base01} 65%, transparent);
+            --toolbox-background-color: ${colors.base00} !important;
+            --toolbox-background-color-inactive: ${colors.base00} !important;
+            --toolbox-text-color: ${colors.base05} !important;
+            --toolbox-text-color-inactive: ${colors.base05} !important;
+            --toolbar-color-scheme: dark !important;
+            --toolbar-background-color: var(--lucy-surface) !important;
+            --toolbar-text-color: ${colors.base05} !important;
+            --toolbar-field-background-color: ${colors.base00} !important;
+            --toolbar-field-background-color-focus: ${colors.base00} !important;
+            --toolbar-field-text-color: ${colors.base05} !important;
+            --toolbar-field-text-color-focus: ${colors.base05} !important;
+            --toolbar-field-border-color: var(--lucy-border) !important;
+            --toolbar-field-border-color-focus: ${colors.base0D} !important;
+            --toolbarbutton-border-radius: 10px !important;
+            --toolbarbutton-background-color-hover: var(--lucy-surface-raised) !important;
+            --tab-background-color: var(--lucy-surface) !important;
+            --tab-background-color-hover: var(--lucy-surface-raised) !important;
+            --tab-background-color-selected: var(--lucy-surface-raised) !important;
+            --tab-text-color: ${colors.base05} !important;
+            --tab-text-color-hover: ${colors.base05} !important;
+            --tab-text-color-selected: ${colors.base05} !important;
+            --tab-border-radius: 12px !important;
+            --tab-margin-block: 6px !important;
+            --tab-border: 1px solid !important;
+            --tab-border-color: var(--lucy-border) !important;
+            --tab-border-color-hover: ${colors.base0D}66 !important;
+            --tab-border-color-selected: ${colors.base0D}88 !important;
+            --tab-outline-offset: -1px !important;
+            --tab-box-shadow-selected: inset 0 -2px ${colors.base0D}aa,
+              0 2px 8px ${colors.base00}66 !important;
             --toolbarbutton-icon-fill: ${colors.base05} !important;
-            --lwt-accent-color: ${colors.base00} !important;
-          }
-
-          #navigator-toolbox {
-            background: transparent !important;
-            border: none !important;
+            --urlbar-border-radius: 12px !important;
+            --urlbarview-border-radius: 14px !important;
+            --urlbar-inner-border-radius: 8px !important;
+            --panel-background-color: var(--lucy-surface) !important;
+            --panel-text-color: ${colors.base05} !important;
+            --panel-border-color: var(--lucy-border) !important;
+            --panel-separator-color: var(--lucy-border) !important;
+            --panel-border-radius: 16px !important;
+            --panel-menuitem-border-radius: 9px !important;
+            --popup-border-radius: 14px !important;
+            --focus-outline-color: ${colors.base0D} !important;
           }
 
           #TabsToolbar {
-            padding-inline: 10px !important;
-            padding-top: 8px !important;
-          }
-
-          .tabbrowser-tab {
-            min-height: 34px !important;
             padding-inline: 4px !important;
           }
 
-          .tab-background {
-            border-radius: 14px !important;
-            margin-block: 4px 2px !important;
+          .tabbrowser-tab[selected] .tab-label {
+            font-weight: 600 !important;
           }
 
-          .tabbrowser-tab[selected="true"] .tab-background {
-            background: ${gradient "90deg" [colors.base0E colors.base0D colors.base0C]} !important;
-            box-shadow: 0 0 16px ${colors.base0E}66 !important;
-          }
-
-          .tabbrowser-tab:hover .tab-background {
-            background: ${colors.base02}cc !important;
-          }
-
-          #nav-bar {
-            margin: 0 12px 12px !important;
+          /* Only decorate normal windows; leave fullscreen, popups and toolbar
+             customization to Firefox so the frame cannot leave gaps or clip UI. */
+          :root:not([inFullscreen], [inDOMFullscreen], [chromehidden~="toolbar"], [customizing]) #nav-bar {
+            margin: 2px 8px 8px !important;
+            padding-block: 3px !important;
+            padding-inline: 4px !important;
+            border: 1px solid var(--lucy-border) !important;
             border-radius: 16px !important;
-            border: 1px solid ${colors.base0E}44 !important;
-            box-shadow: 0 10px 28px ${colors.base00}40 !important;
+            box-shadow: 0 3px 12px ${colors.base00}66 !important;
           }
 
-          #urlbar-background,
-          .searchbar-textbox {
-            border-radius: 14px !important;
-          }
-
-          /* Hide elements */
-          #appMenu-button,
-          #chat-button,
-          #calendar-button,
-          #tasks-button {
-            display: none !important;
+          #statuspanel-label {
+            background-color: var(--lucy-surface) !important;
+            color: ${colors.base05} !important;
+            border-color: var(--lucy-border) !important;
+            border-radius: 0 10px 0 0 !important;
           }
         '';
       };
     };
 
-    stylix.targets.firefox.profileNames = [config.home.username];
+    # Firefox owns the registry: retain its StoreID and the other local profiles.
+    home.file."${config.programs.firefox.configPath}/profiles.ini".enable = false;
+
+    stylix.targets.firefox.profileNames = [ config.home.username ];
   };
 }

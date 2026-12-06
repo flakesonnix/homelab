@@ -1,0 +1,24 @@
+
+\chapter{Directory structure}\label{wiki--60-Reference-Directory-Structure}\label{wiki--60-Reference-Directory-Structure-directory-structure}
+
+\hyperref[wiki--Home]{\textleftarrow{} Home}
+
+\begin{lstlisting}
+flake.nix            # inputs + flake-parts entry point
+flake/               # hosts, packages, checks, development, apps, deploy, topology
+profiles/base.nix desktop.nix
+hosts/<host>/configuration.nix default.nix host.nix hardware-configuration.nix
+modules/nixos/*.nix (24) + gaming/ (6)
+modules/home/*.nix (6) + default.nix
+home/lucy/default.nix + editor/git/shell + programs/ (14) + keys/ + cursors/ + wallpapers/
+data/                # declarative model
+  home/lucy/ roles bundles presets packages/ lib/ tests/ docs/
+lib/framework (applyHost/applyHome) types docs topology-fixer ci waybar-scripts
+tests/dotfiles-tests + topology-unit + builders-unit
+docs/hosts modules data-model secrets printing gaming-p53 apt-cache audio-latency nfs-ubuntu-client topology/*.svg
+wiki/                # <- this vault (Obsidian)
+justfile nix-settings.nix topology.nix scripts/new-host.sh
+\end{lstlisting}
+
+Framework entry points: \passthrough{\lstinline!hosts/*/host.nix:17!}, \passthrough{\lstinline!home/lucy/default.nix:40!}. No external rivotril.
+

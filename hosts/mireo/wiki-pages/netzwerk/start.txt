@@ -1,0 +1,30 @@
+====== Netzwerk ======
+
+^ Bereich ^ Wert ^
+| LAN IPv4 | ''10.8.0.0/24'' |
+| Gateway | ''10.8.0.1'' |
+| LAN IPv6 ULA | ''fd00:cafe:1::/64'' |
+| Lokale Domain | ''home.arpa'' |
+| DHCPv4-Pool | ''10.8.0.100–10.8.0.199'', Lease 24 Stunden |
+| DNS per DHCPv4 | ''10.8.0.30'', danach ''10.8.0.1'' |
+| NTP per DHCPv4 | ''10.8.0.11'' |
+| WAN-Netz | ''192.168.178.0/24'', FritzBox ''.1'', mireo ''.25'' |
+
+===== Teilbereiche =====
+
+  * [[:netzwerk:dns|DNS und DHCP]] — lokale Namen, AdGuard und Reservierungen.
+  * [[:netzwerk:ipv6|IPv6]] — ULA, NAT66 und vorbereitete Präfixdelegation.
+  * [[:netzwerk:https|HTTPS und LDAP-Gateway]] — Zertifikate, Proxy und Anmeldung.
+  * [[:netzwerk:wlan|WPA-Enterprise / RADIUS]] — Access Point und Client-Einstellungen.
+  * [[:netzwerk:fernzugriff|Fernzugriff]] — SSH, Tailscale und öffentliche Weiterleitungen.
+  * [[:netzwerk:pxe|PXE]] — Netboot und Installationsvorsicht.
+
+===== Wichtige Grenzen =====
+
+Das LAN ist auf dem Host als vertrauenswürdige Bridge konfiguriert. Einzelne Gäste sperren ihre Webports trotzdem gegen direkten Zugriff und erlauben nur den Reverse Proxy. Ein offener Port ist keine allgemeine Berechtigung, eine Anwendung ohne Login anzusprechen.
+
+Browsernamen des LDAP-Gateways zeigen auf mireo, obwohl die Anwendung in einem Gast läuft. Für SSH ist dagegen die **Gast-IP** relevant. ''wiki.home.arpa'' im Browser und ''10.8.0.36'' als SSH-Ziel erfüllen unterschiedliche Aufgaben.
+
+Bei Ausfällen von außen nach innen prüfen: Client-Adresse → Gateway → DNS → TLS → Login → Anwendung → Datenträger.
+
+Quellen: ''data/hosts/mireo/settings.nix'', ''data/network/ldap-web.nix'', ''hosts/mireo/ldap-web-guard.nix''.

@@ -1,0 +1,39 @@
+====== Updates ======
+
+Die Datei ''flake.lock'' pinnt Eingaben. Ein Update kann gleichzeitig Kernel, Module, PHP, Datenbanken und Anwendungen ändern; deshalb nicht ohne Sichtung direkt deployen.
+
+===== Sicherer Ablauf =====
+
+  - Arbeitsbaum und bestehende Änderungen prüfen.
+  - Für zustandsbehaftete Dienste eine aktuelle Sicherung erstellen.
+  - ''nix run .#update'' oder ''nix flake update'' bewusst ausführen.
+  - Den Lockfile-Diff und relevante Upstream-Migrationshinweise lesen.
+  - Formatierung, Eval, Diensttests und Zielbuild ausführen.
+  - Erst anschließend das gewünschte System aktivieren und Funktion prüfen.
+
+<code bash>
+git status --short
+nix flake update
+git diff -- flake.lock
+nix fmt -- --check
+nix run .#check-light
+nix run .#check-full
+</code>
+
+Diese Befehle sind eine Anleitung, kein automatischer Updatejob. Ein vollständiger Check kann länger dauern und viele Downloads verursachen.
+
+===== Besondere Vorsicht =====
+
+  * Immich und Matrix: Datenbank- und Anwendungsversion gemeinsam betrachten.
+  * PostgreSQL: Major-Upgrades nicht mit einem simplen Paketwechsel gleichsetzen.
+  * Firefox Sync: lokale Build-Kompatibilitätsanpassungen beim Paketwechsel prüfen.
+  * DokuWiki: Template baut auf dem mitgelieferten Standardtemplate auf; Editor, Medienmanager, Suche und Mobilansicht testen.
+  * Jitsi: bewusst erlaubtes unsicher markiertes Paket bei Updates erneut bewerten.
+
+===== Nachkontrolle =====
+
+Die vorherige funktionierende Revision und Sicherung bis zum erfolgreichen Funktionstest aufbewahren. Nicht sofort Garbage Collection oder alte Volumes löschen, während ein Rollback noch notwendig sein könnte.
+
+Weiter: [[:betrieb:deployment|Deployment]] · [[:betrieb:sicherung|Sicherung]].
+
+Quellen: ''flake.lock'', ''flake/apps.nix'', ''hosts/mireo/fxsync-microvm.nix'', ''data/hosts/mireo/services.nix''.

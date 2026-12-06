@@ -1,0 +1,31 @@
+====== Anmeldung funktioniert nicht ======
+
+===== Zuerst den richtigen Weg wählen =====
+
+Wiki/Paperless/Dashboard verwenden den zentralen Gateway. Grafana/NetBox/LibreNMS/Jellyfin haben native LDAP-Anmeldung. Immich hat eigene Konten. Firefox verwendet ein Mozilla-Konto. Das LDAP-Passwort überall auszuprobieren ist keine sichere Diagnose.
+
+===== Prüfliste =====
+
+  - Stimmt der Hostname und ist das Zertifikat vertrauenswürdig?
+  - Ist die Uhrzeit korrekt?
+  - Ist der LDAP-Benutzername richtig geschrieben?
+  - Besteht die notwendige Mitgliedschaft in ''users''?
+  - Betrifft es nur eine App oder sämtliche LDAP-Dienste?
+  - Wurde das Passwort oder eine Secretdatei kürzlich geändert?
+  - Ist die Anwendung vielleicht nur aus dem LAN erreichbar?
+
+Bei Login-Schleifen Cookies für genau den betroffenen Host und dessen ''/ldap/''-Pfad kontrollieren. Private Browserfenster helfen, einen Sitzungsfehler von einem allgemeinen Dienstfehler zu trennen. Keine Passwörter auf HTTP-Seiten oder unerwarteten Redirectzielen eingeben.
+
+===== Administratorprüfung =====
+
+LLDAP-Gaststatus, Secret-Staging und Seed-Logs prüfen. Danach den Gateway beziehungsweise die LDAP-Anbindung der einzelnen Anwendung. ''admins'' vergibt nicht in jeder App automatisch denselben Berechtigungsumfang.
+
+Die LLDAP-Weboberfläche ist nicht alleinige Quelle für deklarativ verwaltete Felder. Nach einem Seed wieder verlorene Gruppenänderungen gehören ins Repository.
+
+===== Nicht tun =====
+
+Keine lokalen Ersatzpasswörter freischalten, keine Identitätsheader aus Browsern vertrauen und keine Zertifikatsprüfung deaktivieren. Logs mit Cookies oder echten Passwörtern nicht veröffentlichen.
+
+Weiter: [[:dienste:ldap|LLDAP]] · [[:netzwerk:https|Gateway]] · [[:netzwerk:wlan|WLAN-Anmeldung]].
+
+Quellen: ''data/network/ldap-web.nix'', ''hosts/mireo/lldap-microvm.nix'', ''hosts/mireo/documents-microvm.nix''.

@@ -1,0 +1,44 @@
+
+\chapter{\texorpdfstring{Data model (\texttt{data/} + \texttt{lib/framework})}{Data model (data/ + lib/framework)}}\label{wiki--30-Data-Model-Data-Model}\label{wiki--30-Data-Model-Data-Model-data-model-data--libframework}
+
+\hyperref[wiki--Home]{\textleftarrow{} Home} · Source \href{../docs/main.pdf}{\texttt{docs/data-model}}.
+
+\begin{quote}
+Hosts describe \textbf{what they are}, not giant piles of unrelated options.
+\end{quote}
+
+\begin{lstlisting}
+data/
+|---- roles/core.nix desktop.nix dev.nix gaming.nix llm.nix
+|---- bundles/core.nix desktop.nix dev.nix
+|---- presets/gaming-base.nix gaming-performance.nix gaming-steam.nix
+|---- packages/system.nix home.nix   # tagged registries
+|---- hosts/p53/{settings,roles,module-flags,packages,power,services}.nix
+|---- hosts/mireo/{settings,packages,services}.nix  # no roles.nix (intentionally [])
+`---- home/lucy/{roles,bundles,settings}.nix
+\end{lstlisting}
+
+The framework \passthrough{\lstinline!lib/framework!} (\passthrough{\lstinline!frameworkLib!}, \passthrough{\lstinline!applyHost!}/\hspace{0pt}\passthrough{\lstinline!applyHome!} in \passthrough{\lstinline!hosts/*/host.nix!}, \passthrough{\lstinline!home/lucy/default.nix!}) + types in \passthrough{\lstinline!lib/types.nix!} resolves everything at eval time.
+
+\section{Flow}\label{wiki--30-Data-Model-Data-Model-flow}
+
+\passthrough{\lstinline!roles.nix!} \textrightarrow{} load role definitions \textrightarrow{} \passthrough{\lstinline!host.moduleFlags!} + \passthrough{\lstinline!packageTags!} + \passthrough{\lstinline!presets!} + \passthrough{\lstinline!home.bundles!} \textrightarrow{} merge with \passthrough{\lstinline!settings.nix!}/\hspace{0pt}\passthrough{\lstinline!module-flags.nix!}/\hspace{0pt}\passthrough{\lstinline!packages.nix!} \textrightarrow{} NixOS/\hspace{0pt}HM config.
+
+\section{Per-host / per-user files}\label{wiki--30-Data-Model-Data-Model-per-host--per-user-files}
+
+\begin{longtable}[]{@{}p{0.401\linewidth}p{0.569\linewidth}@{}}
+\toprule\noalign{}
+File & Purpose \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\passthrough{\lstinline!settings.nix!} & NixOS config merged directly (hostname, boot, network\ldots) \\
+\passthrough{\lstinline!roles.nix!} & \passthrough{\lstinline![desktop dev gaming]!} (p53) / intentionally absent (mireo \textrightarrow{} \passthrough{\lstinline![]!}) \\
+\passthrough{\lstinline!module-flags.nix!} & Extra flags beyond roles \\
+\passthrough{\lstinline!packages.nix!} / \passthrough{\lstinline!services.nix!} / \passthrough{\lstinline!power.nix!} & Extra packages/\hspace{0pt}services/\hspace{0pt}power \\
+\passthrough{\lstinline!home/lucy/\{roles,bundles,settings\}.nix!} & \passthrough{\lstinline![core desktop dev]!} + extra bundles + overrides \\
+\end{longtable}
+
+Next: \hyperref[wiki--30-Data-Model-Roles-Bundles-Presets]{Roles \textrightarrow{} bundles + presets}.
+

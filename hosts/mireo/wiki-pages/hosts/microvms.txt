@@ -1,0 +1,48 @@
+====== MicroVM-Inventar ======
+
+Die Gäste laufen mit QEMU auf mireo und sind über Taps mit ''br0'' verbunden. VM-Name, DNS-Name und Anwendung sind nicht immer identisch. Angegeben sind konfigurierte RAM-Werte in MiB; Live-Zustand mit systemd prüfen.
+
+^ VM-Name ^ Gast-IP ^ RAM ^ Inhalt / Besonderheit ^
+| grafana | 10.8.0.2 | 768 | Grafana und Prometheus |
+| network-services | 10.8.0.3 | 384 | reservierter Stub, kein DHCP/DNS/PXE |
+| cups | 10.8.0.6 | 512 | Druckwarteschlange |
+| sshkeys | 10.8.0.7 | 256 | öffentliche SSH-Schlüssel |
+| uptime-kuma | 10.8.0.9 | 512 | Erreichbarkeitsmonitore |
+| jellyfin | 10.8.0.10 | 2304 | benötigt Host-''/data'', derzeit bedingt übersprungen |
+| ntp | 10.8.0.11 | 256 | chrony / UDP 123 |
+| lldap | 10.8.0.12 | 512 | Verzeichnisdienst |
+| management | 10.8.0.15 | 2304 | NetBox, LibreNMS und lokale Datenbanken |
+| artifacts | 10.8.0.20 | 1024 | Attic-Cache |
+| media | 10.8.0.21 | 4096 | Immich, eigenes 64-GiB-Datenvolume |
+| documents | 10.8.0.22 | 2304 | Paperless-ngx |
+| communication | 10.8.0.23 | 2304 | Matrix, PostgreSQL und ntfy |
+| remote | 10.8.0.25 | 512 | RustDesk |
+| dns | 10.8.0.30 | 384 | AdGuard Home |
+| fxsync | 10.8.0.31 | 1024 | Firefox Sync und MariaDB |
+| dash | 10.8.0.32 | 1024 | Homepage |
+| nixarr | 10.8.0.33 | 4096 | Medienverwaltung im VPN-Namespace |
+| i2p | 10.8.0.34 | 512 | i2pd |
+| musicbox | 10.8.0.35 | 768 | mpv und Websteuerung, USB-Audio |
+| wiki | 10.8.0.36 | 768 | DokuWiki |
+| radius | 10.8.0.37 | 384 | FreeRADIUS / LDAP |
+
+===== Persistenz und Adressen =====
+
+Images liegen auf dem Host unter ''/var/lib/microvms/<vm>/''. Der Gast sieht sie beispielsweise als ''/var/lib/dokuwiki'' oder ''/data/paperless''. Sein Root-Dateisystem ist nicht der Ort für dauerhaft manuell installierte Software. ''/run'' ist flüchtig.
+
+IPv4-Adressen stammen zentral aus ''vm-ips.nix''; DHCP-Reservierungen und Gast-MACs werden daraus abgeleitet. Die IPv6-ULA spiegelt die Zeichen des letzten IPv4-Oktetts: aus ''.36'' wird ''::36'', nicht dessen dezimale Umrechnung nach Hex.
+
+===== Betrieb =====
+
+<code bash>
+# Auf mireo:
+systemctl list-units 'microvm@*' --no-pager
+systemctl status microvm@wiki.service --no-pager
+journalctl -u microvm@wiki.service -b -n 100 --no-pager
+</code>
+
+Reservierte, aber nicht aktivierte Gäste wie ''identity'', ''postgres'', ''cloud'', ''sync'' und ''maps'' nicht als funktionierende Dienste bewerben. Ein DNS-Eintrag beweist weder einen gestarteten Gast noch ein Webinterface.
+
+Weiter: [[:betrieb:microvms|Gäste betreiben]] · [[:referenz:adressen|Alle Reservierungen]] · [[:betrieb:sicherung|Volumes sichern]].
+
+Quellen: ''hosts/mireo/default.nix'', ''hosts/mireo/vm-ips.nix'', ''hosts/mireo/configuration.nix'', ''hosts/mireo/mk-microvm.nix''.

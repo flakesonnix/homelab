@@ -1,0 +1,36 @@
+====== Paperless-ngx ======
+
+[[https://paperless.home.arpa/|Paperless öffnen]] · VM ''documents'', ''10.8.0.22:28981'', LDAP-Gateway.
+
+Paperless archiviert Dokumente und macht sie per OCR durchsuchbar. Die konfigurierte OCR verarbeitet Deutsch und Englisch. Ein Arbeitsprozess mit zwei Threads begrenzt den Ressourcenbedarf.
+
+===== Dokumente ablegen =====
+
+  - Über den Gateway anmelden.
+  - Einen Scan oder eine PDF über die Oberfläche hochladen.
+  - Die Verarbeitung abwarten und OCR sowie Datum prüfen.
+  - Korrespondent, Dokumenttyp und Tags vergeben.
+  - Freigaben/Besitzer kontrollieren; ein erfolgreicher Upload bedeutet nicht, dass andere Benutzer das Dokument sehen sollen.
+
+Originale nicht auf dem Scanner oder Rechner löschen, bevor Verarbeitung und eine unabhängige Sicherung geprüft wurden.
+
+===== Daten und Rechte =====
+
+SQLite-Datenbank, Index, Originale und Archive liegen auf dem 16-GiB-Volume ''paperless-data.img'', im Gast unter ''/data/paperless''. Dies ist unabhängig vom offline Host-''/data''. Der Benutzer ''lucy'' wird gesondert als Administrator bereitgestellt; LDAP-Adminmitgliedschaft allein ist keine pauschale Paperless-Superuser-Zusage.
+
+Regulärer lokaler Passwort-Login ist abgeschaltet. Native API-Aufrufe müssen die vorgesehene Authentifizierung berücksichtigen; eine HTML-Anmeldeseite ist keine API-Antwort.
+
+===== Wenn ein Dokument hängen bleibt =====
+
+<code bash>
+# Im documents-Gast:
+systemctl status paperless-web paperless-consumer paperless-task-queue --no-pager
+journalctl -u paperless-consumer -u paperless-task-queue -b -n 100 --no-pager
+df -h /data/paperless
+</code>
+
+Nicht mit direktem Löschen aus dem Medienverzeichnis „aufräumen“: Datenbank und Dateien würden auseinanderlaufen. Für konsistente Sicherung den ganzen Gast stoppen.
+
+Weiter: [[:betrieb:sicherung|Sichern]] · [[:hilfe:webdienste|Webfehler]].
+
+Quellen: ''hosts/mireo/documents-microvm.nix'', ''modules/nixos/paperless.nix''.

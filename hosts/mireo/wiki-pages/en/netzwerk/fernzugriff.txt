@@ -1,0 +1,34 @@
+====== Remote access ======
+
+SSH provides administration, Tailscale connects remote systems, and public services additionally use the VPS. A DNS name alone does not make a LAN web application publicly reachable.
+
+===== SSH =====
+
+<code bash>
+ssh root@10.8.0.1
+# Wiki guest; establish trust in its host key first:
+ssh root@10.8.0.36
+</code>
+
+A guest's public host key can be obtained over the already trusted mireo connection from ''/var/lib/microvms/<vm>/ssh-host-keys/ssh_host_ed25519_key.pub''. Verify its fingerprint and add it specifically to ''known_hosts''. ''StrictHostKeyChecking=no'' removes verification, not the underlying problem.
+
+The intended libvirt client URI for mireo is ''qemu+ssh://root@10.8.0.1/system''.
+
+===== Tailscale =====
+
+<code bash>
+tailscale status
+tailscale netcheck
+</code>
+
+A tailnet connection does not automatically mean a private browser service accepts its source address. Some HTTPS virtual hosts explicitly restrict access to LAN/ULA. Do not extend firewall rules without checking.
+
+===== Public forwarding =====
+
+Minecraft and Mumble use SSH reverse tunnels to ''gelbetasse.org''. These carry TCP, not UDP. Mumble may therefore fall back to TCP over the public route; Jitsi and Matrix audio/video use separate media paths.
+
+For tunnel problems, check the relevant forwarding unit's status and journal on mireo. VPS firewall, host key and permission to bind remote addresses are also part of the path.
+
+Next: [[:en:hosts:extern|VPS scope]] · [[:en:dienste:kommunikation|Communication]] · [[:en:dienste:remote|RustDesk]].
+
+Sources: ''data/hosts/mireo/services.nix'', ''modules/nixos/minecraft.nix'', ''hosts/mireo/remote-microvm.nix'', ''data/hosts/p53/settings.nix''.

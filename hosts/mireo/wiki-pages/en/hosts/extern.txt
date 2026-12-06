@@ -1,0 +1,30 @@
+====== External systems and scope ======
+
+The current flake registers **p53 and mireo** as complete NixOS configurations. Older documentation listing additional deploy hosts is not authoritative.
+
+===== gelbetasse =====
+
+The public VPS handles TLS and forwarding to the homelab for several services. ''hosts/gelbetasse/'' contains Caddy, TURN and MatrixRTC service fragments, among others. This is not a complete NixOS installation managed by ''deploy-mireo''.
+
+  * Matrix: ''nix2twink.gay'', ''rtc.nix2twink.gay'' and ''turn.nix2twink.gay''.
+  * Jitsi: ''radmobil.casa'', with additional UDP/TURN media paths.
+  * Minecraft and Mumble: SSH reverse tunnels from the homelab.
+  * RustDesk uses ''gelbetasse.org'' as a relay target.
+
+A working start page proves only the HTTPS path. Audio/video, federation and game connections may need additional TCP/UDP paths.
+
+===== nyagate and other directories =====
+
+''hosts/nyagate/'' currently contains encrypted secrets only, not a registered NixOS host. An existing fragment or PXE directory does not automatically create a deployable flake output.
+
+<code bash>
+nix eval --json .#nixosConfigurations --apply builtins.attrNames
+git ls-files hosts/gelbetasse
+git ls-files hosts/nyagate
+</code>
+
+Do not use outdated deploy commands for unregistered hosts. Check and document VPS changes separately; do not transfer TURN/MatrixRTC secrets into the wiki.
+
+Next: [[:en:netzwerk:fernzugriff|Remote access]] · [[:en:dienste:kommunikation|Communication]].
+
+Sources: ''flake/hosts.nix'', ''flake/deploy.nix'', ''hosts/mireo/communication-microvm.nix'', ''data/hosts/mireo/services.nix''.

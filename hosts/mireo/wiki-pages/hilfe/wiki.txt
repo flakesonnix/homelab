@@ -1,0 +1,36 @@
+====== Wiki-Probleme ======
+
+===== Login erreichbar, danach 502 =====
+
+Das war bereits ein realer Fehlerfall: ''/var/lib/dokuwiki'' gehörte dem Wiki-Benutzer, der Zwischenordner ''data'' aber root. systemd-tmpfiles verweigerte den unsicheren Eigentümerübergang, ''pages'' fehlte, ''wiki-seed'' schlug fehl und PHP startete wegen der Abhängigkeit nicht.
+
+Die Konfiguration enthält inzwischen eine explizite tmpfiles-Regel für das Datenverzeichnis. Vor einer Reparatur im Gast prüfen:
+
+<code bash>
+findmnt /var/lib/dokuwiki
+namei -l /var/lib/dokuwiki/data/pages
+systemctl status wiki-seed phpfpm-dokuwiki-wiki.home.arpa --no-pager
+journalctl -u wiki-seed -u systemd-tmpfiles-setup -b --no-pager
+</code>
+
+Erwartet ist ''dokuwiki:caddy'', Modus 0750 für die relevanten Verzeichnisse. Keine pauschale ''chmod -R 777''-Reparatur und keine Änderung am falschen, ungemounteten Pfad.
+
+===== Neue Repository-Seiten erscheinen nicht =====
+
+Der Seed läuft im konfigurierten Gast und legt nur fehlende Seiten an. Ein lokaler Build veröffentlicht noch nichts. Existierende Seiten werden absichtlich nicht ersetzt; Repository- und Webänderungen vergleichen.
+
+===== Seite da, aber nicht in der Suche =====
+
+Seite öffnen und normale Indexierung abwarten. Bei einem größeren Import kann ein Administrator den mitgelieferten Indexer kontrolliert ausführen. Navigation und Volltextindex sind getrennt: eine nicht verlinkte Seite wird nicht durch ein Theme automatisch auffindbar.
+
+===== Theme fehlt oder sieht veraltet aus =====
+
+Die Seite muss Assets unter ''lib/tpl/cyberdeck/'' verwenden. Browsercache gezielt neu laden und PHP-/Caddy-Logs prüfen. CSS darf nicht durch einen LDAP-HTML-Redirect ersetzt werden. Das Template wird im Nix-Paket gebaut, nicht in einem schreibgeschützten Storepfad editiert.
+
+===== Keine Schreibrechte =====
+
+Gruppe ''users'', Gastvolume, freien Platz und DokuWiki-ACL prüfen. Lokale Wiki-Konten und Selbstregistrierung sind deaktiviert.
+
+Weiter: [[:dienste:wiki|Betriebsdaten]] · [[:betrieb:wiki_pflegen|Redaktion]] · [[:betrieb:sicherung|Sicherung]].
+
+Quellen: ''hosts/mireo/wiki-service.nix'', ''tests/dokuwiki.nix'', ''pkgs/dokuwiki-cyberdeck/default.nix''.

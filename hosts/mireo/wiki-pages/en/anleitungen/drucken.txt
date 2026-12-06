@@ -1,0 +1,53 @@
+====== Printing on Ubuntu and Fedora ======
+
+Use the central queue on mireo, not a second independent direct queue. The printer is named **Lexmark-MX410**.
+
+===== Through the interface =====
+
+  - On the LAN, check that the printer is powered on and has paper.
+  - Open **Settings → Printers → Add Printer**; unlock first if the desktop requires it.
+  - Enter this network/IPP address:
+
+<code>
+ipp://cups.home.arpa:631/printers/Lexmark-MX410
+</code>
+
+  - Use the available driver/IPP discovery; the central server supplies the queue.
+  - Select A4 and enable duplex if desired.
+  - Print one harmless test page first.
+
+On KDE, printer management is in System Settings; labels may differ. Do not accidentally select a similarly named automatically discovered direct printer when intending to use the central queue.
+
+===== Terminal tools =====
+
+Ubuntu/Debian:
+
+<code bash>
+sudo apt install cups-client
+</code>
+
+Fedora:
+
+<code bash>
+sudo dnf install cups-client
+</code>
+
+On both systems:
+
+<code bash>
+lpstat -h cups.home.arpa:631 -t
+# Deliberate printing of an existing file:
+lp -h cups.home.arpa:631 -d Lexmark-MX410 dokument.pdf
+</code>
+
+''dokument.pdf'' is a placeholder for your actual file. Do not accidentally use personal documents for a public test.
+
+===== Stuck job =====
+
+Inspect queue status and cancel only your own mistaken job. Re-sending ten copies does not fix a paper error or powered-off printer. If the hostname does not resolve, check DNS first.
+
+The internal web CA is needed for HTTPS applications; this configured print queue uses IPP on port 631. Certificate installation and printer setup are separate tasks.
+
+Next: [[:en:dienste:drucken|Server details]] · [[:en:hilfe:netzwerk|DNS problems]].
+
+Sources: ''hosts/mireo/cups-microvm.nix'', ''data/hosts/p53/settings.nix''.

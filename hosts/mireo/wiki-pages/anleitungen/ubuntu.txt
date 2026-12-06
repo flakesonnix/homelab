@@ -1,0 +1,54 @@
+====== Ubuntu, Debian und Linux Mint einrichten ======
+
+Diese Anleitung gilt für klassische apt-basierte Installationen. Befehle im Terminal des **Clients**, nicht auf mireo ausführen. Für Systemänderungen wird sudo benötigt.
+
+===== 1. LAN und Werkzeuge =====
+
+Kabel oder Homelab-WLAN verbinden. Auf Ubuntu Desktop verwaltet NetworkManager die Verbindung. DNS soll ''home.arpa'' über die LAN-Resolver auflösen.
+
+<code bash>
+sudo apt update
+sudo apt install ca-certificates openssl curl
+ip route
+getent ahosts wiki.home.arpa
+</code>
+
+Scheitert bereits die Auflösung, zuerst [[:hilfe:netzwerk|Netzwerk/DNS]] lösen; ein CA-Import repariert kein DNS.
+
+===== 2. Öffentliche CA installieren =====
+
+Die Datei ''lucy-ca.crt'' nach [[:anleitungen:zertifikate|Anleitung beschaffen und Fingerprint prüfen]]. Die folgenden Befehle setzen voraus, dass das Terminal im Verzeichnis dieser Datei geöffnet ist:
+
+<code bash>
+sudo install -m 0644 lucy-ca.crt /usr/local/share/ca-certificates/lucy-ca.crt
+sudo update-ca-certificates
+curl -I --max-time 10 https://wiki.home.arpa/
+</code>
+
+Die Dateiendung ''.crt'' ist für ''update-ca-certificates'' wichtig; die Datei soll genau das öffentliche PEM-Zertifikat enthalten. Die 302-Weiterleitung zur LDAP-Anmeldung ist ein gültiger Test.
+
+===== Alternative: Paket aus dem lokalen apt-Repo =====
+
+Im LAN stellt mireo das Paket unter [[https://apt.home.arpa/|apt.home.arpa]] bereit ([[:dienste:apt|Details zum Repository]]):
+
+<code bash>
+echo 'deb [trusted=yes] https://apt.home.arpa/ stable main' | sudo tee /etc/apt/sources.list.d/lucy.list
+sudo apt update
+sudo apt install lucy-ca
+</code>
+
+Außerhalb des LANs baut Lucy das Paket weiterhin mit ''nix build .#lucy-ca-deb'' und installiert ''lucy-ca_2026.10.18_all.deb'' manuell mit ''sudo apt install ./lucy-ca_2026.10.18_all.deb''.
+
+Manuelle Installation und Paketinstallation sind **Alternativen**, nicht zwei notwendige Schritte. Bei späterer Entfernung prüfen, welcher Weg verwendet wurde.
+
+===== 3. Firefox und Dienste =====
+
+Firefox vollständig schließen und wieder starten. Funktioniert curl, Firefox zeigt aber noch eine Warnung, [[:anleitungen:firefox|die CA direkt in Firefox importieren]]. Das gilt besonders für separat verwaltete Profile oder Sandbox-Pakete wie den unter Ubuntu häufigen Firefox-Snap.
+
+Danach [[https://start.home.arpa/|Dashboard]] öffnen und LDAP anmelden. Weitere Schritte: [[:anleitungen:musik|Musik]] · [[:anleitungen:drucken|Drucken]] · [[:anleitungen:sync|Firefox Sync]].
+
+===== Zertifikat bewusst entfernen =====
+
+Bei Paketinstallation ''sudo apt remove lucy-ca'' verwenden. Bei manueller Installation nur die eigene Datei ''/usr/local/share/ca-certificates/lucy-ca.crt'' entfernen und ''sudo update-ca-certificates --fresh'' ausführen. Den Truststore nicht vollständig löschen. Ein separat in Firefox importiertes Zertifikat dort ebenfalls entfernen, wenn die CA nicht mehr vertraut werden soll.
+
+Quellen: ''pkgs/lucy-ca/deb.nix'', ''pkgs/lucy-ca/default.nix''.

@@ -1,0 +1,38 @@
+====== DNS and DHCP ======
+
+**dnsmasq runs on mireo**, not in the ''network-services'' guest. The ''dns'' guest at ''10.8.0.30'' runs AdGuard Home as a filtering DNS frontend.
+
+===== Name resolution =====
+
+DHCPv4 provides AdGuard first and mireo as another resolver. Depending on the operating system, multiple resolvers are not a strict primary/secondary pair: clients may use the unfiltered host resolver during normal operation too. ''home.arpa'' remains local and dnsmasq does not forward it to public resolvers.
+
+Gateway web names such as ''wiki.home.arpa'' resolve through both resolvers to ''10.8.0.1'' and ''fd00:cafe:1::1''. Do not change them to backend IPs to work around a proxy failure.
+
+===== Diagnostics on a LAN client =====
+
+<code bash>
+getent ahosts wiki.home.arpa
+dig @10.8.0.30 wiki.home.arpa A
+dig @10.8.0.1 wiki.home.arpa A
+dig @10.8.0.1 wiki.home.arpa AAAA
+dig @10.8.0.1 example.org A
+</code>
+
+''dig'' is available in ''dnsutils''. If only one resolver answers incorrectly, inspect its records or AdGuard configuration. Browser DNS-over-HTTPS can bypass local resolution; use the LAN resolver for ''home.arpa''.
+
+===== DHCP and new reservations =====
+
+Service addresses are maintained in ''hosts/mireo/vm-ips.nix''. Each IPv4 address may have only one DHCP reservation; NetBox and LibreNMS share ''.15''. Physical devices have separate MAC reservations, including Freifunk ''.193'' and Lexmark ''.198''.
+
+On mireo:
+
+<code bash>
+systemctl status dnsmasq --no-pager
+journalctl -u dnsmasq -b -n 80 --no-pager
+cat /var/lib/dnsmasq/dnsmasq.leases
+networkctl status br0
+</code>
+
+Leases contain device information; do not publish them without review. A second DHCP server on ''br0'' can cause incorrect gateways and changing DNS settings.
+
+Sources: ''data/hosts/mireo/settings.nix'', ''hosts/mireo/dns-microvm.nix'', ''hosts/mireo/vm-ips.nix'', ''data/network/ldap-web.nix''.

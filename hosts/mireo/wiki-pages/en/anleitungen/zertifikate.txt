@@ -1,0 +1,60 @@
+====== Installing the correct certificate ======
+
+Internal HTTPS pages use Lucy's own certificate authority. Install its **public root CA certificate**, not a private key and not just the individual wiki server certificate.
+
+===== 1. Obtain the file from a trusted source =====
+
+The approved file is ''lucy-ca.crt''. It is in the repository as ''pkgs/lucy-ca/root.crt'' and on configured NixOS systems as ''/etc/ssl/certs/lucy-ca.crt''.
+
+If the wiki already works on a trusted configured device:
+
+  * [[https://wiki.home.arpa/lib/tpl/cyberdeck/downloads/lucy-ca.crt|Download the public CA certificate]].
+  * Alternatively obtain the file from Lucy through a trusted channel.
+
+**A new device does not trust the wiki yet.** For initial setup, obtain the file through an already configured device or directly provided storage medium, for example. Do not blindly bypass a browser warning to download the very CA that would remove that warning.
+
+Administrators with an already verified SSH connection can also copy the public file:
+
+<code bash>
+scp root@10.8.0.1:/etc/ssl/certs/lucy-ca.crt ./lucy-ca.crt
+</code>
+
+This requires existing SSH permission; normal wiki users do not need root access.
+
+===== 2. Verify the certificate =====
+
+In the directory containing the received file:
+
+<code bash>
+openssl x509 -in lucy-ca.crt -noout -subject -issuer -dates -fingerprint -sha256
+openssl x509 -in lucy-ca.crt -noout -ext basicConstraints
+</code>
+
+Expected **SHA-256 certificate fingerprint**:
+
+<code>
+DE:8A:1C:7B:92:63:3A:BF:93:B0:E2:42:A0:1F:08:38:
+12:CF:82:41:F6:AC:75:C9:B4:E1:24:FB:DE:66:56:4D
+</code>
+
+These two lines form one fingerprint. ''CA:TRUE'' must also appear. The fingerprint describes the DER certificate, not the text-file checksum from ''sha256sum lucy-ca.crt''.
+
+If uncertain, independently confirm the expected fingerprint with Lucy. If it differs, **do not install**. A root certificate extends trust for web servers, not just for one browser page.
+
+===== 3. Choose the installation method =====
+
+  * [[:en:anleitungen:ubuntu|Ubuntu / Debian / Mint: system trust]].
+  * [[:en:anleitungen:fedora|Fedora: system trust]].
+  * [[:en:anleitungen:firefox|Firefox: import the certificate authority]].
+
+NixOS already provides system trust and Firefox policy through the local CA module. Wi-Fi uses a separate RADIUS CA; do not confuse it with this file.
+
+===== 4. Check the result =====
+
+<code bash>
+curl -I --connect-timeout 3 --max-time 10 https://wiki.home.arpa/
+</code>
+
+A 302/303 redirect to LDAP sign-in is correct without a session. TLS must work without ''-k''. Then open the wiki and Musicbox in the browser.
+
+Sources: ''pkgs/lucy-ca/default.nix'', ''pkgs/lucy-ca/root.crt'', ''modules/nixos/lucy-ca.nix''.

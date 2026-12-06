@@ -1,0 +1,31 @@
+====== Erste Schritte ======
+
+===== Als Benutzer =====
+
+  - Mit dem LAN beziehungsweise vorgesehenen WLAN verbinden.
+  - Die öffentliche interne CA aus vertrauenswürdiger Quelle auf dem Gerät installieren.
+  - [[https://start.home.arpa/|Dashboard]] öffnen.
+  - Mit LDAP-Benutzername und Passwort anmelden; für normale Dienste ist die Gruppe ''users'' erforderlich.
+  - Im [[:dienste|Dienstekatalog]] die gewünschte Anwendung wählen.
+
+Immich verwendet ein eigenes Konto; Firefox Sync behält das Mozilla-Konto. Die jeweilige Dienstseite beschreibt Abweichungen. Browserwarnungen nicht dauerhaft wegklicken und Passwörter nicht auf einer Seite mit unerwartetem Hostnamen eingeben.
+
+===== Als Administrator =====
+
+Das Repository liegt auf p53 unter ''/home/lucy/Documents/dotfiles''. Vor Änderungen dessen Zustand prüfen:
+
+<code bash>
+git status --short
+nix eval --json .#nixosConfigurations --apply builtins.attrNames
+ssh root@10.8.0.1 'systemctl --failed --no-pager'
+</code>
+
+Nicht bekannte Änderungen weder verwerfen noch in einen eigenen Commit übernehmen. Zur Administration der Gäste den [[:hosts:microvms|VM-Namen und die Gast-IP]] unterscheiden.
+
+===== Was bereits eingerichtet ist =====
+
+Hosts und Dienste sind deklarativ konfiguriert; Anwendungsdaten liegen auf persistenten Volumes. Kein automatischer Backup-Dienst wird durch dieses Handbuch eingerichtet. Das große Host-''/data'' ist offline; das ist eine bekannte Einschränkung, keine Aufgabe für ein blindes Rebuild.
+
+Weiter: [[:netzwerk:wlan|WLAN]] · [[:netzwerk:https|Zertifikate und Login]] · [[:betrieb:deployment|Erstes Deployment]].
+
+Quellen: ''flake/hosts.nix'', ''data/network/ldap-web.nix'', ''hosts/mireo/optional-data.nix''.

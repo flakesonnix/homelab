@@ -1,0 +1,81 @@
+
+\chapter{Gaming --- p53}\label{docs--gaming-p53}\label{docs--gaming-p53-gaming--p53}
+
+\section{Stack overview}\label{docs--gaming-p53-stack-overview}
+
+Gaming on p53 is driven by three presets (activated via the \passthrough{\lstinline!gaming!} role):
+
+\begin{longtable}[]{@{}p{0.057\linewidth}p{0.913\linewidth}@{}}
+\toprule\noalign{}
+Preset & What it enables \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\passthrough{\lstinline!gaming-base!} & \passthrough{\lstinline!lucy.gaming.enable = true!} (loads \passthrough{\lstinline!modules/nixos/gaming.nix!}) \\
+\passthrough{\lstinline!gaming-performance!} & Performance CPU governor, disable power profiles daemon, Gamescope capSysNice, low-latency sysctl \\
+\passthrough{\lstinline!gaming-steam!} & Steam, GameMode, Gamescope, MangoHud \\
+\end{longtable}
+
+\section{Module breakdown}\label{docs--gaming-p53-module-breakdown}
+
+\passthrough{\lstinline!modules/nixos/gaming.nix!} is an aggregate that imports six submodules:
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{common.nix} --- baseline: 32-bit graphics, \passthrough{\lstinline!users.users.lucy.extraGroups = ["gamemode"]!}, kernel parameters for gaming
+\item
+  \textbf{steam.nix} --- \passthrough{\lstinline!programs.steam.enable!}, \passthrough{\lstinline!programs.gamemode.enable!}, \passthrough{\lstinline!programs.gamescope.*!}, \passthrough{\lstinline!programs.mangohud.enable!}
+\item
+  \textbf{audio.nix} --- PipeWire latency tweaks for gaming (lower buffer sizes)
+\item
+  \textbf{performance.nix} --- \passthrough{\lstinline!powerManagement.cpuFreqGovernor!}, disables \passthrough{\lstinline!power-profiles-daemon!}
+\item
+  \textbf{sysctl.nix} --- network and VM sysctl knobs (\passthrough{\lstinline!net.core.netdev\_max\_backlog!}, etc.)
+\item
+  \textbf{systemd.nix} --- CPU isolation and scheduling tweaks
+\end{itemize}
+
+\section{MangoHud}\label{docs--gaming-p53-mangohud}
+
+MangoHud is enabled globally. Launch any game with \passthrough{\lstinline!MANGOHUD=1!} or configure per-game in Steam launch options:
+
+\begin{lstlisting}
+MANGOHUD=1 %command%
+\end{lstlisting}
+
+\section{Gamescope}\label{docs--gaming-p53-gamescope}
+
+capSysNice is enabled so Gamescope can set scheduler priorities without root. Usage:
+
+\begin{lstlisting}[language=bash]
+gamescope -W 1920 -H 1080 -f -- %command%
+\end{lstlisting}
+
+\section{GameMode}\label{docs--gaming-p53-gamemode}
+
+GameMode daemon runs as a system service. Games using \passthrough{\lstinline!libgamemode!} or launched via \passthrough{\lstinline!gamemoderun!} get:
+
+\begin{itemize}
+\tightlist
+\item
+  CPU governor switched to \passthrough{\lstinline!performance!} while game runs
+\item
+  \passthrough{\lstinline!ioprio!} class set to best-effort
+\item
+  Nice level adjustment
+\end{itemize}
+
+\section{Steam}\label{docs--gaming-p53-steam}
+
+\passthrough{\lstinline!programs.steam.enable!} sets up the Steam FHS environment with 32-bit libraries and proper udev rules for controllers.
+
+\section{Performance governor}\label{docs--gaming-p53-performance-governor}
+
+\passthrough{\lstinline!gaming-performance!} preset sets \passthrough{\lstinline!cpuFreqGovernor = "performance"!} and disables the power profiles daemon to prevent it from resetting the governor. This is always active on p53 (not just during gaming).
+
+\section{Disable for non-gaming builds}\label{docs--gaming-p53-disable-for-non-gaming-builds}
+
+If p53 ever runs without the \passthrough{\lstinline!gaming!} role, the module flags simply won\textquotesingle t be set and none of the gaming stack activates --- the presets are purely additive.
+

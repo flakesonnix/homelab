@@ -1,0 +1,6 @@
+base     cyberdeck
+author   Lucy
+date     2026-12-05
+name     Homelab Cyberdeck
+desc     Local, accessible dark homelab theme based on the GPL-2.0 DokuWiki template.
+url      https://www.dokuwiki.org/template:dokuwiki

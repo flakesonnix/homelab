@@ -1,0 +1,43 @@
+====== p53 — workstation ======
+
+The ThinkPad P53 is the local NixOS workstation and usual starting point for builds and deployments. Hardware includes an i7-9750H, Intel graphics and an NVIDIA Quadro T1000; the discrete GPU uses PRIME offload.
+
+===== Desktop and local services =====
+
+  * Network management through NetworkManager.
+  * IPv6 is explicitly disabled on p53; the rest of the LAN retains IPv6.
+  * Shortcuts depend on the selected session. dwl-scroll uses Super instead of the earlier Niri Alt bindings.
+  * PipeWire for audio; local virtualisation through libvirt and rootless Podman.
+  * Default printer ''Lexmark-MX410'' through the central CUPS queue.
+  * Firefox receives the internal Sync server address through policy; the Mozilla account stays with Mozilla.
+
+===== Updating the system =====
+
+From ''/home/lucy/Documents/dotfiles'':
+
+<code bash>
+git status --short
+nix run .#check-light
+nix build .#nixosConfigurations.p53.config.system.build.toplevel
+nix run .#rebuild
+</code>
+
+The last command activates the local system using ''nh os switch''. Alternatively use ''nix run .#deploy-p53'' through deploy-rs to localhost. Do not run both methods simultaneously.
+
+===== Boot and graphics =====
+
+Secure Boot uses Lanzaboote and local PKI in ''/var/lib/sbctl''. The small EFI partition retains at most three boot generations. For space issues, inspect usage and generations first; do not delete EFI files indiscriminately.
+
+For graphics issues, identify the session and renderer before reviewing logs. The dwl session sets its DRM devices explicitly; a globally set ''WLR_DRM_DEVICES'' can interfere.
+
+<code bash>
+echo "$XDG_CURRENT_DESKTOP"
+journalctl -b -p warning --no-pager
+wpctl status
+nmcli device status
+df -h /boot
+</code>
+
+Next: [[:en:dienste:drucken|Printing]] · [[:en:dienste:sync|Firefox Sync]] · [[:en:betrieb:deployment|Rollback]].
+
+Sources: ''hosts/p53/configuration.nix'', ''data/hosts/p53/settings.nix'', ''data/home/lucy/settings.nix''.

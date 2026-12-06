@@ -1,0 +1,17 @@
+rtc.nix2twink.gay {
+	@jwt path /livekit/jwt/*
+	handle @jwt {
+		uri strip_prefix /livekit/jwt
+		reverse_proxy 127.0.0.1:8086
+	}
+	@as path /_matrix/*
+	handle @as {
+		reverse_proxy 127.0.0.1:8086
+	}
+	handle_path /livekit/sfu/* {
+		reverse_proxy 127.0.0.1:7880
+	}
+	handle {
+		respond "Not Found" 404
+	}
+}

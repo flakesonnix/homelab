@@ -1,0 +1,39 @@
+====== Speicher und Volumes ======
+
+===== Bekannter Ausfall: Host-/data =====
+
+Der Host-Mount ''/data'' ist seit der temporären Konfigurationsänderung vom 28. November offline. Seine Dateisystemdefinition ist derzeit entfernt. Verbraucher prüfen ''ConditionPathIsMountPoint=/data''; zusätzliche Bedingungen verhindern Schreibzugriffe auf read-only oder ''emergency_ro''.
+
+**Niemals den Mountschutz entfernen oder Daten in den leeren Mountpoint kopieren.** Das würde die Root-Partition füllen und könnte später vom wieder eingehängten Datenträger verdeckt werden.
+
+Auf mireo zunächst ausschließlich lesen:
+
+<code bash>
+findmnt --mountpoint /data
+lsblk -f
+journalctl -k -b -p warning --no-pager
+systemctl status mireo-data-setup nfs-server microvm@jellyfin --no-pager
+</code>
+
+Fehlerhaftes ext4 nicht durch einen Testschreibzugriff prüfen. Dateisystemreparaturen nur offline, mit eindeutig identifiziertem Gerät und nach Sicherung beziehungsweise Rettungsentscheidung.
+
+===== Wiederanschluss =====
+
+  - Hardware und Datenträgeridentität prüfen.
+  - Dateisystemzustand beurteilen; bei Schäden zuerst Datenrettung/Sicherung.
+  - Richtigen Mount in den vorgesehenen Konfigurationsstellen wieder deklarieren.
+  - Build prüfen und kontrolliert aktivieren.
+  - Echten Mount, Optionen und erwartete Inhalte prüfen.
+  - Danach Verbraucher gezielt starten und Funktion prüfen.
+
+===== Gast-Volumes =====
+
+''/data/immich'', ''/data/paperless'' und ''/media'' im nixarr-Gast sind eigene virtuelle Datenträger. Ein ähnlicher Pfadname sagt nichts über die Host-Platte aus.
+
+Auf dem Host zeigen ''df'' und ''du'' den Speicher der Image-Dateien, im Gast ''df'' die Dateisystemkapazität im Image. Bei Sparse-Dateien kann die belegte Hostgröße kleiner sein als die logische Größe.
+
+Eine höhere ''size''-Angabe im Repository ist kein allgemeingültiger Beleg, dass ein bestehendes Image und sein Dateisystem bereits gewachsen sind. Vor Vergrößerung Gast stoppen, sichern und tatsächliches Imageformat prüfen.
+
+Weiter: [[:betrieb:sicherung|Manuell sichern]] · [[:betrieb:wiederherstellung|Restore]].
+
+Quellen: ''hosts/mireo/optional-data.nix'', ''data/hosts/mireo/settings.nix'', ''hosts/mireo/media-microvm.nix'', ''hosts/mireo/nixarr-microvm.nix''.

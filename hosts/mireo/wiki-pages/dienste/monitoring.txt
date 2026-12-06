@@ -1,0 +1,36 @@
+====== Monitoring ======
+
+Das Monitoring kombiniert Messwerte, Dashboards und Erreichbarkeitsprüfungen. Ein grüner Ping ist kein vollständiger Anwendungstest; eine LDAP-Weiterleitung kann HTTP-Erreichbarkeit anzeigen, obwohl das Backend noch defekt ist.
+
+^ Werkzeug ^ Zugang ^ Aufgabe ^
+| Grafana | [[https://grafana.home.arpa/|Grafana]] | Dashboards, natives LDAP |
+| Prometheus | [[https://prometheus.home.arpa/|Prometheus]] | Metriken und Targets, Gateway |
+| Uptime Kuma | [[https://uptime-kuma.home.arpa/|Kuma]] | Ping/Port/HTTP-Monitore, Gateway |
+
+===== Metriken untersuchen =====
+
+Grafana und Prometheus teilen die VM ''grafana'' auf ''10.8.0.2''. Bei fehlenden Kurven zuerst Zeitraum und Dashboardvariablen prüfen, dann Prometheus-Targets und den jeweiligen Exporter. Hostmetriken werden beispielsweise auf Port 9100 angeboten.
+
+Mögliche PromQL-Einstiege:
+
+<code>
+up
+rate(node_cpu_seconds_total{mode="idle"}[5m])
+node_filesystem_avail_bytes
+</code>
+
+Ein ''up = 0'' bedeutet, dass ein Scrape fehlschlägt; es erklärt noch nicht dessen Ursache.
+
+===== Kuma-Monitore =====
+
+Die Monitorliste wird über ''services.uptime-kuma-sync'' deklarativ abgeglichen. Änderungen nur in der Kuma-Oberfläche können vom nächsten Abgleich überschrieben werden. Das technische API-Konto bleibt für diese Synchronisation erhalten, obwohl Browser ausschließlich den Gateway nutzen.
+
+Die öffentliche Statusseite veröffentlicht nur ausgewählte Informationen. Interne Adressen, Screenshots oder private Ausfallnotizen nicht unkontrolliert ergänzen. Ein NFS-Alarm während des bekannten ''/data''-Ausfalls ist kein Anlass, den Mountschutz zu umgehen.
+
+===== Persistenz =====
+
+Grafana: ''grafana-data.img''; Prometheus: ''prometheus-data.img''; Kuma: ''uptime-kuma-data.img''. Diese liegen in den jeweiligen VM-Verzeichnissen. Datenbank und Historie sind nicht vollständig durch das Nix-Repository ersetzt.
+
+Weiter: [[:dienste:management|LibreNMS]] · [[:hilfe:diagnose|Fehler eingrenzen]].
+
+Quellen: ''hosts/mireo/grafana-microvm.nix'', ''hosts/mireo/uptime-kuma-microvm.nix'', ''data/hosts/mireo/services.nix''.

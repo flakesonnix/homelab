@@ -1,13 +1,16 @@
-# Artifacts microVM: Attic binary cache + OCI Registry
-# Binary cache and container registry.
-{...}: {
+# Artifacts microVM: Attic binary cache.
+# The retired registry disk is retained on the host, never deleted here.
+{ ... }: {
   imports = [
     (import ./mk-microvm.nix {
       name = "artifacts";
       ip = (import ./vm-ips.nix).attic;
       mem = 1024;
       vcpu = 2;
-      tcpPorts = [22 80 5000];
+      tcpPorts = [
+        22
+        80
+      ];
       volumes = [
         {
           image = "attic-data.img";
@@ -15,13 +18,6 @@
           size = 4096;
           user = "attic";
           group = "attic";
-        }
-        {
-          image = "registry-data.img";
-          mountPoint = "/data/registry";
-          size = 4096;
-          user = "registry";
-          group = "registry";
         }
       ];
       shares = [
@@ -34,21 +30,23 @@
       ];
       tmpfiles = [
         "d /data/attic 0750 attic attic - -"
-        "d /data/registry 0750 registry registry - -"
       ];
       config = {
         imports = [
           (import ../../modules/nixos/attic.nix)
-          (import ../../modules/nixos/registry.nix)
+          ./attic-cache.nix
+          (import ./ldap-web-guard.nix [ 80 ])
         ];
         lucy.services.attic = {
           enable = true;
           dataDir = "/data/attic";
         };
-        lucy.services.registry = {
-          enable = true;
-          dataDir = "/data/registry";
-          port = 5000;
+        # Add pci-setup script to satisfy ConditionPathExists in microvm-pci-devices@.service
+        systemd.services."pci-setup-artifacts" = {
+          serviceConfig = {
+            Type = "oneshot";
+            ExecStart = "/bin/true";
+          };
         };
       };
     })

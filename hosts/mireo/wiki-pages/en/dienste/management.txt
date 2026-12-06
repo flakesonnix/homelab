@@ -1,0 +1,31 @@
+====== NetBox and LibreNMS ======
+
+The ''management'' VM at ''10.8.0.15'' contains **both applications** and their local databases. The disabled dedicated PostgreSQL VM is not a dependency.
+
+  * [[https://netbox.home.arpa/|NetBox]] — IPAM/DCIM, addresses and inventory.
+  * [[https://librenms.home.arpa/|LibreNMS]] — device monitoring and network metrics.
+  * Both use native LDAP sign-in; guest web ports permit only mireo.
+
+===== Source and reconciliation =====
+
+Repository data describes declaratively managed infrastructure. Reconciliation services transfer managed objects into the applications. Before correcting a field manually, check whether the next reconciliation will restore its Nix-defined value.
+
+A second DHCP reservation for LibreNMS would be wrong: NetBox and LibreNMS share ''.15'', with ''.16'' unused and reserved. Multiple virtual hosts can share an IP while using different browser names.
+
+===== Storage =====
+
+^ Image ^ Guest mount ^
+| ''netbox-data.img'' | ''/var/lib/netbox'' |
+| ''postgres-data.img'' | ''/var/lib/postgresql'' |
+| ''librenms-data.img'' | ''/var/lib/librenms'' |
+| ''librenms-mysql.img'' | ''/var/lib/mysql'' |
+
+All four images belong together in a consistent offline snapshot. Backing up only the NetBox file directory would omit its actual PostgreSQL database.
+
+===== Troubleshooting =====
+
+For empty inventory, inspect reconciliation logs; for HTTP 502, first check app/web services and databases. A missing poller is different from an incorrect LDAP password. APIs retain their own tokens, which do not belong in the wiki.
+
+Next: [[:en:referenz:adressen|Address plan]] · [[:en:betrieb:sicherung|Backup]].
+
+Sources: ''hosts/mireo/management-microvm.nix'', ''hosts/mireo/netbox-dhcp.nix'', ''modules/nixos/netbox.nix'', ''modules/nixos/librenms.nix''.

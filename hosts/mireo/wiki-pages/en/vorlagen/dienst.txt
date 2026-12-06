@@ -1,0 +1,28 @@
+====== Template — service ======
+
+Copy this structure into a new page and replace every placeholder. Never include credentials.
+
+===== Profile =====
+
+^ Field ^ Entry ^
+| Purpose | what does the application provide? |
+| URL / protocol | verified entry point, not a guessed URL |
+| Authentication | gateway, native LDAP, separate account or token |
+| Host / VM / IP | actual execution location |
+| Data | host image and guest mount |
+| Dependencies | DNS, LDAP, database, mount, external forwarding |
+| Source | authoritative repository file |
+
+===== Usage =====
+
+Explain the normal workflow in a few verifiable steps. Include permissions, sharing and data-loss risks.
+
+===== Operations and troubleshooting =====
+
+Name relevant units, logs and tests, specifying execution location. Distinguish current availability from configuration alone.
+
+===== Backup and restoration =====
+
+Identify related files, databases and keys; do not claim automatic backups unless configured.
+
+Next: [[:en:betrieb:wiki_pflegen|Editorial guidelines]] · [[:en:vorlagen:anleitung|Guide template]].

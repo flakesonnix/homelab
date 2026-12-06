@@ -1,0 +1,30 @@
+====== Nix caches ======
+
+Attic runs in ''artifacts'' at ''10.8.0.20'' and is reachable through [[https://attic.home.arpa/|attic.home.arpa]]. The configured cache is ''homelab''. Uploads use a scoped token, not LDAP browser sign-in.
+
+===== Usage =====
+
+Nix needs a correct substituter and the corresponding public signing key. Adding a cache without trusting its key does not make signed outputs usable. Do not accept unknown keys from error messages without verification.
+
+Exact settings are in ''nix-settings.nix''. Cachix is also integrated; Attic and Cachix are separate services with separate keys and permissions.
+
+===== Persistence and rotation =====
+
+The 4-GiB ''attic-data.img'' mounts at ''/data/attic'' in the guest. Preserve cache state and signing keys. Bootstrap creates the public cache and a scoped p53 upload token; do not place it in shell history, screenshots or wiki pages.
+
+Generating a new signing key would change the trust relationship pinned on clients. Consider data and keys together before restoring or rebuilding.
+
+===== Diagnostics =====
+
+<code bash>
+# Inside the artifacts guest:
+systemctl status atticd attic-cache-setup --no-pager
+journalctl -u atticd -u attic-cache-setup -b -n 80 --no-pager
+df -h /data/attic
+</code>
+
+Cache misses may mean an incorrect cache name, missing uploads or an untrusted signing key; they are not automatically build failures.
+
+Next: [[:en:betrieb:deployment|Builds]] · [[:en:betrieb:secrets|Tokens]].
+
+Sources: ''hosts/mireo/artifacts-microvm.nix'', ''hosts/mireo/attic-cache.nix'', ''nix-settings.nix''.

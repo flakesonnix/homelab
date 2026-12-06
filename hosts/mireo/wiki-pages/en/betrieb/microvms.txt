@@ -1,0 +1,34 @@
+====== Operating MicroVMs ======
+
+===== Status and logs =====
+
+On mireo:
+
+<code bash>
+systemctl list-units 'microvm@*' --no-pager
+systemctl status microvm@wiki.service --no-pager
+journalctl -u microvm@wiki.service -b -n 100 --no-pager
+readlink -f /var/lib/microvms/wiki/current
+</code>
+
+The host unit shows QEMU/serial-console output. Application-specific journals are inside the guest; for wiki issues, inspect ''wiki-seed'', PHP-FPM and Caddy there.
+
+===== A restart is a change =====
+
+A targeted ''systemctl restart microvm@wiki.service'' on mireo interrupts the wiki and ends active requests. Notify users and save open edits first. Do not restart every MicroVM to repair one application.
+
+A restart loads the runner currently referenced on the host. Merely building a new runner locally does not activate it.
+
+===== SSH trust =====
+
+The stable public host key is on mireo at ''/var/lib/microvms/wiki/ssh-host-keys/ssh_host_ed25519_key.pub''. Obtain it over an already verified host connection and compare its fingerprint. Display only the public key, never the private file without ''.pub''.
+
+===== New guest =====
+
+''just new-vm name'' uses the existing scaffold. Then review IP reservation, imports, resources, firewall, volumes, secrets and host-key provisioning. Linux interface names are limited to 15 characters; long VM names may need a shorter ''interfaceId''.
+
+A new guest directory or reserved IP is not enough: enable and build the guest in the host configuration. Do not assume real services exist inside ''network-services'' while it is a stub.
+
+Next: [[:en:hosts:microvms|Inventory]] · [[:en:betrieb:speicher|Volumes]] · [[:en:netzwerk:fernzugriff|SSH]].
+
+Sources: ''hosts/mireo/mk-microvm.nix'', ''hosts/mireo/microvm-base.nix'', ''scripts/new-host.sh''.

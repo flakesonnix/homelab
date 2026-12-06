@@ -1,0 +1,77 @@
+
+\chapter{NixOS modules}\label{wiki--20-Modules-NixOS-Modules}\label{wiki--20-Modules-NixOS-Modules-nixos-modules}
+
+\hyperref[wiki--20-Modules-Modules-MOC]{\textleftarrow{} Modules} · Source \href{../docs/main.pdf}{\texttt{docs/modules}}, \passthrough{\lstinline!modules/nixos/*.nix!}.
+
+\section{Core / base}\label{wiki--20-Modules-NixOS-Modules-core--base}
+
+\begin{longtable}[]{@{}p{0.037\linewidth}p{0.055\linewidth}p{0.878\linewidth}@{}}
+\toprule\noalign{}
+Module & Namespace & Purpose \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\passthrough{\lstinline!base!} & \passthrough{\lstinline!lucy.base.*!} & SSH (key-only, no passwords), sudo, libvirtd (non-server: p53 lokal + mireo \passthrough{\lstinline!enable=true!} als virt-manager-Target), FW 22/\hspace{0pt}24800/\hspace{0pt}5555-5585, initrd SSH :2222, \passthrough{\lstinline!trusted-users!} \\
+\passthrough{\lstinline!packages!} & \passthrough{\lstinline!lucy.*!} & \passthrough{\lstinline!basePackages!}/\hspace{0pt}\passthrough{\lstinline!hostPackages!} + one toggle per \passthrough{\lstinline!data/packages/system.nix!} entry \\
+\passthrough{\lstinline!sops!} & \passthrough{\lstinline!lucy.secrets.*!} & sops-nix wrapper, asserts \passthrough{\lstinline"sopsFile!=null"}, \passthrough{\lstinline!ageKeyPath=/etc/sops/age/keys.txt!} \\
+\passthrough{\lstinline!hm-base!} & --- & HM \passthrough{\lstinline!useGlobalPkgs!}/\hspace{0pt}\passthrough{\lstinline!useUserPackages!}, passes \passthrough{\lstinline!frameworkLib!} via specialArgs \\
+\passthrough{\lstinline!lucy-ca!} & --- & Shared public CA in system trust and Firefox certificate policy; package export \passthrough{\lstinline!nix build .\#lucy-ca!}; private key stays on mireo \\
+\passthrough{\lstinline!lucy-wildcard!} & \passthrough{\lstinline!lucy.wildcard.*!} & Opt-in \passthrough{\lstinline!home.arpa!}/\passthrough{\lstinline!*.home.arpa!} leaf (CA-signed, sops key), Caddy fxsync + catch-all; distro trust packages \passthrough{\lstinline!.\#lucy-ca-deb!}/\passthrough{\lstinline!.\#lucy-ca-rpm!} \\
+\passthrough{\lstinline!fonts!} & \passthrough{\lstinline!lucy.fonts.*!} & e.g. \passthrough{\lstinline!lucy.fonts.inter=true!} \\
+\passthrough{\lstinline!serial-getty!} & \passthrough{\lstinline!lucy.serialGetty.disabled!} & e.g. p53 disables ttyS0-3 \\
+\passthrough{\lstinline!topology!} & \passthrough{\lstinline!lucy.topology.*!} & \textrightarrow{} nix-topology \passthrough{\lstinline!topology.self!} \\
+\passthrough{\lstinline!cups!} & --- & Client side (mireo hosts the cups VM, \passthrough{\lstinline"profiles/base.nix !isServer"} guard) \\
+\end{longtable}
+
+\section{Desktop / gaming / media}\label{wiki--20-Modules-NixOS-Modules-desktop--gaming--media}
+
+\begin{longtable}[]{@{}p{0.039\linewidth}p{0.058\linewidth}p{0.874\linewidth}@{}}
+\toprule\noalign{}
+Module & Namespace & Purpose \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\passthrough{\lstinline!niri!} & \passthrough{\lstinline!niri.users!} & \passthrough{\lstinline!programs.niri!}, xwayland-satellite, portal-gnome restart policy, gvfs/\hspace{0pt}udisks2, \passthrough{\lstinline!NIXOS\_OZONE\_WL=1!}, greetd+tuigreet \\
+\passthrough{\lstinline!waybar!} & \passthrough{\lstinline!lucy.waybar.*!} & \passthrough{\lstinline!installFonts!}, \passthrough{\lstinline!nerdFonts=[hack symbols-only]!} \\
+\passthrough{\lstinline!gnome!} / \passthrough{\lstinline!gnome-extensions!} & \passthrough{\lstinline!lucy.gnome.enable!} & Shell + extensions manager, gvfs+Avahi \passthrough{\lstinline!nssmdns4!} for NFS autodiscovery \\
+\passthrough{\lstinline!dwl-scroll!} & \passthrough{\lstinline!lucy.dwlScroll.*!} & dwl 0.9 scrolling session, typed settings, dwlb/\hspace{0pt}tray, built-in launcher and optional Discord presence; the only session on p53, details in \href{../docs/main.pdf}{\texttt{docs/dwl-scroll}} \\
+\passthrough{\lstinline!ewm!} & \passthrough{\lstinline!lucy.ewm.enable!} & Emacs Wayland session from the pinned input, session-scoped idle/\hspace{0pt}suspend/\hspace{0pt}manual locking; not enabled on p53 \\
+\passthrough{\lstinline!plasma!} & \passthrough{\lstinline!lucy.plasma.*!} & Plasma 6 with greetd or SDDM; keeps GDM\textquotesingle s remembered session, selecting SDDM disables GDM/\hspace{0pt}greetd; not enabled on p53 \\
+\passthrough{\lstinline!sunshine!} & \passthrough{\lstinline!lucy.sunshine.*!} & Moonlight host, firewall/\hspace{0pt}KMS capability/\hspace{0pt}autostart default on, web-UI-managed settings; enabled on p53 \\
+\passthrough{\lstinline!gaming!} & \passthrough{\lstinline!lucy.gaming.*!} & Aggregate \textrightarrow{} \hyperref[wiki--20-Modules-Gaming-Stack]{Gaming stack} \\
+\passthrough{\lstinline!latex!} & \passthrough{\lstinline!lucy.latex.*!} & texliveSmall, latexmk, biber, texlab, zathura \\
+\passthrough{\lstinline!comfyui!} & \passthrough{\lstinline!lucy.comfyui.*!} & Stable Diffusion web UI \passthrough{\lstinline!:8188!}, \passthrough{\lstinline!gpuSupport none/cuda/rocm!} \\
+\passthrough{\lstinline!audio-stream!} & \passthrough{\lstinline!hq.audio.streamTo!} & PipeWire tunnel sink \textrightarrow{} \passthrough{\lstinline!$\{streamTo\}:4713!} \\
+\passthrough{\lstinline!asterisk!} & \passthrough{\lstinline!services.asteriskLocal.*!} & SIP PBX via PJSIP, phones/\hspace{0pt}ext 100 hello-world, \passthrough{\lstinline!*1/*2/*3/\#72/\#74/*0!}, sops templates \\
+\passthrough{\lstinline!uptime-kuma-sync!} & \passthrough{\lstinline!services.uptime-kuma-sync.*!} & Declarative monitors via \passthrough{\lstinline!uptime-kuma-api2!} (authoritative), site groups + tags, dark status page, timer-driven (boot + daily, never blocks switch), passwordFile, disableLocalAuth \\
+\passthrough{\lstinline!sso!} & \passthrough{\lstinline!lucy.services.sso.*!} & LDAP-only login: Caddy \passthrough{\lstinline!forward_auth!} to Authelia/LLDAP for apps without native LDAP; no OIDC, Pocket ID or local fallback. TLS and app-scoped cookies; backend ports restricted to mireo. \\
+\passthrough{\lstinline!deskflow!} & \passthrough{\lstinline!hq.deskflow.*!} & Keyboard/\hspace{0pt}mouse sharing server/\hspace{0pt}client, \passthrough{\lstinline!settings.ini!}+\passthrough{\lstinline!server.conf!}, user service lucy \\
+\passthrough{\lstinline!waydroid!} & \passthrough{\lstinline!lucy.waydroid.*!} & \passthrough{\lstinline!waydroid-nftables!} package, \passthrough{\lstinline!gapps=true!}, oneshot \passthrough{\lstinline!waydroid init -s GAPPS!}; no legacy \passthrough{\lstinline!ip\_tables!} requirement \\
+\end{longtable}
+
+\section{Hardware / infra}\label{wiki--20-Modules-NixOS-Modules-hardware--infra}
+
+\begin{longtable}[]{@{}p{0.040\linewidth}p{0.060\linewidth}p{0.870\linewidth}@{}}
+\toprule\noalign{}
+Module & Namespace & Purpose \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\passthrough{\lstinline!nvidia!} & \passthrough{\lstinline!lucy.nvidia.*!} & 32-bit graphics, proprietary production or \passthrough{\lstinline!legacy580!} driver, initrd modules + \passthrough{\lstinline!nvidia-loader!}, PRIME bus IDs/\hspace{0pt}offload; p53 uses legacy 580 for Quadro M1000M \\
+\passthrough{\lstinline!nvidia-resume!} & --- & ACPI quirks for suspend/\hspace{0pt}resume \\
+\end{longtable}
+
+\begin{itemize}
+\tightlist
+\item
+  \hyperref[wiki--20-Modules-NixOS-Modules]{NixOS modules} --- 24 + \passthrough{\lstinline!gaming/!} (6)
+\item
+  \hyperref[wiki--20-Modules-Home-Modules]{Home modules}
+\item
+  \hyperref[wiki--20-Modules-Editor]{Editor (Neovim IDE)}
+\item
+  \hyperref[wiki--20-Modules-Gaming-Stack]{Gaming stack}
+\end{itemize}
