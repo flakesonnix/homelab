@@ -4,6 +4,7 @@
     ./host.nix
     ./libvirt-remote.nix
     ./microvm-wait.nix
+    ./microvm-packages.nix
     ./optional-data.nix
     ./soju.nix
     ./xmpp.nix

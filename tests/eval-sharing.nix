@@ -61,6 +61,15 @@ let
     evalValues.broken = throw "Evaluation checks must not be skipped";
   };
   brokenCheck = builtins.tryEval brokenApp.drvPath;
+  data = import ../lib/framework/framework/data.nix;
+  roleArgs = {
+    root = ../data/roles;
+    names = [
+      "core"
+      "desktop"
+    ];
+  };
+  roles = data.loadRoles roleArgs;
 in
 # Injected registries must feed both option declarations and package selection.
 assert systemModule.options.lucy ? fixture;
@@ -110,6 +119,27 @@ assert lib.all (
 assert systemRegistry.firefox.packages.home == [ ];
 assert homeRegistry.comma.packages.system == [ ];
 assert libraryRegistry.comma.description == homeRegistry.comma.description;
+# Host/home role loading must keep identical targeting and import semantics.
+assert frameworkLib.framework.host.loadRoles roleArgs == roles;
+assert frameworkLib.framework.home.loadRoles roleArgs == roles;
+assert data.loadRoles (roleArgs // { target = "home"; }) == map (role: role.home) roles;
+assert data.loadRoles (roleArgs // { target = "missing"; }) == roles;
+assert
+  data.importData {
+    path = ../data/roles/core.nix;
+    args = { };
+  } == import ../data/roles/core.nix;
+assert
+  data.importData {
+    path = ./missing-eval-data.nix;
+    args = { };
+    fallback = [ "missing" ];
+  } == [ "missing" ];
+assert
+  (data.importData {
+    path = ../data/packages/home.nix;
+    args = { inherit pkgs; };
+  }).comma.description == homeRegistry.comma.description;
 # Values must be checked before the script can be built or substituted.
 assert !brokenCheck.success;
 pkgs.runCommand "eval-sharing-check" { } ''

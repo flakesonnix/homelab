@@ -4,16 +4,7 @@ let
   packageFramework = projectLib.framework.package;
   resolveFramework = import ./resolve.nix;
 
-  importData =
-    {
-      path,
-      args,
-      fallback ? { },
-    }:
-    let
-      value = if builtins.pathExists path then import path else fallback;
-    in
-    if builtins.isFunction value then value args else value;
+  inherit (import ./data.nix) importData loadRoles;
 
   loadPresets =
     {
@@ -22,22 +13,6 @@ let
     }:
     map (name: import (root + "/${name}.nix")) names;
 
-  loadRoles =
-    {
-      root,
-      names,
-      target ? null,
-    }:
-    map (
-      name:
-      let
-        role = import (root + "/${name}.nix");
-      in
-      if target != null && builtins.isAttrs role && builtins.hasAttr target role then
-        role.${target} or { }
-      else
-        role
-    ) names;
 in
 {
   inherit loadPresets loadRoles;
