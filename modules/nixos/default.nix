@@ -16,6 +16,7 @@
     ./identity-openldap.nix
     ./identity-keycloak.nix
     ./dns-adguard.nix
+    ./apt-cache.nix
     ./reverse-proxy.nix
     ./sso.nix
     ./mastodon.nix

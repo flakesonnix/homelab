@@ -270,6 +270,8 @@ in
           fxsync = "10.8.0.1";
           immich = "10.8.0.1";
           attic = "10.8.0.1";
+          # Static apt repo for the public lucy-ca .deb (host Caddy vhost).
+          apt = "10.8.0.1";
           music = "10.8.0.1";
           # These services share guests; their reserved standalone IPs are unused.
           ntfy = (import ../../../hosts/mireo/vm-ips.nix).matrix;
@@ -595,6 +597,7 @@ in
   services.caddy =
     let
       nixarrIp = (import ../../../hosts/mireo/vm-ips.nix).nixarr;
+      aptRepo = pkgs.callPackage ../../../pkgs/lucy-ca/apt-repo.nix { };
       web = import ../../network/ldap-web.nix;
       webUIs =
         lib.filterAttrs (name: _: !(web.gateway ? "${name}.home.arpa" || web.native ? "${name}.home.arpa"))
@@ -683,6 +686,14 @@ in
           }
         ) web.native
         // {
+          # Minimal apt repo for Ubuntu/Debian clients: the public CA .deb.
+          # Deliberately not behind LDAP — clients need it before they can
+          # trust any TLS endpoint. Wildcard TLS authenticates mireo.
+          "https://apt.home.arpa".extraConfig = ''
+            tls ${certs.wildcardCertPath} ${certs.wildcardKeyPath}
+            root * ${aptRepo}
+            file_server
+          '';
           "http://attic.home.arpa".extraConfig = "redir https://attic.home.arpa{uri} 308";
           "https://attic.home.arpa".extraConfig = ''
             tls ${certs.wildcardCertPath} ${certs.wildcardKeyPath}

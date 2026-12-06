@@ -25,6 +25,7 @@ In browsers, use the service hostname rather than its backend IP. **Gateway** me
 | AdGuard Home | [[https://adguard.home.arpa/|DNS filtering]] | [[:en:netzwerk:dns|DNS and DHCP]] · gateway |
 | SSH public keys | [[http://sshkeys.home.arpa/|Public keys]] | [[:en:dienste:infrastrukturdienste|SSH keys and time]] |
 | RADIUS | no web interface | [[:en:netzwerk:wlan|WPA-Enterprise]] |
+| Apt repo & cache | [[https://apt.home.arpa/|CA packages]] | [[:en:dienste:apt|Repository and apt cache]] · LAN only |
 
 ===== Media management =====
 

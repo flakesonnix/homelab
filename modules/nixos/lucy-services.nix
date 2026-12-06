@@ -95,6 +95,30 @@
       );
     };
 
+    aptCache = lib.mkOption {
+      type = lib.types.submodule (_: {
+        options = {
+          enable = lib.mkOption {
+            type = lib.types.bool;
+            default = false;
+          };
+          # Bound to the LAN address: br0 is trusted, the WAN is not.
+          listen = lib.mkOption {
+            type = lib.types.str;
+            default = "127.0.0.1 10.8.0.1";
+          };
+          port = lib.mkOption {
+            type = lib.types.port;
+            default = 3142;
+          };
+          dataDir = lib.mkOption {
+            type = lib.types.path;
+            default = "/var/cache/apt-cacher-ng";
+          };
+        };
+      });
+    };
+
     reverseProxy = lib.mkOption {
       type = lib.types.submodule (
         { config, ... }: {

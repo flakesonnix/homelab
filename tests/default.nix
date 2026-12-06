@@ -1239,6 +1239,7 @@ in
   lucy-ca = import ./lucy-ca.nix { inherit pkgs lib self; };
   lucy-wildcard = import ./lucy-wildcard.nix { inherit pkgs lib self; };
   lucy-ca-packages = import ./lucy-ca-packages.nix { inherit pkgs self; };
+  apt-cache = import ./apt-cache.nix { inherit pkgs lib self; };
   fxsync-proxy = import ./fxsync-proxy.nix { inherit pkgs lib self; };
   i2p = import ./i2p.nix { inherit pkgs lib self; };
   ssh-activation = import ./ssh-activation.nix { inherit pkgs lib self; };

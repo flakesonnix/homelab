@@ -70,6 +70,7 @@ assert
     "dwl-scroll"
     "full-ci-checks"
     "lucy-ca"
+    "lucy-ca-apt-repo"
     "lucy-ca-deb"
     "lucy-ca-rpm"
     "pxe-desktop-boot"

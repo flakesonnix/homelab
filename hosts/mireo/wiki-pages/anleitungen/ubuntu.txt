@@ -27,13 +27,17 @@ curl -I --max-time 10 https://wiki.home.arpa/
 
 Die Dateiendung ''.crt'' ist für ''update-ca-certificates'' wichtig; die Datei soll genau das öffentliche PEM-Zertifikat enthalten. Die 302-Weiterleitung zur LDAP-Anmeldung ist ein gültiger Test.
 
-===== Alternative: vorhandenes .deb-Paket =====
+===== Alternative: Paket aus dem lokalen apt-Repo =====
 
-Lucy kann das Repository-Paket mit ''nix build .#lucy-ca-deb'' bauen und die Datei ''lucy-ca_2026.10.18_all.deb'' bereitstellen. Auf dem Ubuntu-Client im Downloadverzeichnis:
+Im LAN stellt mireo das Paket unter [[https://apt.home.arpa/|apt.home.arpa]] bereit ([[:dienste:apt|Details zum Repository]]):
 
 <code bash>
-sudo apt install ./lucy-ca_2026.10.18_all.deb
+echo 'deb [trusted=yes] https://apt.home.arpa/ stable main' | sudo tee /etc/apt/sources.list.d/lucy.list
+sudo apt update
+sudo apt install lucy-ca
 </code>
+
+Außerhalb des LANs baut Lucy das Paket weiterhin mit ''nix build .#lucy-ca-deb'' und installiert ''lucy-ca_2026.10.18_all.deb'' manuell mit ''sudo apt install ./lucy-ca_2026.10.18_all.deb''.
 
 Manuelle Installation und Paketinstallation sind **Alternativen**, nicht zwei notwendige Schritte. Bei späterer Entfernung prüfen, welcher Weg verwendet wurde.
 

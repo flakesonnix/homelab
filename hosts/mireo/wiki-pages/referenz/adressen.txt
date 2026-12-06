@@ -5,6 +5,7 @@
 ^ System ^ Adresse ^
 | mireo LAN/Gateway | ''10.8.0.1'', ''fd00:cafe:1::1'' |
 | mireo WAN | ''192.168.178.25'' |
+| apt.home.arpa | ''10.8.0.1'', ''fd00:cafe:1::1'' (Apt-Repo, [[:dienste:apt|Details]]) |
 | FritzBox | ''192.168.178.1'' |
 | Aruba AP 515 | ''10.8.0.141'' |
 | Freifunk ff-bb | ''10.8.0.193'' |
@@ -36,6 +37,7 @@ Das aktive Gastinventar mit RAM und VM-Namen steht unter [[:hosts:microvms|Micro
 | DHCPv4 | UDP 67/68 | dnsmasq auf Host |
 | NTP | UDP 123 | ''.11'' |
 | IPP/CUPS | TCP 631 | ''.6'' |
+| apt-cache | TCP 3142 | ''10.8.0.1'', nur LAN, HTTP-Proxy |
 | LDAP | TCP 3890 | ''.12'', nicht öffentlicher LDAPS-Endpunkt |
 | RADIUS | UDP 1812/1813 | ''.37'', AP-Client |
 | Mumble | TCP/UDP 64738 | öffentlicher SSH-Weg nur TCP |

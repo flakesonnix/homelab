@@ -27,13 +27,17 @@ curl -I --max-time 10 https://wiki.home.arpa/
 
 The ''.crt'' extension matters for ''update-ca-certificates''; the file should contain exactly the public PEM certificate. A 302 redirect to LDAP sign-in is a valid result.
 
-===== Alternative: existing .deb package =====
+===== Alternative: package from the local apt repo =====
 
-Lucy can build the repository package using ''nix build .#lucy-ca-deb'' and provide ''lucy-ca_2026.10.18_all.deb''. In the download directory on the Ubuntu client:
+On the LAN, mireo serves the package at [[https://apt.home.arpa/|apt.home.arpa]] ([[:en:dienste:apt|repository details]]):
 
 <code bash>
-sudo apt install ./lucy-ca_2026.10.18_all.deb
+echo 'deb [trusted=yes] https://apt.home.arpa/ stable main' | sudo tee /etc/apt/sources.list.d/lucy.list
+sudo apt update
+sudo apt install lucy-ca
 </code>
+
+Outside the LAN, Lucy still builds the package with ''nix build .#lucy-ca-deb'' and installs ''lucy-ca_2026.10.18_all.deb'' manually using ''sudo apt install ./lucy-ca_2026.10.18_all.deb''.
 
 Manual and package installation are **alternatives**, not two required steps. Check which method was used before later removal.
 

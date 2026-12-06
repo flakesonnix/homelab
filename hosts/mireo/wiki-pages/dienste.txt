@@ -25,6 +25,7 @@ Für Browser immer den Dienstnamen verwenden, nicht die Backend-IP. Bei **Gatewa
 | AdGuard Home | [[https://adguard.home.arpa/|DNS-Filter]] | [[:netzwerk:dns|DNS und DHCP]] · Gateway |
 | SSH-Public-Keys | [[http://sshkeys.home.arpa/|Öffentliche Schlüssel]] | [[:dienste:infrastrukturdienste|SSH-Keys und Zeit]] |
 | RADIUS | kein Webinterface | [[:netzwerk:wlan|WPA-Enterprise]] |
+| Apt-Repo & Cache | [[https://apt.home.arpa/|CA-Pakete]] | [[:dienste:apt|Repository und apt-cache]] · nur LAN |
 
 ===== Medienverwaltung =====
 

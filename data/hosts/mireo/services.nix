@@ -510,6 +510,12 @@
 
   services.postgresql.enable = true;
 
+  # --- apt-cacher-ng on the host (10.8.0.1:3142) ---
+  # The old aptcache VM (10.8.0.8) was retired 2026-10-05; caching now runs
+  # here with an explicit config (upstream had CacheDir=/var/tmp). The static
+  # lucy-ca apt repo is served separately via Caddy at https://apt.home.arpa/.
+  lucy.services.aptCache.enable = true;
+
   services.mastodon = {
     enable = true;
     # LDAP failure must terminate authentication, not try a local password.
