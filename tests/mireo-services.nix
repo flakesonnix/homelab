@@ -185,6 +185,8 @@ assert lib.hasInfix "unix//run/lan-vpn.sock"
   host.services.caddy.virtualHosts."https://vpn.home.arpa".extraConfig;
 assert host.networking.wg-quick.interfaces.wg-lan.configFile == "/var/lib/mullvad-lan/wg.conf";
 assert !host.networking.nftables.flushRuleset;
+assert lib.elem "microvm@lldap.service" host.systemd.services.authelia-ldap.after;
+assert lib.elem "microvm@lldap.service" host.systemd.services.authelia-ldap.wants;
 assert lib.all (
   name: name == "music.home.arpa" || (ldapWeb.gateway.${name}.loginBypassNetworks or [ ]) == [ ]
 ) (lib.attrNames ldapWeb.gateway);
@@ -648,6 +650,22 @@ pkgs.testers.runNixOSTest {
         wantedBy = [ "multi-user.target" ];
         serviceConfig.ExecStart = "${pkgs.python3}/bin/python3 ${ssoBackend}";
       };
+      networking.interfaces.lo.ipv4.addresses = [
+        {
+          address = (import ../hosts/mireo/vm-ips.nix).lldap;
+          prefixLength = 32;
+        }
+      ];
+      systemd.services.test-ldap-wait = {
+        inherit (host.systemd.services.authelia-ldap) preStart;
+        serviceConfig = {
+          Type = "oneshot";
+          ExecStart = "${pkgs.coreutils}/bin/touch /run/test-ldap-started";
+          RemainAfterExit = true;
+        };
+      };
+      systemd.services.test-ldap-listener.serviceConfig.ExecStart =
+        "${pkgs.python3}/bin/python3 -m http.server 3890 --bind ${(import ../hosts/mireo/vm-ips.nix).lldap}";
       # Test-only signing key: exercise the legacy environment-variable migration
       # without reading or replacing any production credentials.
       systemd.services.test-attic-key = {
@@ -681,6 +699,13 @@ pkgs.testers.runNixOSTest {
         machine.wait_for_open_port(port)
     with subtest("portal offers LDAP only"):
         machine.succeed("${pkgs.nodejs}/bin/node ${portalTest} ${portalPage}")
+    with subtest("Authelia waits for the LDAP socket after the guest starts"):
+        machine.succeed("systemctl start --no-block test-ldap-wait")
+        machine.wait_until_succeeds("systemctl show -p SubState --value test-ldap-wait | grep -Fx start-pre")
+        machine.fail("test -e /run/test-ldap-started")
+        machine.succeed("systemctl start test-ldap-listener")
+        machine.wait_for_unit("test-ldap-wait.service")
+        machine.succeed("test -e /run/test-ldap-started")
     with subtest("DHCP lease reconciliation"):
         machine.succeed("NETBOX_DHCP_SCRIPT=${../scripts/netbox-dhcp-sync.py} ${pkgs.python3}/bin/python3 ${./test_netbox_dhcp.py}")
     with subtest("LibreNMS device reconciliation"):
