@@ -655,6 +655,10 @@ pkgs.testers.runNixOSTest {
           address = (import ../hosts/mireo/vm-ips.nix).lldap;
           prefixLength = 32;
         }
+        {
+          address = (import ../hosts/mireo/vm-ips.nix).netbox;
+          prefixLength = 32;
+        }
       ];
       systemd.services.test-ldap-wait = {
         inherit (host.systemd.services.authelia-ldap) preStart;
@@ -666,6 +670,16 @@ pkgs.testers.runNixOSTest {
       };
       systemd.services.test-ldap-listener.serviceConfig.ExecStart =
         "${pkgs.python3}/bin/python3 -m http.server 3890 --bind ${(import ../hosts/mireo/vm-ips.nix).lldap}";
+      systemd.services.test-dhcp-sync.serviceConfig = {
+        inherit (host.systemd.services.netbox-dhcp-sync.serviceConfig) Type ExecCondition;
+        ExecStart = "${pkgs.coreutils}/bin/touch /run/test-dhcp-synced";
+      };
+      systemd.timers.test-dhcp-sync.timerConfig = host.systemd.timers.netbox-dhcp-sync.timerConfig // {
+        OnBootSec = "1s";
+        OnUnitInactiveSec = "2s";
+      };
+      systemd.services.test-netbox-listener.serviceConfig.ExecStart =
+        "${pkgs.python3}/bin/python3 -m http.server 8000 --bind ${(import ../hosts/mireo/vm-ips.nix).netbox} --directory ${pkgs.writeTextDir "login/index.html" "NetBox fixture"}";
       # Test-only signing key: exercise the legacy environment-variable migration
       # without reading or replacing any production credentials.
       systemd.services.test-attic-key = {
@@ -708,6 +722,13 @@ pkgs.testers.runNixOSTest {
         machine.succeed("test -e /run/test-ldap-started")
     with subtest("DHCP lease reconciliation"):
         machine.succeed("NETBOX_DHCP_SCRIPT=${../scripts/netbox-dhcp-sync.py} ${pkgs.python3}/bin/python3 ${./test_netbox_dhcp.py}")
+    with subtest("DHCP sync skips an offline NetBox and the timer retries"):
+        machine.succeed("systemctl start test-dhcp-sync.timer")
+        machine.wait_until_succeeds("journalctl -u test-dhcp-sync --no-pager | grep -F 'deferring DHCP sync'")
+        machine.fail("test -e /run/test-dhcp-synced")
+        machine.fail("systemctl is-failed --quiet test-dhcp-sync")
+        machine.succeed("systemctl start test-netbox-listener")
+        machine.wait_until_succeeds("test -e /run/test-dhcp-synced")
     with subtest("LibreNMS device reconciliation"):
         machine.succeed("LIBRENMS_RECONCILE_SCRIPT=${../scripts/librenms-reconcile.py} ${pkgs.python3}/bin/python3 ${./test_librenms_reconcile.py}")
 
