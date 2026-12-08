@@ -13,6 +13,10 @@ let
   hosts = lib.attrNames cfg.protectedHosts;
   keyDir = "/var/lib/ldap-login/secrets";
   address = "127.0.0.1:${toString cfg.port}";
+  defaultGroups = [
+    "admins"
+    "users"
+  ];
   upstreamBlock = hc: ''
     reverse_proxy ${hc.upstream} {
       header_up Host ${hc.upstreamHost}
@@ -123,6 +127,11 @@ in
                 type = lib.types.str;
                 default = name;
               };
+              allowedGroups = lib.mkOption {
+                type = lib.types.nonEmptyListOf lib.types.str;
+                default = defaultGroups;
+                description = "LDAP groups allowed to sign in to this host.";
+              };
               publicPaths = lib.mkOption {
                 type = lib.types.listOf lib.types.str;
                 default = [ ];
@@ -203,16 +212,11 @@ in
         webauthn.disable = true;
         access_control = {
           default_policy = "deny";
-          rules = [
-            {
-              domain = hosts;
-              policy = "one_factor";
-              subject = [
-                "group:admins"
-                "group:users"
-              ];
-            }
-          ];
+          rules = map (host: {
+            domain = host;
+            policy = "one_factor";
+            subject = map (group: "group:${group}") cfg.protectedHosts.${host}.allowedGroups;
+          }) hosts;
         };
         session = {
           name = "ldap_session";

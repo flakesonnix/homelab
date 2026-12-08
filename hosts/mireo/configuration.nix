@@ -5,7 +5,8 @@
     ../../profiles/base.nix
     inputs.microvm.nixosModules.host
     ./default.nix
-    ./mullvad-wg.nix # sops-backed Mullvad wg.conf for the nixarr VM
+    ./mullvad-wg.nix # separate sops-backed tunnels for nixarr and the LAN
+    ./lan-vpn.nix
     ./grafana-microvm.nix
     ../../modules/nixos/cups.nix
     ../../modules/nixos/asterisk.nix

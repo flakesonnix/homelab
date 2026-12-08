@@ -30,6 +30,7 @@ let
     music = "10.8.0.1";
     ntfy = "10.8.0.23";
     attic = "10.8.0.1";
+    vpn = "10.8.0.1";
   };
   portalPage =
     pkgs.writeText "homelab-portal.html"
@@ -178,6 +179,12 @@ assert lib.hasInfix "remote_ip 127.0.0.1 ::1 10.8.0.0/24 fd00:cafe:1::/64"
   host.services.caddy.virtualHosts."https://music.home.arpa".extraConfig;
 assert lib.hasInfix "forward_auth"
   host.services.caddy.virtualHosts."https://music.home.arpa".extraConfig;
+assert dashboardTiles."LAN-VPN".href == "https://vpn.home.arpa/";
+assert host.lucy.services.sso.protectedHosts."vpn.home.arpa".allowedGroups == [ "admins" ];
+assert lib.hasInfix "unix//run/lan-vpn.sock"
+  host.services.caddy.virtualHosts."https://vpn.home.arpa".extraConfig;
+assert host.networking.wg-quick.interfaces.wg-lan.configFile == "/var/lib/mullvad-lan/wg.conf";
+assert !host.networking.nftables.flushRuleset;
 assert lib.all (
   name: name == "music.home.arpa" || (ldapWeb.gateway.${name}.loginBypassNetworks or [ ]) == [ ]
 ) (lib.attrNames ldapWeb.gateway);

@@ -1220,6 +1220,7 @@ in
   xmpp = import ./xmpp.nix { inherit pkgs lib self; };
   soju = import ./soju.nix { inherit pkgs lib self; };
   flaresolverr = import ./flaresolverr.nix { inherit pkgs self; };
+  lan-vpn = import ./lan-vpn.nix { inherit pkgs; };
   matrix = import ./matrix.nix { inherit pkgs self; };
   ldap-login = import ./ldap-login.nix { inherit pkgs lib self; };
   radius-ldap = import ./radius-ldap.nix { inherit pkgs lib self; };

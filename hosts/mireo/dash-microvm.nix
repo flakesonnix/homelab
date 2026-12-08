@@ -207,6 +207,13 @@ in
             {
               Network = [
                 {
+                  "LAN-VPN" = {
+                    icon = "mdi-vpn";
+                    href = "https://vpn.home.arpa/";
+                    description = "Mullvad per device · LDAP admin";
+                  };
+                }
+                {
                   NetBox = {
                     icon = "netbox";
                     href = "https://netbox.home.arpa/";

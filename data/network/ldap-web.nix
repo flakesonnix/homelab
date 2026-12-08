@@ -16,6 +16,10 @@ in
     "adguard.home.arpa".upstream = "http://${ips.dns}:3000";
     "dash.home.arpa".upstream = "http://${ips.dash}:8082";
     "start.home.arpa".upstream = "http://${ips.dash}:8082";
+    "vpn.home.arpa" = {
+      upstream = "unix//run/lan-vpn.sock";
+      allowedGroups = [ "admins" ];
+    };
     "music.home.arpa" = {
       upstream = "http://${ips.musicbox}:8095";
       loginBypassNetworks = [

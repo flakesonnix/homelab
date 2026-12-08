@@ -67,6 +67,7 @@ pkgs.testers.runNixOSTest {
       "app.home.arpa"
       "other.home.arpa"
       "music.home.arpa"
+      "vpn.home.arpa"
     ];
     lucy.services.sso = {
       enable = true;
@@ -79,6 +80,10 @@ pkgs.testers.runNixOSTest {
           publicPaths = [ "/status/*" ];
         };
         "other.home.arpa".upstream = "http://127.0.0.1:8097";
+        "vpn.home.arpa" = {
+          upstream = "http://127.0.0.1:8097";
+          inherit (web.gateway."vpn.home.arpa") allowedGroups;
+        };
         "music.home.arpa" = {
           upstream = "http://127.0.0.1:8097";
           inherit (web.gateway."music.home.arpa") loginBypassNetworks;
@@ -142,10 +147,19 @@ pkgs.testers.runNixOSTest {
         mail: outsider@home.arpa
         userPassword: fixture-outsider-password
 
+        dn: uid=member,ou=people,dc=home,dc=arpa
+        objectClass: inetOrgPerson
+        uid: member
+        cn: Ordinary User
+        sn: Fixture
+        mail: member@home.arpa
+        userPassword: fixture-member-password
+
         dn: cn=users,ou=groups,dc=home,dc=arpa
         objectClass: groupOfNames
         cn: users
         member: uid=lucy,ou=people,dc=home,dc=arpa
+        member: uid=member,ou=people,dc=home,dc=arpa
 
         dn: cn=admins,ou=groups,dc=home,dc=arpa
         objectClass: groupOfNames
@@ -304,6 +318,16 @@ pkgs.testers.runNixOSTest {
         assert status == "200" and body == "backend::/status/example", (status, body)
         body, status = request("/status/example", "-X POST")
         assert status in ["302", "303"] and "backend:" not in body, (status, body)
+
+    with subtest("VPN administration is restricted to the admins group"):
+        host = "vpn.home.arpa"
+        login("member", "fixture-member-password", "/tmp/vpn-member", host=host)
+        body, status = request("/", "-b /tmp/vpn-member -H 'Remote-Groups: admins'", host=host)
+        assert status == "403" and "backend:" not in body, (status, body)
+        body, status = login("lucy", "fixture-user-password", "/tmp/vpn-admin", host=host)
+        assert status == "200", (status, body)
+        body, status = request("/", "-b /tmp/vpn-admin", host=host)
+        assert (status, body) == ("200", "backend:lucy:/"), (status, body)
 
     with subtest("Musicbox supports guests and optional real LDAP sessions"):
         body, status = request("/private", "-H 'Remote-User: forged'", host="music.home.arpa")
