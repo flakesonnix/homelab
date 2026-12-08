@@ -10,10 +10,9 @@ let
   nixarrDir = "/var/lib/microvms/nixarr/wg";
   lanDir = "/var/lib/mullvad-lan";
   accountFile = "/run/secrets/mullvad/account";
-  # Exit relay; change here if you want a different Mullvad location.
-  relay = "se-sto-wg-001";
+  lanRelay = "de-fra-wg-001";
   provision =
-    secretDir: forLan:
+    secretDir: relay: forLan:
     let
       keyFile = "${secretDir}/wg.key";
       confFile = "${secretDir}/wg.conf";
@@ -40,9 +39,14 @@ let
 
         install -d -m0700 ${secretDir}
         ${lib.optionalString forLan ''
-          # A registered key/config stays usable without the API on every boot.
-          if [ -s ${confFile} ]; then
-            exit 0
+          # Keep working without the API on reboot, but refresh the peer on
+          # a relay change. The registered client address is relay-independent.
+          address=
+          if [ -s ${keyFile} ] && [ -s ${confFile} ]; then
+            if grep -Fxq '# Mullvad relay: ${relay}' ${confFile}; then
+              exit 0
+            fi
+            address=$(sed -n 's/^Address = //p' ${confFile})
           fi
         ''}
         if [ ! -s ${keyFile} ]; then
@@ -50,9 +54,8 @@ let
         fi
         chmod 600 ${keyFile}
 
-        account=$(cat ${accountFile})
-        privateKey=$(cat ${keyFile})
-        publicKey=$(printf '%s' "$privateKey" | wg pubkey)
+        ${lib.optionalString (!forLan) "account=$(cat ${accountFile})\n"}privateKey=$(cat ${keyFile})
+        ${lib.optionalString (!forLan) "publicKey=$(printf '%s' \"$privateKey\" | wg pubkey)"}
 
         echo "Looking up Mullvad relay ${relay}"
         relays=$(curl -fsSL --retry 3 --connect-timeout 10 \
@@ -66,11 +69,15 @@ let
           exit 1
         fi
 
-        address=$(printf '%s' "$account" | curl -fsSL --retry 3 --connect-timeout 10 -X POST \
+        ${lib.optionalString forLan ''
+          if [ -z "$address" ]; then
+            account=$(cat ${accountFile})
+            publicKey=$(printf '%s' "$privateKey" | wg pubkey)
+        ''}address=$(printf '%s' "$account" | curl -fsSL --retry 3 --connect-timeout 10 -X POST \
           https://api.mullvad.net/wg \
           --data-urlencode "account@-" \
           --data-urlencode "pubkey=$publicKey")
-        case "$address" in
+        ${lib.optionalString forLan "fi\n"}case "$address" in
           10.*) ;;
           *)
             echo "mullvad-wg-conf: unexpected API response: $address" >&2
@@ -80,7 +87,7 @@ let
 
         tmp=$(mktemp ${secretDir}/wg.conf.XXXXXX)
         cat > "$tmp" <<EOF
-        [Interface]
+        ${lib.optionalString forLan "# Mullvad relay: ${relay}\n"}[Interface]
         PrivateKey = $privateKey
         Address = $address
         ${if forLan then "Table = 808" else "DNS = 10.64.0.1"}
@@ -106,8 +113,8 @@ in
 
   systemd.tmpfiles.rules = [ "d ${nixarrDir} 0700 root root - -" ];
 
-  systemd.services.mullvad-wg-conf = provision nixarrDir false;
-  systemd.services.mullvad-lan-conf = (provision lanDir true) // {
+  systemd.services.mullvad-wg-conf = provision nixarrDir "se-sto-wg-001" false;
+  systemd.services.mullvad-lan-conf = (provision lanDir lanRelay true) // {
     wantedBy = [ ];
   };
 
@@ -115,6 +122,7 @@ in
   systemd.services.wg-quick-wg-lan = {
     requires = [ "mullvad-lan-conf.service" ];
     after = [ "mullvad-lan-conf.service" ];
+    partOf = [ "mullvad-lan-conf.service" ];
   };
 
   # The guest's VPN namespace needs the config before nixarr starts. No /data
