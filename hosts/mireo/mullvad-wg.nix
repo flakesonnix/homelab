@@ -10,7 +10,7 @@ let
   nixarrDir = "/var/lib/microvms/nixarr/wg";
   lanDir = "/var/lib/mullvad-lan";
   accountFile = "/run/secrets/mullvad/account";
-  lanRelay = "de-fra-wg-001";
+  lanRelay = "nl-ams-wg-004";
   provision =
     secretDir: relay: forLan:
     let

@@ -184,7 +184,7 @@ assert host.lucy.services.sso.protectedHosts."vpn.home.arpa".allowedGroups == [ 
 assert lib.hasInfix "unix//run/lan-vpn.sock"
   host.services.caddy.virtualHosts."https://vpn.home.arpa".extraConfig;
 assert host.networking.wg-quick.interfaces.wg-lan.configFile == "/var/lib/mullvad-lan/wg.conf";
-assert lib.hasInfix "# Mullvad relay: de-fra-wg-001" host.systemd.services.mullvad-lan-conf.script;
+assert lib.hasInfix "# Mullvad relay: nl-ams-wg-004" host.systemd.services.mullvad-lan-conf.script;
 assert lib.hasInfix "se-sto-wg-001" host.systemd.services.mullvad-wg-conf.script;
 assert lib.elem "mullvad-lan-conf.service" host.systemd.services.wg-quick-wg-lan.partOf;
 assert !host.networking.nftables.flushRuleset;
