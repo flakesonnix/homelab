@@ -35,7 +35,9 @@ Exported NixOS modules: \passthrough{\lstinline!nixos!}, \passthrough{\lstinline
 cover the default/\hspace{0pt}no-Xwayland packages, opt-in module behavior, headless runtime
 and typed settings/\hspace{0pt}keymaps. They are included in \passthrough{\lstinline!full-ci-checks!}.
 
-\section{\texorpdfstring{CI (\texttt{.github/workflows/ci.yml}, 5 jobs, push to master + PR, cancel-in-progress)}{CI (.github/workflows/ci.yml, 5 jobs, push to master + PR, cancel-in-progress)}}\label{wiki--60-Reference-Flake-CI-Topology-ci-githubworkflowsciyml-5-jobs-push-to-master--pr-cancel-in-progress}
+\section{\texorpdfstring{CI (\texttt{.github/workflows/ci.yml})}{CI (.github/workflows/ci.yml)}}\label{wiki--60-Reference-Flake-CI-Topology-ci-githubworkflowsciyml-5-jobs-push-to-master--pr-cancel-in-progress}
+
+Checks run on pushes to master, pull requests, and manual dispatches. A push to master does not activate a deployment.
 
 \begin{itemize}
 \tightlist
@@ -46,7 +48,7 @@ and typed settings/\hspace{0pt}keymaps. They are included in \passthrough{\lstin
 \item
   \passthrough{\lstinline!eval!} --- p53 toplevel eval
 \item
-  \passthrough{\lstinline!cache-deploy!} --- master only, builds p53 + mireo toplevels, pushes to \passthrough{\lstinline!meow!} Cachix cache and activates Cachix Deploy agents
+  \passthrough{\lstinline!cache-deploy!} --- manual dispatch on master with \passthrough{\lstinline!activate!} enabled and all checks passed; builds p53 + mireo toplevels, pushes to the \passthrough{\lstinline!meow!} Cachix cache and activates both agents
 \item
   \passthrough{\lstinline!topology!} --- master only, commits \passthrough{\lstinline!docs/topology/\{main,network\}.svg!}
 \end{itemize}

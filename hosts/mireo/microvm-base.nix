@@ -75,6 +75,7 @@ in
       tag = "ssh-host-keys";
       source = "/var/lib/microvms/${name}/ssh-host-keys";
       mountPoint = "/run/vm-host-keys";
+      readOnly = true;
     }
   ];
 

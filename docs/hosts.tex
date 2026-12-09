@@ -89,7 +89,7 @@ first boot. Configuration:
 \section{p53}\label{docs--hosts-p53}
 
 \textbf{Role:} Primary desktop / gaming laptop
-\textbf{Hardware:} Currently Lenovo ThinkPad P50, i7-6700HQ, Intel graphics + Quadro M1000M; \passthrough{\lstinline!p53!} is the retained hostname. The P50 and X270 hardware profiles are both imported for disk moves.
+\textbf{Hardware:} Lenovo ThinkPad P53, i7-9750H, Intel UHD 630 + Quadro T1000, with the P53 profile from nixos-hardware.
 
 \textbf{IP:} dynamic via DHCP (dnsmasq on mireo; reachable by hostname)
 
@@ -104,7 +104,7 @@ first boot. Configuration:
 \item
   Stylix theming (cyberdeck/\hspace{0pt}dark palette), Iosevka desktop/\hspace{0pt}app fonts
 \item
-  Intel display rendering with NVIDIA legacy 580 PRIME offload (\passthrough{\lstinline!nvidia-offload!}); Quadro M1000M is Maxwell and needs the legacy branch
+  Intel display rendering with Quadro T1000 PRIME offload (\passthrough{\lstinline!nvidia-offload!}); retains the verified NVIDIA 580 driver
 \item
   Secure Boot via lanzaboote
 \item

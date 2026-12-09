@@ -7,7 +7,7 @@ It started as some dotfiles and somehow turned into a small framework for managi
 ## What's in here?
 
 * ❄️ NixOS + Home Manager
-* 🖥️ `p53` — my desktop/laptop (hostname retained, currently a ThinkPad P50)
+* 🖥️ `p53` — my ThinkPad P53 desktop/laptop
 * 🏠 `mireo` — my home server/router with 17 configured microVMs; nine more specs are disabled
 * 📦 roles, bundles and presets for composing hosts
 * 🔐 sops-nix / age for secrets
@@ -19,7 +19,7 @@ The framework stuff lives mostly under `lib/` and `data/`.
 
 ### p53
 
-The `p53` configuration currently runs on a ThinkPad P50 with Intel graphics and a Quadro M1000M using the legacy 580 NVIDIA driver for PRIME offload.
+The `p53` configuration targets a ThinkPad P53 with an i7-9750H, Intel UHD 630 and a Quadro T1000. PRIME offload keeps the verified NVIDIA 580 driver.
 
 GDM boots straight into [dwl-scroll](docs/dwl-scroll.tex), the only desktop session on the host. GNOME, SwayFX, Plasma, EWM, Aqua and Niri are not enabled. Iosevka fonts, gaming and Sunshine streaming remain.
 
@@ -32,6 +32,8 @@ It handles DHCP/DNS, IPv4 NAT, IPv6 via the FritzBox, NFS, Pixiecore/netboot.xyz
 ## Common commands
 
 Run from the repository root. Rebuild and deploy commands activate configurations; checks do not.
+
+Pushing to `master` does not activate Cachix Deploy. To deploy both hosts through GitHub Actions, manually run **CI** on `master` with **Activate Cachix Deploy for p53 and mireo** enabled. Activation requires the CI checks in that run to pass.
 
 ```sh
 nix develop                 # tools, including just, nixfmt and statix

@@ -17,7 +17,7 @@ let
     name: vm:
     let
       interfaces = vm.config.config.microvm.interfaces;
-      mac = (builtins.head interfaces).mac;
+      inherit (builtins.head interfaces) mac;
       reservation = lib.findFirst (entry: builtins.head entry == mac) null reservations;
     in
     if interfaces == [ ] || reservation == null then

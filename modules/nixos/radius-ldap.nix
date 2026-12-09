@@ -264,7 +264,7 @@ in
 
     services.freeradius = {
       enable = true;
-      configDir = configDir;
+      inherit configDir;
     };
 
     # Fetch the public Let's Encrypt certificate from the Caddy installation

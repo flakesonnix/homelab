@@ -23,7 +23,7 @@
   # Sunshine Game-Streaming (Moonlight), Firewall + Autostart an.
   lucy.sunshine.enable = true;
 
-  # Quadro M1000M (Maxwell): Legacy-580-Treiber + PRIME-Offload.
+  # Quadro T1000 (Turing): 580 beibehalten, wie auf dem P53 verifiziert.
   # Intel treibt das Display, Nvidia per `nvidia-offload` / NVENC (Sunshine).
   lucy.nvidia.enable = true;
   lucy.nvidia.legacy580 = true;

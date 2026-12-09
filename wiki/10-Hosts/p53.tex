@@ -3,7 +3,7 @@
 
 \begin{quote}
 {[}!info{]} Profile
-\textbf{Role:} primary desktop / gaming · \textbf{HW:} currently ThinkPad P50 i7-6700HQ (\passthrough{\lstinline!p53!} hostname retained) · \textbf{IP:} \passthrough{\lstinline!dynamic via DHCP!} (dnsmasq on mireo)
+\textbf{Role:} primary desktop / gaming · \textbf{HW:} ThinkPad P53 i7-9750H · \textbf{IP:} \passthrough{\lstinline!dynamic via DHCP!} (dnsmasq on mireo)
 \textbf{Deploy:} \passthrough{\lstinline!nix run .\#rebuild!} (nh, preferred) or \passthrough{\lstinline!nix run .\#deploy-p53!}
 \end{quote}
 
@@ -18,7 +18,7 @@
 \item
   Stylix cyberdeck dark, Iosevka desktop/\hspace{0pt}app fonts
 \item
-  Intel display rendering + Quadro M1000M PRIME offload (\passthrough{\lstinline!nvidia-offload!}), proprietary legacy 580 driver
+  Intel display rendering + Quadro T1000 PRIME offload (\passthrough{\lstinline!nvidia-offload!}), verified NVIDIA 580 driver
 \item
   Secure Boot via lanzaboote (\passthrough{\lstinline!/var/lib/sbctl!}), suspend-then-hibernate (lid, 30 min timer on battery)
 \item
@@ -58,7 +58,7 @@
 \item
   \passthrough{\lstinline!hosts/p53/host.nix!} --- \passthrough{\lstinline!applyHost!} call · \passthrough{\lstinline!hosts/p53/hardware-configuration.nix!}
 \item
-  \passthrough{\lstinline!hosts/p53/default.nix!} --- P50/\hspace{0pt}X270 hardware profiles, local wheel PolicyKit rule, v4l2loopback build override
+  \passthrough{\lstinline!hosts/p53/default.nix!} --- P53 hardware profile, local wheel PolicyKit rule, v4l2loopback build override
 \end{itemize}
 
 \section{Modules (hosts/p53/configuration.nix)}\label{wiki--10-Hosts-p53-modules-flakenix}
@@ -88,4 +88,3 @@ nix run .#deploy-p53
 \item
   Session keys: \hyperref[wiki--00-Start-Just-Cheatsheet]{Cheatsheet}, \href{../docs/main.pdf}{\texttt{docs/dwl-scroll}}
 \end{itemize}
-

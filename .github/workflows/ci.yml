@@ -1,14 +1,20 @@
 name: CI
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && 'manual' || 'ci' }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
 
 on:
   push:
     branches:
       - master
   pull_request:
+  workflow_dispatch:
+    inputs:
+      activate:
+        description: Activate Cachix Deploy for p53 and mireo
+        type: boolean
+        default: false
 
 jobs:
   # /nix/store is daemon-owned; tar-based actions/cache restores are unsafe.
@@ -57,7 +63,8 @@ jobs:
 
   cache-deploy:
     runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/master' && github.event_name == 'push'
+    needs: [check-light, check-full, eval]
+    if: github.ref == 'refs/heads/master' && github.event_name == 'workflow_dispatch' && inputs.activate
     timeout-minutes: 30
     permissions:
       contents: read

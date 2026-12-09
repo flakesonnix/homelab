@@ -33,7 +33,7 @@ in
     };
     services.matrix-synapse = {
       enable = true;
-      dataDir = cfg.dataDir;
+      inherit (cfg) dataDir;
       settings = {
         server_name = cfg.serverName;
         public_baseurl = "https://${cfg.serverName}/";

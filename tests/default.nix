@@ -894,8 +894,12 @@ let
       ]
     ) "microvm: stable hostKeys replace ephemeral defaults"
     && forceB (lib.any (
-      s: (s.tag or "") == "ssh-host-keys" && s.source == "/var/lib/microvms/testvm/ssh-host-keys"
-    ) hostKeysCfg.microvm.shares) "microvm: host key share wired to per-VM host dir";
+      s:
+      s.tag == "ssh-host-keys"
+      && s.source == "/var/lib/microvms/testvm/ssh-host-keys"
+      && s.mountPoint == "/run/vm-host-keys"
+      && s.readOnly
+    ) hostKeysCfg.microvm.shares) "microvm: per-VM host key share is read-only";
 
   # ---- microvm virtiofsd settle gate (no QEMU-vs-socket race) ----
   waitCfg = nixosEval [
