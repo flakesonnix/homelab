@@ -70,10 +70,10 @@ session in \passthrough{\lstinline!data/hosts/p53/module-flags.nix!}:
 lucy.dwlScroll.enable = true;
 \end{lstlisting}
 
-Rebuild using the repository\textquotesingle s normal command: GDM starts \textbf{dwl-scroll} by
-default and p53 offers no other desktop session. The module does not replace
+After rebuilding, select \textbf{dwl-scroll} in GDM's session menu on p53;
+the default is Plasma 6. The module does not replace
 \passthrough{\lstinline!pkgs.dwl!} or enable \passthrough{\lstinline!programs.dwl!}; GNOME, SwayFX,
-Plasma, EWM, Aqua and Niri are not wired into this host. mireo stays headless.
+EWM, Aqua and Niri are not enabled on this host. mireo stays headless.
 For another NixOS configuration, import \passthrough{\lstinline!nixosModules.dwl-scroll!} from this flake.
 
 The session wrapper imports the Wayland environment \textbf{after} dwl creates its
@@ -635,9 +635,8 @@ The initial layout had two patches; the current package applies four.
   Aqua-module and dotfiles checks; disabled p53 toplevel evaluation.
 \item
   \textbf{Passed:} real-repo flake evaluation after staging, with p53\textquotesingle s
-  \passthrough{\lstinline!lucy.dwlScroll.enable!} set: the p53 toplevel evaluates from the repo
-  itself and its GDM session list contains only \passthrough{\lstinline!dwl-scroll-session!}, with
-  \passthrough{\lstinline!services.displayManager.defaultSession!} set to \passthrough{\lstinline!dwl-scroll!}.
+  \passthrough{\lstinline!lucy.dwlScroll.enable!} set: the p53 toplevel evaluated from the repo
+  itself and its GDM session list included \passthrough{\lstinline!dwl-scroll-session!}.
 \item
   \textbf{Passed:} real headless runtime tests for map/\hspace{0pt}close, stable-width columns,
   vertical insertion/\hspace{0pt}focus/\hspace{0pt}movement, column movement, transfer/\hspace{0pt}split/\hspace{0pt}merge,
@@ -690,4 +689,3 @@ to load the launcher. The retained external \passthrough{\lstinline!menucmd!} an
 The broader \passthrough{\lstinline!nix flake check --no-build!} evaluates all dwl checks, but stops at
 the unrelated \passthrough{\lstinline!pxe-desktop-boot!} package: \passthrough{\lstinline!hosts/pxe-desktop!} still defines the
 removed \passthrough{\lstinline!services.journald.extraConfig!} option (now \passthrough{\lstinline!services.journald.settings.Journal!}).
-

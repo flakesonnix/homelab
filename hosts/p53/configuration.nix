@@ -11,6 +11,7 @@
     ../../modules/nixos/sunshine.nix
     ../../modules/nixos/nvidia.nix
     ../../modules/nixos/nvidia-resume.nix
+    ../../modules/nixos/plasma.nix
     ../../modules/nixos/serial-getty.nix
     ../../modules/nixos/sops.nix
     ../../modules/nixos/waybar.nix

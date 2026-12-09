@@ -24,8 +24,11 @@
       {
         services.xserver.enable = true;
         services.desktopManager.plasma6.enable = true;
-        # Keep GDM's remembered session instead of Plasma's upstream default.
-        services.displayManager.defaultSession = lib.mkIf config.services.displayManager.gdm.enable null;
+        # Keep GDM's remembered session unless the host explicitly selects one.
+        # Override the upstream mkDefault without overriding a host definition.
+        services.displayManager.defaultSession = lib.mkIf config.services.displayManager.gdm.enable (
+          lib.mkOverride 900 null
+        );
 
         programs.dconf.enable = true;
         services.gvfs.enable = true;
