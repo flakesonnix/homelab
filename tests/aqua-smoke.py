@@ -260,12 +260,17 @@ def main(desktop):
                 time.sleep(0.05)
 
             start("wallpaper", ["swaybg", "-m", "fill", "-i", str(share / "wallpaper")], service=True)
-            time.sleep(0.5)
-            alive()
             image = root / "wallpaper.png"
-            run(["grim", str(image)])
-            with Image.open(image) as wallpaper:
-                assert len(wallpaper.convert("RGB").getcolors(wallpaper.width * wallpaper.height)) > 100, "wallpaper did not render"
+            deadline = time.monotonic() + 10
+            while True:
+                alive()
+                run(["grim", str(image)])
+                with Image.open(image) as wallpaper:
+                    # getcolors returns None if the image exceeds the limit.
+                    if wallpaper.convert("RGB").getcolors(100) is None:
+                        break
+                assert time.monotonic() < deadline, "wallpaper did not render"
+                time.sleep(0.05)
 
             start("swaync", ["swaync", "-c", str(share / "notifications.json"), "-s", str(share / "notifications.css")], service=True)
             deadline = time.monotonic() + 10
