@@ -14,7 +14,7 @@
 \begin{itemize}
 \tightlist
 \item
-  GDM starts \textbf{dwl-scroll}, the only desktop session; GNOME, SwayFX, Plasma, EWM, Aqua and Niri are not enabled.
+  GDM defaults to \textbf{dwl-scroll}; KDE Plasma 6 (Wayland) is installed and selectable.
 \item
   Stylix cyberdeck dark, Iosevka desktop/\hspace{0pt}app fonts
 \item
@@ -52,7 +52,7 @@
 \item
   \passthrough{\lstinline!data/hosts/p53/roles.nix!} --- \passthrough{\lstinline![desktop dev gaming]!}
 \item
-  \passthrough{\lstinline!data/hosts/p53/module-flags.nix!} --- dwl-only desktop/GDM, shared desktop services, smartcard, fonts, waydroid\ldots{}
+  \passthrough{\lstinline!data/hosts/p53/module-flags.nix!} --- dwl-scroll default + Plasma session, GDM, shared desktop services, smartcard, fonts, waydroid\ldots{}
 \item
   \passthrough{\lstinline!data/hosts/p53/packages.nix!}, \passthrough{\lstinline!power.nix!}, \passthrough{\lstinline!services.nix!}
 \item
@@ -63,7 +63,7 @@
 
 \section{Modules (hosts/p53/configuration.nix)}\label{wiki--10-Hosts-p53-modules-flakenix}
 
-Shared modules include \passthrough{\lstinline!dwl-scroll!} and \passthrough{\lstinline!lucy-ca!}. Additional imports include \passthrough{\lstinline!audio-stream!}, \passthrough{\lstinline!fonts!}, \passthrough{\lstinline!gaming!}, \passthrough{\lstinline!sunshine!}, \passthrough{\lstinline!nvidia!}, \passthrough{\lstinline!nvidia-resume!}, \passthrough{\lstinline!serial-getty!}, \passthrough{\lstinline!sops!}, \passthrough{\lstinline!waybar!}, \passthrough{\lstinline!hm-base!}, \passthrough{\lstinline!deskflow!}, \passthrough{\lstinline!waydroid!}, \passthrough{\lstinline!lanzaboote!} and \passthrough{\lstinline!run0-sudo-shim!}. GNOME, Plasma, EWM, Niri and Aqua are not imported. Imports do not imply activation; Deskflow is disabled here. Voice stack \passthrough{\lstinline!asterisk!}+\passthrough{\lstinline!voip!} lives on mireo.
+Shared modules include \passthrough{\lstinline!dwl-scroll!} and \passthrough{\lstinline!lucy-ca!}. Additional imports include \passthrough{\lstinline!audio-stream!}, \passthrough{\lstinline!fonts!}, \passthrough{\lstinline!gaming!}, \passthrough{\lstinline!sunshine!}, \passthrough{\lstinline!nvidia!}, \passthrough{\lstinline!nvidia-resume!}, \passthrough{\lstinline!plasma!}, \passthrough{\lstinline!serial-getty!}, \passthrough{\lstinline!sops!}, \passthrough{\lstinline!waybar!}, \passthrough{\lstinline!hm-base!}, \passthrough{\lstinline!deskflow!}, \passthrough{\lstinline!waydroid!}, \passthrough{\lstinline!lanzaboote!} and \passthrough{\lstinline!run0-sudo-shim!}. GNOME, EWM, Niri and Aqua are not enabled. Imports do not imply activation; Deskflow is disabled here. Voice stack \passthrough{\lstinline!asterisk!}+\passthrough{\lstinline!voip!} lives on mireo.
 
 Details: \hyperref[wiki--20-Modules-NixOS-Modules]{NixOS modules}.
 

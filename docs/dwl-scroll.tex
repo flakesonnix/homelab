@@ -70,10 +70,10 @@ session in \passthrough{\lstinline!data/hosts/p53/module-flags.nix!}:
 lucy.dwlScroll.enable = true;
 \end{lstlisting}
 
-Rebuild using the repository\textquotesingle s normal command: GDM starts \textbf{dwl-scroll} by
-default and p53 offers no other desktop session. The module does not replace
+After rebuilding, GDM still starts \textbf{dwl-scroll} by default on p53; Plasma is
+available in the session menu. The module does not replace
 \passthrough{\lstinline!pkgs.dwl!} or enable \passthrough{\lstinline!programs.dwl!}; GNOME, SwayFX,
-Plasma, EWM, Aqua and Niri are not wired into this host. mireo stays headless.
+EWM, Aqua and Niri are not enabled on this host. mireo stays headless.
 For another NixOS configuration, import \passthrough{\lstinline!nixosModules.dwl-scroll!} from this flake.
 
 The session wrapper imports the Wayland environment \textbf{after} dwl creates its

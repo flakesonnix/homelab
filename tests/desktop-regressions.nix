@@ -11,7 +11,9 @@ let
   sqlfluff = lib.findFirst (
     p: (p.pname or "") == "sqlfluff"
   ) (throw "Neovim SQL lint/format package missing") homeCfg.programs.neovim.extraPackages;
-  sessions = cfg.services.displayManager.sessionPackages;
+  sessions = lib.sort builtins.lessThan (
+    lib.concatMap (p: p.providedSessions) cfg.services.displayManager.sessionPackages
+  );
   # dwl owns the dual-GPU selection that SwayFX used to set up. Keep the
   # same scenario coverage against the session-local command block.
   drmScript = pkgs.writeText "desktop-drm.sh" (
@@ -79,20 +81,26 @@ assert lib.elem "homelab:/F+n2movAHVBQ2i7Xe97/IUZxCPeHqd5Ai0ca+EhUBY="
   cfg.nix.settings.trusted-public-keys;
 assert lib.assertMsg (
   cfg.lucy.dwlScroll.enable
+  && cfg.lucy.plasma.enable
   && cfg.services.displayManager.gdm.enable
+  && cfg.security.pam.services.gdm-fingerprint.rules.auth.fprintd.enable
   && !cfg.services.displayManager.sddm.enable
   && !cfg.services.greetd.enable
   && !cfg.services.desktopManager.gnome.enable
-  && !cfg.services.desktopManager.plasma6.enable
+  && cfg.services.desktopManager.plasma6.enable
   && !cfg.programs.sway.enable
   && !cfg.programs.dwl.enable
   && cfg.services.displayManager.defaultSession == "dwl-scroll"
-  && builtins.length sessions == 1
-  && lib.elem "dwl-scroll" (builtins.head sessions).providedSessions
+  && cfg.environment.sessionVariables.QT_QUICK_CONTROLS_STYLE == "Breeze"
+  &&
+    sessions == [
+      "dwl-scroll"
+      "plasma"
+    ]
   && !(cfg.environment.sessionVariables ? WLR_DRM_DEVICES)
   && !(homeCfg.home.sessionVariables ? WLR_DRM_DEVICES)
   && !self.nixosConfigurations.mireo.config.services.desktopManager.gnome.enable
-) "p53 must offer only the dwl-scroll GDM session, with GPU selection kept session-local";
+) "p53 must default to dwl-scroll, keep Plasma selectable in GDM and use Breeze for Plasma's QML";
 assert lib.assertMsg (
   sqlfluff.drvPath == self.nixosConfigurations.p53.pkgs.sqlfluff.drvPath
 ) "Neovim must use upstream sqlfluff, without the obsolete diff-cover HTML fixture patch";

@@ -24,8 +24,18 @@
       {
         services.xserver.enable = true;
         services.desktopManager.plasma6.enable = true;
-        # Keep GDM's remembered session instead of Plasma's upstream default.
-        services.displayManager.defaultSession = lib.mkIf config.services.displayManager.gdm.enable null;
+        # Keep GDM's remembered session unless the host explicitly selects one.
+        # Low priority so `services.displayManager.defaultSession` from the
+        # host (e.g. dwl-scroll) keeps precedence under GDM.
+        services.displayManager.defaultSession = lib.mkIf config.services.displayManager.gdm.enable (
+          lib.mkOverride 900 null
+        );
+
+        # Stylix' Qt target exports QT_STYLE_OVERRIDE=kvantum globally, but
+        # Kvantum is a Qt Widgets style, not a Qt Quick Controls style. Plasma's
+        # QML components then fail to load and plasmashell crashes (black
+        # screen). Breeze ships with Plasma and wins over that override.
+        environment.sessionVariables.QT_QUICK_CONTROLS_STYLE = "Breeze";
 
         programs.dconf.enable = true;
         services.gvfs.enable = true;

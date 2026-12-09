@@ -1,10 +1,10 @@
 {
-  # p53 is a dwl-only desktop: no GNOME, SwayFX, Plasma, EWM or Aqua session.
-  # See docs/dwl-scroll.tex.
+  # dwl-scroll stays the default; Plasma is installed and selectable in GDM.
+  # See docs/modules.tex for the Qt/Kvantum workaround.
   lucy.dwlScroll.enable = true;
+  lucy.plasma.enable = true;
 
-  # dwl-scroll registers a GDM session but does not select a greeter itself.
-  # Keep GDM as the login manager and make dwl-scroll the only/default choice.
+  # Keep GDM (and its fingerprint login), default to the known-good session.
   services.xserver.enable = true;
   services.displayManager.gdm.enable = true;
   services.displayManager.defaultSession = "dwl-scroll";
