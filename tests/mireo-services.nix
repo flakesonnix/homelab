@@ -252,8 +252,10 @@ assert host.services.jitsi-meet.config.startWithAudioMuted == false;
 assert host.services.jitsi-meet.config.prejoinPageEnabled == false;
 assert host.services.jitsi-meet.config.p2p.enabled == false;
 assert !(host.services.jitsi-meet.config ? externalServices);
+assert lib.hasInfix ''local no_auth_placeholder = "unused"''
+  host.services.prosody.virtualHosts."radmobil.casa".extraConfig;
 assert lib.hasInfix
-  ''{ type = "turn", host = "radmobil.casa", port = 443, transport = "tcp", username = "unused", password = "unused" }''
+  ''{ type = "turn", host = "radmobil.casa", port = 443, transport = "tcp", username = no_auth_placeholder, password = no_auth_placeholder }''
   host.services.prosody.virtualHosts."radmobil.casa".extraConfig;
 assert lib.elem "external_services" host.services.prosody.extraModules;
 assert host.services.jitsi-meet.caddy.enable;

@@ -188,8 +188,9 @@
   # coturn on the VPS is no-auth and restricted to the JVB peer. WebRTC still
   # requires a username and credential in the RTCIceServer, so use placeholders.
   services.prosody.virtualHosts."radmobil.casa".extraConfig = ''
+    local no_auth_placeholder = "unused"
     external_services = {
-      { type = "turn", host = "radmobil.casa", port = 443, transport = "tcp", username = "unused", password = "unused" };
+      { type = "turn", host = "radmobil.casa", port = 443, transport = "tcp", username = no_auth_placeholder, password = no_auth_placeholder };
     }
   '';
   # Das Jitsi-Modul erzeugt den VHost ohne Scheme -> Caddy behandelt ihn als
