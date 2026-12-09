@@ -98,7 +98,9 @@ first boot. Configuration:
 \begin{itemize}
 \tightlist
 \item
-  GDM defaults to \textbf{KDE Plasma 6} (Wayland) and offers \textbf{dwl-scroll} as an alternative
+  GDM with \textbf{dwl-scroll} as the only desktop session; GNOME, SwayFX, Plasma, EWM, Aqua and Niri are not enabled
+\item
+  GDM defaults to \passthrough{\lstinline!dwl-scroll!}; no other session to choose from
 \item
   Stylix theming (cyberdeck/\hspace{0pt}dark palette), Iosevka desktop/\hspace{0pt}app fonts
 \item
@@ -147,11 +149,11 @@ first boot. Configuration:
 
 \subsection{Special modules loaded}\label{docs--hosts-special-modules-loaded}
 
-The shared module set supplies \passthrough{\lstinline!dwl-scroll!} and \passthrough{\lstinline!lucy-ca!}. \passthrough{\lstinline!hosts/p53/configuration.nix!} also loads \passthrough{\lstinline!audio-stream!}, \passthrough{\lstinline!fonts!}, \passthrough{\lstinline!gaming!}, \passthrough{\lstinline!sunshine!}, \passthrough{\lstinline!nvidia!}, \passthrough{\lstinline!nvidia-resume!}, \passthrough{\lstinline!plasma!}, \passthrough{\lstinline!serial-getty!}, \passthrough{\lstinline!sops!}, \passthrough{\lstinline!waybar!}, \passthrough{\lstinline!hm-base!}, \passthrough{\lstinline!deskflow!}, \passthrough{\lstinline!waydroid!} and Lanzaboote integration. GNOME, EWM, Niri and Aqua are not enabled on p53. Importing a module does not enable it: Deskflow is disabled here. The Asterisk/\hspace{0pt}VoIP stack is configured on mireo but disabled for now (unused in prod; avoids the slow Asterisk source build on deploy).
+The shared module set supplies \passthrough{\lstinline!dwl-scroll!} and \passthrough{\lstinline!lucy-ca!}. \passthrough{\lstinline!hosts/p53/configuration.nix!} also loads \passthrough{\lstinline!audio-stream!}, \passthrough{\lstinline!fonts!}, \passthrough{\lstinline!gaming!}, \passthrough{\lstinline!sunshine!}, \passthrough{\lstinline!nvidia!}, \passthrough{\lstinline!nvidia-resume!}, \passthrough{\lstinline!serial-getty!}, \passthrough{\lstinline!sops!}, \passthrough{\lstinline!waybar!}, \passthrough{\lstinline!hm-base!}, \passthrough{\lstinline!deskflow!}, \passthrough{\lstinline!waydroid!} and Lanzaboote integration. The GNOME, Plasma, EWM, Niri and Aqua modules are not imported on p53. Importing a module does not enable it: Deskflow is disabled here. The Asterisk/\hspace{0pt}VoIP stack is configured on mireo but disabled for now (unused in prod; avoids the slow Asterisk source build on deploy).
 
-\subsection{dwl-scroll, the alternative session}\label{docs--hosts-dwl-scroll-session}
+\subsection{dwl-scroll, the only session}\label{docs--hosts-dwl-scroll-the-only-session}
 
-Select \textbf{dwl-scroll} using the gear menu in GDM before signing in.
+GDM starts \textbf{dwl-scroll} by default and offers no other desktop session.
 It runs upstream dwl 0.9 with persistent scrolling columns, dwlb status metrics,
 a tray/\hspace{0pt}clock overlay and a built-in application launcher. The Niri-style
 preset uses \textbf{Super}. GPU selection happens in the session: Intel is added

@@ -372,8 +372,8 @@ terminals/\hspace{0pt}editors, launchers, notifications, lockscreens, media text
 
 GNOME shell configuration. \passthrough{\lstinline!lucy.gnome.enable!} flag. Extensions manager for GNOME shell extensions. The module also provided \passthrough{\lstinline!gvfs!}, Avahi and dconf; on p53 those services are now enabled directly in \passthrough{\lstinline!data/hosts/p53/module-flags.nix!}.
 
-Neither module is enabled on p53: GDM offers Plasma and dwl-scroll instead.
-SwayFX is no longer configured on p53.
+Neither module is enabled on p53: GDM is still the greeter, but dwl-scroll is the
+only session. SwayFX is no longer configured on p53.
 
 \subsection{\texorpdfstring{\texttt{ewm.nix}}{ewm.nix}}\label{docs--modules-ewmnix}
 
@@ -385,13 +385,11 @@ Not enabled on p53; bring your own Emacs init if you enable it on another host.
 
 \subsection{\texorpdfstring{\texttt{plasma.nix}}{plasma.nix}}\label{docs--modules-plasmanix}
 
-\passthrough{\lstinline!lucy.plasma.enable!} enables Plasma 6. With the default
-\passthrough{\lstinline!displayManager = "greetd"!}, this module leaves the configured
-greeter in place. Under GDM it lets the greeter remember the last session unless
-the host sets \passthrough{\lstinline!services.displayManager.defaultSession!} explicitly.
-Selecting \passthrough{\lstinline!"sddm"!}
+\passthrough{\lstinline!lucy.plasma.enable!} enables Plasma 6; \passthrough{\lstinline!displayManager!} selects \passthrough{\lstinline!greetd!}
+(default) or \passthrough{\lstinline!sddm!}. Under GDM the module keeps the greeter and resets
+\passthrough{\lstinline!defaultSession!} to null so GDM remembers the last session. Selecting SDDM
 disables GDM/\hspace{0pt}greetd and chooses the installed \passthrough{\lstinline!niri!} session when enabled,
-otherwise \passthrough{\lstinline!plasma!}. On p53, GDM defaults to Plasma and offers dwl-scroll.
+otherwise \passthrough{\lstinline!plasma!}. Not enabled on p53; dwl-scroll is the only session there.
 
 \subsection{\texorpdfstring{\texttt{sunshine.nix}}{sunshine.nix}}\label{docs--modules-sunshinenix}
 

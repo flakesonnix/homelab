@@ -38,7 +38,8 @@ let
       };
     }
   ];
-  # Aqua is not enabled on p53; exercise it in the isolated `custom` configuration.
+  # p53 is dwl-only: Aqua is no longer wired into that host, but the module
+  # stays covered through the isolated `custom` evaluation below.
   p53 = self.nixosConfigurations.p53.config;
   mireo = self.nixosConfigurations.mireo.config;
   provides = name: package: lib.elem name (package.providedSessions or [ ]);
@@ -86,6 +87,8 @@ assert lib.all (name: !(disabled.systemd.user.services ? ${name})) (lib.attrName
 assert !mireo.lucy.aqua.enable;
 assert !lib.any (provides "aqua") mireo.services.displayManager.sessionPackages;
 assert !lib.any (provides "aqua") p53.services.displayManager.sessionPackages;
+assert p53.services.displayManager.gdm.enable;
+assert p53.services.displayManager.defaultSession == "dwl-scroll";
 assert lib.elem session custom.environment.systemPackages;
 assert custom.security.pam.services ? swaylock;
 assert custom.services.gvfs.enable && custom.services.tumbler.enable;

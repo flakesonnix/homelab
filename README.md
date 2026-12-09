@@ -21,7 +21,7 @@ The framework stuff lives mostly under `lib/` and `data/`.
 
 The `p53` configuration targets a ThinkPad P53 with an i7-9750H, Intel UHD 630 and a Quadro T1000. PRIME offload keeps the verified NVIDIA 580 driver.
 
-GDM defaults to KDE Plasma 6 (Wayland) and still offers [dwl-scroll](docs/dwl-scroll.tex) in the session menu. Fingerprint login, Iosevka fonts, gaming and Sunshine streaming remain.
+GDM boots straight into [dwl-scroll](docs/dwl-scroll.tex), the only desktop session on the host. GNOME, SwayFX, Plasma, EWM, Aqua and Niri are not enabled. Iosevka fonts, gaming and Sunshine streaming remain.
 
 ### mireo
 
