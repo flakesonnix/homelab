@@ -84,6 +84,9 @@
     .queue-panel h2 { margin: 0; font-size: 16px; letter-spacing: -.02em; }
     .queue-meta { margin: 5px 0 0; color: #9eada1; font-size: 13px; }
     .quiet-button { padding: 8px 10px; background: transparent; }
+    .autoplay-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 16px; }
+    #autoplay { flex-shrink: 0; }
+    #autoplay[aria-pressed=true]:not(:disabled) { color: #a9dec0; border-color: #a9dec0; }
     .queue-list { list-style: none; margin: 16px 0 0; padding: 0; }
     .queue-item { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 10px 12px; align-items: center; padding: 18px 0; border-top: 1px solid #ffffff0d; }
     .queue-index { flex: 0 0 24px; color: #8c9a8f; font-size: 12px; text-align: center; font-variant-numeric: tabular-nums; }
@@ -169,6 +172,7 @@
       </section>
       <section class="panel queue-panel" aria-labelledby="queue-title">
         <div class="section-heading"><div><h2 id="queue-title">Als Nächstes</h2><p id="queue-meta" class="queue-meta">Noch keine Titel</p></div><button id="queue-clear" class="quiet-button" type="button" disabled>Leeren</button></div>
+        <div class="autoplay-row"><p id="autoplay-hint" class="queue-meta">Spielt ähnliche Titel, wenn die Warteschlange endet.</p><button id="autoplay" class="quiet-button" type="button" aria-label="Autoplay" aria-pressed="false" aria-describedby="autoplay-hint" disabled>Autoplay: Aus</button></div>
         <ol id="queue-list" class="queue-list" aria-label="Aktueller und nächste Titel"></ol>
         <p id="queue-empty" class="queue-empty">Deine nächsten Titel erscheinen hier.</p>
       </section>
@@ -217,6 +221,7 @@
   let refreshing = false;
   let searchVersion = 0;
   let canControl = false;
+  let autoplayEnabled = false;
   function applyPermissions(state) {
     canControl = state.permissions?.control === true && typeof state.user === 'string' && !!state.user;
     $('account-label').textContent = canControl ? 'Angemeldet als ' + state.user : 'Gastmodus';
@@ -225,7 +230,12 @@
     $('play-now').hidden = !canControl;
     $('play-now').disabled = !canControl;
     $('choice-note').textContent = canControl ? 'Direkt abspielen ersetzt die aktuelle Warteschlange.' : 'Der Titel wird hinten angehängt. Die aktuelle Wiedergabe läuft weiter.';
-    for (const id of ['pause', 'stop', 'volume']) $(id).disabled = !canControl;
+    for (const id of ['pause', 'stop', 'volume', 'autoplay']) $(id).disabled = !canControl;
+  }
+  function renderAutoplay(enabled) {
+    autoplayEnabled = enabled === true;
+    $('autoplay').setAttribute('aria-pressed', String(autoplayEnabled));
+    $('autoplay').textContent = autoplayEnabled ? 'Autoplay: An' : 'Autoplay: Aus';
   }
   function chooseTrack(url, title = '') {
     pendingUrl = url;
@@ -302,14 +312,14 @@
     const rest = String(seconds % 60).padStart(2, '0');
     return hours ? hours + ':' + String(minutes).padStart(2, '0') + ':' + rest : minutes + ':' + rest;
   }
-  function renderQueue(items) {
+  function renderQueue(items, autoplaySearching = false) {
     const visible = (Array.isArray(items) ? items : []).filter(item => !item.played && Number.isSafeInteger(item.id));
     const signature = JSON.stringify([visible, canControl]);
     const upcoming = visible.filter(item => !item.current).length;
-    $('queue-meta').textContent = upcoming ? upcoming + ' Titel als Nächstes' : 'Keine weiteren Titel';
+    $('queue-meta').textContent = upcoming ? upcoming + ' Titel als Nächstes' : autoplaySearching ? 'Autoplay sucht einen ähnlichen Titel …' : 'Keine weiteren Titel';
     $('queue-clear').disabled = !canControl || upcoming === 0;
     $('next').disabled = !canControl || upcoming === 0;
-    $('queue-empty').hidden = upcoming > 0;
+    $('queue-empty').hidden = upcoming > 0 || autoplaySearching;
     $('queue-empty').textContent = visible.length ? 'Füge weitere Titel hinzu, um deine Warteschlange zu füllen.' : 'Deine nächsten Titel erscheinen hier.';
     if (signature === queueSignature) return;
     queueSignature = signature;
@@ -394,6 +404,7 @@
     try {
       const state = await api('/api/status');
       applyPermissions(state);
+      renderAutoplay(state.autoplay);
       $('title').textContent = state.idle ? 'Nichts wird abgespielt' : (state.title || 'Wird geladen …');
       $('status').textContent = state.paused ? 'Pausiert' : state.idle ? 'Wartet auf Musik' : 'Wiedergabe läuft';
       $('state-dot').dataset.state = state.paused ? 'paused' : state.idle ? 'idle' : 'playing';
@@ -410,7 +421,7 @@
         $('seek').value = hasTimeline && Number.isFinite(state.position) ? Math.min(state.position, state.duration) : 0;
         $('elapsed').textContent = hasTimeline ? formatTime(state.position) : '–:––';
       }
-      renderQueue(state.items);
+      renderQueue(state.items, state.autoplay_searching === true);
       if (state.volume !== null && document.activeElement !== $('volume')) {
         $('volume').value = Math.round(state.volume);
         $('volume-value').textContent = $('volume').value + ' %';
@@ -434,6 +445,7 @@
   $('queue').addEventListener('click', () => { $('choice').close(); send('queue', {url: pendingUrl}); });
   $('cancel').addEventListener('click', () => $('choice').close());
   for (const action of ['pause', 'previous', 'next', 'stop']) $(action).addEventListener('click', () => send(action));
+  $('autoplay').addEventListener('click', () => send('autoplay', {value: !autoplayEnabled}));
   $('queue-clear').addEventListener('click', () => {
     if (confirm('Alle wartenden Titel entfernen? Der aktuelle Titel läuft weiter.')) send('clear-queue');
   });

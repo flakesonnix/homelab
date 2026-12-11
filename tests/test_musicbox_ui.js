@@ -18,7 +18,7 @@ function element() {
   };
 }
 const elements = {};
-for (const id of ['form', 'url', 'choice', 'pending-url', 'pending-title', 'choice-note', 'play-now', 'queue', 'cancel', 'pause', 'pause-label', 'pause-icon', 'play-icon', 'state-dot', 'previous', 'next', 'stop', 'volume', 'volume-value', 'message', 'login', 'title', 'status', 'seek', 'elapsed', 'duration', 'queue-list', 'queue-meta', 'queue-empty', 'queue-clear', 'search-form', 'search-source', 'search-query', 'search-submit', 'search-results', 'search-status', 'account-label', 'sign-in', 'control-hint']) {
+for (const id of ['form', 'url', 'choice', 'pending-url', 'pending-title', 'choice-note', 'play-now', 'queue', 'cancel', 'pause', 'pause-label', 'pause-icon', 'play-icon', 'state-dot', 'previous', 'next', 'stop', 'volume', 'volume-value', 'message', 'login', 'title', 'status', 'seek', 'elapsed', 'duration', 'queue-list', 'queue-meta', 'queue-empty', 'queue-clear', 'autoplay', 'search-form', 'search-source', 'search-query', 'search-submit', 'search-results', 'search-status', 'account-label', 'sign-in', 'control-hint']) {
   elements[id] = element();
 }
 elements.login.hidden = true;
@@ -27,7 +27,7 @@ const requests = [];
 const state = {
   user: 'lucy', permissions: {queue: true, control: true},
   title: 'Aktueller Titel', idle: false, paused: false, volume: 70,
-  position: 35, duration: 120, seekable: true, can_previous: true,
+  position: 35, duration: 120, seekable: true, can_previous: true, autoplay: false,
   items: [
     {id: 4, title: 'Aktueller Titel', current: true, played: false},
     {id: 5, title: '<img src=x onerror=alert(1)>', current: false, played: false},
@@ -293,6 +293,22 @@ async function main() {
   elements['search-form'].fire('submit');
   assert.equal(requests.length, beforeEmptySearch, 'blank searches must not make requests');
 
+  assert.equal(elements.autoplay.disabled, false);
+  assert.equal(elements.autoplay.attributes['aria-pressed'], 'false');
+  state.autoplay = true;
+  state.autoplay_searching = true;
+  elements.autoplay.fire('click');
+  assert.deepEqual(calls.at(-1), {action: 'autoplay', value: true});
+  await new Promise(setImmediate);
+  assert.equal(elements.autoplay.attributes['aria-pressed'], 'true');
+  assert.match(elements['queue-meta'].textContent, /Autoplay sucht/);
+  state.autoplay = false;
+  state.autoplay_searching = false;
+  elements.autoplay.fire('click');
+  assert.deepEqual(calls.at(-1), {action: 'autoplay', value: false});
+  await new Promise(setImmediate);
+  assert.equal(elements.autoplay.attributes['aria-pressed'], 'false');
+
   state.user = null;
   state.permissions.control = false;
   state.idle = false;
@@ -307,13 +323,14 @@ async function main() {
   assert.equal(elements['sign-in'].hidden, false);
   assert.equal(elements['control-hint'].hidden, false);
   assert.equal(elements['play-now'].hidden, true);
-  for (const id of ['pause', 'stop', 'previous', 'next', 'volume', 'seek', 'queue-clear', 'play-now']) {
+  for (const id of ['pause', 'stop', 'previous', 'next', 'volume', 'seek', 'queue-clear', 'play-now', 'autoplay']) {
     assert.equal(elements[id].disabled, true, id + ' is unavailable to guests');
   }
   assert.equal(elements['queue-list'].children[1].children.length, 2, 'guests must not see reorder/play/remove actions');
   assert.equal(elements.duration.textContent, '2:00', 'guests can still see the playback timeline');
   const guestCalls = calls.length;
   elements.pause.fire('click');
+  elements.autoplay.fire('click');
   elements['play-now'].fire('click');
   assert.equal(calls.length, guestCalls, 'manually triggering disabled controls must not make requests');
   elements.url.value = 'https://youtu.be/guest-track';

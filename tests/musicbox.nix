@@ -39,14 +39,32 @@ let
     HTTPServer(("127.0.0.1", 9091), Handler).serve_forever()
   '';
   createTone = pkgs.writeText "musicbox-create-tone.py" ''
+    import struct
     import wave
-    with wave.open('/run/musicbox/tone.wav', 'wb') as tone:
-        tone.setparams((1, 2, 8000, 0, 'NONE', 'not compressed'))
-        tone.writeframes(b'\0\0' * 8000 * 20)
+    from pathlib import Path
+    for filename, duration, title in (
+        ('tone.wav', 20, b'Test tone'),
+        ('short.wav', 3, b'Test tone'),
+        ('autoplay.wav', 20, b'Autoplay tone'),
+    ):
+        path = Path('/run/musicbox') / filename
+        with wave.open(str(path), 'wb') as tone:
+            tone.setparams((1, 2, 8000, 0, 'NONE', 'not compressed'))
+            tone.writeframes(b'\0\0' * 8000 * duration)
+        name = title + b'\0'
+        info = b'INFOINAM' + struct.pack('<I', len(name)) + name + b'\0' * (len(name) % 2)
+        data = path.read_bytes()
+        data = data[:36] + b'LIST' + struct.pack('<I', len(info)) + info + data[36:]
+        path.write_bytes(b'RIFF' + struct.pack('<I', len(data) - 8) + data[8:])
   '';
   fakeYtdlp = pkgs.writeShellScriptBin "yt-dlp" ''
+    file="tone.wav"
     for arg in "$@"; do
       case "$arg" in
+        "ytsearch10:Test tone")
+          printf '%s\n' '{"entries":[{"url":"https://youtu.be/manual","title":"Same track as a short link"},{"url":"https://youtu.be/autoplay","title":"Autoplay tone"}]}'
+          exit 0
+          ;;
         ytsearch10:*)
           printf '%s\n' '{"entries":[{"url":"https://www.youtube.com/watch?v=test","title":"YouTube search result","uploader":"Test artist","duration":120,"thumbnails":[{"url":"https://i.ytimg.com/vi/test/hqdefault.jpg"}]}]}'
           exit 0
@@ -55,10 +73,16 @@ let
           printf '%s\n' '{"entries":[{"url":"https://soundcloud.com/artist/track","title":"SoundCloud search result","uploader":"Test artist","thumbnail":"https://i1.sndcdn.com/artworks-test-large.jpg"}]}'
           exit 0
           ;;
+        "https://www.youtube.com/watch?v=autoplay")
+          file="autoplay.wav"
+          ;;
+        "https://youtu.be/short"|"https://www.youtube.com/watch?v=manual")
+          file="short.wav"
+          ;;
       esac
     done
     touch /run/musicbox/extractor-called
-    printf '%s\n' '{"id":"test","title":"Test tone","url":"http://127.0.0.1:8123/tone.wav","ext":"wav","protocol":"http"}'
+    printf '{"id":"test","title":"Test tone","url":"http://127.0.0.1:8123/%s","ext":"wav","protocol":"http"}\n' "$file"
   '';
 in
 pkgs.testers.runNixOSTest {
@@ -268,5 +292,18 @@ pkgs.testers.runNixOSTest {
     machine.succeed("test $(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -H 'X-Musicbox: 1' -H 'Remote-User: lucy' -d '{\"action\":\"play\",\"url\":\"https://127.0.0.1/\"}' http://127.0.0.1:8095/api/control) = 400")
     machine.succeed("curl -fsS -X POST -H 'Content-Type: application/json' -H 'X-Musicbox: 1' -H 'Remote-User: lucy' -d '{\"action\":\"stop\"}' http://127.0.0.1:8095/api/control")
     machine.wait_until_succeeds("curl -fsS http://127.0.0.1:8095/api/status | grep '\"idle\": true'", timeout=30)
+    with subtest("Autoplay continues at natural EOF and gives queued tracks priority"):
+        assert not status()["autoplay"]
+        control("autoplay", value=True)
+        control("play", url="https://youtu.be/short")
+        control("queue", url="https://www.youtube.com/watch?v=manual")
+        queued_id = status()["items"][-1]["id"]
+        wait_status = "curl -fsS http://127.0.0.1:8095/api/status | "
+        machine.wait_until_succeeds(wait_status + f"${pkgs.python3}/bin/python3 -c 'import json,sys; s=json.load(sys.stdin); assert any(x[\"current\"] and x[\"id\"] == {queued_id} for x in s[\"items\"])'", timeout=30)
+        machine.wait_until_succeeds(wait_status + "grep '\"title\": \"Autoplay tone\"'", timeout=30)
+        assert status()["items"][1]["played"]
+        control("stop")
+        state = status()
+        assert state["idle"] and state["autoplay"] and not state["autoplay_searching"], state
   '';
 }

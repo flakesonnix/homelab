@@ -4,6 +4,7 @@
 import argparse
 import json
 import math
+import re
 import socket
 import subprocess
 import tempfile
@@ -224,16 +225,41 @@ def valid_url(value):
         return False
 
 
+def track_url(value):
+    """Canonical single-track URL, ignoring playlist and tracking parameters."""
+    if not valid_url(value):
+        return None
+    parts = urlsplit(value)
+    path = parts.path.strip("/").split("/")
+    if parts.hostname in {"youtu.be", "www.youtu.be"}:
+        video = path[0] if len(path) == 1 else ""
+    elif parts.hostname.endswith("soundcloud.com"):
+        if parts.hostname != "on.soundcloud.com" and len(path) == 2 and all(path):
+            return "https://soundcloud.com/" + "/".join(path)
+        return None
+    elif parts.path == "/watch":
+        video = parse_qs(parts.query).get("v", [""])[0]
+    else:
+        video = path[1] if len(path) == 2 and path[0] in {"shorts", "live", "embed"} else ""
+    if re.fullmatch(r"[A-Za-z0-9_-]+", video):
+        return "https://www.youtube.com/watch?v=" + video
+    return None
+
+
+def mpv_messages(stream):
+    while line := stream.readline(65537):
+        if len(line) > 65536:
+            raise OSError("mpv response too large")
+        yield json.loads(line)
+
+
 def mpv_command(socket_path, command):
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as conn:
         conn.settimeout(3)
         conn.connect(socket_path)
         conn.sendall(json.dumps({"command": command}).encode() + b"\n")
         with conn.makefile("rb") as stream:
-            while line := stream.readline(65537):
-                if len(line) > 65536:
-                    raise OSError("mpv response too large")
-                response = json.loads(line)
+            for response in mpv_messages(stream):
                 if "error" in response:
                     if response["error"] != "success":
                         raise ValueError(response["error"])
@@ -241,10 +267,105 @@ def mpv_command(socket_path, command):
     raise OSError("mpv disconnected")
 
 
-def make_handler(socket_path, html):
+class Autoplay:
+    """Continue after a natural EOF, independently of connected web clients."""
+
+    def __init__(self, socket_path, player_lock, search):
+        self.socket_path = socket_path
+        self.lock = player_lock
+        self.search = search
+        self.enabled = False
+        self.track = None
+        self.finished = None
+
+    def player(self, *command):
+        return mpv_command(self.socket_path, list(command))
+
+    def monitor(self):
+        while True:
+            try:
+                with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as conn:
+                    conn.connect(self.socket_path)
+                    conn.sendall(b'{"command":["observe_property",1,"idle-active"]}\n')
+                    with conn.makefile("rb") as stream:
+                        for event in mpv_messages(stream):
+                            self.handle_event(event)
+            except (OSError, ValueError):
+                pass  # Reconnect if mpv isn't ready or has restarted.
+            with self.lock:
+                self.track = self.finished = None
+            time.sleep(1)
+
+    def handle_event(self, event):
+        kind = event.get("event")
+        if kind == "property-change" and event.get("name") == "idle-active" and event.get("data") is True:
+            with self.lock:
+                finished = self.finished
+            if finished is not None:
+                self.continue_after(finished)
+            return
+
+        with self.lock:
+            if kind == "start-file":
+                self.track = self.finished = None
+            elif kind == "file-loaded":
+                playlist = self.player("get_property", "playlist") or []
+                entry = next((item for item in playlist if item.get("current")), None)
+                if entry and valid_url(url := entry.get("filename")):
+                    try:
+                        title = self.player("get_property", "media-title")
+                    except ValueError:
+                        title = None
+                    self.track = (entry["id"], url, title or entry.get("title") or fallback_title(url))
+            elif kind == "end-file":
+                if self.enabled and event.get("reason") == "eof" and self.track and self.track[0] == event.get("playlist_entry_id"):
+                    self.finished = self.track
+                self.track = None
+
+    def exhausted_playlist(self, entry_id):
+        if self.player("get_property", "idle-active") is not True or self.player("get_property", "pause"):
+            return None
+        # mpv keeps played entries after EOF. The finished title must be the
+        # last entry and there must be no entry starting in the meantime.
+        playlist = self.player("get_property", "playlist")
+        if playlist and playlist[-1]["id"] == entry_id and not any(item.get("current") for item in playlist):
+            return playlist
+        return None
+
+    def continue_after(self, finished):
+        entry_id, url, title = finished
+        try:
+            with self.lock:
+                if self.finished is not finished or not self.exhausted_playlist(entry_id):
+                    return
+            source = "soundcloud" if urlsplit(url).hostname.endswith("soundcloud.com") else "youtube"
+            # Prefer the artist when the player title has the usual Artist - Track form.
+            query = " ".join("".join(c if ord(c) >= 32 else " " for c in title).split())
+            results = self.search.search(source, (query.split(" - ", 1)[0] or query)[:200])
+            with self.lock:
+                if self.finished is not finished or not (playlist := self.exhausted_playlist(entry_id)):
+                    return  # A user stopped playback, disabled Autoplay or queued another song.
+                played = {track_url(item.get("filename")) for item in playlist}
+                for item in results:
+                    candidate = track_url(item["url"])
+                    if candidate and candidate not in played and item["title"].casefold() != title.casefold():
+                        self.player("loadfile", candidate, "append-play")
+                        break
+        except (RuntimeError, ValueError):
+            pass  # A failed search or no playable results leaves mpv idle.
+        finally:
+            with self.lock:
+                if self.finished is finished:
+                    self.finished = None
+
+
+def make_handler(socket_path, html, *, monitor_player=False):
     player_lock = threading.Lock()
     titles = TitleResolver()
     search = Search()
+    autoplay = Autoplay(socket_path, player_lock, search)
+    if monitor_player:
+        threading.Thread(target=autoplay.monitor, name="musicbox-autoplay", daemon=True).start()
 
     class Handler(BaseHTTPRequestHandler):
         def user(self):
@@ -306,15 +427,18 @@ def make_handler(socket_path, html):
                         "seekable": prop("seekable"),
                         "queue": len(playlist),
                         "can_previous": current > 0,
+                        "autoplay": autoplay.enabled,
+                        "autoplay_searching": autoplay.finished is not None,
                     }
+                exhausted = current < 0 and state["idle"] is True
                 state["items"] = [
                     {
                         "id": item["id"],
                         "title": (state["title"] if item.get("current") and state["title"] else None)
-                        or item.get("title") or (titles.title(item.get("filename")) if current < 0 or index >= current else None)
+                        or item.get("title") or (titles.title(item.get("filename")) if not exhausted and index >= current else None)
                         or fallback_title(item.get("filename")),
                         "current": bool(item.get("current")),
-                        "played": current >= 0 and index < current,
+                        "played": exhausted or index < current,
                     }
                     for index, item in enumerate(playlist) if type(item.get("id")) is int
                 ]
@@ -353,6 +477,10 @@ def make_handler(socket_path, html):
                     command = ["playlist-prev", "weak"]
                 elif action == "clear-queue":
                     command = None
+                elif action == "autoplay":
+                    if type(request.get("value")) is not bool:
+                        raise ValueError("Ungültiger Autoplay-Wert")
+                    command = None
                 elif action == "volume":
                     value = request.get("value")
                     if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 100:
@@ -363,6 +491,10 @@ def make_handler(socket_path, html):
                 else:
                     raise ValueError("Unbekannte Aktion")
                 with player_lock:
+                    if action == "autoplay":
+                        autoplay.enabled = request["value"]
+                        if not autoplay.enabled:
+                            autoplay.finished = None
                     was_idle = action == "queue" and mpv_command(socket_path, ["get_property", "idle-active"])
                     if action == "clear-queue":
                         playlist = mpv_command(socket_path, ["get_property", "playlist"])
@@ -411,6 +543,10 @@ def make_handler(socket_path, html):
                             command = ["playlist-move", index + 1, index]
                     if command is not None:
                         mpv_command(socket_path, command)
+                    if action in ("play", "queue", "stop", "next", "previous", "play-item"):
+                        autoplay.finished = None
+                    if action == "stop":
+                        autoplay.track = None
                     # mpv retains pause when playback is started explicitly.
                     if action in ("play", "play-item", "previous") or was_idle:
                         mpv_command(socket_path, ["set_property", "pause", False])
@@ -430,7 +566,8 @@ def main():
     parser.add_argument("--socket", required=True)
     parser.add_argument("--html", required=True)
     args = parser.parse_args()
-    ThreadingHTTPServer((args.listen, args.port), make_handler(args.socket, Path(args.html).read_bytes())).serve_forever()
+    handler = make_handler(args.socket, Path(args.html).read_bytes(), monitor_player=True)
+    ThreadingHTTPServer((args.listen, args.port), handler).serve_forever()
 
 
 if __name__ == "__main__":

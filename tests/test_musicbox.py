@@ -4,7 +4,7 @@ import sys
 import threading
 import unittest
 from http.server import ThreadingHTTPServer
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
@@ -35,6 +35,82 @@ class MusicboxTest(unittest.TestCase):
         ):
             with self.subTest(url=url):
                 self.assertFalse(musicbox.valid_url(url))
+
+    def test_autoplay_canonical_single_tracks(self):
+        youtube = "https://www.youtube.com/watch?v=abc"
+        for value in ("https://youtu.be/abc?si=xyz", youtube + "&list=PLabc",
+                      "https://www.youtube.com/shorts/abc"):
+            self.assertEqual(musicbox.track_url(value), youtube)
+        soundcloud = "https://soundcloud.com/artist/track"
+        self.assertEqual(musicbox.track_url(soundcloud + "?si=xyz"), soundcloud)
+        for value in ("https://www.youtube.com/playlist?list=PLabc",
+                      "https://soundcloud.com/artist/sets/songs", "https://other.example/track"):
+            self.assertIsNone(musicbox.track_url(value))
+
+    def test_autoplay_only_fills_a_finished_queue_and_skips_duplicate_tracks(self):
+        first = {"id": 5, "filename": "https://youtu.be/first"}
+        last = {"id": 6, "filename": "https://youtu.be/last"}
+        for enabled, reason, idle, queued, paused, expected in (
+            (True, "eof", True, False, False, True),
+            (False, "eof", True, False, False, False),
+            (True, "stop", True, False, False, False),
+            (True, "error", True, False, False, False),
+            (True, "eof", False, False, False, False),
+            (True, "eof", True, True, False, False),
+            (True, "eof", True, False, True, False),
+        ):
+            with self.subTest(enabled=enabled, reason=reason, idle=idle, queued=queued, paused=paused):
+                search = Mock()
+                search.search.return_value = [
+                    {"url": "https://www.youtube.com/watch?v=first", "title": "Already played"},
+                    {"url": "https://youtu.be/last?si=abc", "title": "Also already played"},
+                    {"url": "https://www.youtube.com/playlist?list=mix", "title": "Playlist"},
+                    {"url": "https://youtu.be/new", "title": "New song"},
+                ]
+                autoplay = musicbox.Autoplay("unused", threading.Lock(), search)
+                autoplay.enabled = enabled
+                props = {"playlist": [first, dict(last, current=True)], "media-title": "Artist - Last song",
+                         "idle-active": idle, "pause": paused}
+                with patch.object(autoplay, "player", side_effect=lambda *cmd: props.get(cmd[1])) as player:
+                    autoplay.handle_event({"event": "file-loaded"})
+                    props["playlist"] = [first, last] + ([{"id": 7, "filename": "https://youtu.be/queued"}] if queued else [])
+                    autoplay.handle_event({"event": "end-file", "reason": reason, "playlist_entry_id": 6})
+                    if idle:
+                        autoplay.handle_event({"event": "property-change", "name": "idle-active", "data": True})
+                    loads = [cmd.args for cmd in player.call_args_list if cmd.args[0] == "loadfile"]
+                    self.assertEqual(loads, [("loadfile", "https://www.youtube.com/watch?v=new", "append-play")] if expected else [])
+                    if expected:
+                        search.search.assert_called_once_with("youtube", "Artist")
+                    else:
+                        search.search.assert_not_called()
+
+    def test_autoplay_rechecks_player_after_search(self):
+        entry = {"id": 6, "filename": "https://soundcloud.com/artist/last"}
+        for change in ("cancelled", "queued", "failed", "none", "continue"):
+            with self.subTest(change=change):
+                search = Mock()
+                autoplay = musicbox.Autoplay("unused", threading.Lock(), search)
+                autoplay.enabled = True
+                autoplay.finished = (6, entry["filename"], "Artist - Last song")
+                props = {"playlist": [entry], "idle-active": True, "pause": False}
+
+                def find(*_args):
+                    with autoplay.lock:  # Searches must not block other controls.
+                        if change == "cancelled":
+                            autoplay.finished = None
+                        elif change == "queued":
+                            props["playlist"].append({"id": 7, "current": True})
+                        elif change == "failed":
+                            raise RuntimeError("Search unavailable")
+                    return [] if change == "none" else [{"title": "Suggested", "url": "https://soundcloud.com/artist/follow-up?si=xyz"}]
+
+                search.search.side_effect = find
+                with patch.object(autoplay, "player", side_effect=lambda *cmd: props.get(cmd[1])) as player:
+                    autoplay.continue_after(autoplay.finished)
+                    search.search.assert_called_once_with("soundcloud", "Artist")
+                    loads = [cmd.args for cmd in player.call_args_list if cmd.args[0] == "loadfile"]
+                    self.assertEqual(loads, [("loadfile", "https://soundcloud.com/artist/follow-up", "append-play")] if change == "continue" else [])
+                    self.assertIsNone(autoplay.finished)
 
     def test_title_lookup_is_background_cached_and_bounded(self):
         class FakeResponse:
@@ -223,7 +299,7 @@ class MusicboxTest(unittest.TestCase):
                     state = json.load(response)
                 self.assertIsNone(state["user"])
                 self.assertEqual(state["permissions"], {"queue": True, "control": False})
-                for action in ("play", "pause", "stop", "next", "previous", "clear-queue",
+                for action in ("play", "pause", "stop", "next", "previous", "clear-queue", "autoplay",
                                "volume", "play-item", "remove-item", "move-up", "move-down", "seek"):
                     before = list(commands)
                     request = Request(base + "/api/control", data=json.dumps({
@@ -283,6 +359,10 @@ class MusicboxTest(unittest.TestCase):
                 self.assertEqual(post({"action": "play", "url": "https://127.0.0.1/"}, headers), 400)
                 self.assertEqual(post({"action": "volume", "value": True}, headers), 400)
                 self.assertEqual(post({"action": "volume", "value": 101}, headers), 400)
+                with urlopen(base + "/api/status") as response:
+                    self.assertIs(json.load(response)["autoplay"], False)
+                self.assertEqual(post({"action": "autoplay", "value": 1}, headers), 400)
+                self.assertEqual(post({"action": "autoplay", "value": True}, headers), 200)
                 self.assertEqual(post({"action": "play", "url": "https://youtu.be/abc"}, headers), 200)
                 self.assertEqual(post({"action": "queue", "url": "https://soundcloud.com/a/b"}, headers), 200)
                 self.assertEqual(commands[-4:], [["loadfile", "https://youtu.be/abc", "replace"], ["set_property", "pause", False], ["get_property", "idle-active"], ["loadfile", "https://soundcloud.com/a/b", "append-play"]])
@@ -297,6 +377,10 @@ class MusicboxTest(unittest.TestCase):
                     self.assertEqual(status["items"][1]["title"], "SoundCloud · artist – second track")
                     self.assertEqual(status["duration"], 120)
                     self.assertTrue(status["seekable"])
+                    self.assertIs(status["autoplay"], True)
+                self.assertEqual(post({"action": "autoplay", "value": False}, headers), 200)
+                with urlopen(base + "/api/status") as response:
+                    self.assertIs(json.load(response)["autoplay"], False)
                 self.assertEqual(post({"action": "remove-item", "id": 10}, headers), 400)
                 self.assertEqual(post({"action": "remove-item", "id": 999}, headers), 400)
                 self.assertEqual(post({"action": "remove-item", "id": True}, headers), 400)
