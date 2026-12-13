@@ -34,6 +34,7 @@ dns & 10.8.0.30 & 384M & 1 & 512M & AdGuard filtering :53, UI :3000 \\
 fxsync & 10.8.0.31 & 1024M & 1 & 2G & Firefox Sync :5000, mireo-only; clients use HTTPS on mireo \\
 dash & 10.8.0.32 & 1024M & 1 & 512M & Homepage dashboard :8082 \\
 musicbox & 10.8.0.35 & 768M & 2 & --- & mpv/yt-dlp web player; Behringer USB passthrough \\
+gaming & 10.8.0.38 & 8192M & 4 & 64G & On-demand gaming VM (no autostart); GTX 1070 VFIO passthrough, shared with host Ollama via \passthrough{\lstinline!gpu-switch!} \\
 \end{longtable}
 
 \section{Disabled and retired}\label{wiki--10-Hosts-MicroVMs-disabled-and-retired}

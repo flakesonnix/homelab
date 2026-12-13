@@ -500,7 +500,10 @@ let
     && forceB (
       cfg.loadModels == [ ] && !cfg.syncModels
     ) "ollama: no implicit model downloads or deletions"
-    && forceB (!self.nixosConfigurations.mireo.config.services.ollama.enable) "ollama: mireo unchanged";
+    && forceB (
+      self.nixosConfigurations.mireo.config.services.ollama.enable
+      && lib.hasInfix "-DCMAKE_CUDA_ARCHITECTURES='61'" self.nixosConfigurations.mireo.config.services.ollama.package.preBuild
+    ) "ollama: CUDA on mireo GTX 1070 (sm_61)";
 
   mireoCfg = self.nixosConfigurations.mireo.config;
   mireoDataUnits = [

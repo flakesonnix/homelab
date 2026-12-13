@@ -181,6 +181,33 @@ assert lib.hasInfix "remote_ip 127.0.0.1 ::1 10.8.0.0/24 fd00:cafe:1::/64"
   host.services.caddy.virtualHosts."https://music.home.arpa".extraConfig;
 assert lib.hasInfix "forward_auth"
   host.services.caddy.virtualHosts."https://music.home.arpa".extraConfig;
+# Gaming VM + host GPU stack (gpu.nix): GTX 1070 time-shared between
+# VFIO passthrough (gaming) and host Ollama (nvidia); gpu-switch swaps.
+assert !host.microvm.vms.gaming.autostart;
+assert
+  (vm "gaming").microvm.qemu.extraArgs == [
+    "-device"
+    "vfio-pci,host=01:00.0,id=gpu0"
+    "-device"
+    "vfio-pci,host=01:00.1,id=gpu0audio"
+  ];
+assert (vm "gaming").services.sunshine.enable && (vm "gaming").programs.steam.enable;
+assert lib.any (
+  v: v.image == "gaming-data.img" && v.mountPoint == "/srv/games" && v.size == 65536
+) (vm "gaming").microvm.volumes;
+assert host.services.ollama.enable;
+assert lib.hasInfix "-DCMAKE_CUDA_ARCHITECTURES='61'" host.services.ollama.package.preBuild;
+assert lib.hasInfix "-DOLLAMA_LLAMA_BACKENDS=cuda_v12" host.services.ollama.package.preBuild;
+assert lib.elem 11434 host.networking.firewall.interfaces.br0.allowedTCPPorts;
+assert !host.services.ollama.openFirewall;
+assert lib.elem "intel_iommu=on" host.boot.kernelParams;
+assert lib.elem "nouveau" host.boot.blacklistedKernelModules;
+assert lib.elem "vfio_pci" host.boot.kernelModules;
+assert builtins.any (p: p ? name && lib.hasInfix "nvidia" p.name) host.boot.extraModulePackages;
+assert lib.elem "nvidia" host.boot.initrd.kernelModules;
+assert builtins.any (
+  p: p ? name && lib.hasPrefix "gpu-switch" p.name
+) host.environment.systemPackages;
 assert dashboardTiles."LAN-VPN".href == "https://vpn.home.arpa/";
 assert host.lucy.services.sso.protectedHosts."vpn.home.arpa".allowedGroups == [ "admins" ];
 assert lib.hasInfix "unix//run/lan-vpn.sock"

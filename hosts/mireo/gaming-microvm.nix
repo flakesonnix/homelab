@@ -1,0 +1,123 @@
+# On-demand gaming VM (microVM on br0) with the host GTX 1070 passed
+# through via VFIO. The GPU is time-shared with host Ollama (see gpu.nix):
+# only one consumer can hold it, `gpu-switch gaming|ollama` on the host
+# swaps the driver binding and starts the matching unit. The VM never
+# autostarts. Streaming via Sunshine in the guest (Moonlight client).
+{ lib, pkgs, ... }:
+{
+  imports = [
+    (import ./mk-microvm.nix {
+      name = "gaming";
+      ip = (import ./vm-ips.nix).gaming;
+      mem = 8192;
+      vcpu = 4;
+      # Sunshine (Moonlight): web UI/HTTPS/RTSP + video/control/audio/mouse.
+      tcpPorts = [
+        22
+        47984
+        47989
+        48010
+      ];
+      udpPorts = [
+        47998
+        47999
+        48000
+        48002
+        48010
+      ];
+      volumes = [
+        {
+          image = "gaming-data.img";
+          mountPoint = "/srv/games";
+          size = 65536;
+          user = "lucy";
+          group = "users";
+        }
+      ];
+      config = {
+        # Pascal needs the proprietary driver for NVENC encode in Sunshine
+        # (nouveau cannot encode); legacy_580 is the last branch for GP104.
+        hardware.graphics.enable = true;
+        hardware.nvidia = {
+          modesetting.enable = true;
+          open = false;
+          package = pkgs.linuxPackages.nvidiaPackages.legacy_580;
+        };
+        # Headless Xorg on the passed-through GPU: force a connected
+        # display so the driver creates a framebuffer for capture without
+        # a physical monitor or EDID dongle.
+        services.xserver = {
+          enable = true;
+          videoDrivers = [ "nvidia" ];
+          deviceSection = ''
+            Option "ConnectedMonitor" "DFP-0"
+          '';
+          monitorSection = ''
+            HorizSync 28.0 - 83.0
+            VertRefresh 56.0 - 76.0
+          '';
+          screenSection = ''
+            DefaultDepth 24
+            SubSection "Display"
+              Depth 24
+              Modes "1920x1080"
+            EndSubSection
+          '';
+          windowManager.openbox.enable = true;
+        };
+        services.displayManager.autoLogin = {
+          enable = true;
+          user = "lucy";
+        };
+        services.sunshine = {
+          enable = true;
+          autoStart = true;
+          capSysAdmin = true;
+        };
+        programs.steam.enable = true;
+        users.users.lucy = {
+          isNormalUser = true;
+          extraGroups = [
+            "wheel"
+            "video"
+            "input"
+            "audio"
+          ];
+        };
+        boot.kernelModules = [ "snd_hda_intel" ];
+        # Passed-through GTX 1070 (01:00.0) + its HDMI audio (01:00.1).
+        # Binding to vfio-pci is managed by gpu-switch on the host.
+        microvm.qemu.extraArgs = [
+          "-device"
+          "vfio-pci,host=01:00.0,id=gpu0"
+          "-device"
+          "vfio-pci,host=01:00.1,id=gpu0audio"
+        ];
+      };
+    })
+  ];
+
+  # The GPU is shared with host Ollama (gpu.nix); autostart would fight
+  # the nvidia binding. gpu-switch starts this unit on demand.
+  microvm.vms.gaming.autostart = lib.mkForce false;
+
+  # Stable SSH host keys, provisioned on the host like musicbox/wiki.
+  systemd.services.gaming-host-keys = {
+    description = "Provision stable SSH host keys for gaming";
+    requiredBy = [ "microvm-virtiofsd@gaming.service" ];
+    before = [ "microvm-virtiofsd@gaming.service" ];
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+      UMask = "0077";
+    };
+    script = ''
+      set -eu
+      dir=/var/lib/microvms/gaming/ssh-host-keys
+      install -d -m 0700 "$dir"
+      if [ ! -s "$dir/ssh_host_ed25519_key" ]; then
+        ${pkgs.openssh}/bin/ssh-keygen -q -t ed25519 -N "" -f "$dir/ssh_host_ed25519_key"
+      fi
+    '';
+  };
+}

@@ -1,0 +1,149 @@
+# Host GPU stack for mireo (GTX 1070, Pascal/GP104 at 01:00.0):
+# proprietary NVIDIA driver for host Ollama (CUDA sm_61) and VFIO
+# passthrough to the gaming microVM. Both consumers cannot hold the
+# device at once, so `gpu-switch gaming|ollama` swaps the PCI driver
+# binding and starts the matching unit (ollama.service or
+# microvm@gaming.service).
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
+let
+  gpuDevice = "0000:01:00.0";
+  audioDevice = "0000:01:00.1";
+  gpuSwitch = pkgs.writeShellScriptBin "gpu-switch" ''
+    set -eu
+    export PATH="${
+      lib.makeBinPath [
+        pkgs.coreutils
+        pkgs.kmod
+        config.systemd.package
+      ]
+    }:$PATH"
+    mode=''${1:-}
+    case "$mode" in
+      gaming|ollama) ;;
+      *) echo "usage: gpu-switch gaming|ollama" >&2; exit 2 ;;
+    esac
+    if [ "$(id -u)" != "0" ]; then
+      exec ${pkgs.sudo}/bin/sudo "$0" "$@"
+    fi
+    GPU=${gpuDevice}
+    AUDIO=${audioDevice}
+
+    bind_device() {
+      dev=$1; driver=$2
+      cur=""
+      if [ -L "/sys/bus/pci/devices/$dev/driver" ]; then
+        cur=$(basename "$(readlink "/sys/bus/pci/devices/$dev/driver")")
+      fi
+      if [ "$cur" = "$driver" ]; then return 0; fi
+      if [ -n "$cur" ] && [ -w "/sys/bus/pci/drivers/$cur/unbind" ]; then
+        echo "$dev" > "/sys/bus/pci/drivers/$cur/unbind"
+      fi
+      # driver_override steers this bind without vfio-pci new_id entries.
+      echo "$driver" > "/sys/bus/pci/devices/$dev/driver_override"
+      echo "$dev" > "/sys/bus/pci/drivers/$driver/bind"
+      echo "gpu-switch: $dev -> $driver"
+    }
+
+    if [ "$mode" = gaming ]; then
+      ls /sys/kernel/iommu_groups/*/devices/$GPU >/dev/null 2>&1 || {
+        echo "gpu-switch: $GPU ist in keiner IOMMU-Gruppe (intel_iommu=on deklariert; Reboot noetig)" >&2
+        exit 1
+      }
+      systemctl stop ollama.service || true
+      modprobe vfio_pci
+      bind_device $GPU vfio-pci
+      bind_device $AUDIO vfio-pci
+      systemctl start microvm@gaming.service
+      echo "gpu-switch: gaming VM laeuft, Ollama gestoppt"
+    else
+      systemctl stop microvm@gaming.service || true
+      # Right after a switch (before reboot) modprobe still resolves via
+      # the booted system's module dir and misses newly added modules;
+      # fall back to loading them from the current system in dep order.
+      if ! modprobe nvidia nvidia_modeset nvidia_uvm snd_hda_intel 2>/dev/null; then
+        kdir=/run/current-system/kernel-modules/lib/modules/$(uname -r)/kernel/drivers/video
+        for m in nvidia nvidia-modeset nvidia-drm nvidia-uvm; do
+          insmod "$kdir/$m.ko.xz" 2>/dev/null || insmod "$kdir/$m.ko" 2>/dev/null || true
+        done
+        modprobe snd_hda_intel || true
+        grep -qw nvidia /proc/modules
+      fi
+      bind_device $GPU nvidia
+      bind_device $AUDIO snd_hda_intel
+      systemctl restart ollama.service
+      echo "gpu-switch: Ollama laeuft auf der GPU, gaming VM gestoppt"
+    fi
+  '';
+in
+{
+  # VFIO passthrough needs the Intel IOMMU (currently off on mireo:
+  # no IOMMU groups at boot). iommu=pt keeps DMA in passthrough mode.
+  boot.kernelParams = [
+    "intel_iommu=on"
+    "iommu=pt"
+  ];
+  boot.blacklistedKernelModules = [ "nouveau" ];
+  # Load the driver in the initrd (like p53): udev's modalias load races
+  # Ollama's GPU discovery at boot and Ollama then stays on CPU until
+  # restarted (verified live: discovery 00:06:21, module loaded 00:06:23).
+  boot.initrd.kernelModules = [
+    "nvidia"
+    "nvidia_modeset"
+    "nvidia_uvm"
+    "nvidia_drm"
+  ];
+  boot.kernelModules = [
+    "vfio_pci"
+    "vfio_iommu_type1"
+    "vfio"
+  ];
+
+  hardware.graphics.enable = true;
+  # Headless server without X, but the nixpkgs NVIDIA module only pulls
+  # the kernel modules (and udev rules) in when "nvidia" is listed as a
+  # video driver — without it the GPU stays unbound and Ollama is CPU-only
+  # (verified live on mireo after the first deploy).
+  services.xserver.videoDrivers = [ "nvidia" ];
+  hardware.nvidia = {
+    modesetting.enable = true;
+    open = false;
+    powerManagement.enable = false;
+    # Legacy 580 is the last branch supporting Pascal (GP104).
+    package = config.boot.kernelPackages.nvidiaPackages.legacy_580;
+  };
+
+  # Host-side Ollama on the GTX 1070. CUDA 13 dropped Pascal, so the last
+  # supporting toolkit (12.9, sm_61) is pinned explicitly. Same CUDA_PATH
+  # workaround as on p53 (data/hosts/p53/services.nix): nixpkgs strips the
+  # CUDA major from the merged store path and the nested CMake needs a
+  # single toolkit root.
+  services.ollama = {
+    enable = true;
+    host = "0.0.0.0";
+    port = 11434;
+    openFirewall = false;
+    package =
+      (pkgs.ollama-cuda.override {
+        cudaPackages = pkgs.cudaPackages_12_9;
+        cudaArches = [ "sm_61" ];
+      }).overrideAttrs
+        (old: {
+          env = old.env // {
+            CUDA_PATH = "${old.env.CUDA_PATH}-${lib.versions.major pkgs.cudaPackages_12_9.cuda_cudart.version}";
+          };
+          preBuild = ''
+            export CUDAToolkit_ROOT="$CUDA_PATH"
+          ''
+          + old.preBuild;
+        });
+  };
+  # LAN-only (br0): the WAN side of mireo stays closed for the API.
+  networking.firewall.interfaces.br0.allowedTCPPorts = [ 11434 ];
+
+  environment.systemPackages = [ gpuSwitch ];
+}

@@ -25,6 +25,8 @@
     ./dash-microvm.nix
     ./i2p-microvm.nix
     ./musicbox-microvm.nix
+    ./gpu.nix
+    ./gaming-microvm.nix
     ./documents-microvm.nix
     ./wiki-microvm.nix
     # NetBox + LibreNMS (IPAM/monitoring; local DBs inside the VM).
