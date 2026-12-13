@@ -32,7 +32,7 @@ in
       ip = (import ./vm-ips.nix).nixarr;
       # Never exactly 2048 MB (QEMU hangs, microvm.nix#171). The arr apps
       # plus qBittorrent need more headroom than the smaller service VMs.
-      mem = 4096;
+      mem = 3072; # measured ~1G used of 4096 (2026-12-14); 3G keeps 3x headroom
       vcpu = 4;
       tcpPorts = [
         22

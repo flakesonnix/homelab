@@ -205,6 +205,10 @@ assert lib.elem "nouveau" host.boot.blacklistedKernelModules;
 assert lib.elem "vfio_pci" host.boot.kernelModules;
 assert builtins.any (p: p ? name && lib.hasInfix "nvidia" p.name) host.boot.extraModulePackages;
 assert lib.elem "nvidia" host.boot.initrd.kernelModules;
+# RAM audit 2026-12-14: zram swap + measured VM right-sizing.
+assert host.zramSwap.enable && host.zramSwap.memoryPercent == 25;
+assert (vm "nixarr").microvm.mem == 3072;
+assert (vm "communication").microvm.mem == 1024;
 assert builtins.any (
   p: p ? name && lib.hasPrefix "gpu-switch" p.name
 ) host.environment.systemPackages;

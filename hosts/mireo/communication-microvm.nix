@@ -34,7 +34,7 @@
       ip = (import ./vm-ips.nix).matrix;
       # interface id must stay <=15 chars (Linux IFNAMSIZ)
       interfaceId = "vm-comm";
-      mem = 2304; # NB: never exactly 2048 (QEMU hangs, microvm.nix#171)
+      mem = 1024; # measured ~450M used of 2304 (2026-12-14)
       vcpu = 2;
       tcpPorts = [
         22

@@ -181,6 +181,15 @@ in
     "net.bridge.bridge-nf-call-iptables" = 1;
     "net.bridge.bridge-nf-call-ip6tables" = 1;
   };
+  # Compressed RAM swap: mireo has no disk swap, and host+VMs commit
+  # ~27G of 31.5G. Under pressure the kernel compresses cold anonymous
+  # pages into zram instead of OOM-killing a service or VM.
+  zramSwap = {
+    enable = true;
+    algorithm = "zstd";
+    memoryPercent = 25;
+    priority = 100;
+  };
   networking.nftables.tables.lan-http-redirect = {
     family = "ip";
     content = ''
