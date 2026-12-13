@@ -158,6 +158,8 @@ assert !(vm "musicbox").services.music-assistant.enable;
 assert (vm "musicbox").microvm.mem == 768;
 assert lib.hasInfix "--audio-device=alsa/plughw:CARD=CODEC,DEV=0"
   (vm "musicbox").systemd.services.musicbox-player.serviceConfig.ExecStart;
+assert lib.hasInfix "--af=lavfi=[lowshelf=f=70:w=1:g=3"
+  (vm "musicbox").systemd.services.musicbox-player.serviceConfig.ExecStart;
 assert builtins.elem "musicbox-player.service"
   (vm "musicbox").systemd.services.musicbox-web.requires;
 assert builtins.elem "audio" (vm "musicbox").users.users.musicbox.extraGroups;

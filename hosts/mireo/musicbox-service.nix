@@ -59,6 +59,12 @@
           "--ytdl-raw-options=no-cache-dir="
           "--volume=70"
           "--volume-max=100"
+          # Gentle correction for a stereo pair of Polk T15 bookshelf speakers:
+          # lift the bass shelf (they roll off around 60 Hz), tame boxy
+          # lower mids, and add a little presence. All bands stay below 4 kHz
+          # so the graph is valid even for low-sample-rate sources. Applied
+          # identically to both channels via the ALSA/Behringer output.
+          "--af=lavfi=[lowshelf=f=70:w=1:g=3,equalizer=f=250:t=q:w=1.2:g=-1.5,equalizer=f=3000:t=q:w=1.2:g=1.5]"
         ]
         ++ audioArgs
       );
