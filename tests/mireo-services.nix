@@ -320,8 +320,25 @@ assert
   !lib.any (
     r: lib.elem "id.helianthus.jetzt" (lib.splitString "," r)
   ) host.services.dnsmasq.settings.host-record;
-assert lib.hasInfix "-R ':25565:127.0.0.1:25565' root@gelbetasse.org"
+assert lib.hasInfix "-R ':25565:127.0.0.1:25567' root@gelbetasse.org"
   host.systemd.services."minecraft-tailscale-forward".serviceConfig.ExecStart;
+# Minecraft idle-stop: server not autostarted, wake proxy + RCON watcher on.
+assert host.lucy.services.minecraft.idleStop;
+assert !(lib.elem "multi-user.target" host.systemd.services.minecraft.wantedBy);
+assert lib.hasInfix "minecraft-idle.py"
+  host.systemd.services.minecraft-proxy.serviceConfig.ExecStart;
+assert lib.hasInfix "proxy --listen 127.0.0.1"
+  host.systemd.services.minecraft-proxy.serviceConfig.ExecStart;
+assert
+  host.systemd.services.minecraft-proxy.serviceConfig.AmbientCapabilities == [ "CAP_NET_ADMIN" ];
+assert
+  host.systemd.services.minecraft-proxy.unitConfig.ConditionPathExists
+  == "/home/lucy/mcserver/server.properties";
+assert lib.hasInfix "watch --properties /home/lucy/mcserver/server.properties"
+  host.systemd.services.minecraft-idle-watch.serviceConfig.ExecStart;
+assert lib.hasInfix "--idle-minutes 10"
+  host.systemd.services.minecraft-idle-watch.serviceConfig.ExecStart;
+assert lib.elem "timers.target" host.systemd.timers.minecraft-idle-watch.wantedBy;
 assert !(host.services.uptime-kuma-sync.monitors ? network-services-http);
 assert host.services.uptime-kuma-sync.monitors.ntfy.target == "http://ntfy.home.arpa/v1/health";
 # Homelab monitor set: more coverage + meaningful site groups/tags.

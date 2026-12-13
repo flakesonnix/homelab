@@ -567,6 +567,18 @@
               type = lib.types.nonEmptyStr;
               default = "root";
             };
+            # Stop the server when no players are online (frees all RAM/CPU)
+            # and wake it on the next join via the idle proxy. Requires
+            # RCON enabled in server.properties (rcon.enabled=true and a
+            # non-empty rcon.password); without it the watcher stays inactive.
+            idleStop = lib.mkOption {
+              type = lib.types.bool;
+              default = false;
+            };
+            idleStopMinutes = lib.mkOption {
+              type = lib.types.ints.positive;
+              default = 10;
+            };
             javaPackage = lib.mkOption {
               type = lib.types.package;
               # Paper 26.x needs Java 25 (class file 69.0); Temurin 21 dies

@@ -1210,6 +1210,16 @@ in
     grep -q '"running": false' qmp.log
     touch "$out"
   '';
+  minecraft-idle-unit =
+    pkgs.runCommand "minecraft-idle-unit"
+      {
+        nativeBuildInputs = [ pkgs.python3 ];
+      }
+      ''
+        export PYTHONDONTWRITEBYTECODE=1
+        python ${./test_minecraft_idle.py} ${../scripts/minecraft-idle.py}
+        touch "$out"
+      '';
   musicbox-unit =
     pkgs.runCommand "musicbox-unit"
       {

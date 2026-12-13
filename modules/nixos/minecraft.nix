@@ -12,6 +12,13 @@
 # `journalctl -u minecraft -f` plus the server's own logs/ dir. In-game
 # admin works via ops.json; start/stop/restart via systemctl — user
 # cfg.user may manage the unit without root (polkit rule below).
+#
+# With cfg.idleStop the server stops after idleStopMinutes without
+# players and wakes on the next join (see minecraft-idle-watch/-proxy
+# below; scripts/minecraft-idle.py). Needs RCON in the manual
+# server.properties (rcon.enabled=true, non-empty rcon.password) — the
+# watcher stays inactive until then. Bedrock/Geyser (UDP 19132) cannot
+# wake a stopped server; a Java join or manual start is needed first.
 # Geyser/Floodgate run as plugins in the same JVM (same ports as manual).
 {
   lib,
@@ -21,12 +28,20 @@
 }:
 let
   cfg = config.lucy.services.minecraft;
+  # Wake proxy + idle watcher (scripts/minecraft-idle.py). Global options
+  # must precede the subcommand (argparse).
+  idleScript = "${pkgs.python3}/bin/python3 ${../../scripts/minecraft-idle.py} --systemctl ${config.systemd.package}/bin/systemctl --nft ${lib.getExe' pkgs.nftables "nft"}";
+  # With idle-stop the public tunnel lands on the proxy port; the proxy
+  # forwards to the real server once it is awake.
+  forwardPort = if cfg.idleStop then "25567" else "25565";
 in
 {
   config = lib.mkIf cfg.enable {
     systemd.services.minecraft = {
       description = "Minecraft Java + Geyser server";
-      wantedBy = [ "multi-user.target" ];
+      # With idle-stop the server starts on demand (proxy/manual start),
+      # not at boot.
+      wantedBy = lib.optionals (!cfg.idleStop) [ "multi-user.target" ];
       after = [ "network-online.target" ];
       wants = [ "network-online.target" ];
       serviceConfig = {
@@ -61,22 +76,57 @@ in
     systemd.services."minecraft-tailscale-forward" = lib.mkIf (cfg.tailscaleForwardHost != null) {
       description = "Forward ${cfg.tailscaleForwardHost}:25565 to local Minecraft";
       wantedBy = [ "multi-user.target" ];
-      after = [
-        "network-online.target"
-        "minecraft.service"
-      ];
-      wants = [
-        "network-online.target"
-        "minecraft.service"
-      ];
+      # With idle-stop the tunnel must not pull the server up at boot:
+      # it targets the proxy, which wakes the server on first connection.
+      after = [ "network-online.target" ] ++ lib.optionals (!cfg.idleStop) [ "minecraft.service" ];
+      wants = [ "network-online.target" ] ++ lib.optionals (!cfg.idleStop) [ "minecraft.service" ];
       serviceConfig = {
         Type = "simple";
         User = cfg.user;
         # Empty bind address = wildcard with GatewayPorts clientspecified.
         # An explicit `0.0.0.0` is treated as loopback by OpenSSH 10 here.
-        ExecStart = "${pkgs.openssh}/bin/ssh -N -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -o StrictHostKeyChecking=yes -R ':25565:127.0.0.1:25565' ${cfg.tailscaleForwardUser}@${cfg.tailscaleForwardHost}";
+        ExecStart = "${pkgs.openssh}/bin/ssh -N -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -o StrictHostKeyChecking=yes -R ':25565:127.0.0.1:${forwardPort}' ${cfg.tailscaleForwardUser}@${cfg.tailscaleForwardHost}";
         Restart = "always";
         RestartSec = "10s";
+      };
+    };
+
+    # Idle-stop wake proxy: listens on loopback 25567. When the server is
+    # stopped, an nft REDIRECT (installed by the watcher/proxy) sends
+    # incoming 25565 traffic here; the proxy starts minecraft.service,
+    # waits for it to accept, drops the redirect and splices the bytes.
+    # CAP_NET_ADMIN is only for the nft redirect table; start/stop goes
+    # through the polkit rule below.
+    systemd.services.minecraft-proxy = lib.mkIf cfg.idleStop {
+      description = "Minecraft wake-on-connect proxy";
+      wantedBy = [ "multi-user.target" ];
+      after = [ "network-online.target" ];
+      wants = [ "network-online.target" ];
+      unitConfig.ConditionPathExists = "${cfg.dataDir}/server.properties";
+      serviceConfig = {
+        User = cfg.user;
+        AmbientCapabilities = [ "CAP_NET_ADMIN" ];
+        ExecStart = "${idleScript} proxy --listen 127.0.0.1 --startup-timeout 180";
+        Restart = "always";
+        RestartSec = "5s";
+      };
+    };
+
+    # Idle watcher (every minute): RCON player count; after
+    # idleStopMinutes with zero players it stops the server and installs
+    # the redirect above. Fail-safe: RCON disabled/unreachable = no stop.
+    systemd.services.minecraft-idle-watch = lib.mkIf cfg.idleStop {
+      description = "Stop Minecraft when no players are online";
+      unitConfig.ConditionPathExists = "${cfg.dataDir}/server.properties";
+      startAt = "minutely";
+      serviceConfig = {
+        Type = "oneshot";
+        User = cfg.user;
+        AmbientCapabilities = [ "CAP_NET_ADMIN" ];
+        StateDirectory = "minecraft-idle";
+        ExecStart = "${idleScript} watch --properties ${cfg.dataDir}/server.properties --state-file /var/lib/minecraft-idle/empty-since --idle-minutes ${toString cfg.idleStopMinutes}";
+        # A clean world save on stop can take a while.
+        TimeoutStartSec = "300s";
       };
     };
 

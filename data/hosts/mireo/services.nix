@@ -96,6 +96,11 @@
   # (polkit): systemctl start/stop/restart/status minecraft.
   lucy.services.minecraft = {
     enable = true;
+    # Stop Paper when empty (frees ~7G RAM), wake on first join via the
+    # proxy. Prerequisite in ~/mcserver/server.properties (manual file):
+    # rcon.enabled=true + rcon.password=<secret> (currently empty — the
+    # watcher stays inactive until set).
+    idleStop = true;
     # Tailnet players connect to the mireo Tailscale IP on :25565.
     tailscale = true;
     # Public players connect to gelbetasse.org:25565; an SSH reverse tunnel
