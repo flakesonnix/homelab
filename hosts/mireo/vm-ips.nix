@@ -39,4 +39,5 @@
   # FreeRADIUS (WPA-Enterprise for the Aruba AP).
   radius = "10.8.0.37";
   gaming = "10.8.0.38";
+  openclaw = "10.8.0.39";
 }
