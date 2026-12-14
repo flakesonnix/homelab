@@ -10,7 +10,7 @@
       ip = (import ./vm-ips.nix)."network-services";
       # interface id must stay <=15 chars (Linux IFNAMSIZ)
       interfaceId = "vm-net-services";
-      mem = 384;
+      mem = 256; # measured ~95M used of 384 (2026-12-14)
       vcpu = 1;
     })
   ];

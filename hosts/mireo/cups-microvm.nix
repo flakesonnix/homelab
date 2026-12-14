@@ -3,7 +3,7 @@
     (import ./mk-microvm.nix {
       name = "cups";
       ip = (import ./vm-ips.nix).cups;
-      mem = 512;
+      mem = 384; # measured ~120M used of 512 (2026-12-14)
       vcpu = 1;
       tcpPorts = [
         22

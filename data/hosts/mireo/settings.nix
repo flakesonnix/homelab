@@ -180,6 +180,11 @@ in
   boot.kernel.sysctl = {
     "net.bridge.bridge-nf-call-iptables" = 1;
     "net.bridge.bridge-nf-call-ip6tables" = 1;
+    # zram tuning (below): prefer compressing to RAM over keeping cold
+    # anonymous pages resident; page-cluster=0 = no swap readahead
+    # bursts for the compressed device.
+    "vm.swappiness" = 100;
+    "vm.page-cluster" = 0;
   };
   # Compressed RAM swap: mireo has no disk swap, and host+VMs commit
   # ~27G of 31.5G. Under pressure the kernel compresses cold anonymous
@@ -190,6 +195,13 @@ in
     memoryPercent = 25;
     priority = 100;
   };
+  # Minecraft heap 6G -> 4G (RAM audit 2026-12-14): the Aikar unit runs
+  # -Xms=-Xmx pre-touched, so the cap is resident 24/7 even with zero
+  # players (idle-stop watcher needs manual RCON, see services.nix).
+  # 20 max players / sim-distance 10 / 1.5G world fits in 4G; on-failure
+  # restart covers a surprise OOM. Merge-only: enable/etc stay in
+  # data/hosts/mireo/services.nix.
+  lucy.services.minecraft.memory = "4G";
   networking.nftables.tables.lan-http-redirect = {
     family = "ip";
     content = ''

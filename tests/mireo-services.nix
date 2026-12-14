@@ -155,7 +155,7 @@ assert lib.elem "option:ntp-server,10.8.0.11" host.services.dnsmasq.settings.dhc
 assert (vm "ntp").services.chrony.enable;
 assert !host.services.mopidy.enable;
 assert !(vm "musicbox").services.music-assistant.enable;
-assert (vm "musicbox").microvm.mem == 768;
+assert (vm "musicbox").microvm.mem == 512; # RAM audit round 2 (2026-12-14)
 assert lib.hasInfix "--audio-device=alsa/plughw:CARD=CODEC,DEV=0"
   (vm "musicbox").systemd.services.musicbox-player.serviceConfig.ExecStart;
 assert lib.hasInfix "--af=lavfi=[lowshelf=f=70:w=1:g=3"
@@ -207,8 +207,28 @@ assert builtins.any (p: p ? name && lib.hasInfix "nvidia" p.name) host.boot.extr
 assert lib.elem "nvidia" host.boot.initrd.kernelModules;
 # RAM audit 2026-12-14: zram swap + measured VM right-sizing.
 assert host.zramSwap.enable && host.zramSwap.memoryPercent == 25;
+assert
+  host.boot.kernel.sysctl."vm.swappiness" == 100 && host.boot.kernel.sysctl."vm.page-cluster" == 0;
+assert host.lucy.services.minecraft.memory == "4G";
 assert (vm "nixarr").microvm.mem == 3072;
 assert (vm "communication").microvm.mem == 1024;
+# RAM audit round 2 (live guest `used`, 2026-12-14): ~3.5G less QEMU
+# allocation across 13 VMs (see per-spec comments in hosts/mireo/).
+assert (vm "media").microvm.mem == 3072;
+assert (vm "documents").microvm.mem == 1792;
+assert (vm "artifacts").microvm.mem == 768;
+assert (vm "dash").microvm.mem == 768;
+assert (vm "fxsync").microvm.mem == 768;
+assert (vm "wiki").microvm.mem == 512;
+assert (vm "cups").microvm.mem == 384;
+assert (vm "remote").microvm.mem == 384;
+assert (vm "i2p").microvm.mem == 384;
+assert (vm "lldap").microvm.mem == 384;
+assert (vm "radius").microvm.mem == 256;
+assert (vm "network-services").microvm.mem == 256;
+# Guests: no systemd-resolved stub; ro-store virtiofsd caches metadata only.
+assert !(vm "dns").services.resolved.enable;
+assert lib.any (s: s.tag == "ro-store" && s.cache == "metadata") (vm "dns").microvm.shares;
 assert builtins.any (
   p: p ? name && lib.hasPrefix "gpu-switch" p.name
 ) host.environment.systemPackages;

@@ -5,7 +5,7 @@
     (import ./mk-microvm.nix {
       name = "wiki";
       ip = (import ./vm-ips.nix).wiki;
-      mem = 768;
+      mem = 512; # measured ~230M used of 768 (2026-12-14)
       vcpu = 1;
       tcpPorts = [
         22

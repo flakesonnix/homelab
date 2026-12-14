@@ -66,6 +66,12 @@ in
       tag = "ro-store";
       source = "/nix/store";
       mountPoint = "/nix/.ro-store";
+      # RAM (2026-12-14): --cache=auto let each per-VM virtiofsd hoard
+      # file/inode caches duplicating the same host store (~7.4G RSS
+      # across 21 daemons, worst 1.5G). metadata caches only metadata
+      # in the daemon; file data still comes via the one shared host
+      # page cache. Store is immutable, so no coherence risk.
+      cache = "metadata";
     }
     # Stable host keys (host-provisioned, survive rebuilds/reboots —
     # without this every VM rebuild rotates keys and breaks automation
@@ -85,6 +91,12 @@ in
       type = "ed25519";
     }
   ];
+
+  # RAM: guests resolve via networkd-written /etc/resolv.conf (DNS
+  # 10.8.0.30/10.8.0.1 below) — systemd-resolved only adds its stub
+  # listener + cache (~every guest pays for it). The dns VM already
+  # runs resolved-less (bind conflict), guests must not depend on it.
+  services.resolved.enable = false;
 
   systemd.network.enable = true;
   systemd.network.networks."20-lan" = {

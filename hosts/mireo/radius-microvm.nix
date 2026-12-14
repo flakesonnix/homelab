@@ -10,7 +10,7 @@ in
     (import ./mk-microvm.nix {
       name = "radius";
       ip = vmIps.radius;
-      mem = 384;
+      mem = 256; # measured ~95M used of 384 (2026-12-14)
       vcpu = 1;
       udpPorts = [
         1812

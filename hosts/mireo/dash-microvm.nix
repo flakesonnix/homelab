@@ -34,7 +34,7 @@ in
     (import ./mk-microvm.nix {
       name = "dash";
       ip = (import ./vm-ips.nix).dash;
-      mem = 1024;
+      mem = 768; # measured ~350M used of 1024 (2026-12-14)
       vcpu = 1;
       tcpPorts = [
         22

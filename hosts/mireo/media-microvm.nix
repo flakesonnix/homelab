@@ -9,7 +9,7 @@ in
     (import ./mk-microvm.nix {
       name = "media";
       ip = (import ./vm-ips.nix).immich;
-      mem = 4096;
+      mem = 3072; # measured ~1.1G used of 4096, 2.8G avail (2026-12-14)
       vcpu = 4;
       tcpPorts = [
         22

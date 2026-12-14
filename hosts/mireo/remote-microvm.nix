@@ -5,7 +5,7 @@
     (import ./mk-microvm.nix {
       name = "remote";
       ip = (import ./vm-ips.nix).rustdesk;
-      mem = 512;
+      mem = 384; # measured ~100M used of 512 (2026-12-14)
       vcpu = 1;
       tcpPorts = [
         22

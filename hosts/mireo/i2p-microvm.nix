@@ -5,7 +5,7 @@
     (import ./mk-microvm.nix {
       name = "i2p";
       ip = (import ./vm-ips.nix).i2p;
-      mem = 512;
+      mem = 384; # measured ~160M used of 512 (2026-12-14)
       vcpu = 1;
       tcpPorts = [
         22
