@@ -58,6 +58,10 @@ in
         nix-rebuild = "sudo nixos-rebuild switch --flake .#p53";
       };
       initExtra = ''
+        # Session vars (OLLAMA_HOST etc.) also in non-login interactive
+        # shells; login shells already get them via ~/.profile.
+        [ -r "$HOME/.nix-profile/etc/profile.d/hm-session-vars.sh" ] \
+          && . "$HOME/.nix-profile/etc/profile.d/hm-session-vars.sh"
         shopt -s autocd checkwinsize cmdhist globstar histappend
         bind 'set completion-ignore-case on'
         bind 'set show-all-if-ambiguous on'
@@ -71,6 +75,12 @@ in
       SHELL = "${pkgs.bashInteractive}/bin/bash";
       EDITOR = lib.mkForce "${pkgs.neovim}/bin/nvim";
       VISUAL = lib.mkForce "${pkgs.neovim}/bin/nvim";
+      # Ollama client on p53 talks to mireo's GPU daemon (GTX 1070,
+      # LAN-only br0:11434, see hosts/mireo/gpu.nix) instead of the
+      # local p53 service, which stays on 127.0.0.1:11434 — unset
+      # OLLAMA_HOST (or set it to 127.0.0.1:11434) to use that again,
+      # e.g. when away from the home LAN.
+      OLLAMA_HOST = "http://10.8.0.1:11434";
     };
   };
 }
