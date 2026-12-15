@@ -1,13 +1,18 @@
 {
-  # dwl-scroll stays the default; Plasma is installed and selectable in GDM.
+  # dwl-scroll stays installed and selectable in SDDM; the macOS-inspired
+  # Plasma profile (dark theme, default accent) is the default session.
   # See docs/modules.tex for the Qt/Kvantum workaround.
   lucy.dwlScroll.enable = true;
   lucy.plasma.enable = true;
+  lucy.plasma.macos.enable = true;
 
-  # Keep GDM (and its fingerprint login), default to the known-good session.
+  # SDDM (Wayland greeter) instead of GDM. The plasma module forces GDM off
+  # and sets the default session; macos.defaultSession wins with "plasma".
+  # Fingerprint login at the greeter: the plasma module's sddm branch sets
+  # fprintAuth on the sddm PAM service (GDM's gdm-fingerprint stack no
+  # longer applies); the password stays as fallback.
+  lucy.plasma.displayManager = "sddm";
   services.xserver.enable = true;
-  services.displayManager.gdm.enable = true;
-  services.displayManager.defaultSession = "dwl-scroll";
   services.pulseaudio.enable = false;
 
   # Desktop services previously pulled in by the GNOME module and still used
@@ -37,10 +42,11 @@
   services.pcscd.enable = true;
 
   # Fingerprint reader (Synaptics 06cb:00bd, libfprint prometheus driver).
-  # Enables fprintd + PAM fprintAuth (sufficient) for sudo/su/polkit/login
-  # and GDM's gdm-fingerprint stack automatically (password stays as
-  # fallback). Enroll after rebuild with `fprintd-enroll`. Note: LUKS unlock
-  # at boot and keyring unlock still need the password.
+  # Enables fprintd + PAM fprintAuth (sufficient) for sudo/su/polkit/login;
+  # SDDM greeter fingerprint is enabled via security.pam.services.sddm
+  # above (password stays as fallback). Enroll after rebuild with
+  # `fprintd-enroll`. Note: LUKS unlock at boot and keyring unlock still
+  # need the password.
   services.fprintd.enable = true;
 
   # Desktop fonts and common UI tools.

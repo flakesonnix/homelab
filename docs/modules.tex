@@ -372,7 +372,7 @@ terminals/\hspace{0pt}editors, launchers, notifications, lockscreens, media text
 
 GNOME shell configuration. \passthrough{\lstinline!lucy.gnome.enable!} flag. Extensions manager for GNOME shell extensions. The module also provided \passthrough{\lstinline!gvfs!}, Avahi and dconf; on p53 those services are now enabled directly in \passthrough{\lstinline!data/hosts/p53/module-flags.nix!}.
 
-Neither module is enabled on p53: GDM offers dwl-scroll and Plasma instead.
+Neither module is enabled on p53: GDM offers Plasma (default) and dwl-scroll instead.
 SwayFX is no longer configured on p53.
 
 \subsection{\texorpdfstring{\texttt{ewm.nix}}{ewm.nix}}\label{docs--modules-ewmnix}
@@ -391,10 +391,65 @@ greeter in place. Under GDM it lets the greeter remember the last session unless
 the host sets \passthrough{\lstinline!services.displayManager.defaultSession!} explicitly.
 Selecting \passthrough{\lstinline!"sddm"!}
 disables GDM/\hspace{0pt}greetd and chooses the installed \passthrough{\lstinline!niri!} session when enabled,
-otherwise \passthrough{\lstinline!plasma!}. On p53 it is selectable in GDM, while
-dwl-scroll remains the default. Stylix\textquotesingle{}s global Kvantum widget style breaks
+otherwise \passthrough{\lstinline!plasma!}. On p53 SDDM additionally gets fingerprint
+login via \passthrough{\lstinline!security.pam.services.sddm.fprintAuth!}. Stylix\textquotesingle{}s global Kvantum widget style breaks
 Plasma\textquotesingle{}s QML, so the module sets
-\passthrough{\lstinline!QT_QUICK_CONTROLS_STYLE=Breeze!} to use Plasma\textquotesingle{}s bundled Quick Controls style.
+\passthrough{\lstinline!QT_QUICK_CONTROLS_STYLE=org.kde.breeze!} to use Plasma\textquotesingle{}s bundled Quick Controls style
+(the QQC2 module name; plain \passthrough{\lstinline!Breeze!} is not installed and black-screened Plasma).
+
+The macOS-inspired profile is \passthrough{\lstinline!lucy.plasma.macos.*!}:
+\passthrough{\lstinline!enable!}, \passthrough{\lstinline!defaultSession!} (default true: forces
+\passthrough{\lstinline!services.displayManager.defaultSession = "plasma"!}),
+\passthrough{\lstinline!theme!} (\passthrough{\lstinline!"dark"!} or \passthrough{\lstinline!"light"!}) and
+\passthrough{\lstinline!accent!} (\passthrough{\lstinline!#rrggbb!}). On the NixOS side it installs the
+KDE app set (Dolphin, Konsole, Kate, Spectacle, System Settings, Plasma System
+Monitor, KRunner and more), the WhiteSur icon theme, KDE Connect and the Inter
+font. p53 enables it in \passthrough{\lstinline!data/hosts/p53/module-flags.nix!}
+with \passthrough{\lstinline!lucy.plasma.displayManager = "sddm"!}, so
+SDDM now defaults to \textbf{Plasma}; dwl-scroll stays installed and selectable in
+the session menu.
+
+The look itself is applied by Home Manager. \passthrough{\lstinline!modules/home/plasma.nix!}
+imports \passthrough{\lstinline!plasma/look.nix!}, \passthrough{\lstinline!panels.nix!},
+\passthrough{\lstinline!kwin.nix!} and \passthrough{\lstinline!apps.nix!} (all gated on
+\passthrough{\lstinline!osConfig.lucy.plasma.macos.enable!}) and uses the
+\passthrough{\lstinline!plasma-manager!} flake input (\passthrough{\lstinline!github:nix-community/plasma-manager!}),
+which \passthrough{\lstinline!hm-base.nix!} adds to lucy\textquotesingle s Home Manager.
+It sets \passthrough{\lstinline!programs.plasma.enable!} and
+\passthrough{\lstinline!overrideConfig = true!}, and disables Stylix\textquotesingle{}s
+\passthrough{\lstinline!kde!} and \passthrough{\lstinline!qt!} targets, whose cyberdeck
+palette and Kvantum style would otherwise own \passthrough{\lstinline!kdeglobals!}.
+Look: the colour schemes \passthrough{\lstinline!MacOSDark!} and
+\passthrough{\lstinline!MacOSLight!} are installed in
+\passthrough{\lstinline!color-schemes/!} under the Home Manager data directory,
+with Inter/\hspace{0pt}Iosevka fonts,
+the Breeze widget style and WhiteSur icons. Panels: a floating top menu bar
+(Kickoff, global menu, spacer, system tray, clock) and a floating, centred dock
+at the bottom (Icons-only Task Manager). KWin: window buttons on the left,
+blur, slide and magic-lamp effects, four virtual desktops and macOS-like
+shortcuts; Breeze shadows are kept small (\passthrough{\lstinline!breezerc!}).
+Dolphin, Konsole, Kate, Spectacle and KRunner get their own config blocks, and
+the xdg MIME defaults open directories in Dolphin and text files in Kate.
+The \passthrough{\lstinline!plasma-desktop!} check asserts the evaluated
+configuration.
+
+\textbf{Manual / not declarative.} Known limits of the profile:
+(a) the stock Icons-only Task Manager has no hover magnification in Plasma 6.7.5;
+(b) the global menu applet shows menus only for apps that export the appmenu
+D-Bus interface (KDE/Qt apps); GTK apps do not;
+(c) the running-indicator look and the corner radius come from the Breeze theme
+and have no config key;
+(d) GTK apps keep the Stylix cyberdeck theme and are not restyled to the macOS
+palette;
+(e) \passthrough{\lstinline!stylix.targets.qt!} is disabled host-wide on p53, so Qt apps
+in the dwl session no longer get the Kvantum style;
+(f) KWallet may not auto-unlock under SDDM (unverified);
+(g) nothing has been verified in a live Plasma session; with
+\passthrough{\lstinline!overrideConfig = true!}, manual changes in System Settings to the
+managed files are reverted on the next \passthrough{\lstinline!home-manager!} activation
+(unmanaged files are untouched);
+(h) to switch to the light theme set \passthrough{\lstinline!lucy.plasma.macos.theme = "light"!}
+and rebuild.
 
 \subsection{\texorpdfstring{\texttt{sunshine.nix}}{sunshine.nix}}\label{docs--modules-sunshinenix}
 
@@ -539,7 +594,7 @@ Option & Type & Default & Description \\
 
 \section{\texorpdfstring{Home Manager Modules (\texttt{modules/home/})}{Home Manager Modules (modules/home/)}}\label{docs--modules-home-manager-modules-moduleshome}
 
-Auto-imported via \passthrough{\lstinline!modules/home/default.nix!} which pulls in: \passthrough{\lstinline!niri.nix!}, \passthrough{\lstinline!opencode.nix!}, \passthrough{\lstinline!ssh.nix!}, \passthrough{\lstinline!stylix.nix!}, \passthrough{\lstinline!waybar.nix!}.
+Auto-imported via \passthrough{\lstinline!modules/home/default.nix!} which pulls in: \passthrough{\lstinline!niri.nix!}, \passthrough{\lstinline!opencode.nix!}, \passthrough{\lstinline!plasma.nix!}, \passthrough{\lstinline!ssh.nix!}, \passthrough{\lstinline!stylix.nix!}, \passthrough{\lstinline!waybar.nix!}.
 
 Niri, Waybar, Eww, Dunst, Rofi, Fuzzel, Mako and GNOME Shell are disabled in the
 current desktop bundle; the GTK/dconf theme still applies to dwl applications.

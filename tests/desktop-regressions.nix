@@ -79,28 +79,33 @@ assert !(cfg.sops.secrets ? "samba/lexmark-password");
 assert lib.elem "https://attic.home.arpa/homelab" cfg.nix.settings.substituters;
 assert lib.elem "homelab:/F+n2movAHVBQ2i7Xe97/IUZxCPeHqd5Ai0ca+EhUBY="
   cfg.nix.settings.trusted-public-keys;
-assert lib.assertMsg (
-  cfg.lucy.dwlScroll.enable
-  && cfg.lucy.plasma.enable
-  && cfg.services.displayManager.gdm.enable
-  && cfg.security.pam.services.gdm-fingerprint.rules.auth.fprintd.enable
-  && !cfg.services.displayManager.sddm.enable
-  && !cfg.services.greetd.enable
-  && !cfg.services.desktopManager.gnome.enable
-  && cfg.services.desktopManager.plasma6.enable
-  && !cfg.programs.sway.enable
-  && !cfg.programs.dwl.enable
-  && cfg.services.displayManager.defaultSession == "dwl-scroll"
-  && cfg.environment.sessionVariables.QT_QUICK_CONTROLS_STYLE == "Breeze"
-  &&
-    sessions == [
-      "dwl-scroll"
-      "plasma"
-    ]
-  && !(cfg.environment.sessionVariables ? WLR_DRM_DEVICES)
-  && !(homeCfg.home.sessionVariables ? WLR_DRM_DEVICES)
-  && !self.nixosConfigurations.mireo.config.services.desktopManager.gnome.enable
-) "p53 must default to dwl-scroll, keep Plasma selectable in GDM and use Breeze for Plasma's QML";
+assert lib.assertMsg
+  (
+    cfg.lucy.dwlScroll.enable
+    && cfg.lucy.plasma.enable
+    && cfg.lucy.plasma.displayManager == "sddm"
+    && cfg.services.displayManager.sddm.enable
+    && cfg.security.pam.services.sddm.fprintAuth
+    && !cfg.services.displayManager.gdm.enable
+    && !cfg.services.greetd.enable
+    && !cfg.services.desktopManager.gnome.enable
+    && cfg.services.desktopManager.plasma6.enable
+    && !cfg.programs.sway.enable
+    && !cfg.programs.dwl.enable
+    && cfg.lucy.plasma.macos.enable
+    && cfg.lucy.plasma.macos.defaultSession
+    && cfg.services.displayManager.defaultSession == "plasma"
+    && cfg.environment.sessionVariables.QT_QUICK_CONTROLS_STYLE == "org.kde.breeze"
+    &&
+      sessions == [
+        "dwl-scroll"
+        "plasma"
+      ]
+    && !(cfg.environment.sessionVariables ? WLR_DRM_DEVICES)
+    && !(homeCfg.home.sessionVariables ? WLR_DRM_DEVICES)
+    && !self.nixosConfigurations.mireo.config.services.desktopManager.gnome.enable
+  )
+  "p53 must default to the macOS-profiled Plasma session, keep dwl-scroll installed and selectable in SDDM and use org.kde.breeze for Plasma's QML";
 assert lib.assertMsg (
   sqlfluff.drvPath == self.nixosConfigurations.p53.pkgs.sqlfluff.drvPath
 ) "Neovim must use upstream sqlfluff, without the obsolete diff-cover HTML fixture patch";

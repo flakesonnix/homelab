@@ -14,7 +14,7 @@
 \begin{itemize}
 \tightlist
 \item
-  GDM defaults to \textbf{dwl-scroll}; KDE Plasma 6 (Wayland) is installed and selectable.
+  SDDM defaults to \textbf{KDE Plasma 6} (Wayland, \passthrough{\lstinline!lucy.plasma.macos!} profile); dwl-scroll is installed and selectable.
 \item
   Stylix cyberdeck dark, Iosevka desktop/\hspace{0pt}app fonts
 \item
@@ -22,7 +22,7 @@
 \item
   Secure Boot via lanzaboote (\passthrough{\lstinline!/var/lib/sbctl!}), suspend-then-hibernate (lid, 30 min timer on battery)
 \item
-  Smartcard reader (pcscd+ccid), fingerprint reader (fprintd+PAM/\hspace{0pt}GDM, enroll with \passthrough{\lstinline!fprintd-enroll!}), Tailscale, Bluetooth, Waydroid (GAPPS oneshot)
+  Smartcard reader (pcscd+ccid), fingerprint reader (fprintd+PAM/\hspace{0pt}SDDM, enroll with \passthrough{\lstinline!fprintd-enroll!}), Tailscale, Bluetooth, Waydroid (GAPPS oneshot)
 \item
   Gaming: Steam, GameMode, Gamescope (capSysNice), MangoHud, performance governor
 \item
@@ -52,7 +52,7 @@
 \item
   \passthrough{\lstinline!data/hosts/p53/roles.nix!} --- \passthrough{\lstinline![desktop dev gaming]!}
 \item
-  \passthrough{\lstinline!data/hosts/p53/module-flags.nix!} --- dwl-scroll default + Plasma session, GDM, shared desktop services, smartcard, fonts, waydroid\ldots{}
+  \passthrough{\lstinline!data/hosts/p53/module-flags.nix!} --- dwl-scroll default + Plasma session, SDDM, shared desktop services, smartcard, fonts, waydroid\ldots{}
 \item
   \passthrough{\lstinline!data/hosts/p53/packages.nix!}, \passthrough{\lstinline!power.nix!}, \passthrough{\lstinline!services.nix!}
 \item

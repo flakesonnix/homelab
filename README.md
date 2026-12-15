@@ -21,7 +21,7 @@ The framework stuff lives mostly under `lib/` and `data/`.
 
 The `p53` configuration targets a ThinkPad P53 with an i7-9750H, Intel UHD 630 and a Quadro T1000. PRIME offload keeps the verified NVIDIA 580 driver.
 
-GDM defaults to [dwl-scroll](docs/dwl-scroll.tex); KDE Plasma 6 is also installed and selectable in the session menu. Fingerprint login, Iosevka fonts, gaming and Sunshine streaming remain.
+SDDM defaults to KDE Plasma 6 with the macOS-inspired profile (`lucy.plasma.macos`, see `docs/modules.tex`); [dwl-scroll](docs/dwl-scroll.tex) stays installed and selectable in the session menu. Fingerprint login, Iosevka fonts, gaming and Sunshine streaming remain.
 
 ### mireo
 

@@ -70,7 +70,8 @@ session in \passthrough{\lstinline!data/hosts/p53/module-flags.nix!}:
 lucy.dwlScroll.enable = true;
 \end{lstlisting}
 
-After rebuilding, GDM still starts \textbf{dwl-scroll} by default on p53; Plasma is
+After rebuilding, SDDM starts \textbf{Plasma} by default on p53 (the
+\passthrough{\lstinline!lucy.plasma.macos!} profile); dwl-scroll stays
 available in the session menu. The module does not replace
 \passthrough{\lstinline!pkgs.dwl!} or enable \passthrough{\lstinline!programs.dwl!}; GNOME, SwayFX,
 EWM, Aqua and Niri are not enabled on this host. mireo stays headless.
@@ -163,8 +164,8 @@ disabled, so status values are data rather than clickable shell commands.
 Tag/\hspace{0pt}layout mouse clicks require the optional dwl IPC patch and are not enabled
 here. Use the configured Super shortcuts for tag/\hspace{0pt}layout changes. Custom status
 text can be updated through dwlb\textquotesingle s command socket independently of compositor
-IPC. After rebuilding, restart the dwl session; if GDM retains an older session
-path, reboot or restart GDM after saving your work.
+IPC. After rebuilding, restart the dwl session; if SDDM retains an older session
+path, reboot or restart SDDM after saving your work.
 
 Optional session-local configuration, for example:
 

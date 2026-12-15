@@ -98,7 +98,7 @@ first boot. Configuration:
 \begin{itemize}
 \tightlist
 \item
-  GDM defaults to \textbf{dwl-scroll}; \textbf{KDE Plasma 6} (Wayland) is also installed and selectable
+  SDDM defaults to \textbf{KDE Plasma 6} (Wayland, macOS-inspired profile); \textbf{dwl-scroll} is also installed and selectable
 \item
   Stylix theming (cyberdeck/\hspace{0pt}dark palette), Iosevka desktop/\hspace{0pt}app fonts
 \item
@@ -108,7 +108,7 @@ first boot. Configuration:
 \item
   Suspend-then-hibernate (lid close, 30 min timer on battery)
 \item
-  Smartcard reader (pcscd + ccid), fingerprint reader (fprintd + PAM/\hspace{0pt}GDM)
+  Smartcard reader (pcscd + ccid), fingerprint reader (fprintd + PAM/\hspace{0pt}SDDM)
 \item
   Gaming: Steam, GameMode, Gamescope (capSysNice), MangoHud, performance governor
 \item
@@ -149,9 +149,11 @@ first boot. Configuration:
 
 The shared module set supplies \passthrough{\lstinline!dwl-scroll!} and \passthrough{\lstinline!lucy-ca!}. \passthrough{\lstinline!hosts/p53/configuration.nix!} also loads \passthrough{\lstinline!audio-stream!}, \passthrough{\lstinline!fonts!}, \passthrough{\lstinline!gaming!}, \passthrough{\lstinline!sunshine!}, \passthrough{\lstinline!nvidia!}, \passthrough{\lstinline!nvidia-resume!}, \passthrough{\lstinline!plasma!}, \passthrough{\lstinline!serial-getty!}, \passthrough{\lstinline!sops!}, \passthrough{\lstinline!waybar!}, \passthrough{\lstinline!hm-base!}, \passthrough{\lstinline!deskflow!}, \passthrough{\lstinline!waydroid!} and Lanzaboote integration. GNOME, EWM, Niri and Aqua are not enabled on p53. Importing a module does not enable it: Deskflow is disabled here. The Asterisk/\hspace{0pt}VoIP stack is configured on mireo but disabled for now (unused in prod; avoids the slow Asterisk source build on deploy).
 
-\subsection{dwl-scroll, the default session}\label{docs--hosts-dwl-scroll-default-session}
+\subsection{Sessions: Plasma by default, dwl-scroll selectable}\label{docs--hosts-dwl-scroll-default-session}
 
-GDM starts \textbf{dwl-scroll} by default; Plasma (Wayland) is available in the session menu.
+SDDM starts \textbf{Plasma} (Wayland) by default, themed by
+\passthrough{\lstinline!lucy.plasma.macos!} (see \hyperref[docs--modules-plasmanix]{plasma.nix}).
+dwl-scroll is available in the session menu.
 It runs upstream dwl 0.9 with persistent scrolling columns, dwlb status metrics,
 a tray/\hspace{0pt}clock overlay and a built-in application launcher. The Niri-style
 preset uses \textbf{Super}. GPU selection happens in the session: Intel is added

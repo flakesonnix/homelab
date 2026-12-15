@@ -502,9 +502,7 @@ let
     ) "ollama: no implicit model downloads or deletions"
     && forceB (
       ollamaCfg.home-manager.users.lucy.home.sessionVariables.OLLAMA_HOST == "http://10.8.0.1:11434"
-      && lib.hasInfix ".nix-profile/etc/profile.d/hm-session-vars.sh" (
-        ollamaCfg.home-manager.users.lucy.programs.bash.initExtra
-      )
+      && lib.hasInfix ".nix-profile/etc/profile.d/hm-session-vars.sh" ollamaCfg.home-manager.users.lucy.programs.bash.initExtra
     ) "ollama: p53 client defaults to mireo (LAN br0), also in non-login bash"
     && forceB (
       self.nixosConfigurations.mireo.config.services.ollama.enable
@@ -1255,6 +1253,7 @@ in
     pixiecore = mireoCfg.services.pixiecore;
   };
   desktop-regressions = import ./desktop-regressions.nix { inherit pkgs lib self; };
+  plasma-desktop = import ./plasma-desktop.nix { inherit pkgs lib self; };
   clementine = import ./clementine.nix { inherit pkgs lib self; };
   halloy = import ./halloy.nix { inherit pkgs lib self; };
   default-terminal = import ./default-terminal.nix { inherit pkgs lib self; };

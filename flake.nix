@@ -62,6 +62,14 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # Declarative Plasma (KDE) configuration for Home Manager, used by the
+    # macOS-inspired Plasma profile (modules/nixos/plasma.nix).
+    plasma-manager = {
+      url = "github:nix-community/plasma-manager";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.home-manager.follows = "home-manager";
+    };
+
     run0-sudo-shim = {
       url = "github:lordgrimmauld/run0-sudo-shim";
       inputs.nixpkgs.follows = "nixpkgs";

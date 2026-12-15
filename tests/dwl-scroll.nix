@@ -83,7 +83,7 @@ assert !lib.any (provides "dwl-scroll") mireo.services.displayManager.sessionPac
 assert lib.all (
   p: lib.elem p enabled.services.displayManager.sessionPackages
 ) p53.services.displayManager.sessionPackages;
-assert enabled.services.displayManager.gdm.enable == p53.services.displayManager.gdm.enable;
+assert enabled.services.displayManager.sddm.enable == p53.services.displayManager.sddm.enable;
 assert enabled.services.displayManager.defaultSession == p53.services.displayManager.defaultSession;
 assert enabled.programs.dwl.enable == p53.programs.dwl.enable;
 assert enabled.programs.sway.package == p53.programs.sway.package;
@@ -91,7 +91,7 @@ assert lib.hasInfix "readlink -f /dev/dri/by-path/pci-0000:00:02.0-card"
   enabled.lucy.dwlScroll.extraSessionCommands;
 assert lib.hasInfix "export NIXOS_OZONE_WL=1" enabled.lucy.dwlScroll.extraSessionCommands;
 assert builtins.isString enabled.system.build.toplevel.drvPath;
-assert !enabled.services.greetd.enable && !enabled.services.displayManager.sddm.enable;
+assert !custom.services.greetd.enable && !custom.services.displayManager.sddm.enable;
 assert enabled.xdg.portal.config.dwl-scroll."org.freedesktop.impl.portal.ScreenCast" == "wlr";
 assert enabled.systemd.user.services.dwl-scroll-polkit.partOf == [ "dwl-scroll-session.target" ];
 assert lib.all
