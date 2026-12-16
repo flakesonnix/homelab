@@ -31,6 +31,6 @@ The public status page publishes selected information only. Do not add internal 
 
 Grafana: ''grafana-data.img''; Prometheus: ''prometheus-data.img''; Kuma: ''uptime-kuma-data.img''. These live in their respective VM directories. Nix configuration does not fully replace their databases and history.
 
-Next: [[:en:dienste:management|LibreNMS]] · [[:en:hilfe:diagnose|Isolating failures]].
+Next: [[:en:hilfe:diagnose|Isolating failures]].
 
 Sources: ''hosts/mireo/grafana-microvm.nix'', ''hosts/mireo/uptime-kuma-microvm.nix'', ''data/hosts/mireo/services.nix''.

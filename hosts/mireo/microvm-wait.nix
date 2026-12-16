@@ -83,6 +83,10 @@ in
     vmName: _:
     lib.nameValuePair "microvm@${vmName}" {
       overrideStrategy = "asDropin";
+      # KSM must be on before QEMU starts, otherwise QEMU never registers
+      # guest pages mergeable (boot-order race vs enable-ksm.service,
+      # RAM audit 3). Ordering only — no requirement added.
+      after = [ "enable-ksm.service" ];
       # Leading +: runs as root despite the unit's microvm user (needed
       # for the systemctl restart below).
       serviceConfig.ExecStartPre = [ "+${waitForVirtiofsd} ${vmName}" ];

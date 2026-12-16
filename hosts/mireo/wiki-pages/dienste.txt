@@ -20,8 +20,6 @@ Für Browser immer den Dienstnamen verwenden, nicht die Backend-IP. Bei **Gatewa
 | Grafana | [[https://grafana.home.arpa/|Dashboards]] | [[:dienste:monitoring|Monitoring]] · natives LDAP |
 | Prometheus | [[https://prometheus.home.arpa/|Metriken]] | [[:dienste:monitoring|Monitoring]] · Gateway |
 | Uptime Kuma | [[https://uptime-kuma.home.arpa/|Erreichbarkeit]] | [[:dienste:monitoring|Monitore]] · Gateway |
-| NetBox | [[https://netbox.home.arpa/|IPAM/DCIM]] | [[:dienste:management|Inventar]] · natives LDAP |
-| LibreNMS | [[https://librenms.home.arpa/|Netzwerkmonitoring]] | [[:dienste:management|Inventar und Poller]] · natives LDAP |
 | AdGuard Home | [[https://adguard.home.arpa/|DNS-Filter]] | [[:netzwerk:dns|DNS und DHCP]] · Gateway |
 | SSH-Public-Keys | [[http://sshkeys.home.arpa/|Öffentliche Schlüssel]] | [[:dienste:infrastrukturdienste|SSH-Keys und Zeit]] |
 | RADIUS | kein Webinterface | [[:netzwerk:wlan|WPA-Enterprise]] |
@@ -49,6 +47,6 @@ Alle folgenden Weboberflächen liegen in der VM ''nixarr'' und benutzen den LDAP
 
 ===== Nicht mit laufenden Diensten verwechseln =====
 
-DNS-Reservierungen für Pocket ID, Nextcloud, dediziertes PostgreSQL, Woodpecker, Hydra, Registry, Syncthing oder OSM sind kein Nachweis einer aktiven Anwendung. ''network-services'' läuft als leerer Gast; DHCP/DNS/PXE laufen auf dem Host. [[:hosts:microvms|VM-Inventar]] und [[:referenz:adressen|Reservierungen]] zeigen die Unterscheidung.
+DNS-Reservierungen für Pocket ID, Nextcloud, dediziertes PostgreSQL, Woodpecker, Hydra, Registry, Syncthing oder OSM sind kein Nachweis einer aktiven Anwendung. ''network-services'' ist ein deaktivierter leerer Stub; DHCP/DNS/PXE laufen auf dem Host. [[:hosts:microvms|VM-Inventar]] und [[:referenz:adressen|Reservierungen]] zeigen die Unterscheidung.
 
 Quellen: ''data/network/ldap-web.nix'', ''hosts/mireo/default.nix'', ''hosts/mireo/dash-microvm.nix''.

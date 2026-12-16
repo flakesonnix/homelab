@@ -160,7 +160,7 @@ in
     (import ./mk-microvm.nix {
       name = "lldap";
       inherit ip;
-      mem = 384; # measured ~110M used of 512 (2026-12-14)
+      mem = 256; # RAM audit 3 (2026-12-16): guest used 115M, avail 215M of 330M
       vcpu = 1;
       tcpPorts = [
         22

@@ -152,7 +152,7 @@ assert lib.elem "option:ntp-server,10.8.0.11" host.services.dnsmasq.settings.dhc
 assert (vm "ntp").services.chrony.enable;
 assert !host.services.mopidy.enable;
 assert !(vm "musicbox").services.music-assistant.enable;
-assert (vm "musicbox").microvm.mem == 512; # RAM audit round 2 (2026-12-14)
+assert (vm "musicbox").microvm.mem == 384; # RAM audit 3 (2026-12-16)
 assert lib.hasInfix "--audio-device=alsa/plughw:CARD=CODEC,DEV=0"
   (vm "musicbox").systemd.services.musicbox-player.serviceConfig.ExecStart;
 assert lib.hasInfix "--af=lavfi=[lowshelf=f=70:w=1:g=3"
@@ -213,19 +213,26 @@ assert (vm "communication").microvm.mem == 1024;
 # allocation across 13 VMs (see per-spec comments in hosts/mireo/).
 assert (vm "media").microvm.mem == 3072;
 assert (vm "documents").microvm.mem == 1792;
-assert (vm "artifacts").microvm.mem == 768;
-assert (vm "dash").microvm.mem == 768;
-assert (vm "fxsync").microvm.mem == 768;
-assert (vm "wiki").microvm.mem == 512;
-assert (vm "cups").microvm.mem == 384;
-assert (vm "remote").microvm.mem == 384;
+# RAM audit 3 (2026-12-16, live guest avail): small-tier right-sizing.
+assert (vm "artifacts").microvm.mem == 512;
+assert (vm "dash").microvm.mem == 512;
+assert (vm "fxsync").microvm.mem == 512;
+assert (vm "wiki").microvm.mem == 384;
+assert (vm "cups").microvm.mem == 256;
+assert (vm "remote").microvm.mem == 256;
 assert (vm "i2p").microvm.mem == 384;
-assert (vm "lldap").microvm.mem == 384;
+assert (vm "lldap").microvm.mem == 256;
 assert (vm "radius").microvm.mem == 256;
-assert (vm "network-services").microvm.mem == 256;
+# network-services is a retired empty stub: not imported (IP reserved).
+assert !(host.microvm.vms ? "network-services");
+# OpenClaw sleeps until manually started (no channels configured).
+assert !host.microvm.vms.openclaw.autostart;
 # Guests: no systemd-resolved stub; ro-store virtiofsd caches metadata only.
 assert !(vm "dns").services.resolved.enable;
 assert lib.any (s: s.tag == "ro-store" && s.cache == "metadata") (vm "dns").microvm.shares;
+# Virtio-balloon (free-page reporting) on all guests; KSM ordered first.
+assert (vm "dns").microvm.balloon;
+assert lib.elem "enable-ksm.service" host.systemd.services."microvm@dns".after;
 assert builtins.any (
   p: p ? name && lib.hasPrefix "gpu-switch" p.name
 ) host.environment.systemPackages;

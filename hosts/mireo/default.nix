@@ -9,7 +9,6 @@
     ./soju.nix
     ./xmpp.nix
     ./cups-microvm.nix
-    ./network-services-microvm.nix
     ./sshkeys-microvm.nix
     ./uptime-kuma-microvm.nix
     ./jellyfin-microvm.nix
@@ -33,6 +32,7 @@
     # DISABLED (stub VMs without real services, they only cost RAM/build time;
     # uncomment to activate — IPs/DNS stay reserved in vm-ips.nix, so there is
     # no address conflict):
+    # ./network-services-microvm.nix # self-described empty stub (2026-12-16)
     # ./identity-microvm.nix
     # ./postgres-microvm.nix
     # ./devops-microvm.nix

@@ -3,7 +3,7 @@
     (import ./mk-microvm.nix {
       name = "cups";
       ip = (import ./vm-ips.nix).cups;
-      mem = 384; # measured ~120M used of 512 (2026-12-14)
+      mem = 256; # RAM audit 3 (2026-12-16): guest used 110M, avail 220M of 330M
       vcpu = 1;
       tcpPorts = [
         22

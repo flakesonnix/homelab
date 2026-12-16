@@ -5,7 +5,7 @@
     (import ./mk-microvm.nix {
       name = "musicbox";
       ip = (import ./vm-ips.nix).musicbox;
-      mem = 512; # measured ~280M used of 768 (2026-12-14)
+      mem = 384; # RAM audit 3 (2026-12-16): guest used 150M, avail 305M of 456M
       vcpu = 2;
       tcpPorts = [ 22 ];
       config = {

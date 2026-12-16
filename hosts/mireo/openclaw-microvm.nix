@@ -173,6 +173,14 @@ in
     })
   ];
 
+  # Sleep mode (RAM audit 2026-12-16): no messaging channels configured
+  # and nothing connects inbound today, so the gateway need not idle
+  # at ~1.6 GiB guest RSS around the clock. Start on demand with
+  # `systemctl start microvm@openclaw` on mireo (gaming pattern).
+  # Revisit the moment a chat channel is configured — then it must
+  # autostart again to receive messages.
+  microvm.vms.openclaw.autostart = lib.mkForce false;
+
   # The shared base expects host-provisioned SSH keys. Create only this
   # guest's keys, idempotently and before virtiofsd opens its source
   # directory (same pattern as i2p/wiki/gaming).

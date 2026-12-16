@@ -13,7 +13,7 @@
     (import ./mk-microvm.nix {
       name = "fxsync";
       ip = (import ./vm-ips.nix).fxsync;
-      mem = 768; # measured ~370M used of 1024 (2026-12-14)
+      mem = 512; # RAM audit 3 (2026-12-16): guest used 328M, avail 379M of 708M
       vcpu = 1;
       tcpPorts = [ 22 ];
       volumes = [

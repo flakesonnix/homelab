@@ -5,7 +5,7 @@
     (import ./mk-microvm.nix {
       name = "artifacts";
       ip = (import ./vm-ips.nix).attic;
-      mem = 768; # measured ~260M used of 1024 (2026-12-14)
+      mem = 512; # RAM audit 3 (2026-12-16): guest used 226M, avail 480M of 707M
       vcpu = 2;
       tcpPorts = [
         22

@@ -31,6 +31,6 @@ Die öffentliche Statusseite veröffentlicht nur ausgewählte Informationen. Int
 
 Grafana: ''grafana-data.img''; Prometheus: ''prometheus-data.img''; Kuma: ''uptime-kuma-data.img''. Diese liegen in den jeweiligen VM-Verzeichnissen. Datenbank und Historie sind nicht vollständig durch das Nix-Repository ersetzt.
 
-Weiter: [[:dienste:management|LibreNMS]] · [[:hilfe:diagnose|Fehler eingrenzen]].
+Weiter: [[:hilfe:diagnose|Fehler eingrenzen]].
 
 Quellen: ''hosts/mireo/grafana-microvm.nix'', ''hosts/mireo/uptime-kuma-microvm.nix'', ''data/hosts/mireo/services.nix''.

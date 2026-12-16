@@ -35,7 +35,7 @@ Run steps individually and inspect exit statuses. If copying fails, restart the 
 
 ===== Other applications =====
 
-For ''management'', back up all four images together. Matrix needs its data and PostgreSQL; Immich needs media and database; Firefox Sync needs database and generated secrets. Blindly copying a live database file is not a consistent SQL backup.
+Matrix needs its data and PostgreSQL; Immich needs media and database; Firefox Sync needs database and generated secrets. Blindly copying a live database file is not a consistent SQL backup.
 
 ===== Verification =====
 
@@ -43,4 +43,4 @@ Record date, source revision, application version, scope and checksums. Test res
 
 Next: [[:en:betrieb:wiederherstellung|Restoring]] · [[:en:betrieb:speicher|Storage health]].
 
-Sources: ''hosts/mireo/wiki-microvm.nix'', ''hosts/mireo/management-microvm.nix'', ''hosts/mireo/communication-microvm.nix''.
+Sources: ''hosts/mireo/wiki-microvm.nix'', ''hosts/mireo/communication-microvm.nix''.

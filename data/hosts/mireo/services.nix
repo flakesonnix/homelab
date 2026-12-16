@@ -96,10 +96,14 @@
   # (polkit): systemctl start/stop/restart/status minecraft.
   lucy.services.minecraft = {
     enable = true;
-    # Stop Paper when empty (frees ~7G RAM), wake on first join via the
+    # Stop Paper when empty (frees ~2-4G RAM), wake on first join via the
     # proxy. Prerequisite in ~/mcserver/server.properties (manual file):
-    # rcon.enabled=true + rcon.password=<secret> (currently empty — the
-    # watcher stays inactive until set).
+    # rcon.enabled=true + rcon.port + a password. Verified 2026-12-16:
+    # properties are correct, but RCON was enabled after the running
+    # server started, so the watcher saw "connection refused" until the
+    # next restart (done by stopping the server; the proxy restarts it
+    # on first join and the watcher then works). -Xms=-Xmx=4G with
+    # AlwaysPreTouch keeps the full heap resident while running.
     idleStop = true;
     # Tailnet players connect to the mireo Tailscale IP on :25565.
     tailscale = true;
@@ -263,11 +267,6 @@
         type = "http";
         target = "http://10.8.0.1:9100/metrics";
         tags.role = "metrics";
-      };
-      network-services = {
-        type = "ping";
-        target = "10.8.0.3";
-        tags.role = "network";
       };
       ntp = {
         type = "ping";

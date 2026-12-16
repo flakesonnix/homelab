@@ -53,6 +53,11 @@ in
   };
 
   microvm.hypervisor = "qemu";
+  # Virtio-balloon with free-page reporting + deflate-on-OOM (microvm.nix
+  # defaults): idle guest pages are reported to the host and reclaimable
+  # without an inflator timer, and the guest driver shrinks the balloon
+  # under its own memory pressure. RAM audit 3 (2026-12-16) lever #2.
+  microvm.balloon = true;
   microvm.interfaces = [
     {
       type = "tap";

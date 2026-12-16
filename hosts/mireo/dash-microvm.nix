@@ -34,7 +34,7 @@ in
     (import ./mk-microvm.nix {
       name = "dash";
       ip = (import ./vm-ips.nix).dash;
-      mem = 768; # measured ~350M used of 1024 (2026-12-14)
+      mem = 512; # RAM audit 3 (2026-12-16): guest used 338M, avail 369M of 708M
       vcpu = 1;
       tcpPorts = [
         22
