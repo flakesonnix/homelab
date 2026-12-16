@@ -59,7 +59,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup-nix
       - run: nix eval .#nixosConfigurations.p53.config.system.build.toplevel.outPath --raw
-        name: Evaluate NixOS config
+        name: Evaluate NixOS config (p53)
+      - run: nix eval .#nixosConfigurations.mireo.config.system.build.toplevel.outPath --raw
+        name: Evaluate NixOS config (mireo)
 
   cache-deploy:
     runs-on: ubuntu-latest

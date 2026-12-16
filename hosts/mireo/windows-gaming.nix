@@ -65,7 +65,9 @@ let
           <spinlocks state='on' retries='8191'/>
           <vapic state='on'/>
           <synic state='on'/>
-          <stimer state='direct' direct='on'/>
+          <stimer state='on'>
+            <direct state='on'/>
+          </stimer>
           <frequencies state='on'/>
           <tlbflush state='on'/>
           <ipi state='on'/>
@@ -105,7 +107,6 @@ let
           <target dev='sdb' bus='sata'/>
           <readonly/>
         </disk>
-        <controller type='virtio-serial' index='0'/>
         <interface type='bridge'>
           <mac address='02:00:00:10:08:28'/>
           <source bridge='br0'/>
@@ -132,20 +133,20 @@ let
           <target type='virtio' name='com.redhat.spice.0'/>
         </channel>
         <rng model='virtio'>
-          <backend type='random'>/dev/urandom</backend>
+          <backend model='random'>/dev/urandom</backend>
         </rng>
         <memballoon model='virtio'/>
         <tpm model='tpm-crb'>
           <backend type='emulator' version='2.0'/>
         </tpm>
-        <hostdev mode='subsystem' type='pci' managed='false'>
+        <hostdev mode='subsystem' type='pci' managed='no'>
           <driver name='vfio'/>
           <source>
             <address domain='0x0000' bus='0x01' slot='0x00' function='0x0'/>
           </source>
           <address type='pci' domain='0x0000' bus='0x04' slot='0x00' function='0x0' multifunction='on'/>
         </hostdev>
-        <hostdev mode='subsystem' type='pci' managed='false'>
+        <hostdev mode='subsystem' type='pci' managed='no'>
           <driver name='vfio'/>
           <source>
             <address domain='0x0000' bus='0x01' slot='0x00' function='0x1'/>

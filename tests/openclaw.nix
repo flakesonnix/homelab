@@ -20,6 +20,8 @@ assert builtins.elem "openclaw-${ocVersion}" host.nixpkgs.config.permittedInsecu
 # (2026-12-14), and exactly 2048 hangs QEMU (microvm.nix#171).
 assert guest.microvm.mem == 2304;
 assert guest.microvm.vcpu == 2;
+# Sleep mode: no autostart until a messaging channel exists.
+assert !host.microvm.vms.openclaw.autostart;
 assert
   guest.networking.firewall.allowedTCPPorts == [
     22
