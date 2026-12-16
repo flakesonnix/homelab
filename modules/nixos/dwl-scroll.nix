@@ -55,6 +55,11 @@ let
       WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE ''${DISPLAY:+DISPLAY}
     ${pkgs.dbus}/bin/dbus-update-activation-environment --systemd \
       WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE ''${DISPLAY:+DISPLAY}
+    # Restart portal frontends after the new environment is visible.
+    # Otherwise a daemon started under a previous desktop (e.g. Plasma in
+    # the same user session) keeps that desktop's backend selection and
+    # ScreenCast goes to portal-kde instead of portal-wlr.
+    ${config.systemd.package}/bin/systemctl --user stop xdg-desktop-portal.service xdg-desktop-portal-gtk.service xdg-desktop-portal-wlr.service || true
     ${config.systemd.package}/bin/systemctl --user start dwl-scroll-session.target
     ${cfg.startupCommands}
     # dwl's -s pipe supplies tags, layout and title on stdin. No IPC patch needed.
