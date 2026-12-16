@@ -1,9 +1,9 @@
 # Host GPU stack for mireo (GTX 1070, Pascal/GP104 at 01:00.0):
 # proprietary NVIDIA driver for host Ollama (CUDA sm_61) and VFIO
-# passthrough to the gaming microVM. Both consumers cannot hold the
-# device at once, so `gpu-switch gaming|ollama` swaps the PCI driver
-# binding and starts the matching unit (ollama.service or
-# microvm@gaming.service).
+# passthrough to a gaming guest. All consumers cannot hold the
+# device at once, so `gpu-switch gaming|ollama|windows` swaps the PCI
+# driver binding and starts the matching unit (ollama.service,
+# microvm@gaming.service, or the windows-gaming libvirt domain).
 {
   config,
   lib,
@@ -18,14 +18,15 @@ let
     export PATH="${
       lib.makeBinPath [
         pkgs.coreutils
+        pkgs.gnugrep
         pkgs.kmod
         config.systemd.package
       ]
     }:$PATH"
     mode=''${1:-}
     case "$mode" in
-      gaming|ollama) ;;
-      *) echo "usage: gpu-switch gaming|ollama" >&2; exit 2 ;;
+      gaming|ollama|windows) ;;
+      *) echo "usage: gpu-switch gaming|ollama|windows" >&2; exit 2 ;;
     esac
     if [ "$(id -u)" != "0" ]; then
       exec ${pkgs.sudo}/bin/sudo "$0" "$@"
@@ -49,18 +50,65 @@ let
       echo "gpu-switch: $dev -> $driver"
     }
 
+    virsh() { ${pkgs.libvirt}/bin/virsh -c qemu:///system "$@"; }
+
+    # Graceful domain shutdown before the GPU is rebound; destroy only
+    # after a 120s grace period (Windows shutdown can hang on updates).
+    stop_windows_domain() {
+      virsh dominfo windows-gaming >/dev/null 2>&1 || return 0
+      virsh list --state-running --name | grep -qx windows-gaming || return 0
+      virsh shutdown windows-gaming || true
+      i=0
+      while [ $i -lt 60 ]; do
+        virsh list --state-running --name | grep -qx windows-gaming || return 0
+        i=$((i + 1))
+        sleep 2
+      done
+      echo "gpu-switch: windows-gaming did not shut down in 120s — destroying" >&2
+      virsh destroy windows-gaming || true
+    }
+
     if [ "$mode" = gaming ]; then
       ls /sys/kernel/iommu_groups/*/devices/$GPU >/dev/null 2>&1 || {
         echo "gpu-switch: $GPU ist in keiner IOMMU-Gruppe (intel_iommu=on deklariert; Reboot noetig)" >&2
         exit 1
       }
       systemctl stop ollama.service || true
+      stop_windows_domain
       modprobe vfio_pci
       bind_device $GPU vfio-pci
       bind_device $AUDIO vfio-pci
       systemctl start microvm@gaming.service
       echo "gpu-switch: gaming VM laeuft, Ollama gestoppt"
+    elif [ "$mode" = windows ]; then
+      ls /sys/kernel/iommu_groups/*/devices/$GPU >/dev/null 2>&1 || {
+        echo "gpu-switch: $GPU ist in keiner IOMMU-Gruppe (intel_iommu=on deklariert; Reboot noetig)" >&2
+        exit 1
+      }
+      if [ ! -s /var/lib/libvirt/isos/Win11.iso ]; then
+        echo "gpu-switch: /var/lib/libvirt/isos/Win11.iso fehlt — erst verifizierte ISO ablegen (Wiki: dienste/gaming)" >&2
+        exit 1
+      fi
+      virsh dominfo windows-gaming >/dev/null 2>&1 || {
+        echo "gpu-switch: windows-gaming-Domain nicht definiert — erst: systemctl start windows-gaming-provision.service" >&2
+        exit 1
+      }
+      systemctl stop ollama.service || true
+      systemctl stop microvm@gaming.service || true
+      modprobe vfio_pci
+      bind_device $GPU vfio-pci
+      bind_device $AUDIO vfio-pci
+      if ! virsh start windows-gaming; then
+        echo "gpu-switch: Domain-Start fehlgeschlagen — GPU zurueck zu Ollama" >&2
+        modprobe nvidia nvidia_modeset nvidia_uvm snd_hda_intel 2>/dev/null || true
+        bind_device $GPU nvidia || true
+        bind_device $AUDIO snd_hda_intel || true
+        systemctl restart ollama.service || true
+        exit 1
+      fi
+      echo "gpu-switch: Windows-Gaming-VM laeuft, Ollama gestoppt"
     else
+      stop_windows_domain
       systemctl stop microvm@gaming.service || true
       # Right after a switch (before reboot) modprobe still resolves via
       # the booted system's module dir and misses newly added modules;

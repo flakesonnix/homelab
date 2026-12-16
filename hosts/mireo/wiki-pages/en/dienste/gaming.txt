@@ -1,0 +1,64 @@
+====== Gaming on mireo (GTX 1070, Sunshine/Moonlight) ======
+
+Two gaming guests on mireo share the GTX 1070 (01:00.0 + HDMI audio 01:00.1) **exclusively, one at a time** — never in parallel, never together with host Ollama:
+
+^ Guest ^ Address ^ Purpose ^ Start ^
+| Linux microVM ''gaming'' | 10.8.0.38 | Steam + Sunshine (running) | ''gpu-switch gaming'' |
+| Windows 11 VM ''windows-gaming'' (libvirt) | 10.8.0.40 | Windows games, future scaffolding | ''gpu-switch windows'' |
+| Host Ollama (default) | 10.8.0.1:11434 | LLM inference | ''gpu-switch ollama'' |
+
+''gpu-switch'' on mireo (root) stops the current consumer, rebinds the card via ''driver_override'' to ''vfio-pci'' or back to ''nvidia'', and starts the target unit. The host stays reachable via SSH at all times (Intel iGPU, headless). Neither gaming guest autostarts.
+
+===== Linux gaming VM (current state) =====
+
+MicroVM with the proprietary NVIDIA driver (''legacy_580'', last Pascal branch), headless Xorg with a forced 1920x1080 display (''ConnectedMonitor DFP-0''), Openbox, Steam and Sunshine. The Sunshine port family (47984/47989/47990/48010 TCP, 47998–48000/48002/48010 UDP) is open in the guest, LAN only (br0 is trusted; no host NAT/DNAT needed).
+
+===== Windows 11 VM (declaratively set up, install pending) =====
+
+Libvirt domain (not a microVM — Windows cannot be a NixOS guest): Q35, OVMF with enrolled Microsoft keys (Secure Boot), TPM 2.0 via swtpm emulator (mireo has no hardware TPM), 12 GiB RAM / 4 vCPUs on demand (16 GiB alongside the ~20 GiB of autostart microVMs would be irresponsible), 200 GB qcow2 (''/var/lib/libvirt/images/windows-gaming.qcow2''), virtio disk and network (bridge ''br0'', MAC ''02:00:00:10:08:28'' → DHCP reservation ''windows-gaming.home.arpa'' 10.8.0.40), SPICE console on 127.0.0.1 only, for installation.
+
+Provisioning (''windows-gaming-provision.service'') creates disk and virtio ISO and defines the domain — **Windows is still not installed**. A missing ''Win11.iso'' is only a journal warning.
+
+Install (operator steps):
+
+  * Download the Windows 11 ISO from Microsoft, verify SHA256 against Microsoft's table, copy to ''/var/lib/libvirt/isos/Win11.iso'' on mireo (never into git/the Nix store).
+  * Run ''gpu-switch windows'' (checks ISO + IOMMU, binds VFIO, starts the domain).
+  * Open the console via virt-manager (''qemu+ssh://root@10.8.0.1/system'' from the p53) or SPICE over an SSH tunnel.
+  * In Setup, load virtio drivers from the ''virtio-win'' CD (viostor/netkvm); install Windows 11 **Pro** with a local account (Home forces a Microsoft account).
+  * Install the 580-series NVIDIA Windows driver (last Pascal branch) + QEMU guest agent.
+  * Set the static ULA ''fd00:cafe:1::40/64'' in the guest (host DNS publishes it; IPv4 comes from the DHCP reservation).
+  * Install Sunshine via MSI (creates its own program firewall rule, LAN profile), create Web UI credentials on port 47990, pair from Moonlight by PIN.
+  * Solve headless capture: an **HDMI dummy plug** on the GTX 1070 **or** a signed virtual display driver in the guest (no test-signed drivers under Secure Boot).
+  * Audio via Steam Streaming Speakers (or HDMI audio after the display solution); gamepad input needs ViGEmBus (free, Xbox 360/DS4) or the licensed Virtual HID driver.
+
+===== Moonlight on the p53 =====
+
+''moonlight-qt'' is installed on the p53. Pairing: Moonlight shows a PIN, enter it in the Sunshine Web UI (''https://windows-gaming.home.arpa:47990''). The GTX 1070 encodes via NVENC **1080p60 HEVC SDR** (no AV1, no HEVC B-frames) — do not request AV1 in the client. Open Sunshine ports in the LAN only, **never** to the WAN/UPnP:
+
+^ Port ^ Protocol ^ Purpose ^
+| 47984 | TCP | Sunshine base |
+| 47989 | TCP | Video |
+| 47990 | TCP | Web UI / pairing |
+| 48010 | TCP+UDP | Control |
+| 47998–48000 | UDP | Input/audio |
+| 48002 | UDP | Microphone |
+
+===== ViceLauncher / GTA VI: BLOCKER (audit 2026-12-16) =====
+
+**Will not be installed.** Reasons:
+
+  * Rockstar offers **no official PC GTA VI** (official platforms: PS5/Xbox Series). There is no legitimate PC game copy.
+  * ViceLauncher (18-day-old repo, single maintainer, everything unsigned) requires a ~224 GB **Xbox dump** (''game_scarlett_master.exe'') and downloads 30+ third-party EXEs/DLLs/scripts at install time from third parties and maintainer mirrors (several after takedowns), including PowerShell ''ExecutionPolicy Bypass'' and SmartScreen bypass instructions. Its SHA256 values are self-attested, with no independent provenance.
+  * The GTX 1070 (Pascal) cannot run modern DX12 titles anyway: no mesh shaders, no hardware ray tracing, no DLSS, driver frozen at 580. Proton/VKD3D-Proton requires driver ≥595 — unreachable on Pascal.
+
+Re-evaluate only for an **official Rockstar PC port** with verifiable provenance. No cracks, no dumps, no unknown EXEs in the VM; no host keys/shares inside the VM.
+
+===== Operation and rollback =====
+
+  * Back to normal: ''gpu-switch ollama'' (shuts the Windows domain down gracefully via ACPI, 120 s grace, then destroy; rebinds NVIDIA; starts Ollama).
+  * Wedged domain: ''virsh -c qemu:///system destroy windows-gaming'' or ''undefine'' — Pascal reset is unproven; escalate via PCI remove/rescan, otherwise host reboot.
+  * Declarative rollback: boot the previous NixOS generation (mireo = systemd-boot, no Secure Boot signing needed). Kernel parameters (''intel_iommu=on'') take effect only after a reboot.
+  * **Not** covered by the NixOS generation (back up before changes): ''/var/lib/libvirt/images/windows-gaming.qcow2'', ''/var/lib/libvirt/qemu/nvram/windows-gaming_VARS.fd'' and swtpm state under ''/var/lib/libvirt/swtpm/'' (BitLocker!).
+  * Libvirt emergency: ''rm /var/lib/libvirt/secrets/secrets-encryption-key'' + reboot (known 243/CREDENTIALS case).
+
+Sources: ''hosts/mireo/windows-gaming.nix'', ''hosts/mireo/gpu.nix'', ''hosts/mireo/gaming-microvm.nix''.

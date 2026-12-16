@@ -27,6 +27,7 @@
     ./musicbox-microvm.nix
     ./gpu.nix
     ./gaming-microvm.nix
+    ./windows-gaming.nix
     ./documents-microvm.nix
     ./wiki-microvm.nix
     # DISABLED (stub VMs without real services, they only cost RAM/build time;

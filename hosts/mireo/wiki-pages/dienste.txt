@@ -45,6 +45,7 @@ Alle folgenden Weboberflächen liegen in der VM ''nixarr'' und benutzen den LDAP
   * [[:dienste:remote|RustDesk]] — Fernwartungsserver.
   * [[:dienste:cache|Attic und Nix-Caches]] — [[https://attic.home.arpa/|Attic-Endpunkt]], Token-Anmeldung.
   * [[:dienste:i2p|I2P]] — Router und interne Website.
+  * [[:dienste:gaming|Gaming (Linux-VM und Windows 11) + Sunshine/Moonlight]] — GTX-1070-Passthrough per ''gpu-switch''.
 
 ===== Nicht mit laufenden Diensten verwechseln =====
 

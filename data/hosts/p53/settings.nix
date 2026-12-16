@@ -110,6 +110,11 @@
   };
   programs.virt-manager.enable = true;
 
+  # Moonlight client for Sunshine streams from the mireo gaming VMs
+  # (Linux microVM .38 and Windows VM .40, see hosts/mireo/wiki-pages/
+  # dienste/gaming.txt).
+  environment.systemPackages = [ pkgs.moonlight-qt ];
+
   # Podman rootless für lucy; Container können sich per Namen auflösen.
   virtualisation.podman = {
     enable = true;

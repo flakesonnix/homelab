@@ -12,10 +12,13 @@
       mem = 8192;
       vcpu = 4;
       # Sunshine (Moonlight): web UI/HTTPS/RTSP + video/control/audio/mouse.
+      # 47990 (base+1) is the current Web UI/PIN-pairing port; upstream's
+      # set is TCP -5,0,+1,+21 and UDP +9,+10,+11,+13,+21 around 47989.
       tcpPorts = [
         22
         47984
         47989
+        47990
         48010
       ];
       udpPorts = [

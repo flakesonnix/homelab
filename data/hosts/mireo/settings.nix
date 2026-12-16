@@ -245,6 +245,9 @@ in
     onBoot = "ignore";
     onShutdown = "shutdown";
     allowedBridges = [ "br0" ];
+    # swtpm emulator for the Windows 11 guest (TPM 2.0); mireo has no
+    # physical TPM. p53 precedent: data/hosts/p53/settings.nix.
+    qemu.swtpm.enable = true;
     qemu.vhostUserPackages = with pkgs; [ virtiofsd ];
   };
 

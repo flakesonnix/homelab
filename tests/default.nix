@@ -1188,6 +1188,7 @@ in
   uptime-kuma = import ./uptime-kuma.nix { inherit pkgs lib self; };
   immich = import ./immich.nix { inherit pkgs lib self; };
   mireo-services = import ./mireo-services.nix { inherit pkgs lib self; };
+  windows-gaming = import ./windows-gaming.nix { inherit pkgs lib self; };
   lldap = import ./lldap.nix { inherit pkgs lib self; };
   paperless = import ./paperless.nix { inherit pkgs lib self; };
   dokuwiki = import ./dokuwiki.nix { inherit pkgs lib self; };
