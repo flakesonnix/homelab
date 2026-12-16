@@ -154,6 +154,12 @@
 
   # LAN cache: pin the key obtained over authenticated SSH at provisioning.
   # Upload credentials live only in the private Attic client config.
+  # Off-LAN, MagicDNS cannot resolve home.arpa and 10.8.0.0/24 is unrouted,
+  # so pin Attic to mireo's Tailscale IP (Caddy @lan allows 100.64.0.0/10
+  # and tailscale0:443 is open on mireo). At home this hairpins via the
+  # tailnet instead of the LAN path — fine for a binary cache.
+  networking.extraHosts = "100.97.199.70 attic.home.arpa attic";
+
   nix.settings = {
     substituters = [ "https://attic.home.arpa/homelab" ];
     trusted-public-keys = [ "homelab:/F+n2movAHVBQ2i7Xe97/IUZxCPeHqd5Ai0ca+EhUBY=" ];

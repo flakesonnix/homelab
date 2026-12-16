@@ -502,10 +502,12 @@
     enable = true;
     authKeySecret = "tailscale/auth-key";
   };
-  # :80 for VPS-terminated public web UIs, 25565/19132 for Minecraft,
-  # 64738 for Mumble (TCP+UDP; UDP list in the Mumble block above).
+  # :80 for VPS-terminated public web UIs, :443 so off-LAN tailnet clients
+  # (p53) can reach Caddy's LAN-only vhosts such as Attic over Tailscale,
+  # 25565/19132 for Minecraft, 64738 for Mumble (TCP+UDP; UDP list above).
   networking.firewall.interfaces."tailscale0".allowedTCPPorts = [
     80
+    443
     64738
   ];
   # Caddy needs read access to /var/lib/mastodon/public-system (0750).

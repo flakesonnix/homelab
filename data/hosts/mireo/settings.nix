@@ -718,7 +718,7 @@ in
           "http://attic.home.arpa".extraConfig = "redir https://attic.home.arpa{uri} 308";
           "https://attic.home.arpa".extraConfig = ''
             tls ${certs.wildcardCertPath} ${certs.wildcardKeyPath}
-            @lan remote_ip 127.0.0.1 ::1 10.8.0.0/24 fd00:cafe:1::/64
+            @lan remote_ip 127.0.0.1 ::1 10.8.0.0/24 fd00:cafe:1::/64 100.64.0.0/10
             handle @lan {
               reverse_proxy ${(import ../../../hosts/mireo/vm-ips.nix).attic}:80
             }
