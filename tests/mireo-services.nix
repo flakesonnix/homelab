@@ -152,7 +152,7 @@ assert lib.elem "option:ntp-server,10.8.0.11" host.services.dnsmasq.settings.dhc
 assert (vm "ntp").services.chrony.enable;
 assert !host.services.mopidy.enable;
 assert !(vm "musicbox").services.music-assistant.enable;
-assert (vm "musicbox").microvm.mem == 384; # RAM audit 3 (2026-12-16)
+assert (vm "musicbox").microvm.mem == 512; # RAM audit 3 kept 512 (yt-dlp/deno bursts)
 assert lib.hasInfix "--audio-device=alsa/plughw:CARD=CODEC,DEV=0"
   (vm "musicbox").systemd.services.musicbox-player.serviceConfig.ExecStart;
 assert lib.hasInfix "--af=lavfi=[lowshelf=f=70:w=1:g=3"
@@ -218,10 +218,10 @@ assert (vm "artifacts").microvm.mem == 512;
 assert (vm "dash").microvm.mem == 512;
 assert (vm "fxsync").microvm.mem == 512;
 assert (vm "wiki").microvm.mem == 384;
-assert (vm "cups").microvm.mem == 256;
+assert (vm "cups").microvm.mem == 384;
 assert (vm "remote").microvm.mem == 256;
 assert (vm "i2p").microvm.mem == 384;
-assert (vm "lldap").microvm.mem == 256;
+assert (vm "lldap").microvm.mem == 384;
 assert (vm "radius").microvm.mem == 256;
 # network-services is a retired empty stub: not imported (IP reserved).
 assert !(host.microvm.vms ? "network-services");

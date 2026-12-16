@@ -3,7 +3,7 @@
     (import ./mk-microvm.nix {
       name = "cups";
       ip = (import ./vm-ips.nix).cups;
-      mem = 256; # RAM audit 3 (2026-12-16): guest used 110M, avail 220M of 330M
+      mem = 384; # RAM audit 3 kept 384: first-job filter chain (poppler/GS) needs the headroom over the 330M total
       vcpu = 1;
       tcpPorts = [
         22

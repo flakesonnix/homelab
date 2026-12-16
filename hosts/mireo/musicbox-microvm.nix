@@ -5,7 +5,7 @@
     (import ./mk-microvm.nix {
       name = "musicbox";
       ip = (import ./vm-ips.nix).musicbox;
-      mem = 384; # RAM audit 3 (2026-12-16): guest used 150M, avail 305M of 456M
+      mem = 512; # RAM audit 3 kept 512: mpv ytdl_hook bursts (yt-dlp+deno subprocesses) need the headroom over the 456M total
       vcpu = 2;
       tcpPorts = [ 22 ];
       config = {

@@ -160,7 +160,7 @@ in
     (import ./mk-microvm.nix {
       name = "lldap";
       inherit ip;
-      mem = 256; # RAM audit 3 (2026-12-16): guest used 115M, avail 215M of 330M
+      mem = 384; # RAM audit 3 kept 384: boot-time python/graphql seed + openssl keygen peaks; auth backbone for the whole host
       vcpu = 1;
       tcpPorts = [
         22
