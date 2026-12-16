@@ -17,7 +17,7 @@ See [[:en:hosts:microvms|MicroVMs]] for active guest inventory, RAM and VM names
 ^ Reservation ^ IP ^ Classification ^
 | pocket-id | 10.8.0.13 | old reservation; not a current login method |
 | nextcloud | 10.8.0.14 | reserved, cloud guest disabled |
-| librenms | 10.8.0.15 | shares management with NetBox; ''.16'' stays free |
+| librenms | 10.8.0.15 | retired (management VM removed); ''.15'' stays reserved, ''.16'' free |
 | woodpecker | 10.8.0.17 | DevOps guest disabled |
 | hydra | 10.8.0.18 | DevOps guest disabled |
 | registry | 10.8.0.19 | reserved; artifacts currently runs Attic |

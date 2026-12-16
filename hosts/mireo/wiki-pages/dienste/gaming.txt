@@ -15,7 +15,7 @@ microVM mit proprietärem NVIDIA-Treiber (''legacy_580'', letzter Pascal-Zweig),
 
 ===== Windows-11-VM (deklarativ eingerichtet, Installation offen) =====
 
-Libvirt-Domain (kein microVM, Windows kann kein NixOS-Gast sein): Q35, OVMF mit Microsoft-Keys (Secure Boot), TPM 2.0 per swtpm-Emulator (mireo hat kein HW-TPM), 12 GiB RAM / 4 vCPUs (on-demand; 16 GiB wäre neben den ~20 GiB Autostart-microVMs nicht verantwortbar), 200-GB-qcow2 (''/var/lib/libvirt/images/windows-gaming.qcow2''), VirtIO-Disk und -Netz (Bridge ''br0'', MAC ''02:00:00:10:08:28'' → DHCP-Reservierung ''windows-gaming.home.arpa'' 10.8.0.40), SPICE-Konsole nur auf 127.0.0.1 für die Installation.
+Libvirt-Domain (kein microVM, Windows kann kein NixOS-Gast sein): Q35, OVMF mit Microsoft-Keys (Secure Boot; ob Win11 Setup die enrollierten Keys akzeptiert, muss der erste Boot zeigen), TPM 2.0 per swtpm-Emulator (mireo hat kein HW-TPM), 12 GiB RAM / 4 vCPUs (on-demand; 16 GiB wäre neben den ~17 GiB deklarierten Autostart-microVMs nicht verantwortbar), 200-GB-qcow2 (''/var/lib/libvirt/images/windows-gaming.qcow2''), VirtIO-Disk und -Netz (Bridge ''br0'', MAC ''02:00:00:10:08:28'' → DHCP-Reservierung ''windows-gaming.home.arpa'' 10.8.0.40), SPICE-Konsole nur auf 127.0.0.1 für die Installation; SPICE-Clipboard/Dateitransfer sind abgeschaltet, der Gast hängt an einem Anti-Spoof-NWFilter (''clean-traffic'', IP/MAC fix gebunden) und ist vom NFS-Export der ''/data'' ausgeschlossen — der Windows-Gast gilt als nicht vertrauenswürdig im LAN.
 
 Die Provisionierung (''windows-gaming-provision.service'') legt Platte und VirtIO-ISO an und definiert die Domain — **Windows ist trotzdem noch nicht installiert**. Fehlende ''Win11.iso'' ist nur eine Warnung im Journal.
 
@@ -56,7 +56,7 @@ Neu bewerten erst bei einem **offiziellen Rockstar-PC-Port** mit prüfbarer Herk
 ===== Betrieb und Rollback =====
 
   * Zurück zum Normalbetrieb: ''gpu-switch ollama'' (stoppt die Windows-Domain sauber per ACPI, 120 s Grace, dann destroy; bindet NVIDIA; startet Ollama).
-  * Domain klemmt: ''virsh -c qemu:///system destroy windows-gaming'' bzw. ''undefine'' — Pascal-Reset ist unbewiesen; Eskalation: PCI-Remove/Rescan, sonst Host-Reboot.
+  * Domain klemmt: ''virsh -c qemu:///system destroy windows-gaming'' bzw. ''undefine --nvram'' (entfernt auch das NVRAM — vorher sichern, siehe unten) — Pascal-Reset ist unbewiesen; Eskalation: PCI-Remove/Rescan, sonst Host-Reboot.
   * Deklarativ zurück: vorige NixOS-Generation booten (mireo = systemd-boot, kein Secure-Boot-Signieren nötig). Kernel-Parameter (''intel_iommu=on'') wirken erst ab Reboot.
   * **Nicht** von der NixOS-Generation erfasst (vor Änderungen sichern): ''/var/lib/libvirt/images/windows-gaming.qcow2'', ''/var/lib/libvirt/qemu/nvram/windows-gaming_VARS.fd'' und der swtpm-State unter ''/var/lib/libvirt/swtpm/'' (BitLocker!).
   * Libvirt-Notfall: ''rm /var/lib/libvirt/secrets/secrets-encryption-key'' + Reboot (bekannter 243/CREDENTIALS-Fall).

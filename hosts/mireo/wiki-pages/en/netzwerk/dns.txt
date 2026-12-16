@@ -22,7 +22,7 @@ dig @10.8.0.1 example.org A
 
 ===== DHCP and new reservations =====
 
-Service addresses are maintained in ''hosts/mireo/vm-ips.nix''. Each IPv4 address may have only one DHCP reservation; NetBox and LibreNMS share ''.15''. Physical devices have separate MAC reservations, including Freifunk ''.193'' and Lexmark ''.198''.
+Service addresses are maintained in ''hosts/mireo/vm-ips.nix''. Each IPv4 address may have only one DHCP reservation; ''.15'' is currently reserved and unused. Physical devices have separate MAC reservations, including Freifunk ''.193'' and Lexmark ''.198''.
 
 On mireo:
 

@@ -42,6 +42,13 @@ pkgs.runCommand "windows-gaming" { nativeBuildInputs = [ pkgs.libxml2 pkgs.gnugr
   grep -q "/var/lib/libvirt/isos/Win11.iso" ${xml}
   # Never autostart: gpu-switch windows owns the GPU exclusively.
   ! grep -q "<autostart" ${xml}
+  # Untrusted-guest hardening: anti-spoof filter, no SPICE clipboard/file
+  # transfer, no unused guest-agent channel, no host shares into the guest.
+  grep -q "<filterref filter='clean-traffic'>" ${xml}
+  grep -q "<clipboard copypaste='no'/>" ${xml}
+  grep -q "<filetransfer enable='no'/>" ${xml}
+  ! grep -q "org.qemu.guest_agent" ${xml}
+  ! grep -q "<filesystem" ${xml}
   grep -q "windows-gaming" ${gpuSwitch}/bin/gpu-switch
   grep -q "stop_windows_domain" ${gpuSwitch}/bin/gpu-switch
   touch "$out"

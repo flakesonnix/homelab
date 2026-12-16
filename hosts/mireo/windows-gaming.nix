@@ -21,7 +21,7 @@
 }:
 let
   domain = "windows-gaming";
-  # 12 GiB / 4 vCPU on-demand: mireo has 30 GiB RAM total, ~20 GiB are
+  # 12 GiB / 4 vCPU on-demand: mireo has 30 GiB RAM total, ~17 GiB are
   # declared to always-on microVMs, so the 12-16 GiB target can only be
   # met at the low end while everything else stays up. Never run this
   # together with the Linux gaming VM (same GPU, see gpu-switch).
@@ -110,6 +110,11 @@ let
           <mac address='02:00:00:10:08:28'/>
           <source bridge='br0'/>
           <model type='virtio'/>
+          <filterref filter='clean-traffic'>
+            <parameter name='IP' value='10.8.0.40'/>
+            <parameter name='IP6_ADDR' value='fd00:cafe:1::40'/>
+            <parameter name='IP6_MASK' value='64'/>
+          </filterref>
         </interface>
         <input type='tablet' bus='usb'/>
         <graphics type='spice' autoport='yes'>
@@ -117,16 +122,14 @@ let
           <image compression='quic'/>
           <playback compression='on'/>
           <streaming mode='filter'/>
+          <clipboard copypaste='no'/>
+          <filetransfer enable='no'/>
         </graphics>
         <video>
           <model type='vga' vram='16384' heads='1' primary='yes'/>
         </video>
         <channel type='spicevmc'>
           <target type='virtio' name='com.redhat.spice.0'/>
-        </channel>
-        <channel type='unix'>
-          <target type='virtio' name='org.qemu.guest_agent.0'/>
-          <address type='virtio-serial' controller='0' bus='0' port='1'/>
         </channel>
         <rng model='virtio'>
           <backend type='random'>/dev/urandom</backend>
@@ -170,10 +173,10 @@ in
   systemd.tmpfiles.rules = [
     "L+ ${ovmfCodeStable} - - - - ${pkgs.OVMFFull.fd}/FV/OVMF_CODE.fd"
     "L+ ${ovmfVarsStable} - - - - ${pkgs.OVMFFull.fd}/FV/OVMF_VARS.ms.fd"
-    "d ${firmwareDir} 0755 root root - -"
-    "d ${imagesDir} 0755 root root - -"
-    "d ${isosDir} 0755 root root - -"
-    "d ${nvramDir} 0755 root root - -"
+    "d ${firmwareDir} 0700 root root - -"
+    "d ${imagesDir} 0700 root root - -"
+    "d ${isosDir} 0700 root root - -"
+    "d ${nvramDir} 0700 root root - -"
   ];
 
   # Provision-once idiom (like the *-host-keys services): create the
@@ -189,18 +192,33 @@ in
     serviceConfig = {
       Type = "oneshot";
       RemainAfterExit = true;
+      ProtectSystem = "strict";
+      ReadWritePaths = [
+        firmwareDir
+        imagesDir
+        isosDir
+        nvramDir
+        "/run/libvirt"
+      ];
     };
     script = ''
       set -eu
-      install -d ${firmwareDir} ${imagesDir} ${isosDir} ${nvramDir}
+      umask 077
+      install -d -m 0700 ${firmwareDir} ${imagesDir} ${isosDir} ${nvramDir}
       if [ ! -s ${diskImage} ]; then
         ${pkgs.qemu_kvm}/bin/qemu-img create -f qcow2 ${diskImage} ${diskSize}
       fi
       if [ ! -s ${virtioIso} ]; then
         # nixpkgs virtio-win ships the extracted tree, not an ISO.
-        ${pkgs.xorriso}/bin/xorriso -as mkisofs -volid VIRTIO-WIN -J -R \
-          -o ${virtioIso} ${pkgs.virtio-win} >/dev/null 2>&1 \
-          || logger -t ${domain} "virtio-win ISO build failed — domain will not start"
+        # Build to a temp file + atomic rename: a killed xorriso must
+        # not leave a truncated non-empty ISO the -s guard never rebuilds.
+        if ${pkgs.xorriso}/bin/xorriso -as mkisofs -volid VIRTIO-WIN -J -R \
+          -o ${virtioIso}.tmp ${pkgs.virtio-win} >/dev/null 2>&1; then
+          mv ${virtioIso}.tmp ${virtioIso}
+        else
+          rm -f ${virtioIso}.tmp
+          logger -t ${domain} "virtio-win ISO build failed — domain will not start"
+        fi
       fi
       if [ ! -s ${winIso} ]; then
         logger -t ${domain} "WARNING: ${winIso} missing — place the SHA256-verified Windows 11 ISO there, then use: gpu-switch windows"

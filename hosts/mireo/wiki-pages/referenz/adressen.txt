@@ -18,7 +18,7 @@ Das aktive Gastinventar mit RAM und VM-Namen steht unter [[:hosts:microvms|Micro
 ^ Reservierung ^ IP ^ Einordnung ^
 | pocket-id | 10.8.0.13 | Altreservierung; kein aktueller Loginweg |
 | nextcloud | 10.8.0.14 | reserviert, Cloud-Gast deaktiviert |
-| librenms | 10.8.0.15 | teilt management mit NetBox; ''.16'' bleibt frei |
+| librenms | 10.8.0.15 | stillgelegt (management-VM entfernt); ''.15'' bleibt reserviert, ''.16'' frei |
 | woodpecker | 10.8.0.17 | DevOps-Gast deaktiviert |
 | hydra | 10.8.0.18 | DevOps-Gast deaktiviert |
 | registry | 10.8.0.19 | reserviert; artifacts betreibt aktuell Attic |

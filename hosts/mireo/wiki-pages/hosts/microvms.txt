@@ -4,27 +4,28 @@ Die Gäste laufen mit QEMU auf mireo und sind über Taps mit ''br0'' verbunden. 
 
 ^ VM-Name ^ Gast-IP ^ RAM ^ Inhalt / Besonderheit ^
 | grafana | 10.8.0.2 | 768 | Grafana und Prometheus |
-| network-services | 10.8.0.3 | 384 | reservierter Stub, kein DHCP/DNS/PXE |
-| cups | 10.8.0.6 | 512 | Druckwarteschlange |
+| network-services | 10.8.0.3 | 256 | deaktivierter leerer Stub (kein Import; DHCP/DNS/PXE auf dem Host) |
+| cups | 10.8.0.6 | 384 | Druckwarteschlange |
 | sshkeys | 10.8.0.7 | 256 | öffentliche SSH-Schlüssel |
 | uptime-kuma | 10.8.0.9 | 512 | Erreichbarkeitsmonitore |
 | jellyfin | 10.8.0.10 | 2304 | benötigt Host-''/data'', derzeit bedingt übersprungen |
 | ntp | 10.8.0.11 | 256 | chrony / UDP 123 |
-| lldap | 10.8.0.12 | 512 | Verzeichnisdienst |
-| management | 10.8.0.15 | 2304 | NetBox, LibreNMS und lokale Datenbanken |
-| artifacts | 10.8.0.20 | 1024 | Attic-Cache |
-| media | 10.8.0.21 | 4096 | Immich, eigenes 64-GiB-Datenvolume |
-| documents | 10.8.0.22 | 2304 | Paperless-ngx |
-| communication | 10.8.0.23 | 2304 | Matrix, PostgreSQL und ntfy |
-| remote | 10.8.0.25 | 512 | RustDesk |
+| lldap | 10.8.0.12 | 384 | Verzeichnisdienst |
+| artifacts | 10.8.0.20 | 512 | Attic-Cache |
+| media | 10.8.0.21 | 3072 | Immich, eigenes 64-GiB-Datenvolume |
+| documents | 10.8.0.22 | 1792 | Paperless-ngx |
+| communication | 10.8.0.23 | 1024 | Matrix, PostgreSQL und ntfy |
+| remote | 10.8.0.25 | 256 | RustDesk |
 | dns | 10.8.0.30 | 384 | AdGuard Home |
-| fxsync | 10.8.0.31 | 1024 | Firefox Sync und MariaDB |
-| dash | 10.8.0.32 | 1024 | Homepage |
-| nixarr | 10.8.0.33 | 4096 | Medienverwaltung im VPN-Namespace |
-| i2p | 10.8.0.34 | 512 | i2pd |
-| musicbox | 10.8.0.35 | 768 | mpv und Websteuerung, USB-Audio |
-| wiki | 10.8.0.36 | 768 | DokuWiki |
-| radius | 10.8.0.37 | 384 | FreeRADIUS / LDAP |
+| fxsync | 10.8.0.31 | 512 | Firefox Sync und MariaDB |
+| dash | 10.8.0.32 | 512 | Homepage |
+| nixarr | 10.8.0.33 | 3072 | Medienverwaltung im VPN-Namespace |
+| i2p | 10.8.0.34 | 384 | i2pd |
+| musicbox | 10.8.0.35 | 512 | mpv und Websteuerung, USB-Audio |
+| wiki | 10.8.0.36 | 384 | DokuWiki |
+| radius | 10.8.0.37 | 256 | FreeRADIUS / LDAP |
+| gaming | 10.8.0.38 | 8192 | Steam + Sunshine, Autostart aus (''gpu-switch gaming'') |
+| openclaw | 10.8.0.39 | 2304 | Autostart aus (Sleep-Mode; ''systemctl start microvm@openclaw'') |
 
 ===== Persistenz und Adressen =====
 
