@@ -52,5 +52,16 @@
         run rm -f "$kvantum_dir"
       fi
     '';
+
+    # Fontconfig's per-directory cache does not reliably invalidate when
+    # ~/.nix-profile is atomically retargeted at a new generation, so it
+    # kept pointing Inter at a deleted profile path (cairo "file not
+    # found", tofu boxes in GTK apps such as pwvucontrol). Drop the user
+    # cache after linking; fontconfig rebuilds it on next use.
+    home.activation.clearFontconfigCache = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
+      if [ -d "$HOME/.cache/fontconfig" ]; then
+        run rm -rf "$HOME/.cache/fontconfig"
+      fi
+    '';
   };
 }
