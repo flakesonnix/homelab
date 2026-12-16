@@ -29,6 +29,7 @@ assert lib.hasInfix "xorriso" provision.script && lib.hasInfix "virtio-win.iso" 
 assert lib.hasInfix "virsh" provision.script && lib.hasInfix "define" provision.script;
 assert lib.hasInfix "state-running" provision.script;
 assert lib.hasInfix "Win11.iso" provision.script;
+assert !(lib.hasInfix "logger -t" provision.script);
 assert lib.any (r: lib.hasPrefix "L+ /var/lib/libvirt/firmware/OVMF_CODE.fd" r) host.systemd.tmpfiles.rules;
 assert lib.any (r: lib.hasPrefix "L+ /var/lib/libvirt/firmware/OVMF_VARS.ms.fd" r) host.systemd.tmpfiles.rules;
 assert

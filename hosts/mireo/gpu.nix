@@ -50,22 +50,66 @@ let
       echo "gpu-switch: $dev -> $driver"
     }
 
-    virsh() { ${pkgs.libvirt}/bin/virsh -c qemu:///system "$@"; }
+    virsh() { LC_ALL=C ${pkgs.libvirt}/bin/virsh -c qemu:///system "$@"; }
+
+    windows_active() {
+      virsh list --state-running --state-paused --name 2>/dev/null | grep -qx windows-gaming
+    }
 
     # Graceful domain shutdown before the GPU is rebound; destroy only
     # after a 120s grace period (Windows shutdown can hang on updates).
+    # Returns non-zero when the domain is (still) active or libvirt is
+    # unreachable — callers must not rebind the GPU in that case.
     stop_windows_domain() {
-      virsh dominfo windows-gaming >/dev/null 2>&1 || return 0
-      virsh list --state-running --name | grep -qx windows-gaming || return 0
+      virsh list --all --name >/dev/null 2>&1 || {
+        echo "gpu-switch: libvirt nicht erreichbar — windows-gaming-Zustand unklar, breche ab" >&2
+        return 1
+      }
+      virsh list --all --name | grep -qx windows-gaming || return 0
+      windows_active || return 0
+      if [ "$(virsh domstate windows-gaming)" = "paused" ]; then
+        virsh resume windows-gaming >/dev/null 2>&1 || true
+      fi
       virsh shutdown windows-gaming || true
       i=0
       while [ $i -lt 60 ]; do
-        virsh list --state-running --name | grep -qx windows-gaming || return 0
+        windows_active || return 0
         i=$((i + 1))
         sleep 2
       done
       echo "gpu-switch: windows-gaming did not shut down in 120s — destroying" >&2
       virsh destroy windows-gaming || true
+      i=0
+      while [ $i -lt 15 ]; do
+        windows_active || return 0
+        i=$((i + 1))
+        sleep 2
+      done
+      echo "gpu-switch: windows-gaming ist nach destroy noch aktiv — abbrechen statt GPU umzubinden" >&2
+      return 1
+    }
+
+    # Right after a switch (before reboot) modprobe still resolves via
+    # the booted system's module dir and misses newly added modules;
+    # fall back to loading them from the current system in dep order.
+    load_nvidia_modules() {
+      if ! modprobe nvidia nvidia_modeset nvidia_uvm snd_hda_intel 2>/dev/null; then
+        kdir=/run/current-system/kernel-modules/lib/modules/$(uname -r)/kernel/drivers/video
+        for m in nvidia nvidia-modeset nvidia-drm nvidia-uvm; do
+          insmod "$kdir/$m.ko.xz" 2>/dev/null || insmod "$kdir/$m.ko" 2>/dev/null || true
+        done
+        modprobe snd_hda_intel 2>/dev/null || true
+        grep -qw nvidia /proc/modules
+      fi
+    }
+
+    # Best-effort return of the GPU to host Ollama after a failed start.
+    rollback_to_ollama() {
+      echo "gpu-switch: rolling GPU back to Ollama" >&2
+      load_nvidia_modules || echo "gpu-switch: WARN nvidia modules not loaded after rollback" >&2
+      bind_device $GPU nvidia || echo "gpu-switch: WARN GPU rebind to nvidia failed" >&2
+      bind_device $AUDIO snd_hda_intel || echo "gpu-switch: WARN audio rebind failed" >&2
+      systemctl restart ollama.service || echo "gpu-switch: WARN ollama restart failed" >&2
     }
 
     if [ "$mode" = gaming ]; then
@@ -75,10 +119,18 @@ let
       }
       systemctl stop ollama.service || true
       stop_windows_domain
-      modprobe vfio_pci
+      modprobe vfio_pci || {
+        echo "gpu-switch: vfio_pci laden fehlgeschlagen — Ollama wieder starten" >&2
+        systemctl restart ollama.service || true
+        exit 1
+      }
       bind_device $GPU vfio-pci
       bind_device $AUDIO vfio-pci
-      systemctl start microvm@gaming.service
+      if ! systemctl start microvm@gaming.service; then
+        echo "gpu-switch: gaming VM start fehlgeschlagen — rollback" >&2
+        rollback_to_ollama
+        exit 1
+      fi
       echo "gpu-switch: gaming VM laeuft, Ollama gestoppt"
     elif [ "$mode" = windows ]; then
       ls /sys/kernel/iommu_groups/*/devices/$GPU >/dev/null 2>&1 || {
@@ -90,37 +142,32 @@ let
         exit 1
       fi
       virsh dominfo windows-gaming >/dev/null 2>&1 || {
-        echo "gpu-switch: windows-gaming-Domain nicht definiert — erst: systemctl start windows-gaming-provision.service" >&2
+        echo "gpu-switch: windows-gaming-Domain nicht definiert (oder libvirt down) — erst: systemctl start windows-gaming-provision.service" >&2
         exit 1
       }
+      if windows_active; then
+        echo "gpu-switch: windows-gaming laeuft bereits — nichts zu tun"
+        exit 0
+      fi
       systemctl stop ollama.service || true
       systemctl stop microvm@gaming.service || true
-      modprobe vfio_pci
+      modprobe vfio_pci || {
+        echo "gpu-switch: vfio_pci laden fehlgeschlagen — Ollama wieder starten" >&2
+        systemctl restart ollama.service || true
+        exit 1
+      }
       bind_device $GPU vfio-pci
       bind_device $AUDIO vfio-pci
       if ! virsh start windows-gaming; then
-        echo "gpu-switch: Domain-Start fehlgeschlagen — GPU zurueck zu Ollama" >&2
-        modprobe nvidia nvidia_modeset nvidia_uvm snd_hda_intel 2>/dev/null || true
-        bind_device $GPU nvidia || true
-        bind_device $AUDIO snd_hda_intel || true
-        systemctl restart ollama.service || true
+        echo "gpu-switch: Domain-Start fehlgeschlagen — rollback" >&2
+        rollback_to_ollama
         exit 1
       fi
       echo "gpu-switch: Windows-Gaming-VM laeuft, Ollama gestoppt"
     else
       stop_windows_domain
       systemctl stop microvm@gaming.service || true
-      # Right after a switch (before reboot) modprobe still resolves via
-      # the booted system's module dir and misses newly added modules;
-      # fall back to loading them from the current system in dep order.
-      if ! modprobe nvidia nvidia_modeset nvidia_uvm snd_hda_intel 2>/dev/null; then
-        kdir=/run/current-system/kernel-modules/lib/modules/$(uname -r)/kernel/drivers/video
-        for m in nvidia nvidia-modeset nvidia-drm nvidia-uvm; do
-          insmod "$kdir/$m.ko.xz" 2>/dev/null || insmod "$kdir/$m.ko" 2>/dev/null || true
-        done
-        modprobe snd_hda_intel || true
-        grep -qw nvidia /proc/modules
-      fi
+      load_nvidia_modules
       bind_device $GPU nvidia
       bind_device $AUDIO snd_hda_intel
       systemctl restart ollama.service

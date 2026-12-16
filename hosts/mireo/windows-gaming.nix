@@ -208,6 +208,8 @@ in
       install -d -m 0700 ${firmwareDir} ${imagesDir} ${isosDir} ${nvramDir}
       if [ ! -s ${diskImage} ]; then
         ${pkgs.qemu_kvm}/bin/qemu-img create -f qcow2 ${diskImage} ${diskSize}
+      elif ! ${pkgs.qemu_kvm}/bin/qemu-img info ${diskImage} >/dev/null 2>&1; then
+        echo "windows-gaming-provision: WARNING ${diskImage} exists but is not a readable qcow2 — domain start will fail" >&2
       fi
       if [ ! -s ${virtioIso} ]; then
         # nixpkgs virtio-win ships the extracted tree, not an ISO.
@@ -218,21 +220,29 @@ in
           mv ${virtioIso}.tmp ${virtioIso}
         else
           rm -f ${virtioIso}.tmp
-          logger -t ${domain} "virtio-win ISO build failed — domain will not start"
+          echo "windows-gaming-provision: virtio-win ISO build failed — domain will not start" >&2
         fi
       fi
       if [ ! -s ${winIso} ]; then
-        logger -t ${domain} "WARNING: ${winIso} missing — place the SHA256-verified Windows 11 ISO there, then use: gpu-switch windows"
+        echo "windows-gaming-provision: WARNING ${winIso} missing — place the SHA256-verified Windows 11 ISO there, then use: gpu-switch windows" >&2
       fi
+      # NOTE: echo (journal via stdout), not logger — util-linux is not
+      # in the NixOS service PATH, and a 127 here aborted the script
+      # before define under set -eu (V2/V3 critical).
       virsh() { ${pkgs.libvirt}/bin/virsh -c qemu:///system "$@"; }
-      for i in $(seq 1 30); do
+      for _ in $(seq 1 30); do
         virsh list --name >/dev/null 2>&1 && break
         sleep 1
       done
-      if virsh list --state-running --name | grep -qx ${domain}; then
-        logger -t ${domain} "domain running — skipping define (XML changes apply at next start)"
+      # Best-effort: a failed define must not fail the boot/switch
+      # transaction (switch-to-configuration exits 4 on failed units).
+      if ! virsh list --name >/dev/null 2>&1; then
+        echo "windows-gaming-provision: libvirt unreachable after 30s — skipping define this run" >&2
+      elif virsh list --state-running --state-paused --name | grep -qx ${domain}; then
+        echo "windows-gaming-provision: domain running/paused — skipping define (XML changes apply at next start)"
       else
-        virsh define ${domainXml}
+        virsh define ${domainXml} \
+          || echo "windows-gaming-provision: virsh define failed (see above) — retry via: systemctl restart windows-gaming-provision" >&2
       fi
     '';
   };
