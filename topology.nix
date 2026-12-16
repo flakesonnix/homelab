@@ -59,4 +59,22 @@
       info = "10.8.0.11:123/udp (via DHCP option 42)";
     };
   };
+
+  # --- Linux gaming microVM: manual service ---
+  nodes.gaming = {
+    deviceType = "nixos";
+    services.gaming = {
+      name = "Gaming VM (Linux)";
+      info = "GTX 1070 VFIO · 10.8.0.38 · Sunshine/Steam";
+    };
+  };
+
+  # --- Windows gaming VM: libvirt domain, not nix-topology-detected ---
+  nodes.windows-gaming = {
+    deviceType = "nixos";
+    services.windows-gaming = {
+      name = "Windows 11 Gaming (libvirt)";
+      info = "GTX 1070 VFIO · 10.8.0.40 · Sunshine";
+    };
+  };
 }
