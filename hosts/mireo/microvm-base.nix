@@ -97,11 +97,15 @@ in
     }
   ];
 
-  # RAM: guests resolve via networkd-written /etc/resolv.conf (DNS
-  # 10.8.0.30/10.8.0.1 below) — systemd-resolved only adds its stub
-  # listener + cache (~every guest pays for it). The dns VM already
-  # runs resolved-less (bind conflict), guests must not depend on it.
-  services.resolved.enable = false;
+  # systemd-resolved must stay enabled: networkd never writes
+  # /etc/resolv.conf itself, it only hands its DNS servers (10.8.0.30/
+  # 10.8.0.1 below) to resolved, which owns the stub-resolv.conf symlink.
+  # Disabling resolved (RAM audit round 2, 2026-12-14) left openresolv
+  # generating a nameserver-less resolv.conf; glibc then falls back to
+  # 127.0.0.1 — which silently worked only in the dns guest (AdGuard
+  # binds :53 there) while every other guest lost DNS (musicbox search/
+  # playback broken 2026-12-14..16). Measured cost: ~3M per guest.
+  services.resolved.enable = true;
 
   systemd.network.enable = true;
   systemd.network.networks."20-lan" = {

@@ -227,7 +227,14 @@ assert (vm "radius").microvm.mem == 256;
 assert !(host.microvm.vms ? "network-services");
 # OpenClaw sleeps until manually started (no channels configured).
 assert !host.microvm.vms.openclaw.autostart;
-# Guests: no systemd-resolved stub; ro-store virtiofsd caches metadata only.
+# Guests: systemd-resolved enabled — networkd hands it the DNS servers
+# and resolved owns /etc/resolv.conf; without it guests get a
+# nameserver-less resolv.conf (glibc falls back to 127.0.0.1, silently
+# OK only in the dns guest where AdGuard binds :53). That regression
+# broke musicbox DNS 2026-12-14..16. ro-store virtiofsd caches metadata only.
+assert lib.all (name: name == "dns" || (vm name).services.resolved.enable) (
+  lib.attrNames host.microvm.vms
+);
 assert !(vm "dns").services.resolved.enable;
 assert lib.any (s: s.tag == "ro-store" && s.cache == "metadata") (vm "dns").microvm.shares;
 # Virtio-balloon (free-page reporting) on all guests; KSM ordered first.
