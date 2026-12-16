@@ -5,7 +5,7 @@
 let
   matrix = config.microvm.vms.communication.config.config.services.matrix-synapse;
   mumble = config.services.murmur;
-  # Same reserved-address source as dnsmasq and the NetBox/LibreNMS sync,
+  # Same reserved-address source as dnsmasq,
   # so the "LAN addresses" tiles always match the current DNS/IP plan.
   lanAddresses = (import ../../data/network/devices.nix { inherit lib; }).addresses;
   web = import ../../data/network/ldap-web.nix;
@@ -211,20 +211,6 @@ in
                     icon = "mdi-vpn";
                     href = "https://vpn.home.arpa/";
                     description = "Mullvad per device · LDAP admin";
-                  };
-                }
-                {
-                  NetBox = {
-                    icon = "netbox";
-                    href = "https://netbox.home.arpa/";
-                    description = "IPAM / DCIM inventory";
-                  };
-                }
-                {
-                  LibreNMS = {
-                    icon = "librenms";
-                    href = "https://librenms.home.arpa/";
-                    description = "Network monitoring";
                   };
                 }
                 {

@@ -6,9 +6,6 @@
 let
   host = self.nixosConfigurations.mireo.config;
   vm = name: host.microvm.vms.${name}.config.config;
-  librenmsDevices =
-    builtins.fromJSON
-      (vm "management").environment.etc."librenms-managed-devices.json".text;
   dns = (vm "dns").services.adguardhome.settings;
   dnsHosts = (vm "dns").networking.hosts;
   dashboard = (vm "dash").services.homepage-dashboard;
@@ -41,7 +38,7 @@ let
     const html = fs.readFileSync(process.argv[2], 'utf8');
     assert.match(html, /LLDAP/);
     assert.doesNotMatch(html, /Pocket ID|Passkey|Login-Code|oauth2|Lokaler Login/);
-    for (const app of ['netbox', 'librenms', 'uptime-kuma', 'sonarr', 'qbittorrent', 'grafana']) {
+    for (const app of ['uptime-kuma', 'sonarr', 'qbittorrent', 'grafana']) {
       assert.ok(html.includes('href="https://' + app + '.home.arpa/"'));
     }
     console.log('LDAP-only portal verified');
@@ -262,8 +259,8 @@ assert lib.all (name: builtins.elem "${name}.home.arpa" dnsHosts.${serviceNames.
 );
 assert builtins.elem "mireo.home.arpa" dnsHosts."10.8.0.1";
 assert builtins.elem "fxsync.home.arpa" dnsHosts."10.8.0.1";
-# NetBox and LibreNMS share .15: dnsmasq must emit one DHCP reservation per
-# IP (it aborts on duplicate dhcp-host IPs, taking LAN DNS down).
+# dnsmasq must emit one DHCP reservation per IP (it aborts on duplicate
+# dhcp-host IPs, taking LAN DNS down).
 assert
   let
     reservations = host.services.dnsmasq.settings.dhcp-host;
@@ -370,24 +367,12 @@ assert host.services.uptime-kuma-sync.monitors.attic.target == "https://attic.ho
 assert
   host.services.uptime-kuma-sync.monitors."mireo-metrics".target == "http://10.8.0.1:9100/metrics";
 assert host.services.uptime-kuma-sync.monitors."mireo-metrics".tags.role == "metrics";
-assert host.services.uptime-kuma-sync.monitors.netbox.group == "Platform";
 assert host.services.uptime-kuma-sync.monitors.jellyfin.group == "Apps";
 assert host.services.uptime-kuma-sync.monitors.internet.group == "Internet";
 assert host.services.uptime-kuma-sync.monitors.rustdesk-relay.group == "Remote";
 assert host.services.uptime-kuma-sync.statusPage.theme == "dark";
 assert host.services.uptime-kuma-sync.statusPage.showTags;
-# Management VM: real NetBox/LibreNMS services, not the old empty stubs.
-assert (vm "management").services.netbox.enable;
-assert (vm "management").services.librenms.enable;
-assert lib.getName (vm "management").services.netbox.package == "netbox";
-# Caddy-only: no nginx anywhere, NetBox on :8000, host Caddy is the entry point.
-assert !(vm "management").services.netbox.nginx.enable;
-assert !(vm "management").services.nginx.enable;
-assert (vm "management").services.netbox.bind == "0.0.0.0:8000";
-assert (vm "management").services.caddy.enable;
-# Caddy only: no nginx in the management VM, and a repair unit forces NetBox
 # migrations when a fresh postgres volume is paired with a stale version file.
-assert !(vm "management").services.nginx.enable;
 # nixarr VM: full *arr stack in one guest, media/state on local volumes,
 # all services confined to the Mullvad VPN; independent of optional /data.
 assert (vm "nixarr").nixarr.enable;
@@ -461,68 +446,12 @@ assert lib.all (name: host.services.caddy.virtualHosts ? "http://${name}.home.ar
   "bazarr"
   "qbittorrent"
 ];
-assert lib.hasInfix "users_token" (vm "management").systemd.services.netbox-migrate-repair.script;
-assert lib.hasInfix "librenms.cache"
-  (vm "management").systemd.services.librenms-migrate-repair.script;
-assert lib.hasInfix "/run/netbox/ldap-bind-password"
-  (vm "management").systemd.services.management-secrets-setup.script;
-assert lib.hasInfix "php_fastcgi"
-  (vm "management").services.caddy.virtualHosts."http://librenms.home.arpa".extraConfig;
-assert lib.hasInfix "env HTTPS on"
-  (vm "management").services.caddy.virtualHosts."http://librenms.home.arpa".extraConfig;
-assert lib.hasInfix
-  (builtins.unsafeDiscardStringContext "${(vm "management").services.librenms.finalPackage}/html")
-  (vm "management").services.caddy.virtualHosts."http://librenms.home.arpa".extraConfig;
-assert (vm "management").services.nginx.virtualHosts."librenms.home.arpa".forceSSL;
-assert lib.hasInfix "APP_URL=https://librenms.home.arpa/"
-  (vm "management").systemd.services.librenms-setup.script;
 assert !((vm "sshkeys").services.nginx.enable or false);
 assert (vm "sshkeys").services.caddy.enable;
-assert (vm "management").services.librenms.hostname == "librenms.home.arpa";
-assert host.services.caddy.virtualHosts ? "https://netbox.home.arpa";
-assert host.services.caddy.virtualHosts ? "https://netbox-ldap.home.arpa";
 assert host.services.caddy.virtualHosts ? "https://sso.home.arpa";
 assert host.environment.etc ? "homelab-portal/index.html";
-assert host.services.caddy.virtualHosts ? "https://librenms.home.arpa";
 assert host.services.caddy.virtualHosts ? "https://uptime-kuma.home.arpa";
 
-assert lib.hasInfix "root * /var/lib/netbox"
-  (vm "management").services.caddy.virtualHosts."http://netbox.home.arpa".extraConfig;
-assert lib.any (
-  r: lib.hasPrefix "librenms.home.arpa," r
-) host.services.dnsmasq.settings.host-record;
-assert lib.hasInfix "/api/ipam/ip-addresses/"
-  (vm "management").systemd.services.netbox-reconcile.script;
-assert lib.hasInfix "Host: netbox.home.arpa"
-  (vm "management").systemd.services.netbox-reconcile.script;
-assert lib.hasInfix "Authorization: Bearer $token"
-  (vm "management").systemd.services.netbox-reconcile.script;
-assert lib.hasInfix "--retry-connrefused"
-  (vm "management").systemd.services.netbox-reconcile.script;
-assert lib.elem "dnsmasq.service" host.systemd.services.netbox-dhcp-sync.requires;
-assert host.systemd.timers.netbox-dhcp-sync.timerConfig.OnUnitInactiveSec == "1min";
-assert lib.hasInfix "dnsmasq.leases" host.systemd.services.netbox-dhcp-sync.serviceConfig.ExecStart;
-assert !(lib.hasInfix "|| true" (vm "management").systemd.services.netbox-reconcile.script);
-assert
-  (vm "management").systemd.services.netbox-reconcile.environment.NETBOX_URL
-  == "http://127.0.0.1:8000";
-assert lib.elem "caddy.service" (vm "management").systemd.services.librenms-reconcile.requires;
-assert lib.elem "phpfpm-librenms.service"
-  (vm "management").systemd.services.librenms-reconcile.requires;
-assert !(lib.elem "nginx.service" (vm "management").systemd.services.librenms-reconcile.requires);
-assert lib.hasInfix "http://127.0.0.1"
-  (vm "management").systemd.services.librenms-reconcile.serviceConfig.ExecStart;
-assert
-  !((vm "management").systemd.services.librenms-reconcile.serviceConfig.RemainAfterExit or false);
-assert
-  builtins.length librenmsDevices
-  == 1 + builtins.length (lib.attrNames (lib.filterAttrs (_: v: v.autostart) host.microvm.vms));
-assert
-  builtins.length librenmsDevices
-  == builtins.length (lib.unique (map (d: d.hostname) librenmsDevices));
-assert lib.any (d: d.display_template == "management" && d.hostname == "10.8.0.15") librenmsDevices;
-assert lib.any (d: d.display_template == "grafana" && d.hostname == "10.8.0.2") librenmsDevices;
-assert lib.any (d: d.display_template == "mireo" && d.hostname == "10.8.0.1") librenmsDevices;
 # LDAP is the only browser authentication source.
 assert host.lucy.services.sso.enable;
 assert host.services.authelia.instances.ldap.enable;
@@ -535,43 +464,9 @@ assert !(host.sops.secrets ? "grafana/oidc-client-secret");
 assert (vm "grafana").services.grafana.settings.auth.disable_login;
 assert (vm "grafana").services.grafana.settings."auth.ldap".enabled;
 assert !(vm "grafana").services.grafana.settings."auth.anonymous".enabled;
-assert
-  (vm "management").services.netbox.settings.REMOTE_AUTH_BACKEND == [
-    "netbox.authentication.LDAPBackend"
-  ];
-assert (vm "management").services.netbox.ldapConfigFile != null;
-assert lib.hasInfix "ldap://10.8.0.12:3890" (
-  builtins.readFile (vm "management").services.netbox.ldapConfigFile
-);
-assert (vm "management").services.librenms.settings.auth_mechanism == "ldap";
-assert (vm "management").services.librenms.settings."auth_ldap_groups".admins.roles == [ "admin" ];
-assert host.sops.templates ? "management/lldap-bind-password";
-assert lib.any (
-  s:
-  s.source == "/run/secrets/rendered/management" && s.mountPoint == "/run/secrets/management-rendered"
-) (vm "management").microvm.shares;
-assert (vm "management").services.librenms.poolConfig.pm == "dynamic";
 assert lib.hasInfix "--disable-local-auth" host.systemd.services.uptime-kuma-sync.script;
 assert lib.any (r: lib.hasPrefix "auth.home.arpa," r) host.services.dnsmasq.settings.host-record;
 # SSO enforcement: these names must resolve to Caddy, not to the VM IPs.
-assert lib.all
-  (
-    name:
-    lib.any (
-      r: lib.hasPrefix "${name}.home.arpa,${name},10.8.0.1," r
-    ) host.services.dnsmasq.settings.host-record
-  )
-  [
-    "uptime-kuma"
-    "netbox"
-    "librenms"
-    "grafana"
-    "sonarr"
-    "qbittorrent"
-  ];
-assert lib.elem "netbox.home.arpa" (vm "management").services.netbox.settings.ALLOWED_HOSTS;
-assert !(vm "management").services.netbox.settings.REMOTE_AUTH_ENABLED;
-assert (vm "management").services.librenms.settings.auth_mechanism == "ldap";
 # Homepage startpage: start.home.arpa alias + generated LAN address tiles.
 assert host.services.caddy.virtualHosts ? "http://start.home.arpa";
 assert lib.hasInfix "start.home.arpa" (vm "dash").services.homepage-dashboard.allowedHosts;
@@ -730,10 +625,6 @@ pkgs.testers.runNixOSTest {
           address = (import ../hosts/mireo/vm-ips.nix).lldap;
           prefixLength = 32;
         }
-        {
-          address = (import ../hosts/mireo/vm-ips.nix).netbox;
-          prefixLength = 32;
-        }
       ];
       systemd.services.test-ldap-wait = {
         inherit (host.systemd.services.authelia-ldap) preStart;
@@ -745,16 +636,6 @@ pkgs.testers.runNixOSTest {
       };
       systemd.services.test-ldap-listener.serviceConfig.ExecStart =
         "${pkgs.python3}/bin/python3 -m http.server 3890 --bind ${(import ../hosts/mireo/vm-ips.nix).lldap}";
-      systemd.services.test-dhcp-sync.serviceConfig = {
-        inherit (host.systemd.services.netbox-dhcp-sync.serviceConfig) Type ExecCondition;
-        ExecStart = "${pkgs.coreutils}/bin/touch /run/test-dhcp-synced";
-      };
-      systemd.timers.test-dhcp-sync.timerConfig = host.systemd.timers.netbox-dhcp-sync.timerConfig // {
-        OnBootSec = "1s";
-        OnUnitInactiveSec = "2s";
-      };
-      systemd.services.test-netbox-listener.serviceConfig.ExecStart =
-        "${pkgs.python3}/bin/python3 -m http.server 8000 --bind ${(import ../hosts/mireo/vm-ips.nix).netbox} --directory ${pkgs.writeTextDir "login/index.html" "NetBox fixture"}";
       # Test-only signing key: exercise the legacy environment-variable migration
       # without reading or replacing any production credentials.
       systemd.services.test-attic-key = {
@@ -795,17 +676,8 @@ pkgs.testers.runNixOSTest {
         machine.succeed("systemctl start test-ldap-listener")
         machine.wait_for_unit("test-ldap-wait.service")
         machine.succeed("test -e /run/test-ldap-started")
-    with subtest("DHCP lease reconciliation"):
-        machine.succeed("NETBOX_DHCP_SCRIPT=${../scripts/netbox-dhcp-sync.py} ${pkgs.python3}/bin/python3 ${./test_netbox_dhcp.py}")
-    with subtest("DHCP sync skips an offline NetBox and the timer retries"):
-        machine.succeed("systemctl start test-dhcp-sync.timer")
-        machine.wait_until_succeeds("journalctl -u test-dhcp-sync --no-pager | grep -F 'deferring DHCP sync'")
-        machine.fail("test -e /run/test-dhcp-synced")
-        machine.fail("systemctl is-failed --quiet test-dhcp-sync")
-        machine.succeed("systemctl start test-netbox-listener")
-        machine.wait_until_succeeds("test -e /run/test-dhcp-synced")
-    with subtest("LibreNMS device reconciliation"):
-        machine.succeed("LIBRENMS_RECONCILE_SCRIPT=${../scripts/librenms-reconcile.py} ${pkgs.python3}/bin/python3 ${./test_librenms_reconcile.py}")
+
+
 
     with subtest("dashboard serves current navigation"):
         import json

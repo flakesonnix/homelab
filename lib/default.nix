@@ -42,8 +42,6 @@ in
     mkAdGuardHome
     mkNetworkDevice
     mkNetworkSite
-    mkNetboxReconciler
-    mkLibrenmsReconciler
     mkSNMPConfig
     ;
 

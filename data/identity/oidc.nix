@@ -47,16 +47,5 @@ in
         "groups"
       ];
     };
-    netbox = {
-      name = "netbox";
-      clientId = "netbox";
-      clientSecretSecret = "devops/netbox-secret";
-      redirectUri = "https://netbox.home.arpa/login";
-      scopes = [
-        "openid"
-        "email"
-        "profile"
-      ];
-    };
   };
 }

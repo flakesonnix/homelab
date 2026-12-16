@@ -351,19 +351,6 @@
         group = "Platform";
         tags.role = "metrics";
       };
-      # Network inventory + monitoring (management microVM, .15).
-      netbox = {
-        type = "http";
-        target = "http://netbox.home.arpa/";
-        group = "Platform";
-        tags.role = "ipam";
-      };
-      librenms = {
-        type = "http";
-        target = "http://librenms.home.arpa/";
-        group = "Platform";
-        tags.role = "nms";
-      };
       lldap-ui = {
         type = "http";
         target = "https://lldap.home.arpa/";
@@ -572,16 +559,13 @@
   sops.secrets."database/nextcloud" = { };
   sops.secrets."database/immich" = { };
   sops.secrets."database/paperless" = { };
-  sops.secrets."database/netbox" = { };
   sops.secrets."database/hydra" = { };
   sops.secrets."database/woodpecker" = { };
-  sops.secrets."database/librenms" = { };
   sops.secrets."database/matrix" = { };
   # Keycloak
   sops.secrets."database/keycloak-admin" = { };
   # Devops
   sops.secrets."devops/woodpecker-secret" = { };
-  sops.secrets."devops/netbox-secret" = { };
   sops.secrets."devops/hydra-secret" = { };
   # Registry
   sops.secrets."registry/auth" = { };
@@ -599,10 +583,4 @@
   sops.secrets."database/nextcloud-admin" = { };
   # Attic binary cache token secret (artifacts VM, environmentFile).
   sops.secrets."artifacts/attic-env" = { };
-  # Management VM API tokens (least privilege: per-VM dir, not shared).
-  # PLACEHOLDERS — mint real tokens in the LibreNMS/NetBox UIs, then:
-  #   sops set hosts/mireo/secrets.yaml '["management"]["librenms-api-key"]' '"<token>"'
-  #   sops set hosts/mireo/secrets.yaml '["management"]["netbox-api-token"]' '"<token>"'
-  sops.secrets."management/librenms-api-key" = { };
-  sops.secrets."management/netbox-api-token" = { };
 }

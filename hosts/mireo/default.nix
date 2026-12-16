@@ -29,8 +29,6 @@
     ./gaming-microvm.nix
     ./documents-microvm.nix
     ./wiki-microvm.nix
-    # NetBox + LibreNMS (IPAM/monitoring; local DBs inside the VM).
-    ./management-microvm.nix
     # DISABLED (stub VMs without real services, they only cost RAM/build time;
     # uncomment to activate — IPs/DNS stay reserved in vm-ips.nix, so there is
     # no address conflict):

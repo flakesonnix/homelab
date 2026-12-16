@@ -8,7 +8,6 @@ let
   web = import ../data/network/ldap-web.nix;
   guest = name: host.microvm.vms.${name}.config.config;
   grafana = guest "grafana";
-  management = guest "management";
   # Synthetic fixture credentials, never production secrets.
   bindPassword = pkgs.writeText "ldap-fixture-bind-password" "fixture-bind-password";
   backend = pkgs.writeText "ldap-backend.py" ''
@@ -167,8 +166,7 @@ pkgs.testers.runNixOSTest {
         member: uid=lucy,ou=people,dc=home,dc=arpa
       '';
     };
-    # Exercise the actual production settings, runtime renderer and patched
-    # NetBox package, not just assertions about configuration strings.
+    # Exercise the actual production settings, not just configuration strings.
     services.grafana = {
       enable = true;
       settings = lib.recursiveUpdate grafana.services.grafana.settings {
@@ -199,62 +197,20 @@ pkgs.testers.runNixOSTest {
     systemd.services.fixture-ldap-passwords = {
       before = [
         "grafana-secrets-setup.service"
-        "netbox.service"
       ];
       requiredBy = [
         "grafana-secrets-setup.service"
-        "netbox.service"
       ];
       serviceConfig.Type = "oneshot";
       script = ''
         install -D -m0400 /etc/ldap-bind-password /run/secrets/grafana/ldap-bind-password
-        install -D -o netbox -g netbox -m0400 /etc/ldap-bind-password /run/netbox/ldap-bind-password
       '';
     };
-    services.netbox = {
-      enable = true;
-      inherit (management.services.netbox) package ldapConfigFile;
-      settings = lib.getAttrs [
-        "ALLOWED_HOSTS"
-        "CSRF_TRUSTED_ORIGINS"
-        "CSRF_COOKIE_SECURE"
-        "SESSION_COOKIE_SECURE"
-        "REMOTE_AUTH_ENABLED"
-        "REMOTE_AUTH_AUTO_CREATE_USER"
-        "REMOTE_AUTH_BACKEND"
-      ] management.services.netbox.settings;
-      bind = "127.0.0.1:8000";
-    };
-    # A fresh NetBox database runs its full historical schema migrations.
-    # Slow/contended CI hosts can exceed the upstream ten-minute limit.
-    systemd.services.netbox.serviceConfig.TimeoutStartSec = lib.mkForce "20min";
     services.postgresql.settings = {
       fsync = false;
       synchronous_commit = "off";
       full_page_writes = false;
     };
-    environment.etc."netbox-ldap-test.py".text = ''
-      from types import SimpleNamespace
-      from django.conf import settings
-      from django.contrib.auth import authenticate, get_user_model
-
-      # NetBox's login-failure signal expects a request with META, even in a
-      # shell; an empty fake request keeps the test independent of HTTP.
-      request = SimpleNamespace(META={})
-      assert settings.AUTHENTICATION_BACKENDS == ["netbox.authentication.LDAPBackend"]
-      User = get_user_model()
-      local, _ = User.objects.get_or_create(username="local-only")
-      local.set_password("fixture-local-password")
-      local.save()
-      assert authenticate(request=request, username="local-only", password="fixture-local-password") is None
-      user = authenticate(request=request, username="lucy", password="fixture-user-password")
-      assert user is not None and user.is_active and user.is_superuser and user.is_staff
-      user.set_password("fixture-local-fallback")
-      user.save()
-      assert authenticate(request=request, username="lucy", password="fixture-local-fallback") is None
-      assert authenticate(request=request, username="outsider", password="fixture-outsider-password") is None
-      print("Native NetBox LDAP login and local fallback rejection passed")
-    '';
     systemd.services.authelia-ldap.after = [ "openldap.service" ];
     systemd.services.test-backend = {
       wantedBy = [ "multi-user.target" ];
@@ -354,24 +310,12 @@ pkgs.testers.runNixOSTest {
         assert grafana_login("lucy", "wrong-password") == "401"
         assert grafana_login("outsider", "fixture-outsider-password") != "200"
 
-    with subtest("native NetBox LDAP and group mapping, never local fallback"):
-        machine.wait_for_unit("netbox.service", timeout=1200)
-        machine.succeed("netbox-manage shell --command 'exec(open(\"/etc/netbox-ldap-test.py\").read())'")
-
     with subtest("LDAP outage rejects new logins without a local fallback"):
         machine.succeed("systemctl stop openldap.service")
         _, status = login("lucy", "fixture-user-password", "/tmp/outage-cookie")
         assert status != "200", status
         assert grafana_login("local-only", "fixture-local-password") == "401"
         assert grafana_login("lucy", "fixture-user-password") != "200"
-        machine.succeed(
-            "netbox-manage shell --command 'from django.contrib.auth import authenticate; "
-            "from types import SimpleNamespace; "
-            'assert authenticate(request=SimpleNamespace(META={}), username="lucy", '
-            'password="fixture-local-fallback") is None'
-            "'"
-        )
-
     with subtest("auth outage never opens backend"):
         machine.succeed("systemctl stop authelia-ldap.service")
         body, status = request("/private", "-b /tmp/ldap-cookie")

@@ -62,11 +62,6 @@
               passwordSecret = "database/paperless";
             }
             {
-              name = "netbox";
-              owner = "netbox";
-              passwordSecret = "database/netbox";
-            }
-            {
               name = "hydra";
               owner = "hydra";
               passwordSecret = "database/hydra";
@@ -75,11 +70,6 @@
               name = "woodpecker";
               owner = "woodpecker";
               passwordSecret = "database/woodpecker";
-            }
-            {
-              name = "librenms";
-              owner = "librenms";
-              passwordSecret = "database/librenms";
             }
             {
               name = "matrix";

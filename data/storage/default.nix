@@ -19,8 +19,6 @@ rec {
   # /data/registry  - OCI registry storage
   # /data/attic     - Nix binary cache storage
   # /data/hydra     - Hydra build cache
-  # /data/netbox    - NetBox database and uploads
-  # /data/librenms  - LibreNMS rrd/log data
   # /data/matrix    - Matrix Synapse database and media
   # /data/rustdesk  - RustDesk database and configuration
   # /data/postgres  - PostgreSQL data (on dedicated microVM)
@@ -110,25 +108,6 @@ rec {
       group = "hydra";
       mode = "0750";
       subdirs = [ ];
-    };
-
-    netbox = {
-      path = "/data/netbox";
-      owner = "netbox";
-      group = "netbox";
-      mode = "0750";
-      subdirs = [ ];
-    };
-
-    librenms = {
-      path = "/data/librenms";
-      owner = "librenms";
-      group = "librenms";
-      mode = "0750";
-      subdirs = [
-        "rrd"
-        "logs"
-      ];
     };
 
     matrix = {

@@ -1,4 +1,4 @@
-# Network devices for NetBox/LibreNMS inventory.
+# Network devices inventory.
 # Single source of truth for physical/VM infrastructure.
 { lib }:
 let
@@ -45,9 +45,8 @@ in
 
   # Every reserved LAN address, generated from the same single source of
   # truth as dnsmasq (hosts/mireo/vm-ips.nix) plus the aliases declared in
-  # data/hosts/mireo/settings.nix. The reconcile units in
-  # modules/nixos/{netbox,librenms}.nix turn these into NetBox IPAM records
-  # and LibreNMS devices, so "which IP has which hostname" is answerable.
+  # data/hosts/mireo/settings.nix, so "which IP has which hostname" is
+  # answerable.
   addresses =
     let
       vmIps = import ../../hosts/mireo/vm-ips.nix;

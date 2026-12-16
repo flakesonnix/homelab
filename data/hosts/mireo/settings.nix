@@ -281,12 +281,8 @@ in
           auth = "10.8.0.1";
           # Native LDAP entry points and the old portal aliases.
           "uptime-kuma" = "10.8.0.1";
-          netbox = "10.8.0.1";
-          # Old LDAP fallback name now redirects to the sole NetBox login.
-          "netbox-ldap" = "10.8.0.1";
           # Central LDAP login directory.
           sso = "10.8.0.1";
-          librenms = "10.8.0.1";
           # TLS terminates on the host, not on the Sync guest (.31).
           fxsync = "10.8.0.1";
           immich = "10.8.0.1";
@@ -382,7 +378,7 @@ in
         dhcp-host =
           let
             vmIps = import ../../../hosts/mireo/vm-ips.nix;
-            # NetBox + LibreNMS share the management VM and therefore .15.
+            # netbox/librenms in vm-ips share .15 (reserved, currently unused).
             # dnsmasq rejects two dhcp-host entries with the same IP
             # ("duplicate dhcp-host IP address") and the whole daemon dies —
             # taking LAN DNS down with it. One reservation per IP; both names
@@ -639,7 +635,7 @@ in
             start = "${(import ../../../hosts/mireo/vm-ips.nix).dash}:8082";
             # AdGuard Home (filtering + stats UI; DHCP/DNS authoritative: dnsmasq).
             adguard = "${(import ../../../hosts/mireo/vm-ips.nix).dns}:3000";
-            # NetBox/LibreNMS/Kuma SSO vhosts are defined explicitly below.
+            # Kuma SSO vhost is defined explicitly below.
             ntfy = "${(import ../../../hosts/mireo/vm-ips.nix).matrix}:80";
             # nixarr VM: one host per app, all on the same guest address.
             prowlarr = "${nixarrIp}:9696";
@@ -832,10 +828,6 @@ in
             tls ${certs.wildcardCertPath} ${certs.wildcardKeyPath}
             root * /etc/homelab-portal
             file_server
-          '';
-          "https://netbox-ldap.home.arpa".extraConfig = ''
-            tls ${certs.wildcardCertPath} ${certs.wildcardKeyPath}
-            redir https://netbox.home.arpa{uri} 308
           '';
           "https://auth.home.arpa".extraConfig = ''
             tls ${certs.wildcardCertPath} ${certs.wildcardKeyPath}

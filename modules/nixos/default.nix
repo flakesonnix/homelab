@@ -28,8 +28,6 @@
     ./hydra.nix
     ./registry.nix
     ./attic.nix
-    ./netbox.nix
-    ./librenms.nix
     ./matrix.nix
     ./tailscale.nix
     ./ntfy.nix

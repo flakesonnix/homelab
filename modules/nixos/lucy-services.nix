@@ -365,64 +365,6 @@
       );
     };
 
-    netbox = lib.mkOption {
-      type = lib.types.submodule (
-        { config, ... }: {
-          options = {
-            enable = lib.mkOption {
-              type = lib.types.bool;
-              default = false;
-            };
-            dataDir = lib.mkOption {
-              type = lib.types.path;
-              default = "/data/netbox";
-            };
-            databaseName = lib.mkOption {
-              type = lib.types.nonEmptyStr;
-              default = "netbox";
-            };
-            databaseUser = lib.mkOption {
-              type = lib.types.nonEmptyStr;
-              default = "netbox";
-            };
-            databasePasswordSecret = lib.mkOption {
-              type = lib.types.nonEmptyStr;
-              default = "database/netbox";
-            };
-          };
-        }
-      );
-    };
-
-    librenms = lib.mkOption {
-      type = lib.types.submodule (
-        { config, ... }: {
-          options = {
-            enable = lib.mkOption {
-              type = lib.types.bool;
-              default = false;
-            };
-            dataDir = lib.mkOption {
-              type = lib.types.path;
-              default = "/data/librenms";
-            };
-            databaseName = lib.mkOption {
-              type = lib.types.nonEmptyStr;
-              default = "librenms";
-            };
-            databaseUser = lib.mkOption {
-              type = lib.types.nonEmptyStr;
-              default = "librenms";
-            };
-            databasePasswordSecret = lib.mkOption {
-              type = lib.types.nonEmptyStr;
-              default = "database/librenms";
-            };
-          };
-        }
-      );
-    };
-
     matrix = lib.mkOption {
       type = lib.types.submodule (
         { config, ... }: {

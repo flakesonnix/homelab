@@ -100,7 +100,6 @@ in
                 # Static lucy-ca apt repo (host Caddy vhost), not an LDAP app.
                 apt = "10.8.0.1";
                 sso = "10.8.0.1";
-                netbox-ldap = "10.8.0.1";
                 pocket-id = "10.8.0.1"; # retired endpoint
               };
             namesFor =

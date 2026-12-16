@@ -78,54 +78,6 @@ in
       sopsSecrets = [ "database/nextcloud" ];
     };
 
-    netbox = {
-      name = "netbox";
-      ip = "10.8.0.15";
-      ports = [ 443 ];
-      public = false;
-      vpnOnly = true;
-      dependencies = [ "postgres" ];
-      dataDirs = [
-        {
-          path = "/data/netbox";
-          owner = "netbox";
-          group = "netbox";
-        }
-      ];
-      databases = [
-        {
-          name = "netbox";
-          owner = "netbox";
-          passwordSecret = "database/netbox";
-        }
-      ];
-      sopsSecrets = [ "database/netbox" ];
-    };
-
-    librenms = {
-      name = "librenms";
-      ip = "10.8.0.16";
-      ports = [ 443 ];
-      public = false;
-      vpnOnly = true;
-      dependencies = [ "postgres" ];
-      dataDirs = [
-        {
-          path = "/data/librenms";
-          owner = "librenms";
-          group = "librenms";
-        }
-      ];
-      databases = [
-        {
-          name = "librenms";
-          owner = "librenms";
-          passwordSecret = "database/librenms";
-        }
-      ];
-      sopsSecrets = [ "database/librenms" ];
-    };
-
     woodpecker = {
       name = "woodpecker";
       ip = "10.8.0.17";

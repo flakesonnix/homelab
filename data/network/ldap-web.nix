@@ -43,8 +43,6 @@ in
   };
   native = {
     "grafana.home.arpa".upstream = "http://${ips.grafana}:3000";
-    "netbox.home.arpa".upstream = "http://${ips.netbox}:80";
-    "librenms.home.arpa".upstream = "http://${ips.librenms}:80";
     "jellyfin.home.arpa".upstream = "http://${ips.jellyfin}:8096";
     "media.home.arpa".upstream = "http://${ips.jellyfin}:8096";
     "lldap.home.arpa".upstream = "http://${ips.lldap}:17170";

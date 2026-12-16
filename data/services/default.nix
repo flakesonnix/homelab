@@ -45,11 +45,6 @@ rec {
           passwordSecret = "database/paperless";
         }
         {
-          name = "netbox";
-          owner = "netbox";
-          passwordSecret = "database/netbox";
-        }
-        {
           name = "hydra";
           owner = "hydra";
           passwordSecret = "database/hydra";
@@ -58,11 +53,6 @@ rec {
           name = "woodpecker";
           owner = "woodpecker";
           passwordSecret = "database/woodpecker";
-        }
-        {
-          name = "librenms";
-          owner = "librenms";
-          passwordSecret = "database/librenms";
         }
         {
           name = "matrix";
@@ -169,28 +159,6 @@ rec {
       vpnOnly = true;
       dependencies = [ ];
       sopsSecrets = [ ];
-    };
-
-    # Management services
-    netbox = {
-      name = "netbox";
-      ip = "10.8.0.15";
-      ports = [ 80 ];
-      public = false;
-      vpnOnly = true;
-      dependencies = [ ];
-      sopsSecrets = [ "management/netbox-api-token" ];
-    };
-
-    # Shares the management microVM with NetBox; nginx vhost on the same IP.
-    librenms = {
-      name = "librenms";
-      ip = "10.8.0.15";
-      ports = [ 80 ];
-      public = false;
-      vpnOnly = true;
-      dependencies = [ ];
-      sopsSecrets = [ "management/librenms-api-key" ];
     };
 
     # Application services

@@ -273,7 +273,7 @@ rec {
     };
   };
 
-  # A network device specification for NetBox/LibreNMS.
+  # A network device specification.
   deviceSpec = types.submodule {
     options = {
       name = mkOption { type = types.nonEmptyStr; };
