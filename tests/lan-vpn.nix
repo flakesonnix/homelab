@@ -1,0 +1,152 @@
+{ pkgs }:
+pkgs.testers.runNixOSTest {
+  name = "lan-vpn";
+  nodes.router = {
+    imports = [ ../hosts/mireo/lan-vpn.nix ];
+    system.stateVersion = "26.05";
+    networking = {
+      useNetworkd = true;
+      nftables.enable = true;
+      firewall.trustedInterfaces = [ "br0" ];
+      nat = {
+        enable = true;
+        externalInterface = "wan";
+        internalInterfaces = [ "br0" ];
+      };
+    };
+    boot.kernelModules = [ "br_netfilter" ];
+    boot.kernel.sysctl = {
+      "net.bridge.bridge-nf-call-iptables" = 1;
+      "net.bridge.bridge-nf-call-ip6tables" = 1;
+      "net.ipv6.conf.all.forwarding" = 1;
+      "net.ipv6.conf.default.forwarding" = 1;
+    };
+    systemd.network.netdevs."30-br0".netdevConfig = {
+      Name = "br0";
+      Kind = "bridge";
+    };
+    systemd.network.networks."30-br0" = {
+      matchConfig.Name = "br0";
+      networkConfig.ConfigureWithoutCarrier = true;
+      networkConfig.IPv6Forwarding = true;
+      address = [
+        "10.8.0.1/24"
+        "fd00:cafe:1::1/64"
+      ];
+    };
+    services.caddy.group = "root";
+    services.dnsmasq = {
+      enable = true;
+      resolveLocalQueries = false;
+      settings = {
+        interface = "br0";
+        bind-dynamic = true;
+        no-resolv = true;
+        local = "/home.arpa/";
+        host-record = "vpn.home.arpa,10.8.0.1,fd00:cafe:1::1";
+        address = "/check.example/192.0.2.1";
+      };
+    };
+    environment.systemPackages = [
+      pkgs.curl
+      pkgs.dig
+      pkgs.dnsmasq
+      pkgs.python3
+    ];
+  };
+
+  testScript = ''
+    router.wait_for_unit("lan-vpn-rules.service")
+    router.wait_for_unit("lan-vpn.socket")
+    router.wait_for_unit("lan-vpn-dns.service")
+    router.wait_for_unit("dnsmasq.service")
+    router.wait_until_succeeds("ip -4 rule show | grep 10808")
+
+    def namespace(name, link, mac=None):
+        mac_option = f"address {mac}" if mac else ""
+        router.succeed(
+            f"ip netns add {name}; ip link add {link} type veth peer name eth0 netns {name}",
+            f"ip link set {link} up; ip -n {name} link set lo up",
+            f"ip -n {name} link set eth0 {mac_option} up",
+        )
+
+    for i, name in enumerate(("selected", "ordinary"), 2):
+        namespace(name, f"lan{i}", f"02:00:00:00:00:0{i}")
+        router.succeed(
+            f"ip link set lan{i} master br0",
+            f"ip -n {name} addr add 10.8.0.{i}/24 dev eth0",
+            f"ip -n {name} -6 addr add fd00:cafe:1::{i}/64 dev eth0 nodad",
+            f"ip -n {name} route add default via 10.8.0.1",
+            f"ip -n {name} -6 route add default via fd00:cafe:1::1",
+        )
+
+    for name, link, net in (("vpn", "wg-lan", 1), ("direct", "wan", 2)):
+        namespace(name, link)
+        router.succeed(
+            f"ip addr add 172.16.{net}.1/24 dev {link}",
+            f"ip -n {name} addr add 172.16.{net}.2/24 dev eth0",
+            f"ip -n {name} addr add 203.0.113.1/32 dev lo",
+            f"mkdir -p /tmp/{name}; echo {name} > /tmp/{name}/index.html",
+        )
+        router.execute(
+            f"ip netns exec {name} python3 -m http.server 8080 --bind 203.0.113.1 "
+            f"--directory /tmp/{name} >/tmp/{name}.log 2>&1 &"
+        )
+    router.succeed(
+        "ip route replace default via 172.16.2.2 dev wan",
+        "ip route add default via 172.16.1.2 dev wg-lan table 808",
+        "ip addr add 2001:db8:200::1/64 dev wan nodad",
+        "ip -n direct addr add 2001:db8:200::2/64 dev eth0 nodad",
+        "ip -n direct -6 route add fd00:cafe:1::/64 via 2001:db8:200::1",
+        "ip -n vpn addr add 10.64.0.1/32 dev lo",
+        "ip netns exec vpn dnsmasq --conf-file=/dev/null --bind-interfaces "
+        "--listen-address=10.64.0.1 --no-resolv --address=/check.example/192.0.2.2",
+        "ip netns exec ordinary dnsmasq --conf-file=/dev/null --bind-interfaces "
+        "--listen-address=10.8.0.3,fd00:cafe:1::3 --no-resolv --address=/check.example/192.0.2.3",
+    )
+    router.wait_until_succeeds("curl --unix-socket /run/lan-vpn.sock -fsS http://localhost/ | grep Mullvad")
+
+    def curl(device):
+        return f"ip netns exec {device} curl --max-time 3 -fsS http://203.0.113.1:8080/"
+
+    def dns(address, extra=""):
+        return f"ip netns exec selected dig +time=2 +tries=1 +short @{address} {extra}"
+
+    toggle = (
+        "curl --unix-socket /run/lan-vpn.sock -fsS -o /dev/null -w '%{http_code}' "
+        "--data mac=02:00:00:00:00:02 --data mode="
+    )
+    origin = " -H 'Origin: https://vpn.home.arpa' http://localhost/"
+    v6 = "ping -6 -c1 -W2 2001:db8:200::2"
+
+    with subtest("direct is the default and a foreign Origin cannot switch it"):
+        router.wait_until_succeeds(curl("selected") + " | grep '^direct$'")
+        router.fail(toggle + "on http://localhost/")
+        router.succeed("ip netns exec selected " + v6)
+        router.succeed(dns("10.8.0.3", "check.example") + " | grep '^192.0.2.3$'")
+
+    with subtest("VPN selection affects only one MAC on both IP families"):
+        assert router.succeed(toggle + "on" + origin) == "303"
+        router.succeed(curl("selected") + " | grep '^vpn$'")
+        router.succeed(curl("ordinary") + " | grep '^direct$'")
+        router.fail("ip netns exec selected " + v6)
+        router.succeed("ip netns exec ordinary " + v6)
+        router.succeed("ip netns exec selected ping -6 -c1 -W2 fd00:cafe:1::3")
+
+    with subtest("DNS goes through the VPN even with an explicit same-bridge resolver"):
+        for address, proto in (("10.8.0.1", ""), ("10.8.0.3", ""), ("fd00:cafe:1::3", "+tcp")):
+            router.succeed(dns(address, f"{proto} check.example") + " | grep '^192.0.2.2$'")
+        router.succeed(dns("10.8.0.1", "vpn.home.arpa") + " | grep '^10.8.0.1$'")
+
+    with subtest("persisted settings reload and a missing route does not fall back"):
+        router.succeed("systemctl reload nftables lan-vpn-rules")
+        router.succeed(curl("selected") + " | grep '^vpn$'")
+        router.succeed("ip route del default table 808")
+        router.fail(curl("selected"))
+        router.fail(dns("10.8.0.1", "check.example") + " | grep '^192.0.2.1$'")
+        router.succeed(curl("ordinary") + " | grep '^direct$'")
+        assert router.succeed(toggle + "off" + origin) == "303"
+        router.succeed(curl("selected") + " | grep '^direct$'")
+        router.succeed("ip netns exec selected " + v6)
+  '';
+}

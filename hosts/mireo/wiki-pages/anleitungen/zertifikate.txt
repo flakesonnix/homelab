@@ -1,0 +1,60 @@
+====== Das richtige Zertifikat installieren ======
+
+Die internen HTTPS-Seiten verwenden Lucys eigene Zertifizierungsstelle. Installiert wird deren **öffentliches Root-CA-Zertifikat**, nicht der private Schlüssel und nicht nur das einzelne Wiki-Serverzertifikat.
+
+===== 1. Datei vertrauenswürdig beschaffen =====
+
+Lucys freigegebene Datei heißt ''lucy-ca.crt''. Sie ist im Repository unter ''pkgs/lucy-ca/root.crt'' enthalten und auf eingerichteten NixOS-Systemen unter ''/etc/ssl/certs/lucy-ca.crt'' verfügbar.
+
+Wenn das Wiki auf einem bereits vertrauenswürdig eingerichteten Gerät funktioniert:
+
+  * [[https://wiki.home.arpa/lib/tpl/cyberdeck/downloads/lucy-ca.crt|Öffentliches CA-Zertifikat herunterladen]].
+  * Alternativ die Datei von Lucy über einen vertrauenswürdigen Weg erhalten.
+
+**Ein neues Gerät vertraut dem Wiki noch nicht.** Zur Ersteinrichtung die Datei beispielsweise über ein bereits eingerichtetes Gerät oder ein direkt übergebenes Medium erhalten. Nicht blind eine Browserwarnung umgehen, um genau die CA zu beziehen, die diese Warnung verschwinden lässt.
+
+Administratoren mit bereits verifiziertem SSH-Zugang können die öffentliche Datei auch so kopieren:
+
+<code bash>
+scp root@10.8.0.1:/etc/ssl/certs/lucy-ca.crt ./lucy-ca.crt
+</code>
+
+Das setzt vorhandene SSH-Berechtigung voraus; normale Wiki-Benutzer benötigen dafür keinen Root-Zugang.
+
+===== 2. Zertifikat prüfen =====
+
+Im Verzeichnis der erhaltenen Datei:
+
+<code bash>
+openssl x509 -in lucy-ca.crt -noout -subject -issuer -dates -fingerprint -sha256
+openssl x509 -in lucy-ca.crt -noout -ext basicConstraints
+</code>
+
+Erwarteter **SHA-256-Zertifikatsfingerprint**:
+
+<code>
+DE:8A:1C:7B:92:63:3A:BF:93:B0:E2:42:A0:1F:08:38:
+12:CF:82:41:F6:AC:75:C9:B4:E1:24:FB:DE:66:56:4D
+</code>
+
+Die zwei Zeilen sind ein einziger Fingerprint. Außerdem muss ''CA:TRUE'' erscheinen. Der Fingerprint bezieht sich auf das DER-Zertifikat, nicht auf die Textdatei-Prüfsumme von ''sha256sum lucy-ca.crt''.
+
+Den Soll-Fingerprint im Zweifel unabhängig bei Lucy bestätigen lassen. Bei Abweichung **nicht installieren**. Ein Root-Zertifikat erweitert die Vertrauensbasis für Webserver, nicht nur für eine einzelne Browserseite.
+
+===== 3. Passende Installation wählen =====
+
+  * [[:anleitungen:ubuntu|Ubuntu / Debian / Mint: Systemvertrauen]].
+  * [[:anleitungen:fedora|Fedora: Systemvertrauen]].
+  * [[:anleitungen:firefox|Firefox: Zertifizierungsstellen importieren]].
+
+Auf NixOS sind Systemtrust und Firefox-Policy bereits über das lokale CA-Modul vorgesehen. Für das WLAN wird eine andere RADIUS-CA verwendet; diese Datei nicht damit verwechseln.
+
+===== 4. Ergebnis prüfen =====
+
+<code bash>
+curl -I --connect-timeout 3 --max-time 10 https://wiki.home.arpa/
+</code>
+
+Eine Antwort 302/303 zur LDAP-Anmeldung ist ohne Sitzung richtig. TLS muss ohne ''-k'' funktionieren. Danach im Browser Wiki und Musicbox öffnen.
+
+Quellen: ''pkgs/lucy-ca/default.nix'', ''pkgs/lucy-ca/root.crt'', ''modules/nixos/lucy-ca.nix''.

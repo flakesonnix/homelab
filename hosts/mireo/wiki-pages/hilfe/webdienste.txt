@@ -1,0 +1,43 @@
+====== HTTP- und Proxyfehler ======
+
+^ Beobachtung ^ Bedeutung / Prüfung ^
+| 302/303 nach ''/ldap/'' | ohne gültige Sitzung normal |
+| Zertifikatswarnung | CA, Hostname und Uhrzeit prüfen |
+| 401 | fehlende oder falsche Authentifizierung |
+| 403 | Quellnetz, Gruppe oder Anwendungsberechtigung prüfen |
+| 404 | falscher Pfad oder bewusst gesperrte private Datei |
+| 502 | Gateway oder Backend nicht erreichbar / fehlerhaft |
+| 504 | Upstream-Timeout; Last, Netzwerk und Anwendung prüfen |
+
+===== Beispiel Wiki =====
+
+Auf dem Client:
+
+<code bash>
+curl -I --max-time 10 https://wiki.home.arpa/
+curl -I --max-time 10 --resolve wiki.home.arpa:443:10.8.0.1 https://wiki.home.arpa/
+</code>
+
+Auf mireo:
+
+<code bash>
+systemctl status caddy authelia-ldap microvm@wiki --no-pager
+journalctl -u caddy -u authelia-ldap -b -n 100 --no-pager
+</code>
+
+Im Wiki-Gast:
+
+<code bash>
+systemctl status wiki-seed phpfpm-dokuwiki-wiki.home.arpa caddy --no-pager
+journalctl -u wiki-seed -u phpfpm-dokuwiki-wiki.home.arpa -b -n 100 --no-pager
+</code>
+
+Das direkte Aufrufen eines geschützten Gastports vom Client soll scheitern. Ein fehlgeschlagener Direktzugriff ist daher kein Grund, den Firewall-Schutz zu entfernen.
+
+===== Änderungsreihenfolge =====
+
+Den zuerst defekten Dienst reparieren, danach seine abhängigen Dienste kontrolliert starten. Nicht nacheinander alle VMs und den Router neu starten; dadurch verschwinden Hinweise und unnötige Ausfälle entstehen.
+
+Weiter: [[:hilfe:wiki|Wiki-spezifische Fehler]] · [[:netzwerk:https|Proxykonzept]].
+
+Quellen: ''hosts/mireo/wiki-service.nix'', ''modules/nixos/sso.nix'', ''hosts/mireo/ldap-web-guard.nix''.

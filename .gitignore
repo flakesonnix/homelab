@@ -9,6 +9,8 @@ result-*
 *.swp
 *.swo
 *~
+\#*#
+.#*
 
 # Secrets (sops-nix / age)
 # Encrypted per-host secrets ARE committed: hosts/*/secrets.yaml, .sops.yaml.
@@ -28,6 +30,22 @@ CLAUDE.md
 
 # Node/JS
 node_modules/
+
+# LaTeX book build artifacts (docs/, wiki/ main.tex)
+docs/main.aux
+docs/main.log
+docs/main.out
+docs/main.fls
+docs/main.fdb_latexmk
+docs/main.toc
+docs/main.pdf
+wiki/main.aux
+wiki/main.log
+wiki/main.out
+wiki/main.fls
+wiki/main.fdb_latexmk
+wiki/main.toc
+wiki/main.pdf
 
 # Obsidian local UI state (vault content itself is committed)
 wiki/.obsidian/workspace.json

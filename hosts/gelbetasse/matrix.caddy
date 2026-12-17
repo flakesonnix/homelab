@@ -1,0 +1,16 @@
+# Public TLS edge only; Synapse, PostgreSQL and Element run on mireo.
+# Imported by /etc/caddy/Caddyfile on the Debian VPS.
+nix2twink.gay, chat.nix2twink.gay {
+	reverse_proxy mireo.tail8513b8.ts.net:80 {
+		header_up Host {host}
+		header_up X-Real-IP {remote_host}
+		header_up X-Forwarded-Proto https
+		header_up X-Forwarded-Host {host}
+	}
+}
+
+# Declaring the hostname enables automatic certificate management for the
+# layer4 TURN-over-TLS route; application traffic does not use HTTP here.
+turn.nix2twink.gay {
+	respond "Matrix TURN server" 200
+}

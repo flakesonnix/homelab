@@ -1,0 +1,42 @@
+====== Recovery ======
+
+First determine whether a service is merely stopped, configuration is broken, or data is damaged. Do not replace a healthy data volume with an old backup to address a proxy error.
+
+===== Restoring one application =====
+
+  - Agree on downtime and stop the affected guest.
+  - Preserve the current state separately, even if it appears broken.
+  - Verify application, backup date and compatible versions.
+  - Restore all related volumes, preserving ownership and permissions.
+  - Provide stable host keys and required secrets.
+  - Start the guest, inspect logs and perform a functional test.
+
+For the wiki, this means ''wiki-data.img'' and its host-key directory. Pages, media and revision history share the image. For a single mistaken article edit, wiki revision history is usually sufficient instead.
+
+===== Complete mireo failure =====
+
+Recovery order follows dependencies:
+
+  - Host, disks and time.
+  - Bridge, WAN, routing, DNS/DHCP.
+  - Required sops/age keys and secret provisioning.
+  - LLDAP.
+  - Caddy and LDAP gateway.
+  - Application guests with their existing volumes.
+  - Monitoring, followed by user tests.
+
+Do not make offline ''/data'' a prerequisite for every independent guest. NFS/Jellyfin remain guarded until the real mount is present and healthy.
+
+===== Common restore pitfalls =====
+
+  * Starting an older application against an already migrated newer database.
+  * Restoring document files without their database.
+  * Regenerating CA/signing keys and breaking clients or federation.
+  * Copying a sparse image without checking available space.
+  * Running a restore test simultaneously with the production IP.
+
+Recovery is complete only after testing sign-in, reading/writing and persistence through a controlled restart. Record the time and actual backup set used.
+
+Next: [[:en:hilfe:notfall|Emergency help]] · [[:en:vorlagen:stoerung|Incident report]].
+
+Sources: ''hosts/mireo/optional-data.nix'', ''hosts/mireo/wiki-microvm.nix'', ''hosts/mireo/lldap-microvm.nix''.

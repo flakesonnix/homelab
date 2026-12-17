@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="3840" height="2160" viewBox="0 0 3840 2160">
+  <defs>
+    <linearGradient id="night" x2="1" y2="1">
+      <stop stop-color="#131c2c"/><stop offset="1" stop-color="#282c43"/>
+    </linearGradient>
+    <linearGradient id="water" x2="1" y2="0.5">
+      <stop stop-color="#435f86"/><stop offset="1" stop-color="#7775a5"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#night)" d="M0 0h3840v2160H0z"/>
+  <path fill="url(#water)" opacity=".55" d="M0 1590C900 1130 1140 1850 2190 1460s1230-250 1650-10v710H0z"/>
+  <path fill="#182333" opacity=".8" d="M0 1750c1090-490 1500 450 2540-30s1130-150 1300 0v440H0z"/>
+  <path fill="none" stroke="#aec6ed" opacity=".14" stroke-width="2" d="M0 1590C900 1130 1140 1850 2190 1460s1230-250 1650-10"/>
+</svg>

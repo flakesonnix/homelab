@@ -1,0 +1,40 @@
+====== Firefox Sync auf Ubuntu und Fedora ======
+
+Das Homelab stellt eigenen Firefox-Sync-Speicher bereit. **Das Firefox-Konto bleibt ein Mozilla-Konto**, kein LDAP-Konto. Die Servereinstellung muss auf allen gewünschten Clients konsistent sein.
+
+===== Vorbereitungen =====
+
+  - [[:anleitungen:ubuntu|System-CA]] beziehungsweise [[:anleitungen:fedora|Fedora-CA]] und [[:anleitungen:firefox|Firefox-Vertrauen]] einrichten.
+  - Bestehende wichtige Browserdaten und das Profil vor einem Serverwechsel sichern.
+  - Bei bereits aktiver Synchronisation keine Konten oder Serveradressen ohne bewusstes Migrationsvorgehen ändern.
+
+===== Neues oder vorbereitetes Profil =====
+
+  - ''about:config'' in die Firefox-Adresszeile eingeben.
+  - Die Warnung lesen und nach ''identity.sync.tokenserver.uri'' suchen.
+  - Den Wert exakt auf folgende Adresse setzen:
+
+<code>
+https://fxsync.home.arpa/1.0/sync/1.5
+</code>
+
+  - Firefox neu starten.
+  - Über die normalen Firefox-Kontoeinstellungen beim Mozilla-Konto anmelden.
+  - Gewünschte Kategorien wie Lesezeichen auswählen und „Jetzt synchronisieren“ ausführen.
+  - Mit einem unkritischen Testlesezeichen auf einem zweiten korrekt eingerichteten Gerät prüfen.
+
+Auf verwaltetem p53 ist die Adresse bereits per Richtlinie gesetzt; unter ''about:policies'' prüfen, statt sie gegen eine Sperre zu ändern.
+
+===== Was dabei wichtig ist =====
+
+Der interne Name ist außerhalb des LAN ohne passenden Zugangsweg nicht erreichbar. Eine Fehlermeldung unterwegs bedeutet nicht, dass die lokalen Lesezeichen gelöscht werden müssen.
+
+Nicht den Server auf Mozilla zurücksetzen, nur um einen einzelnen Fehler zu überdecken; das wäre ein Speicherwechsel, kein neutraler Test. Bei vorhandenen synchronisierten Daten erst Sicherung und Auswirkungen klären.
+
+===== Hilfe =====
+
+Erst HTTPS/CA, danach Serveradresse und Mozilla-Anmeldung prüfen. Diagnose unter ''about:sync-log'' kann helfen; Logs enthalten Konten-/Geräteinformationen und gehören nicht ungefiltert ins Wiki. Private Fenster sind kein eigener dauerhafter Sync-Client.
+
+Weiter: [[:dienste:sync|Serverbetrieb]] · [[:hilfe:anmeldung|Anmeldewege]].
+
+Quellen: ''hosts/mireo/fxsync-microvm.nix'', ''data/hosts/p53/settings.nix''.

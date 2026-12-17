@@ -1,0 +1,52 @@
+
+\chapter{NFS client (mireo /\hspace{0pt}data)}\label{wiki--40-Guides-NFS-Client}\label{wiki--40-Guides-NFS-Client-nfs-client-mireo-data}
+
+\hyperref[wiki--40-Guides-Guides-MOC]{\textleftarrow{} Guides} · \hyperref[wiki--10-Hosts-Network]{Network} · Source \href{../docs/main.pdf}{\texttt{docs/nfs-ubuntu-client}}. Export \passthrough{\lstinline!10.8.0.1:/data!} \textrightarrow{} \passthrough{\lstinline!10.8.0.0/24!}, announced via Avahi \passthrough{\lstinline!\_nfs.\_tcp!}.
+
+\section{Quick test}\label{wiki--40-Guides-NFS-Client-quick-test}
+
+\begin{lstlisting}[language=bash]
+sudo apt install -y nfs-common
+sudo mkdir -p /mnt/mireo/data
+showmount -e 10.8.0.1
+sudo mount -t nfs4 -o soft,timeo=50,retrans=2 10.8.0.1:/data /mnt/mireo/data
+touch /mnt/mireo/data/test-$(hostname).txt
+\end{lstlisting}
+
+\section{Permanent (fstab)}\label{wiki--40-Guides-NFS-Client-permanent-fstab}
+
+\begin{lstlisting}
+10.8.0.1:/data  /mnt/mireo/data  nfs4  soft,timeo=50,retrans=2,_netdev,nofail  0  0
+\end{lstlisting}
+
+\begin{lstlisting}[language=bash]
+sudo mount -a
+ln -s /mnt/mireo/data ~/data
+\end{lstlisting}
+
+\passthrough{\lstinline!soft!}+\passthrough{\lstinline!timeo!}+\passthrough{\lstinline!\_netdev!}+\passthrough{\lstinline!nofail!} = no boot hang when mireo is offline.
+
+\section{On-demand (systemd.automount, recommended for laptops)}\label{wiki--40-Guides-NFS-Client-on-demand-systemdautomount-recommended-for-laptops}
+
+\passthrough{\lstinline!mnt-mireo-data.mount!} (Requires network-online, What 10.8.0.1:/data, Where /\hspace{0pt}mnt/\hspace{0pt}mireo/\hspace{0pt}data, Type nfs4) + \passthrough{\lstinline!mnt-mireo-data.automount!} (same Where, TimeoutIdleSec 300):
+
+\begin{lstlisting}[language=bash]
+sudo systemctl daemon-reload
+sudo systemctl enable --now mnt-mireo-data.automount
+ls /mnt/mireo/data
+\end{lstlisting}
+
+\section{Permissions}\label{wiki--40-Guides-NFS-Client-permissions}
+
+The server maps everything via all\_squash \textrightarrow{} UID 1000 / GID 100. \passthrough{\lstinline!id -u!} should print 1000, otherwise use the GUI (Nautilus/\hspace{0pt}Dolphin \passthrough{\lstinline!nfs://10.8.0.1/data!}).
+
+\section{Debugging}\label{wiki--40-Guides-NFS-Client-debugging}
+
+\begin{lstlisting}[language=bash]
+ping -c 3 10.8.0.1
+nc -zv 10.8.0.1 2049
+sudo umount -l /mnt/mireo/data   # when busy
+\end{lstlisting}
+
+GNOME: Files \textrightarrow{} Other Locations \textrightarrow{} \passthrough{\lstinline!nfs://10.8.0.1/data!}. KDE: Dolphin \textrightarrow{} Network \textrightarrow{} Shared Folders (NFS, via Avahi).
+

@@ -1,0 +1,53 @@
+====== Apt repository and apt cache ======
+
+mireo offers two apt services on the LAN: a small repository with the public ''lucy-ca'' certificate package at [[https://apt.home.arpa/|apt.home.arpa]] and an HTTP cache (apt-cacher-ng) at ''10.8.0.1:3142''. Both run on the host, not in a VM. The repository uses the existing ''home.arpa'' wildcard certificate; the cache is LAN-only.
+
+==== Repository ====
+
+^ Property ^ Value ^
+| URL | [[https://apt.home.arpa/|https://apt.home.arpa/]] |
+| Suite / component | ''stable main'' |
+| Package | ''lucy-ca_2026.10.18_all.deb'' |
+| TLS | internal wildcard certificate, no public ACME |
+
+On Ubuntu/Debian, after importing the CA ([[:en:anleitungen:zertifikate|obtain the certificate]]):
+
+<code bash>
+echo 'deb [trusted=yes] https://apt.home.arpa/ stable main' | sudo tee /etc/apt/sources.list.d/lucy.list
+sudo apt update
+sudo apt install lucy-ca
+</code>
+
+The small repository is not additionally signed with a GPG key, hence ''trusted=yes''. The server identity is still checked via the trusted TLS certificate — do not disable ''Acquire::https::Verify-Peer''. The package installs ''/usr/local/share/ca-certificates/lucy-ca.crt'' and runs ''update-ca-certificates''.
+
+==== apt cache ====
+
+apt-cacher-ng on mireo caches HTTP packages (Ubuntu, Debian). HTTPS repositories are not cached.
+
+<code bash>
+echo 'Acquire::http::Proxy "http://10.8.0.1:3142";' | sudo tee /etc/apt/apt.conf.d/00proxy
+sudo apt update
+</code>
+
+The cache listens on ''10.8.0.1:3142'' and ''127.0.0.1:3142'', never on the WAN. Report and state:
+
+<code bash>
+curl -s http://10.8.0.1:3142/acng-report.html | head
+ssh root@10.8.0.1 'ls /var/cache/apt-cacher-ng /var/log/apt-cacher-ng'
+</code>
+
+==== Outside the LAN ====
+
+''nix build .#lucy-ca-deb'' still builds ''lucy-ca_2026.10.18_all.deb'' locally; install it with ''sudo apt install ./lucy-ca_2026.10.18_all.deb''. The manual ''lucy-ca.crt'' method is available as well ([[:en:anleitungen:ubuntu|Ubuntu]]).
+
+==== Remove ====
+
+<code bash>
+sudo apt remove lucy-ca
+sudo rm /etc/apt/sources.list.d/lucy.list /etc/apt/apt.conf.d/00proxy
+sudo apt update
+</code>
+
+See also: [[:en:anleitungen:ubuntu|set up Ubuntu]] · [[:en:dienste:cache|Nix caches]] · [[:en:referenz:adressen|addresses]].
+
+Sources: ''modules/nixos/apt-cache.nix'', ''pkgs/lucy-ca/apt-repo.nix'', ''data/hosts/mireo/services.nix''.

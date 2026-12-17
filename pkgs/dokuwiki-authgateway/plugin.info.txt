@@ -1,0 +1,6 @@
+base   authgateway
+author Lucy
+date   2026-12-04
+name   Homelab LDAP gateway authentication
+desc   Consume trusted identity headers from mireo, without local accounts.
+url    https://www.dokuwiki.org/devel:auth_plugins

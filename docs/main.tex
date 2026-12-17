@@ -1,0 +1,63 @@
+\documentclass[11pt,a4paper]{report}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{textcomp}
+\usepackage[margin=2.4cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{array,booktabs,longtable}
+\usepackage{etoolbox}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,linkcolor={blue!50!black},urlcolor={blue!55!black},citecolor={blue!50!black},linktoc=all]{hyperref}
+
+\providecommand{\tightlist}{\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+\providecommand{\passthrough}[1]{#1}
+\providecommand{\pandocbounded}[1]{#1}
+
+\definecolor{codebg}{gray}{0.96}
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  backgroundcolor=\color{codebg},
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false,
+  upquote=true,
+  xleftmargin=0.6em, xrightmargin=0.6em,
+  framexleftmargin=0.4em,
+}
+\AtBeginEnvironment{longtable}{\footnotesize}
+\setlength{\emergencystretch}{3em}
+
+\title{NixOS dotfiles — documentation}
+\author{Lucy}
+\date{\today}
+\hypersetup{pdftitle={NixOS dotfiles — documentation}}
+
+\begin{document}
+\maketitle
+\tableofcontents
+\clearpage
+
+\input{hosts}
+
+\input{modules}
+
+\input{data-model}
+
+\input{secrets}
+
+\input{printing}
+
+\input{apt-cache}
+
+\input{audio-latency}
+
+\input{dwl-scroll}
+
+\input{gaming-p53}
+
+\input{nfs-ubuntu-client}
+
+\end{document}

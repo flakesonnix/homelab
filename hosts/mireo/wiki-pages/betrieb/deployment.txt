@@ -1,0 +1,43 @@
+====== Build und Deployment ======
+
+Alle folgenden Nix-Befehle im dotfiles-Repository ausführen. **Build** erstellt Artefakte, **Deploy/Switch** verändert das laufende System.
+
+===== Vorbereiten und prüfen =====
+
+<code bash>
+git status --short
+git diff --check
+nix run .#check-light
+nix build .#nixosConfigurations.mireo.config.system.build.toplevel
+</code>
+
+Der vollständige Hostbuild kann groß sein. Für gezielte Änderungen zuerst relevante Checks und den betroffenen Gast bauen, beispielsweise:
+
+<code bash>
+nix build --no-link .#checks.x86_64-linux.dokuwiki
+nix build --no-link .#checks.x86_64-linux.wiki-content
+nix build --no-link .#nixosConfigurations.mireo.config.microvm.vms.wiki.config.config.microvm.declaredRunner
+</code>
+
+Neue Dateien müssen für die Git-basierte Flake bekannt sein; nur ausdrücklich zum eigenen Task gehörige Dateien stagen. Nicht blind ''git add .'' verwenden.
+
+===== Aktivieren =====
+
+^ Ziel ^ Befehl ^ Wirkung ^
+| p53 lokal | ''nix run .#rebuild'' | ''nh os switch'' |
+| p53 deploy-rs | ''nix run .#deploy-p53'' | localhost |
+| mireo | ''nix run .#deploy-mireo'' | SSH an ''10.8.0.1'' |
+
+Ein mireo-Deploy kann mehrere Dienste beziehungsweise Gäste betreffen. Nicht für reine Wiki-Textänderungen pauschal den Router deployen. Bei Netzwerkarbeiten Konsole und zweite Sitzung bereithalten.
+
+===== Erfolg prüfen =====
+
+Nach Aktivierung ''systemctl --failed'', relevante Unit-Logs und einen echten Anwendungsvorgang prüfen. Bei einem Wiki-Test beispielsweise anmelden, Seite lesen und gegebenenfalls eine Teständerung wieder zurücknehmen. Eine HTTP-Weiterleitung allein ist kein vollständiger Erfolg.
+
+===== Rollback =====
+
+Auf dem betroffenen NixOS-System kann ''sudo nixos-rebuild switch --rollback'' die vorherige Systemgeneration aktivieren; bei Bootproblemen eine bekannte Generation im Bootmenü wählen. Vorher Auswirkungen und verfügbare Generationen prüfen.
+
+Ein Systemrollback setzt keine Dateien, Secrets oder Datenbankmigrationen zurück. Bei Datenfehlern [[:betrieb:wiederherstellung|Wiederherstellung]] verwenden und nicht eine alte Anwendung blind gegen eine neuere Datenbank starten.
+
+Quellen: ''flake/deploy.nix'', ''flake/apps.nix'', ''justfile'', ''tests/default.nix''.

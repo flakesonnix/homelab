@@ -1,0 +1,282 @@
+
+\chapter{Data Model}\label{docs--data-model}\label{docs--data-model-data-model}
+
+All declarative host and home configuration lives in \passthrough{\lstinline!data/!}. The in-repo framework (\passthrough{\lstinline!lib/framework!}, exposed as \passthrough{\lstinline!frameworkLib!}) reads this data and resolves it into NixOS/\hspace{0pt}Home Manager config at evaluation time.
+
+\section{Directory structure}\label{docs--data-model-directory-structure}
+
+\begin{lstlisting}
+data/
+|---- roles/                  # Shared role definitions
+|   |---- core.nix
+|   |---- desktop.nix
+|   |---- dev.nix
+|   |---- gaming.nix
+|   `---- llm.nix
+|---- bundles/                # Home Manager bundle definitions
+|   |---- core.nix
+|   |---- desktop.nix
+|   `---- dev.nix
+|---- presets/                # Host preset (module flag sets)
+|   |---- gaming-base.nix
+|   |---- gaming-performance.nix
+|   `---- gaming-steam.nix
+|---- packages/
+|   |---- system.nix          # Tagged system/user package registry
+|   `---- home.nix            # Tagged home package registry
+|---- hosts/
+|   |---- p53/
+|   |   |---- settings.nix    # NixOS config merged into host
+|   |   |---- roles.nix       # [ "desktop" "dev" "gaming" ]
+|   |   |---- module-flags.nix
+|   |   |---- packages.nix
+|   |   |---- power.nix
+|   |   `---- services.nix
+|   `---- mireo/
+|       |---- settings.nix
+|       |---- packages.nix
+|       `---- services.nix
+`---- home/lucy/
+    |---- bundles.nix         # Extra bundles beyond role-derived ones
+    |---- roles.nix           # [ "core" "desktop" "dev" ]
+    `---- settings.nix        # Home manager settings
+\end{lstlisting}
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\section{Roles}\label{docs--data-model-roles}
+
+Roles are the top-level unit of intent. A host or home declares a list of role names; the framework loads each role definition and resolves dependencies.
+
+\subsection{Role file shape}\label{docs--data-model-role-file-shape}
+
+\begin{lstlisting}
+{
+  meta = {
+    description = "Human-readable description";
+    targets = [ "host" "home" ];   # which sides this role applies to
+    requires = {
+      host = [ "other-role" ];     # roles that must also be present
+      home = [ "core" ];
+    };
+    conflicts = {
+      host = [];
+      home = [];
+    };
+  };
+
+  host = {
+    moduleFlags = {
+      lucy.gaming.enable = true;   # NixOS option -> value
+    };
+    packageTags = [ "desktop" "dev" ];  # pull tagged packages from system registry
+    presets = [ "gaming-base" ];        # apply preset files
+  };
+
+  home = {
+    bundles = [ "core" "desktop" ];  # activate home bundles
+  };
+}
+\end{lstlisting}
+
+\subsection{Available roles}\label{docs--data-model-available-roles}
+
+\begin{longtable}[]{@{}p{0.044\linewidth}p{0.121\linewidth}p{0.805\linewidth}@{}}
+\toprule\noalign{}
+Role & Targets & Effect \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\passthrough{\lstinline!core!} & home & Activates \passthrough{\lstinline!core!} bundle \\
+\passthrough{\lstinline!desktop!} & host + home & Enables GNOME/\hspace{0pt}extensions and font flags, disables Niri; activates \passthrough{\lstinline!desktop!} bundle \\
+\passthrough{\lstinline!dev!} & host + home & Adds dev/\hspace{0pt}network/\hspace{0pt}monitoring package tags; activates \passthrough{\lstinline!dev!} bundle \\
+\passthrough{\lstinline!gaming!} & host & Applies \passthrough{\lstinline!gaming-base!}, \passthrough{\lstinline!gaming-performance!}, \passthrough{\lstinline!gaming-steam!} presets \\
+\passthrough{\lstinline!llm!} & host & Adds \passthrough{\lstinline!llm!} package tag \\
+\end{longtable}
+
+\subsection{Host role data}\label{docs--data-model-host-role-data}
+
+\begin{lstlisting}
+data/hosts/p53/roles.nix   ->  [ "desktop" "dev" "gaming" ]
+
+data/home/lucy/roles.nix    ->  [ "core" "desktop" "dev" ]
+\end{lstlisting}
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\section{Bundles}\label{docs--data-model-bundles}
+
+Bundles are Home Manager configuration slices activated by roles.
+
+\subsection{Bundle file shape}\label{docs--data-model-bundle-file-shape}
+
+\begin{lstlisting}
+{
+  meta = {
+    description = "...";
+    targets = [ "home" ];
+  };
+
+  programs = {
+    bash.enable = true;
+    neovim.enable = true;
+    # ... any home-manager programs.* toggle
+  };
+
+  settings.stylix = {
+    enable = true;
+    targets.alacritty.enable = false;
+  };
+
+  packageToggles = [ "comma" "manix" ];  # names from home package registry
+
+  services.flatpak = {
+    enable = true;
+    packages = [ "com.teamspeak.TeamSpeak" ];
+  };
+
+  home = {
+    username = "lucy";
+    homeDirectory = "/home/lucy";
+    stateVersion = "26.05";
+    pointerCursor = { ... };
+  };
+
+  xdg.desktopEntries.lmstudio = { ... };
+}
+\end{lstlisting}
+
+\subsection{Available bundles}\label{docs--data-model-available-bundles}
+
+\begin{longtable}[]{@{}p{0.036\linewidth}p{0.934\linewidth}@{}}
+\toprule\noalign{}
+Bundle & Programs enabled \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\passthrough{\lstinline!core!} & bash, git, neovim, htop, btop, bat, fzf, ssh, opencode, nh; packages: comma, manix, nix-output-monitor \\
+\passthrough{\lstinline!desktop!} & alacritty, firefox, gnomeTheme (gnomeShell disabled), starship, thunderbird, vesktop, virtManager, zathura; stylix; flatpak: TeamSpeak; packages: geist-mono, nautilus \\
+\passthrough{\lstinline!dev!} & packages: android-studio \\
+\end{longtable}
+
+The desktop bundle explicitly disables Dunst, Eww, Fuzzel, GNOME Shell, Niri, Rofi and Waybar.
+The \passthrough{\lstinline!geist-mono!} package
+is still installed, but the configured desktop/\hspace{0pt}app font is now Iosevka.
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\section{Presets}\label{docs--data-model-presets}
+
+Presets are named sets of module flag values applied at the host level. They are referenced by roles via \passthrough{\lstinline!host.presets!}.
+
+\subsection{Preset file shape}\label{docs--data-model-preset-file-shape}
+
+\begin{lstlisting}
+{
+  meta = {
+    description = "...";
+    targets = [ "host" ];
+  };
+
+  moduleFlags = {
+    lucy.gaming.enable = true;
+    lucy.gaming.performance.cpuFreqGovernor = "performance";
+  };
+}
+\end{lstlisting}
+
+\subsection{Available presets}\label{docs--data-model-available-presets}
+
+\begin{longtable}[]{@{}p{0.066\linewidth}p{0.904\linewidth}@{}}
+\toprule\noalign{}
+Preset & Module flags set \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\passthrough{\lstinline!gaming-base!} & \passthrough{\lstinline!lucy.gaming.enable = true!} \\
+\passthrough{\lstinline!gaming-performance!} & performance governor, disable power profiles daemon, capSysNice, sysctl lowLatency \\
+\passthrough{\lstinline!gaming-steam!} & Steam, GameMode, Gamescope, MangoHud \\
+\end{longtable}
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\section{Package registries}\label{docs--data-model-package-registries}
+
+\subsection{\texorpdfstring{\texttt{data/packages/system.nix}}{data/packages/system.nix}}\label{docs--data-model-datapackagessystemnix}
+
+Keyed by name. Each entry:
+
+\begin{lstlisting}
+{
+  description = "CLion IDE";
+  targets = [ "user" ];        # "user", "system", or "font"
+  packages.user = [ pkgs.jetbrains.clion ];
+  tags = [ "dev" "jetbrains" ];
+}
+\end{lstlisting}
+
+Entries in this file: \passthrough{\lstinline!firefox!}, \passthrough{\lstinline!discord!}, \passthrough{\lstinline!lmstudio!}, \passthrough{\lstinline!clion!}, \passthrough{\lstinline!ollama!}, \passthrough{\lstinline!swaybg!}, \passthrough{\lstinline!devBase!} (gcc/\hspace{0pt}gdb/\hspace{0pt}cmake/\hspace{0pt}ninja/\hspace{0pt}...), \passthrough{\lstinline!pwvucontrol!}, \passthrough{\lstinline!scrcpy!}, \passthrough{\lstinline!nload!}, \passthrough{\lstinline!iotop!}, \passthrough{\lstinline!iftop!}.
+
+Roles reference tags (\passthrough{\lstinline!packageTags = ["desktop" "dev"]!}); the framework collects all packages whose tags intersect the host\textquotesingle s active tag set.
+
+\subsection{\texorpdfstring{\texttt{data/packages/home.nix}}{data/packages/home.nix}}\label{docs--data-model-datapackageshomenix}
+
+Same shape, but for home packages:
+
+\begin{lstlisting}
+{
+  comma = {
+    description = "comma (run programs without installing)";
+    targets = [ "home" ];
+    packages.home = [ pkgs.comma ];
+    tags = [ "cli" "nix" ];
+  };
+}
+\end{lstlisting}
+
+Entries: \passthrough{\lstinline!geist-mono!}, \passthrough{\lstinline!nautilus!}, \passthrough{\lstinline!comma!}, \passthrough{\lstinline!manix!}, \passthrough{\lstinline!nix-output-monitor!}, \passthrough{\lstinline!android-studio!}.
+
+Referenced by bundle \passthrough{\lstinline!packageToggles!} lists.
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\section{Per-host data}\label{docs--data-model-per-host-data}
+
+Files in \passthrough{\lstinline!data/hosts/<host>/!} are loaded by the framework\textquotesingle s \passthrough{\lstinline!loadHostDirectory!}. Common files:
+
+\begin{longtable}[]{@{}p{0.061\linewidth}p{0.909\linewidth}@{}}
+\toprule\noalign{}
+File & Purpose \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\passthrough{\lstinline!settings.nix!} & NixOS config merged directly (hostname, boot, network, etc.) \\
+\passthrough{\lstinline!roles.nix!} & List of role names \\
+\passthrough{\lstinline!module-flags.nix!} & Extra module flag overrides beyond what roles provide \\
+\passthrough{\lstinline!packages.nix!} & Extra package selections \\
+\passthrough{\lstinline!services.nix!} & Service configuration \\
+\passthrough{\lstinline!power.nix!} & Power management settings \\
+\end{longtable}
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\section{Per-user data}\label{docs--data-model-per-user-data}
+
+Files in \passthrough{\lstinline!data/home/lucy/!} are loaded by \passthrough{\lstinline!loadHomeDirectory!}:
+
+\begin{longtable}[]{@{}p{0.092\linewidth}p{0.878\linewidth}@{}}
+\toprule\noalign{}
+File & Purpose \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\passthrough{\lstinline!roles.nix!} & List of home roles \\
+\passthrough{\lstinline!bundles.nix!} & Extra bundles beyond role-derived ones \\
+\passthrough{\lstinline!settings.nix!} & Direct home-manager config overrides \\
+\end{longtable}
+

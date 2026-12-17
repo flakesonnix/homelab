@@ -1,0 +1,36 @@
+====== Emergency help ======
+
+**Stay calm, preserve data and isolate the cause first.** For storage failures, avoid further unnecessary writes.
+
+===== All local services are down =====
+
+  - Check power, networking and reachability of ''10.8.0.1''.
+  - If SSH is unavailable, use the local console.
+  - Check host state, free root space, kernel I/O errors and the last change.
+  - Repair networking/DNS before applications.
+  - Check LLDAP and gateway before dependent logins.
+
+<code bash>
+systemctl --failed
+df -h /
+journalctl -k -b -p warning --no-pager
+systemctl status dnsmasq caddy authelia-ldap --no-pager
+</code>
+
+===== Disk full or read-only =====
+
+Do not delete databases, keys or unfamiliar image files. Identify large consumers, limit active write load and address the actual space/disk issue. The known offline ''/data'' must not be replaced by a directory on root.
+
+===== After deployment =====
+
+Preserve the previous known configuration and logs. If only configuration is affected, consider a controlled NixOS rollback. For database migrations, establish compatibility first; system rollback and data restore are different operations.
+
+===== Wiki itself is unavailable =====
+
+Static sources remain readable in ''hosts/mireo/wiki-pages/'' in the repository, without DokuWiki. Keep the handbook available on an independent device when needed.
+
+===== Completion =====
+
+Mark recovery complete only after checking sign-in, data and writing. Record cause, actions and remaining limitations in an [[:en:vorlagen:stoerung|incident note]].
+
+Next: [[:en:betrieb:wiederherstellung|Recovery]] · [[:en:hilfe:diagnose|Diagnostic process]].

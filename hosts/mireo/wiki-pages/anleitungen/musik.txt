@@ -1,0 +1,64 @@
+====== Musik abspielen — Ubuntu und Fedora ======
+
+**Ziel:** Einen YouTube- oder SoundCloud-Titel auf der Anlage im Homelab hören. Die Schritte sind in Firefox und Chromium auf Ubuntu/Fedora gleich.
+
+===== Voraussetzungen =====
+
+  * Verbindung zum Homelab-LAN beziehungsweise freigegebenen WLAN.
+  * [[:anleitungen:zertifikate|Interne Web-CA]] im System und gegebenenfalls [[:anleitungen:firefox|Firefox]] installiert.
+  * Im Homelab-LAN ist kein Login nötig. Außerhalb bleibt ein LDAP-Konto mit Zugriff auf die Musicbox erforderlich.
+  * Anlage/Mischpult eingeschaltet; Ausgangslautstärke zunächst niedrig.
+
+===== Ersten Titel starten =====
+
+  - [[https://music.home.arpa/|music.home.arpa]] öffnen. Im lokalen Netz startet die Oberfläche ohne Anmeldung.
+  - Unter **„Musik suchen“** einen Titel oder Künstler eingeben, **YouTube** oder **SoundCloud** auswählen und **„Suchen“** wählen.
+  - Die Treffer zeigen Titel, Künstler und – soweit verfügbar – ein Vorschaubild und die Dauer.
+  - Beim gewünschten Treffer **„Hinzufügen“** wählen. Alternativ einen öffentlichen HTTPS-Link unter **„Schon einen Link parat?“** einfügen.
+  - Im Dialog **„Zur Warteschlange“** wählen. Gäste hängen Titel nur hinten an und unterbrechen laufende Musik nicht.
+  - Titel-/Statusanzeige prüfen und die Lautstärke langsam anheben.
+
+Über **„Mit LDAP anmelden“** kannst du dich freiwillig anmelden. Mit einem berechtigten LDAP-Konto werden Pause, Skip und die weiteren Player-Steuerungen freigeschaltet. Ohne Anmeldung bleiben Suche, Statusanzeige und das Hinzufügen zur Warteschlange nutzbar.
+
+**„Direkt abspielen“ ist nur angemeldet verfügbar und ersetzt die aktuelle Warteschlange.** Wenn bereits jemand Musik hört, stattdessen „Zur Warteschlange“ wählen. „Abbrechen“ verändert die Wiedergabe nicht.
+
+Die Tonausgabe erfolgt am an mireo durchgereichten USB-Audiogerät beziehungsweise Mischpult. Der Ubuntu-/Fedora-Browser ist nur die Fernbedienung; seine Lautstärke und seine Lautsprecher sind nicht der Musicbox-Ausgang.
+
+Am Desktop stehen Suche und Wiedergabe nebeneinander; auf dem Handy erscheinen sie untereinander. Die Suche benötigt kein YouTube-/SoundCloud-Konto und keinen API-Schlüssel. Wenn die Plattform die Suche blockiert, später erneut versuchen oder einen öffentlichen Link einfügen. Vorschaubilder werden direkt von den Bildservern der Plattformen geladen.
+
+===== Warteschlange und Steuerung =====
+
+Gäste dürfen nur Titel zur Warteschlange hinzufügen. Alle weiteren Steuerungen in der Tabelle benötigen eine LDAP-Anmeldung; die Rechte werden auch bei direkten API-Anfragen geprüft.
+
+^ Element ^ Wirkung ^
+| „Zur Warteschlange“ | neuen Titel hinter die vorhandenen Titel stellen |
+| Pause / Fortsetzen | aktuellen Titel pausieren oder weiterlaufen lassen |
+| Vorheriger / Nächster Titel | durch verfügbare Titel wechseln; ggf. ausgegraut |
+| Stoppen | aktuelle Wiedergabe beenden |
+| Lautstärke | Playerlautstärke auf der Anlage, nicht lokale Browserlautstärke |
+| Zeitleiste | Position ändern, soweit Dauer/Quelle das unterstützt |
+| ▶ an einem wartenden Titel | genau diesen Eintrag abspielen |
+| ↑ / ↓ | wartenden Titel verschieben |
+| × | einzelnen wartenden Titel entfernen |
+| „Leeren“ | noch wartende Titel entfernen; laufender Titel bleibt |
+
+Die Steuerung ist gemeinsam genutzt: andere berechtigte Benutzer sehen und beeinflussen dieselbe Wiedergabe. Die Warteschlange ist keine garantierte dauerhafte Playlist; Neustarts können Laufzeitzustand verwerfen.
+
+===== Welche Links funktionieren? =====
+
+Erlaubt sind freigegebene HTTPS-Domains von YouTube und SoundCloud einschließlich üblicher Kurzlinks. Ein einzelner öffentlicher Titel ist der beste erste Test.
+
+Nicht vorgesehen: Spotify-/Apple-Music-Links, lokale Dateipfade, beliebige Radiostreams oder private/loginpflichtige Inhalte. Alters-, Regions- oder Plattformbeschränkungen können auch bei korrekt aussehenden Links die Wiedergabe verhindern. Kein persönliches Plattformpasswort in die Musicbox eingeben.
+
+===== Kein Ton oder „Anfrage fehlgeschlagen“ =====
+
+  - Zertifikatswarnung: [[:anleitungen:firefox|Firefox-Vertrauen]] prüfen, nicht Warnung ignorieren.
+  - Loginseite statt Player: Verbindung zum Homelab-LAN prüfen; außerhalb ist weiterhin eine LDAP-Anmeldung nötig.
+  - „Verbinde …“ bleibt stehen: Backend/Player prüfen lassen.
+  - Titel läuft, aber kein Ton: Playerlautstärke, Mischpultkanal, Main-/USB-Routing und Lautsprecher prüfen.
+  - Nur ein Link scheitert: anderen öffentlichen Einzeltitel testen.
+  - Falsches Gerät erwartet: Ton kommt auf der Homelab-Anlage, nicht auf dem Laptop.
+
+Für Administratoren: [[:dienste:musik|Musicbox-Dienste und ALSA-Diagnose]]. Bitte nicht zum Test ungefragt laute Musik starten.
+
+Quellen: ''scripts/musicbox.html'', ''scripts/musicbox.py'', ''hosts/mireo/musicbox-service.nix''.

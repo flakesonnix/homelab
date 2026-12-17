@@ -1,0 +1,21 @@
+port: 7880
+bind_addresses: ["127.0.0.1"]
+# The media ports are local to the VPS: clients connect using the Matrix
+# coturn TLS listener on :443, rather than depending on public UDP access.
+rtc:
+  node_ip: 77.68.49.160
+  use_external_ip: false
+  port_range_start: 50200
+  port_range_end: 50300
+  tcp_port: 7881
+  turn_servers:
+    - host: turn.nix2twink.gay
+      port: 443
+      protocol: tls
+      secret_file: /run/credentials/matrixrtc-livekit.service/turn-secret
+room:
+  auto_create: false
+webhook:
+  api_key: matrixrtc
+  urls:
+    - http://127.0.0.1:8086/sfu_webhook

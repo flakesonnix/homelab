@@ -1,0 +1,166 @@
+
+\chapter{Printing}\label{docs--printing}\label{docs--printing-printing}
+
+The \textbf{Lexmark MX410de} is shared by the \passthrough{\lstinline!cups!} microVM on mireo at \passthrough{\lstinline!10.8.0.6:631!}.
+Its physical MAC \passthrough{\lstinline!00:21:b7:9d:18:72!} has the DHCP reservation
+\passthrough{\lstinline!10.8.0.198!} / \passthrough{\lstinline!lexmark.home.arpa!}.
+The server uses \passthrough{\lstinline!ipp://lexmark.home.arpa/ipp/print!}, not the obsolete address \passthrough{\lstinline!10.8.0.197!}.
+
+The declarative Lexmark server queue uses CUPS\textquotesingle{} generic PostScript PPD (supported
+by the MX410), so provisioning does not require the physical printer to be
+online. Clients still use IPP. An offline printer queues jobs rather than
+restart-looping the whole print server.
+
+The printers are shared via IPP and advertised via Avahi mDNS (\passthrough{\lstinline!\_ipp.\_tcp!}), so they auto-discover on any LAN machine with Avahi support.
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\section{NixOS (p53)}\label{docs--printing-nixos-p53}
+
+Printing is enabled by \passthrough{\lstinline!profiles/base.nix!}. The default queue
+\passthrough{\lstinline!Lexmark-MX410!} is declared in \passthrough{\lstinline!data/hosts/p53/settings.nix!},
+using \passthrough{\lstinline!ipp://cups.home.arpa:631/printers/Lexmark-MX410!}.
+Both queues use A4 and long-edge duplex. The old Windows/\hspace{0pt}SMB1 backend is no longer needed.
+Existing unmanaged \passthrough{\lstinline!LexmarkM!} queues are not automatically deleted.
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\section{Non-NixOS distros}\label{docs--printing-non-nixos-distros}
+
+\subsection{Prerequisites}\label{docs--printing-prerequisites}
+
+Install the Epson ESC/\hspace{0pt}P-R 2 driver and CUPS:
+
+\begin{longtable}[]{@{}p{0.606\linewidth}p{0.364\linewidth}@{}}
+\toprule\noalign{}
+Distro & Command \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Ubuntu / Debian & \passthrough{\lstinline!sudo apt install cups printer-driver-escpr!} \\
+Fedora / RHEL & \passthrough{\lstinline!sudo dnf install cups epson-inkjet-printer-escpr!} \\
+Arch & \passthrough{\lstinline!sudo pacman -S cups!} then AUR: \passthrough{\lstinline!epson-inkjet-printer-escpr2!} \\
+openSUSE & \passthrough{\lstinline!sudo zypper install cups epson-inkjet-printer-escpr!} \\
+\end{longtable}
+
+Start and enable CUPS:
+
+\begin{lstlisting}[language=bash]
+sudo systemctl enable --now cups
+\end{lstlisting}
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\subsection{Auto-discovery (Avahi)}\label{docs--printing-auto-discovery-avahi}
+
+If your distro has Avahi running (\passthrough{\lstinline!avahi-daemon!}), the printer appears automatically in GNOME / KDE print dialogs. Nothing else needed.
+
+Check Avahi is running:
+
+\begin{lstlisting}[language=bash]
+systemctl status avahi-daemon
+\end{lstlisting}
+
+If not installed:
+
+\begin{longtable}[]{@{}p{0.661\linewidth}p{0.309\linewidth}@{}}
+\toprule\noalign{}
+Distro & Command \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Ubuntu / Debian & \passthrough{\lstinline!sudo apt install avahi-daemon!} \\
+Fedora / RHEL & \passthrough{\lstinline!sudo dnf install avahi!} \\
+Arch & \passthrough{\lstinline!sudo pacman -S avahi nss-mdns!} \\
+\end{longtable}
+
+On Arch, also enable mDNS in \passthrough{\lstinline!/etc/nsswitch.conf!} --- change the \passthrough{\lstinline!hosts:!} line to include \passthrough{\lstinline!mdns\_minimal!}:
+
+\begin{lstlisting}
+hosts: mkcache files mdns_minimal [NOTFOUND=return] resolve [!UNAVAIL=return] dns
+\end{lstlisting}
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\subsection{Manual setup (if Avahi doesn\textquotesingle t work)}\label{docs--printing-manual-setup-if-avahi-doesnt-work}
+
+Add the printer directly via CUPS web UI or \passthrough{\lstinline!lpadmin!}:
+
+\textbf{Web UI:} open \passthrough{\lstinline!http://localhost:631!} \textrightarrow{} Administration \textrightarrow{} Add Printer \textrightarrow{} Internet Printing Protocol (IPP) \textrightarrow{} enter:
+
+\begin{lstlisting}
+ipp://10.8.0.6/printers/Epson-ET-2860
+\end{lstlisting}
+
+Select driver: \textbf{Epson ET-2860 Series, ESC/\hspace{0pt}P-R 2} (from the epson-escpr2/\hspace{0pt}escpr package).
+
+For the Lexmark (driverless IPP):
+
+\begin{lstlisting}
+ipp://cups.home.arpa:631/printers/Lexmark-MX410
+\end{lstlisting}
+
+Select driver: \textbf{IPP Everywhere}.
+
+\textbf{Command line:}
+
+\begin{lstlisting}[language=bash]
+lpadmin -p Epson-ET-2860 \
+  -E \
+  -v ipp://10.8.0.6/printers/Epson-ET-2860 \
+  -m epson-inkjet-printer-escpr2/Epson-ET-2860_Series-epson-escpr2-en.ppd \
+  -o PageSize=A4
+
+lpadmin -p Lexmark-MX410 \
+  -E \
+  -v ipp://cups.home.arpa:631/printers/Lexmark-MX410 \
+  -m everywhere \
+  -o PageSize=A4
+
+lpoptions -d Epson-ET-2860
+\end{lstlisting}
+
+Verify:
+
+\begin{lstlisting}[language=bash]
+lpstat -p Epson-ET-2860
+lpstat -p Lexmark-MX410
+\end{lstlisting}
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\subsection{Test print}\label{docs--printing-test-print}
+
+\begin{lstlisting}[language=bash]
+echo "test" | lp -d Epson-ET-2860
+echo "test" | lp -d Lexmark-MX410
+\end{lstlisting}
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\section{Troubleshooting}\label{docs--printing-troubleshooting}
+
+\textbf{Printer not found via Avahi:} check the cups VM is running on mireo:
+
+\begin{lstlisting}[language=bash]
+ssh root@mireo systemctl status microvm@cups
+\end{lstlisting}
+
+\textbf{\passthrough{\lstinline!ipp://10.8.0.6!} unreachable:} you need to be on the \passthrough{\lstinline!10.8.0.0/24!} LAN (wired or Wi-Fi through mireo) or connected via Tailscale.
+
+\textbf{Wrong PPD / driver not found:} list available Epson models:
+
+\begin{lstlisting}[language=bash]
+lpinfo -m | grep -i ET-2860
+\end{lstlisting}
+
+Use whatever path that returns as the \passthrough{\lstinline!-m!} argument to \passthrough{\lstinline!lpadmin!}.
+
+\textbf{Job stuck in queue:} check the cups VM directly:
+
+\begin{lstlisting}[language=bash]
+ssh root@cups lpstat -t
+ssh root@cups lpq
+\end{lstlisting}

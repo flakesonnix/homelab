@@ -1,0 +1,40 @@
+====== Firefox Sync on Ubuntu and Fedora ======
+
+The homelab supplies its own Firefox Sync storage. **Your Firefox account remains a Mozilla account**, not LDAP. Configure the same intended server consistently on all participating clients.
+
+===== Preparation =====
+
+  - Install the [[:en:anleitungen:ubuntu|system CA]] or [[:en:anleitungen:fedora|Fedora CA]] and configure [[:en:anleitungen:firefox|Firefox trust]].
+  - Back up important browser data and the profile before switching servers.
+  - For already active synchronisation, do not change accounts/server addresses without a deliberate migration procedure.
+
+===== New or prepared profile =====
+
+  - Enter ''about:config'' in Firefox's address bar.
+  - Read the warning and search for ''identity.sync.tokenserver.uri''.
+  - Set its value exactly to:
+
+<code>
+https://fxsync.home.arpa/1.0/sync/1.5
+</code>
+
+  - Restart Firefox.
+  - Sign in to your Mozilla account through normal Firefox account settings.
+  - Choose desired categories such as bookmarks and select “Sync now”.
+  - Verify a harmless test bookmark on a second correctly configured device.
+
+On managed p53 the address is already policy-configured; inspect ''about:policies'' rather than trying to override a lock.
+
+===== Important considerations =====
+
+The internal hostname is unavailable outside the LAN without a suitable access path. A failure while travelling does not mean you should delete local bookmarks.
+
+Do not reset the server to Mozilla just to conceal one error; that changes storage location and is not a neutral test. For existing synchronised data, understand backup and migration consequences first.
+
+===== Help =====
+
+Check HTTPS/CA first, followed by server address and Mozilla sign-in. ''about:sync-log'' may help; logs contain account/device information and must not go into the wiki unfiltered. Private windows are not separate persistent Sync clients.
+
+Next: [[:en:dienste:sync|Server operations]] · [[:en:hilfe:anmeldung|Authentication methods]].
+
+Sources: ''hosts/mireo/fxsync-microvm.nix'', ''data/hosts/p53/settings.nix''.

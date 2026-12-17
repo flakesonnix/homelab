@@ -1,33 +1,46 @@
-{...}: {
+{ ... }: {
   imports = [
     ./hardware-configuration.nix
     ./host.nix
-    ../../modules/nixos/lucy-services.nix
+    ./libvirt-remote.nix
+    ./microvm-wait.nix
+    ./microvm-packages.nix
+    ./optional-data.nix
+    ./soju.nix
+    ./xmpp.nix
     ./cups-microvm.nix
-    ./monerod-microvm.nix
-    ./network-services-microvm.nix
-    ./aptcache-microvm.nix
     ./sshkeys-microvm.nix
-    ./yammat-microvm.nix
     ./uptime-kuma-microvm.nix
     ./jellyfin-microvm.nix
+    ./nixarr-microvm.nix
     ./ntp-microvm.nix
     ./lldap-microvm.nix
-    ./pocket-id-microvm.nix
-    ./identity-microvm.nix
-    ./postgres-microvm.nix
+    ./radius-microvm.nix
     ./dns-microvm.nix
-    ./devops-microvm.nix
     ./artifacts-microvm.nix
-    ./management-microvm.nix
-    ./cloud-microvm.nix
-    ./sync-microvm.nix
-    ./media-microvm.nix
-    ./documents-microvm.nix
     ./communication-microvm.nix
     ./remote-microvm.nix
-    ./maps-microvm.nix
-    ./kodi-microvm.nix
+    ./dash-microvm.nix
+    ./i2p-microvm.nix
+    ./musicbox-microvm.nix
+    ./gpu.nix
+    ./gaming-microvm.nix
+    ./windows-gaming.nix
+    ./documents-microvm.nix
+    ./wiki-microvm.nix
+    # DISABLED (stub VMs without real services, they only cost RAM/build time;
+    # uncomment to activate — IPs/DNS stay reserved in vm-ips.nix, so there is
+    # no address conflict):
+    # ./network-services-microvm.nix # self-described empty stub (2026-12-16)
+    # ./media-microvm.nix # Immich dropped 2026-12-17; data volume retained on host
+    # ./identity-microvm.nix
+    # ./postgres-microvm.nix
+    # ./devops-microvm.nix
+    # ./cloud-microvm.nix
+    # ./sync-microvm.nix
+    # ./maps-microvm.nix # Unimplemented maps stack; retain existing disk images.
+    ./fxsync-microvm.nix
+    ./openclaw-microvm.nix
   ];
 
   # All microvm tap interfaces join the LAN bridge.

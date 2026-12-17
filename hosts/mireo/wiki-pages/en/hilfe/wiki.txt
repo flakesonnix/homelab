@@ -1,0 +1,36 @@
+====== Wiki problems ======
+
+===== Login works, followed by 502 =====
+
+This was a real failure: ''/var/lib/dokuwiki'' belonged to the wiki user, but the intermediate ''data'' directory belonged to root. systemd-tmpfiles rejected the unsafe ownership transition, ''pages'' was missing, ''wiki-seed'' failed and PHP did not start because of its dependency.
+
+Configuration now explicitly declares the data-directory ownership with tmpfiles. Before repairing it, inspect inside the guest:
+
+<code bash>
+findmnt /var/lib/dokuwiki
+namei -l /var/lib/dokuwiki/data/pages
+systemctl status wiki-seed phpfpm-dokuwiki-wiki.home.arpa --no-pager
+journalctl -u wiki-seed -u systemd-tmpfiles-setup -b --no-pager
+</code>
+
+Relevant directories are expected to use ''dokuwiki:caddy'' and mode 0750. Never apply a blanket ''chmod -R 777'' or modify the wrong unmounted path.
+
+===== New repository pages do not appear =====
+
+Seeding runs in the configured guest and creates only missing pages. A local build publishes nothing by itself. Existing pages are intentionally not replaced; compare repository and browser edits.
+
+===== Page exists but search cannot find it =====
+
+Open the page and allow normal indexing. For bulk imports, an administrator can deliberately run the bundled indexer. Navigation and full-text index are separate: a theme does not automatically make an unlinked page discoverable.
+
+===== Theme missing or outdated =====
+
+The page should use assets under ''lib/tpl/cyberdeck/''. Reload the browser cache deliberately and check PHP/Caddy logs. CSS must not be replaced by an LDAP HTML redirect. The template is built in the Nix package, not edited inside a read-only store path.
+
+===== No write permission =====
+
+Check ''users'' membership, guest volume, free space and DokuWiki ACLs. Local wiki accounts and self-registration are disabled.
+
+Next: [[:en:dienste:wiki|Operating details]] · [[:en:betrieb:wiki_pflegen|Editing]] · [[:en:betrieb:sicherung|Backup]].
+
+Sources: ''hosts/mireo/wiki-service.nix'', ''tests/dokuwiki.nix'', ''pkgs/dokuwiki-cyberdeck/default.nix''.

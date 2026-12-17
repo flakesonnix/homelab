@@ -1,0 +1,27 @@
+====== Practical guides ======
+
+These guides are for homelab users. You do not need to learn Nix or administer the server to listen to music, print or file documents.
+
+===== Setting up a new device =====
+
+  - [[:en:anleitungen:zertifikate|Obtain the public CA certificate and check its fingerprint]].
+  - [[:en:anleitungen:ubuntu|Set up Ubuntu / Debian / Linux Mint]] or [[:en:anleitungen:fedora|Fedora Workstation]].
+  - [[:en:anleitungen:firefox|Configure Firefox trust]], including Snap and Flatpak.
+  - Open the [[https://start.home.arpa/|dashboard]] and sign in with LDAP.
+
+===== Getting things done =====
+
+^ Goal ^ Guide ^
+| Listen on the sound system | [[:en:anleitungen:musik|YouTube/SoundCloud, queue and volume]] |
+| Print a document | [[:en:anleitungen:drucken|Central Lexmark queue on Ubuntu/Fedora]] |
+| Synchronise Firefox devices | [[:en:anleitungen:sync|Use the local Sync storage]] |
+| Scans, photos and daily tasks | [[:en:anleitungen:alltag|Everyday guide]] |
+| Use Wi-Fi instead of Ethernet | [[:en:netzwerk:wlan|Set up WPA-Enterprise correctly]] |
+
+===== Important distinctions =====
+
+The web CA certificate is public and may be installed. Its private key must never be distributed. The RADIUS CA for Wi-Fi is a different trust anchor.
+
+Musicbox plays on the homelab sound system, not through your browser's speakers. On Ubuntu and Fedora, controlling it requires only a browser, not an additional music client.
+
+For problems: [[:en:hilfe:diagnose|Diagnostics]] · [[:en:hilfe:anmeldung|Sign-in]] · [[:en:dienste|All services]].

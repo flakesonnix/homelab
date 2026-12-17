@@ -1,0 +1,61 @@
+
+\chapter{Editor --- Neovim full IDE}\label{wiki--20-Modules-Editor}\label{wiki--20-Modules-Editor-editor--neovim-full-ide}
+
+\hyperref[wiki--20-Modules-Modules-MOC]{\textleftarrow{} Modules} · \hyperref[wiki--20-Modules-Home-Modules]{Home modules} · Source: \passthrough{\lstinline!home/lucy/editor.nix!} (550 lines, gated on \passthrough{\lstinline!programs.neovim.enable!}, imported via \passthrough{\lstinline!home/lucy/default.nix:20!}). \passthrough{\lstinline!core!} bundle \textrightarrow{} \passthrough{\lstinline!nvim!} on PATH (\passthrough{\lstinline!defaultEditor!}, \passthrough{\lstinline!vi!}/\hspace{0pt}\passthrough{\lstinline!vim!} aliases, \passthrough{\lstinline!withRuby/Python3/NodeJs!}).
+
+No mason --- LSP binaries via \passthrough{\lstinline!extraPackages!}, servers via \passthrough{\lstinline!vim.lsp.config!} + \passthrough{\lstinline!vim.lsp.enable!}, treesitter parsers via Nix (\passthrough{\lstinline!nvim-treesitter.withPlugins!}, start-per-buffer, \passthrough{\lstinline!jsonc->json!}).
+
+\section{\texorpdfstring{LSP (\texttt{vim.lsp.config/enable})}{LSP (vim.lsp.config/enable)}}\label{wiki--20-Modules-Editor-lsp-vimlspconfigenable}
+
+Toolchain: \passthrough{\lstinline!nil!}/\hspace{0pt}\passthrough{\lstinline!nixfmt!}/\hspace{0pt}\passthrough{\lstinline!statix!} · \passthrough{\lstinline!go!}/\hspace{0pt}\passthrough{\lstinline!gopls!}/\hspace{0pt}\passthrough{\lstinline!gofumpt!} · \passthrough{\lstinline!pyright!}/\hspace{0pt}\passthrough{\lstinline!ruff!} · \passthrough{\lstinline!typescript-language-server!}/\hspace{0pt}\passthrough{\lstinline!eslint\_d!}/\hspace{0pt}\passthrough{\lstinline!prettierd!}/\hspace{0pt}\passthrough{\lstinline!vscode-langservers-extracted!} · \passthrough{\lstinline!rust-analyzer!}/\hspace{0pt}\passthrough{\lstinline!rustc!}/\hspace{0pt}\passthrough{\lstinline!cargo!}/\hspace{0pt}\passthrough{\lstinline!rustfmt!}/\hspace{0pt}\passthrough{\lstinline!clippy!} (\passthrough{\lstinline!RUST\_SRC\_PATH!} set) · \passthrough{\lstinline!clang-tools!} · \passthrough{\lstinline!csharp-ls!} + \passthrough{\lstinline!netcoredbg!} · \passthrough{\lstinline!phpactor!} (+\passthrough{\lstinline!phpstan!}/\hspace{0pt}\passthrough{\lstinline!php-cs-fixer!}/\hspace{0pt}\passthrough{\lstinline!phpunit!}) · \passthrough{\lstinline!kotlin-language-server!} + \passthrough{\lstinline!jre!} · \passthrough{\lstinline!jdt-language-server!} + \passthrough{\lstinline!nvim-jdtls!} · \passthrough{\lstinline!metals!}/\hspace{0pt}\passthrough{\lstinline!scalafmt!} + \passthrough{\lstinline!nvim-metals!} · \passthrough{\lstinline!haskell-language-server!}/\hspace{0pt}\passthrough{\lstinline!fourmolu!} · \passthrough{\lstinline!zls!} + \passthrough{\lstinline!zig!} · \passthrough{\lstinline!solargraph!}/\hspace{0pt}\passthrough{\lstinline!rubocop!} · \passthrough{\lstinline!emmet-language-server!} · \passthrough{\lstinline!sqlfluff!} · \passthrough{\lstinline!texlab!} + \passthrough{\lstinline!vimtex!} (viewer: zathura) · \passthrough{\lstinline!tinymist!} + \passthrough{\lstinline!typst!} · \passthrough{\lstinline!vscode-js-debug!} · \passthrough{\lstinline!lua-language-server!}/\hspace{0pt}\passthrough{\lstinline!stylua!}/\hspace{0pt}\passthrough{\lstinline!selene!} · \passthrough{\lstinline!bash-language-server!}/\hspace{0pt}\passthrough{\lstinline!shfmt!}/\hspace{0pt}\passthrough{\lstinline!shellcheck!} · \passthrough{\lstinline!yaml-language-server!}/\hspace{0pt}\passthrough{\lstinline!taplo!}/\hspace{0pt}\passthrough{\lstinline!marksman!}/\hspace{0pt}\passthrough{\lstinline!dockerfile-language-server!}/\hspace{0pt}\passthrough{\lstinline!terraform-ls!} · \passthrough{\lstinline!tree-sitter!}/\hspace{0pt}\passthrough{\lstinline!ripgrep!}/\hspace{0pt}\passthrough{\lstinline!fd!}/\hspace{0pt}\passthrough{\lstinline!nodejs!}.
+
+Enabled: \passthrough{\lstinline!gopls!} \passthrough{\lstinline!pyright!} \passthrough{\lstinline!ruff!} \passthrough{\lstinline!ts\_ls!} \passthrough{\lstinline!lua\_ls!} \passthrough{\lstinline!yamlls!} \passthrough{\lstinline!bashls!} \passthrough{\lstinline!marksman!} \passthrough{\lstinline!taplo!} \passthrough{\lstinline!jsonls!} \passthrough{\lstinline!dockerls!} \passthrough{\lstinline!terraformls!} \passthrough{\lstinline!clangd!} \passthrough{\lstinline!kotlin\_language\_server!} \passthrough{\lstinline!csharp\_ls!} \passthrough{\lstinline!phpactor!} \passthrough{\lstinline!hls!} \passthrough{\lstinline!zls!} \passthrough{\lstinline!solargraph!} \passthrough{\lstinline!emmet\_ls!} \passthrough{\lstinline!texlab!} \passthrough{\lstinline!tinymist!} + \passthrough{\lstinline!rust\_analyzer!} (clippy check) + \passthrough{\lstinline!nil\_ls!} (nixfmt format) + \passthrough{\lstinline!gopls!} (gofumpt) + \passthrough{\lstinline!nvim-jdtls!}/\hspace{0pt}\passthrough{\lstinline!nvim-metals!} (own attach flow, not lspconfig loop). \passthrough{\lstinline!cmp\_nvim\_lsp!} caps, \passthrough{\lstinline!inlay\_hint!} on \passthrough{\lstinline!LspAttach!}. No native DAP for C++/\hspace{0pt}Rust/\hspace{0pt}Java/\hspace{0pt}Kotlin/\hspace{0pt}PHP in this pin (no codelldb/\hspace{0pt}java-debug/\hspace{0pt}php-debug/\hspace{0pt}kotlin-debug binaries).
+
+Keys: \passthrough{\lstinline!gd/gD/gr/gi!} goto · \passthrough{\lstinline!K!} hover · \passthrough{\lstinline!<leader>ca!} action · \passthrough{\lstinline!<leader>rn!} IncRename · \passthrough{\lstinline!<leader>D!} typedef · \passthrough{\lstinline!<leader>f!} format · \passthrough{\lstinline![d!}/\hspace{0pt}\passthrough{\lstinline!]d!} diag nav · \passthrough{\lstinline!<leader>ds/ws!} symbols · \passthrough{\lstinline!<leader>ci/co!} calls.
+
+\section{Complete / find / format / lint}\label{wiki--20-Modules-Editor-complete--find--format--lint}
+
+\begin{itemize}
+\tightlist
+\item
+  Complete: \passthrough{\lstinline!nvim-cmp!} + \passthrough{\lstinline!cmp-nvim-lsp/buffer/path!} + \passthrough{\lstinline!luasnip!} + \passthrough{\lstinline!friendly-snippets!} + \passthrough{\lstinline!lspkind!}, ghost text, \passthrough{\lstinline!<C-b/f/Space/e/CR/Tab/S-Tab>!}.
+\item
+  Find/\hspace{0pt}tree/\hspace{0pt}git: \passthrough{\lstinline!telescope!} + \passthrough{\lstinline!telescope-fzf-native!} (\passthrough{\lstinline!<leader>ff/fg/fb/fh!}, \passthrough{\lstinline!ds/ws/ci/co!}) · \passthrough{\lstinline!neo-tree!} (\passthrough{\lstinline!<leader>e!}, netrw off) · \passthrough{\lstinline!gitsigns!} (blame) · \passthrough{\lstinline!nui/plenary/devicons!}.
+\item
+  Format (\passthrough{\lstinline!conform!}, on save): nix\textrightarrow{}nixfmt, go\textrightarrow{}gofumpt, python\textrightarrow{}ruff\_format, js/\hspace{0pt}ts/\hspace{0pt}json/\hspace{0pt}yaml/\hspace{0pt}md\textrightarrow{}prettierd, toml\textrightarrow{}taplo, lua\textrightarrow{}stylua, sh\textrightarrow{}shfmt, c/\hspace{0pt}cpp\textrightarrow{}clang\_format, rust\textrightarrow{}rustfmt, php\textrightarrow{}php\_cs\_fixer, ruby\textrightarrow{}rubocop, haskell\textrightarrow{}fourmolu, scala\textrightarrow{}scalafmt, zig\textrightarrow{}zigfmt, sql\textrightarrow{}sqlfluff. Java/\hspace{0pt}Kotlin/\hspace{0pt}LaTeX/\hspace{0pt}Typst via their LSP servers.
+\item
+  Lint (\passthrough{\lstinline!nvim-lint!}, \passthrough{\lstinline!BufWritePost!}): python\textrightarrow{}ruff, nix\textrightarrow{}statix, sh\textrightarrow{}shellcheck, js/\hspace{0pt}ts\textrightarrow{}eslint\_d, lua\textrightarrow{}selene, php\textrightarrow{}phpstan, ruby\textrightarrow{}rubocop, sql\textrightarrow{}sqlfluff.
+\item
+  Search/\hspace{0pt}replace/\hspace{0pt}rename/\hspace{0pt}undo: \passthrough{\lstinline!grug-far!} (\passthrough{\lstinline!<leader>sr!}) · \passthrough{\lstinline!inc-rename-nvim!} · \passthrough{\lstinline!undotree!} (\passthrough{\lstinline!<leader>u!}) · \passthrough{\lstinline!nvim-hlslens!} + \passthrough{\lstinline!nvim-bqf!}.
+\end{itemize}
+
+\section{DAP / test / terminal / outline}\label{wiki--20-Modules-Editor-dap--test--terminal--outline}
+
+\begin{itemize}
+\tightlist
+\item
+  DAP: \passthrough{\lstinline!nvim-dap!} + \passthrough{\lstinline!dap-ui!} + \passthrough{\lstinline!virtual-text!} + \passthrough{\lstinline!nvim-nio!}, \passthrough{\lstinline!dap-python!} (debugpy store path) + \passthrough{\lstinline!dap-go!} + \passthrough{\lstinline!pwa-node!}/\hspace{0pt}\passthrough{\lstinline!pwa-chrome!} (vscode-js-debug) + \passthrough{\lstinline!netcoredbg!} (C\#, DLL path prompt). Keys \passthrough{\lstinline!<leader>db/dc/do/di/du/dr!}.
+\item
+  Tests: \passthrough{\lstinline!neotest!} + \texttt{neotest-go/p\allowbreak{}ython/rust/j\allowbreak{}est/phpunit/\allowbreak{}java/rspec} (\passthrough{\lstinline!<leader>tt/tf/ts/to!}).
+\item
+  LaTeX/\hspace{0pt}Markdown: \passthrough{\lstinline!vimtex!} (zathura) + \passthrough{\lstinline!render-markdown-nvim!}; \passthrough{\lstinline!tinymist!} serves Typst.
+\item
+  Tasks/\hspace{0pt}terminal: \passthrough{\lstinline!overseer!} (\passthrough{\lstinline!<leader>ot/or!}) · \passthrough{\lstinline!toggleterm!} (\passthrough{\lstinline!<C-\\>!} float).
+\item
+  Outline/\hspace{0pt}marks/\hspace{0pt}diff/\hspace{0pt}start: \passthrough{\lstinline!aerial!} (\passthrough{\lstinline!<leader>o!}) + \passthrough{\lstinline!dropbar!} + \passthrough{\lstinline!treesitter-context!} · \passthrough{\lstinline!harpoon2!} (\passthrough{\lstinline!<leader>a!}, \passthrough{\lstinline!<C-e>!}) · \passthrough{\lstinline!diffview!} (\passthrough{\lstinline!<leader>gd!}) · \passthrough{\lstinline!alpha/startify!} · \passthrough{\lstinline!trouble!} (\passthrough{\lstinline!<leader>q!}).
+\end{itemize}
+
+\section{Look / feel}\label{wiki--20-Modules-Editor-look--feel}
+
+\passthrough{\lstinline!gruvbox!} + cyberdeck \passthrough{\lstinline!lualine!} from Stylix palette (\passthrough{\lstinline!config.lib.stylix.colors!}, mode colors pink/\hspace{0pt}green/\hspace{0pt}purple/\hspace{0pt}red/\hspace{0pt}cyan) + buffer tabline · \passthrough{\lstinline!presence-nvim!} Discord RPC (file+line+timer) · \passthrough{\lstinline!noice!} + \passthrough{\lstinline!notify!} (3s) + \passthrough{\lstinline!dressing!} · \passthrough{\lstinline!mini.animate!} (cursor/\hspace{0pt}scroll 80ms/\hspace{0pt}resize, open/\hspace{0pt}close off) · \passthrough{\lstinline!scrollbar!} + gitsigns handler · \passthrough{\lstinline!which-key!} + \passthrough{\lstinline!ibl!} + \passthrough{\lstinline!todo-comments!} + \passthrough{\lstinline!Comment!} + \passthrough{\lstinline!autopairs!}.
+
+Defaults: \passthrough{\lstinline!number!}, 2-space \passthrough{\lstinline!expandtab!}, \passthrough{\lstinline!cursorline!}, \passthrough{\lstinline!scrolloff=8!}, \passthrough{\lstinline!colorcolumn=120!}, \passthrough{\lstinline!pumheight=10!}, \passthrough{\lstinline!listchars!}, \passthrough{\lstinline!timeoutlen=300!}, yank-hl, \passthrough{\lstinline!undofile!}, \passthrough{\lstinline!clipboard=unnamedplus!}, \passthrough{\lstinline!foldmethod=expr!} (treesitter, start unfolded), large-file (\textgreater1 MiB) \textrightarrow{} no treesitter/\hspace{0pt}swapfile.
+
+\section{History}\label{wiki--20-Modules-Editor-history}
+
+\begin{itemize}
+\tightlist
+\item
+  Full IDE setup (LSP/\hspace{0pt}completion/\hspace{0pt}finder/\hspace{0pt}format/\hspace{0pt}lint) \textrightarrow{} \passthrough{\lstinline!vim.lsp.config/enable!} migration + Go toolchain \textrightarrow{} DAP/\hspace{0pt}terminal/\hspace{0pt}outline/\hspace{0pt}tests/\hspace{0pt}UI round \textrightarrow{} UX round (Noice/\hspace{0pt}notify/\hspace{0pt}scrollbar/\hspace{0pt}defaults) \textrightarrow{} font swap JetBrainsMono\textrightarrow{}GeistMono \textrightarrow{} smooth round (mini.animate/\hspace{0pt}ghost text/\hspace{0pt}large-file guard) \textrightarrow{} IDE round 3 (sessions/\hspace{0pt}tasks/\hspace{0pt}replace/\hspace{0pt}symbols) \textrightarrow{} Rust fix + PHP (\passthrough{\lstinline!phpactor!}) \textrightarrow{} cyberdeck lualine + presence \textrightarrow{} IDE round 4: Java/\hspace{0pt}Scala/\hspace{0pt}Haskell/\hspace{0pt}Zig/\hspace{0pt}Ruby/\hspace{0pt}SQL/\hspace{0pt}LaTeX/\hspace{0pt}Typst + JS/\hspace{0pt}C\# DAP + render-markdown (Oct 2026).
+\end{itemize}
+

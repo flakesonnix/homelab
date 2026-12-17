@@ -1,0 +1,41 @@
+====== Fehler systematisch finden ======
+
+Nicht mit einem Komplett-Reboot beginnen. Zuerst Umfang, letzte funktionierende Nutzung, Fehlermeldung und jüngste Änderung notieren.
+
+===== Von außen nach innen =====
+
+^ Schicht ^ Prüffrage ^ Nächster Schritt ^
+| Client | Nur ein Gerät betroffen? | anderer Browser/Client, Adresse und Uhrzeit prüfen |
+| LAN | Gateway erreichbar? | [[:hilfe:netzwerk|Netzwerkdiagnose]] |
+| DNS | Richtige A-/AAAA-Adresse? | beide LAN-Resolver vergleichen |
+| TLS | Hostname, Zeit, CA gültig? | Zertifikat prüfen, nicht Prüfung abschalten |
+| Login | Gateway oder native App? | [[:hilfe:anmeldung|Anmeldehilfe]] |
+| Proxy | 502/504? | [[:hilfe:webdienste|Backend eingrenzen]] |
+| Gast | Unit läuft, Mount vorhanden? | Gastjournal und Dateisystem prüfen |
+| Daten | voll, read-only, migriert? | [[:betrieb:speicher|Speicherzustand]] |
+
+===== Kleine Grundprüfung =====
+
+Auf einem LAN-Client:
+
+<code bash>
+ip address
+ip route
+ping -c 3 10.8.0.1
+getent ahosts wiki.home.arpa
+curl -I --connect-timeout 3 --max-time 10 https://wiki.home.arpa/
+</code>
+
+Auf mireo:
+
+<code bash>
+systemctl --failed
+systemctl status caddy authelia-ldap microvm@wiki --no-pager
+df -h /
+</code>
+
+===== Befunde dokumentieren =====
+
+Datum, betroffenen Dienst, Clientnetz, exakte Statuscodes und relevante Logzeilen notieren. Sessioncookies, Authorization-Header und persönliche Daten vor dem Teilen entfernen. Immer nur eine gezielte Änderung ausführen und danach erneut messen.
+
+Bei Totalausfall: [[:hilfe:notfall|Notfallhilfe]]. Für das Protokoll: [[:vorlagen:stoerung|Störungsvorlage]].

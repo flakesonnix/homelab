@@ -1,0 +1,36 @@
+====== Notfallhilfe ======
+
+**Ruhe bewahren, Daten erhalten, zuerst Ursache eingrenzen.** Bei Datenträgerfehlern keine weiteren unnötigen Schreibversuche auslösen.
+
+===== Alle lokalen Dienste ausgefallen =====
+
+  - Strom, Netzwerk und Erreichbarkeit von ''10.8.0.1'' prüfen.
+  - Wenn SSH fehlt, lokale Konsole verwenden.
+  - Hostzustand, freien Root-Platz, Kernel-I/O-Fehler und letzte Änderung prüfen.
+  - Netzwerk/DNS vor Anwendungen reparieren.
+  - LLDAP und Gateway vor abhängigen Logins prüfen.
+
+<code bash>
+systemctl --failed
+df -h /
+journalctl -k -b -p warning --no-pager
+systemctl status dnsmasq caddy authelia-ldap --no-pager
+</code>
+
+===== Datenträger voll oder read-only =====
+
+Nicht Datenbanken, Schlüssel oder unbekannte Image-Dateien löschen. Große Verbraucher identifizieren, aktive Schreiblast begrenzen und gezielt Platz-/Datenträgerproblem beheben. Das bekannte offline ''/data'' darf nicht durch ein Verzeichnis auf Root ersetzt werden.
+
+===== Nach einem Deployment =====
+
+Vorherige bekannte Konfiguration und Logs sichern. Falls nur Konfiguration betroffen ist, einen kontrollierten NixOS-Rollback erwägen. Bei Datenbankmigrationen erst Kompatibilität klären; Systemrollback und Datenrestore sind verschiedene Vorgänge.
+
+===== Wiki selbst nicht erreichbar =====
+
+Die statischen Quellen liegen weiterhin unter ''hosts/mireo/wiki-pages/'' im Repository und können ohne DokuWiki gelesen werden. Dieses Handbuch deshalb bei Bedarf auf einem unabhängigen Gerät verfügbar halten.
+
+===== Abschluss =====
+
+Erst nach Prüfung von Login, Datenbestand und Schreibfunktion als behoben markieren. Ursache, Maßnahmen und offene Einschränkungen in einer [[:vorlagen:stoerung|Störungsnotiz]] erfassen.
+
+Weiter: [[:betrieb:wiederherstellung|Wiederherstellung]] · [[:hilfe:diagnose|Diagnoseweg]].

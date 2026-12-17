@@ -1,0 +1,47 @@
+
+\chapter{Gaming stack (p53)}\label{wiki--20-Modules-Gaming-Stack}\label{wiki--20-Modules-Gaming-Stack-gaming-stack-p53}
+
+\hyperref[wiki--20-Modules-Modules-MOC]{\textleftarrow{} Modules} · \hyperref[wiki--10-Hosts-p53]{p53} · Source \href{../docs/main.pdf}{\texttt{docs/gaming-p53}}, \passthrough{\lstinline!modules/nixos/gaming/!} (6), \passthrough{\lstinline!data/presets/gaming-*.nix!}.
+
+The \passthrough{\lstinline!gaming!} role activates 3 presets:
+
+\begin{longtable}[]{@{}p{0.076\linewidth}p{0.894\linewidth}@{}}
+\toprule\noalign{}
+Preset & Enables \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\passthrough{\lstinline!gaming-base!} & \passthrough{\lstinline!lucy.gaming.enable=true!} (loads \passthrough{\lstinline!gaming.nix!}) \\
+\passthrough{\lstinline!gaming-performance!} & \passthrough{\lstinline!performance!} CPU governor, power-profiles-daemon off, capSysNice, low-latency sysctl \\
+\passthrough{\lstinline!gaming-steam!} & Steam, GameMode, Gamescope, MangoHud \\
+\end{longtable}
+
+\section{Submodules}\label{wiki--20-Modules-Gaming-Stack-submodules}
+
+\begin{itemize}
+\tightlist
+\item
+  \passthrough{\lstinline!common!}: 32-bit graphics, \passthrough{\lstinline!extraGroups=[gamemode]!}, kernel params
+\item
+  \passthrough{\lstinline!steam!}: \texttt{programs.ste\allowbreak{}am/gamemode/\allowbreak{}gamescope/ma\allowbreak{}ngohud}
+\item
+  \passthrough{\lstinline!audio!}: PipeWire latency tweaks (smaller buffers)
+\item
+  \passthrough{\lstinline!performance!}: \passthrough{\lstinline!cpuFreqGovernor!}, disables power-profiles-daemon
+\item
+  \passthrough{\lstinline!sysctl!}: \passthrough{\lstinline!net.core.netdev\_max\_backlog!} and friends
+\item
+  \passthrough{\lstinline!systemd!}: CPU isolation/\hspace{0pt}scheduling tweaks
+\end{itemize}
+
+\section{Usage}\label{wiki--20-Modules-Gaming-Stack-usage}
+
+\begin{lstlisting}[language=bash]
+MANGOHUD=1 %command%   # Steam launch option
+gamescope -W 1920 -H 1080 -f -- %command%
+gamemoderun ./game
+\end{lstlisting}
+
+Without the \passthrough{\lstinline!gaming!} role everything stays inactive (purely additive). Governor is always \passthrough{\lstinline!performance!} while the preset is active.
+

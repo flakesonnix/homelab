@@ -1,0 +1,27 @@
+====== Praktische Guides ======
+
+Diese Anleitungen richten sich an Benutzer im Homelab. Du musst weder Nix lernen noch den Server administrieren, um Musik zu hören, zu drucken oder Dokumente abzulegen.
+
+===== Neues Gerät einrichten =====
+
+  - [[:anleitungen:zertifikate|Öffentliches CA-Zertifikat beschaffen und Fingerprint prüfen]].
+  - [[:anleitungen:ubuntu|Ubuntu / Debian / Linux Mint einrichten]] oder [[:anleitungen:fedora|Fedora Workstation einrichten]].
+  - [[:anleitungen:firefox|Firefox vertrauen lassen]], auch bei Snap und Flatpak.
+  - [[https://start.home.arpa/|Dashboard]] öffnen und mit LDAP anmelden.
+
+===== Etwas tun =====
+
+^ Wunsch ^ Anleitung ^
+| Musik auf der Anlage hören | [[:anleitungen:musik|YouTube/SoundCloud, Warteschlange und Lautstärke]] |
+| Ein Dokument drucken | [[:anleitungen:drucken|Zentrale Lexmark-Queue unter Ubuntu/Fedora]] |
+| Firefox-Geräte synchronisieren | [[:anleitungen:sync|Eigenen Sync-Speicher verwenden]] |
+| Scans, Fotos und tägliche Aufgaben | [[:anleitungen:alltag|Alltags-Guide]] |
+| WLAN statt Kabel nutzen | [[:netzwerk:wlan|WPA-Enterprise richtig einrichten]] |
+
+===== Wichtige Unterscheidungen =====
+
+Das Web-CA-Zertifikat ist öffentlich und darf installiert werden. Sein privater Schlüssel darf nie verteilt werden. Die RADIUS-CA fürs WLAN ist ein anderer Vertrauensanker.
+
+Die Musicbox spielt auf der Anlage im Homelab, nicht auf den Lautsprechern deines Browsers. Für die Bedienung genügt auf Ubuntu und Fedora ein Browser; es ist kein zusätzlicher Musikclient nötig.
+
+Bei Problemen: [[:hilfe:diagnose|Diagnoseweg]] · [[:hilfe:anmeldung|Anmeldung]] · [[:dienste|Alle Dienste]].

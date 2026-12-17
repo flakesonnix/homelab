@@ -1,0 +1,38 @@
+====== nixarr — Medienverwaltung ======
+
+Die VM ''nixarr'' unter ''10.8.0.33'' bündelt Prowlarr, Sonarr, Radarr, Bazarr und qBittorrent/qui. Browserzugang erfolgt über die einzelnen HTTPS-Namen im [[:dienste|Dienstekatalog]] und den LDAP-Gateway.
+
+===== Aufgaben und Speicher =====
+
+^ Anwendung ^ Aufgabe ^ Backend-Port ^
+| Prowlarr | Indexer verwalten | 9696 |
+| Sonarr | Serien organisieren | 8989 |
+| Radarr | Filme organisieren | 7878 |
+| Bazarr | Untertitel | 6767 |
+| qui / qBittorrent | Downloadsteuerung | 5252 |
+
+Konfiguration und Zustand liegen auf ''nixarr-state.img'' unter ''/var/lib/nixarr'' (8 GiB), Downloads und Medien auf ''nixarr-media.img'' unter ''/media'' (16 GiB). Das ist unabhängig vom Host-''/data'' und **keine automatisch eingebundene Jellyfin-Bibliothek**.
+
+Anwendungen mit ihren API-Schlüsseln verbinden; ein Gateway-Login ersetzt diese Schlüssel nicht. Downloadpfade zwischen Anwendungen konsistent halten und nur rechtmäßig verfügbare Inhalte beziehen.
+
+===== VPN =====
+
+Die Dienste laufen im WireGuard-Namespace ''wg''. Die Laufzeitkonfiguration wird aus sops auf dem Host bereitgestellt. Mullvad bietet kein Port-Forwarding; ein fehlender eingehender Torrent-Port ist daher nicht durch willkürliches Öffnen der Host-Firewall zu beheben.
+
+FlareSolverr ist nur innerhalb des gemeinsamen Namespace auf Loopback vorgesehen und besitzt keinen öffentlichen Webzugang.
+
+===== Diagnose im Gast =====
+
+<code bash>
+systemctl status wg wg-bridge-fix --no-pager
+ip netns list
+ip netns exec wg wg show
+bridge link show
+df -h /media /var/lib/nixarr
+</code>
+
+Sind alle Weboberflächen gleichzeitig unerreichbar, zusätzlich die Verbindung von ''veth-wg-br'' zu ''wg-br'' prüfen. Keine generische networkd-Regel verwenden, die sämtliche Ethernet-Interfaces einschließlich VPN-veths übernimmt.
+
+Weiter: [[:hilfe:webdienste|HTTP-Fehler]] · [[:betrieb:secrets|VPN-Secrets]].
+
+Quellen: ''hosts/mireo/nixarr-microvm.nix'', ''hosts/mireo/mullvad-wg.nix''.

@@ -1,0 +1,49 @@
+====== Fedora Workstation einrichten ======
+
+Diese Anleitung richtet sich an klassische Fedora-Installationen mit dnf. Auf Silverblue/Kinoite beziehungsweise anderen Atomic-Desktops die Verwaltungsart und Paket-Layering beachten; nicht sämtliche dnf-Schritte unverändert übernehmen.
+
+===== 1. LAN und Werkzeuge =====
+
+Im Terminal auf dem Fedora-Client:
+
+<code bash>
+sudo dnf install ca-certificates openssl curl
+ip route
+getent ahosts wiki.home.arpa
+</code>
+
+Das Gerät muss die Homelab-Namen über LAN-DNS auflösen. Bei WLAN die [[:netzwerk:wlan|TTLS/PAP-Anleitung]] beachten.
+
+===== 2. Öffentliche CA installieren =====
+
+Zuerst ''lucy-ca.crt'' nach [[:anleitungen:zertifikate|Anleitung beschaffen und prüfen]]. Im Verzeichnis dieser Datei:
+
+<code bash>
+sudo install -m 0644 lucy-ca.crt /etc/pki/ca-trust/source/anchors/lucy-ca.crt
+sudo update-ca-trust extract
+curl -I --max-time 10 https://wiki.home.arpa/
+</code>
+
+Ein erfolgreicher TLS-Aufbau mit anschließender LDAP-Weiterleitung ist richtig. Die Datei enthält ausschließlich den öffentlichen Vertrauensanker, keinen privaten Schlüssel.
+
+===== Alternative: vorhandenes RPM-Paket =====
+
+Lucy kann ''nix build .#lucy-ca-rpm'' verwenden. Mit bereitgestelltem Paket im Downloadverzeichnis:
+
+<code bash>
+sudo dnf install ./lucy-ca-2026.10.18-1.noarch.rpm
+</code>
+
+Bei unsignierten lokalen RPMs die Herkunft unabhängig prüfen; nicht dafür pauschal die Signaturprüfung aller Repositories deaktivieren. Paket- und manuelle Installation sind Alternativen.
+
+===== 3. Firefox und Anwendungen =====
+
+Firefox komplett neu starten und das Wiki öffnen. Fedora-Firefox kann je nach Paket/Integration Systemvertrauen nutzen; bei verbleibender Warnung die [[:anleitungen:firefox|explizite Firefox-Importanleitung]] verwenden. Bei Flatpak-/anderen Sandbox-Versionen nicht voraussetzen, dass der Host-Truststore automatisch identisch ist.
+
+Danach [[https://music.home.arpa/|Musicbox]] testen. Weitere Schritte: [[:anleitungen:drucken|Drucken]] · [[:anleitungen:sync|Sync]] · [[:anleitungen:alltag|Alltag]].
+
+===== Zertifikat bewusst entfernen =====
+
+Bei Paketinstallation ''sudo dnf remove lucy-ca'' verwenden. Bei manueller Installation nur die eigene Anchor-Datei entfernen und ''sudo update-ca-trust extract'' ausführen. Einen zusätzlichen Firefox-Import bei Bedarf im Browser separat entfernen.
+
+Quellen: ''pkgs/lucy-ca/rpm.nix'', ''pkgs/lucy-ca/default.nix''.

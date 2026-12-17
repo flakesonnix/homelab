@@ -1,0 +1,30 @@
+====== Externe Systeme und Abgrenzung ======
+
+Die aktuelle Flake registriert **p53 und mireo** als vollständige NixOS-Konfigurationen. Ältere Unterlagen mit zusätzlichen Deploy-Hosts sind nicht maßgeblich.
+
+===== gelbetasse =====
+
+Der öffentliche VPS übernimmt für mehrere Dienste TLS und Weiterleitung zum Homelab. Unter ''hosts/gelbetasse/'' liegen unter anderem Caddy-, TURN- und MatrixRTC-Servicefragmente. Dies ist keine vollständige, über ''deploy-mireo'' verwaltete NixOS-Installation.
+
+  * Matrix: ''nix2twink.gay'', ''rtc.nix2twink.gay'' und ''turn.nix2twink.gay''.
+  * Jitsi: ''radmobil.casa'', Medienweg zusätzlich über UDP/TURN.
+  * Minecraft und Mumble: SSH-Reverse-Tunnel vom Homelab.
+  * RustDesk verwendet ''gelbetasse.org'' als Relay-Ziel.
+
+Eine funktionierende Startseite belegt nur den HTTPS-Weg. Audio/Video, Federation oder Spielverbindungen können zusätzliche TCP-/UDP-Wege brauchen.
+
+===== nyagate und weitere Verzeichnisse =====
+
+''hosts/nyagate/'' enthält derzeit nur verschlüsselte Secrets und keinen registrierten NixOS-Host. Auch ein vorhandenes Fragment- oder PXE-Verzeichnis erzeugt nicht automatisch einen deploybaren Flake-Output.
+
+<code bash>
+nix eval --json .#nixosConfigurations --apply builtins.attrNames
+git ls-files hosts/gelbetasse
+git ls-files hosts/nyagate
+</code>
+
+Keine veralteten Deploy-Befehle für nicht registrierte Hosts verwenden. Änderungen am VPS separat prüfen und dokumentieren; Geheimnisse für TURN/MatrixRTC nicht ins Wiki übertragen.
+
+Weiter: [[:netzwerk:fernzugriff|Fernzugriff]] · [[:dienste:kommunikation|Kommunikation]].
+
+Quellen: ''flake/hosts.nix'', ''flake/deploy.nix'', ''hosts/mireo/communication-microvm.nix'', ''data/hosts/mireo/services.nix''.

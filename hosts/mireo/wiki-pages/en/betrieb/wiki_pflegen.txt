@@ -1,0 +1,44 @@
+====== Maintaining the wiki ======
+
+===== Pages and namespaces =====
+
+The wiki uses short German identifiers: ''hosts:mireo'', ''netzwerk:dns'', ''dienste:paperless'', ''betrieb:deployment'', ''hilfe:wiki'' and ''referenz:adressen''. A colon separates namespaces; on disk it corresponds to a subdirectory.
+
+Create new pages from an existing link. Use absolute wiki links with a leading colon for stable navigation. The left [[:en:sidebar|sidebar]] is maintained as its own page.
+
+  * [[:en:vorlagen:dienst|Service template]]
+  * [[:en:vorlagen:anleitung|Guide template]]
+  * [[:en:vorlagen:stoerung|Incident template]]
+  * [[https://www.dokuwiki.org/wiki:syntax|Official DokuWiki syntax]]
+
+===== Good articles =====
+
+Include purpose, correct URL, authentication, responsible host/guest, data paths, dependencies and diagnostics. Label commands with their execution location. Distinguish configured, verified live, reserved and disabled.
+
+Cite the relevant repository file for technical details and review after changes. LaTeX books in ''wiki/'' and ''docs/'' supplement this handbook; do not copy old claims without checking them.
+
+===== German and English =====
+
+**DE / EN** in the header connects language versions of the same page. German pages retain their existing IDs; English adds ''en:'', for example ''en:anleitungen:ubuntu''. Sidebar and interface follow the language; the start page does not unexpectedly redirect based on browser preference.
+
+Translations are maintained editorially, not generated automatically. Update both versions after content changes; the Translation plugin can mark an older English version as outdated. Create new pages in both languages and keep English internal links in ''en:''. Do not move existing German pages to ''de:''.
+
+===== Revisions, media and search =====
+
+Enter a meaningful summary before saving. Use “Old revisions” to compare and restore specific changes. Upload files through the media manager; page revisions do not replace complete media backups.
+
+DokuWiki indexes new pages. Administrators can run the bundled indexer after bulk imports; no manual database changes are needed. Navigation and full-text indexing are separate: always link new articles from an overview.
+
+===== Repository and preserving edits =====
+
+Shipped articles live in ''hosts/mireo/wiki-pages/''. The seed recursively copies missing files only. Existing articles, including empty ones, are not updated. Browser edits are not automatically synchronised back to Git.
+
+Before deliberately importing a new documentation edition, compare changes. Never overwrite edited live pages with repository copies. Publish changes to unchanged starter pages using DokuWiki edit locks and revision history.
+
+===== Cyberdeck theme =====
+
+The local theme lives in ''pkgs/dokuwiki-cyberdeck/''. It retains the bundled DokuWiki template structure, adding dark purple surfaces, cyan/pink accents, a book mark, cards, readable code blocks and mobile adjustments. It loads no external fonts or scripts.
+
+''palette.ini'' sets DokuWiki/plugin colours; ''cyberdeck.css'' styles the interface. ''wiki-service.nix'' enables ''template = "cyberdeck"''. Build theme changes through Nix rather than the web installer. Check print layout, keyboard focus, search, editor and media manager after changes.
+
+Sources: ''hosts/mireo/wiki-service.nix'', ''pkgs/dokuwiki-cyberdeck/default.nix'', ''pkgs/dokuwiki-cyberdeck/palette.ini'', ''tests/dokuwiki.nix''.

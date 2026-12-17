@@ -1,0 +1,33 @@
+====== IPv6 ======
+
+mireo and its guests use the stable ULA ''fd00:cafe:1::/64''. p53 deliberately disables IPv6; failed IPv6 tests there are expected and do not prove a router fault.
+
+===== Address assignment and internet access =====
+
+dnsmasq sends router advertisements and additionally offers stateful DHCPv6 in ''fd00:cafe:1::100–fd00:cafe:1::1ff''. Clients receive the host ''fd00:cafe:1::1'' as IPv6 DNS.
+
+IPv6 internet access uses NAT66: ULA traffic is masqueraded behind the current global WAN address of ''enp4s0''. systemd-networkd also requests a delegated prefix from the FritzBox and could assign a /64 to ''br0''. This preparation **does not prove** that the provider or FritzBox actually delegates a prefix.
+
+===== Checking on mireo =====
+
+<code bash>
+ip -6 address show dev enp4s0
+ip -6 address show dev br0
+ip -6 route
+networkctl status enp4s0 br0
+sysctl net.ipv6.conf.all.forwarding
+nft list table ip6 nat66
+</code>
+
+Working egress requires a global WAN address, default route, forwarding and the NAT66 rule. A client ULA alone is insufficient.
+
+===== Common issues =====
+
+  * AAAA reachable but application unavailable: check proxy/firewall too.
+  * IPv4 fast but IPv6 browser traffic slow: investigate routing and return path first; do not indiscriminately remove AAAA records.
+  * No delegated address: check FritzBox DHCPv6/PD and the provider prefix; NAT66 is independent.
+  * Link-local addresses require an interface zone; prefer stable ULAs for internal diagnostics.
+
+Next: [[:en:hilfe:netzwerk|Network troubleshooting]] · [[:en:netzwerk:dns|DNS]].
+
+Sources: ''data/hosts/mireo/settings.nix'', ''data/hosts/p53/settings.nix'', ''hosts/mireo/microvm-base.nix''.

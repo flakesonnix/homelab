@@ -1,0 +1,32 @@
+====== Firefox Sync und Benachrichtigungen ======
+
+===== Firefox Sync =====
+
+Die VM ''fxsync'' auf ''10.8.0.31'' betreibt Syncstorage und Tokenserver. **Das Firefox-Konto bleibt bei Mozilla**; nur Speicherung und Tokenausgabe laufen lokal.
+
+Der Client verwendet:
+
+<code>
+identity.sync.tokenserver.uri
+https://fxsync.home.arpa/1.0/sync/1.5
+</code>
+
+Auf Desktop-Firefox wird diese Einstellung unter ''about:config'' beziehungsweise per Policy gesetzt; p53 bekommt sie bereits deklarativ. Android verwendet das entsprechende Sync-Debug-Menü, dessen genaue Bedienung von der Firefox-Version abhängt.
+
+Zuerst interne CA und Serverzugriff prüfen, dann anmelden und einen kleinen Sync-Test durchführen. Bestehende Konten nicht zur Fehlerbehebung wahllos trennen; Browserprofile vorher sichern. Ohne funktionierenden Fernzugang ist der interne Name außerhalb des LAN nicht automatisch erreichbar.
+
+MariaDB und generierte Sync-Secrets liegen auf ''fxsync-data.img'' unter ''/var/lib/firefox-syncserver''. Die Secrets-Datei nicht neu generieren, solange der bestehende Datenbestand weiterverwendet wird.
+
+===== ntfy =====
+
+ntfy läuft zusammen mit Matrix in ''communication''. Die lokale Webadresse ist [[http://ntfy.home.arpa/|ntfy.home.arpa]]. Daten liegen auf ''ntfy-data.img'' im Gast unter ''/data/ntfy''.
+
+Vor dem Einsatz Authentifizierung, Topics und Erreichbarkeit bewusst prüfen. Ein erratbarer Topicname ersetzt keine Zugriffsregel. Keine Passwörter, privaten Dokumente oder Wiederherstellungscodes in Benachrichtigungstexte schreiben.
+
+===== Abgrenzung =====
+
+Die reservierte Adresse ''syncthing'' bezeichnet derzeit keinen aktivierten Sync-Gast. Firefox Sync, ntfy und eine potenzielle spätere Syncthing-Installation sind unterschiedliche Dienste.
+
+Weiter: [[:betrieb:sicherung|Sichern]] · [[:hilfe:anmeldung|Loginfehler]].
+
+Quellen: ''hosts/mireo/fxsync-microvm.nix'', ''hosts/mireo/communication-microvm.nix'', ''data/hosts/p53/settings.nix''.

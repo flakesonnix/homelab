@@ -1,0 +1,34 @@
+
+\chapter{APT cache (10.8.0.8:3142)}\label{wiki--40-Guides-Apt-Cache}\label{wiki--40-Guides-Apt-Cache-apt-cache-108083142}
+
+\begin{quote}
+\textbf{RETIRED 2026-10-05} --- VM decommissioned, proxy gone. Source \href{../docs/main.pdf}{\texttt{docs/apt-cache}} kept for reference.
+\end{quote}
+
+\hyperref[wiki--40-Guides-Guides-MOC]{\textleftarrow{} Guides} · \hyperref[wiki--10-Hosts-MicroVMs]{MicroVMs} · Source \href{../docs/main.pdf}{\texttt{docs/apt-cache}}. The \passthrough{\lstinline!aptcache!} VM runs on \hyperref[wiki--10-Hosts-mireo]{mireo}.
+
+\section{One-liner}\label{wiki--40-Guides-Apt-Cache-one-liner}
+
+\begin{lstlisting}[language=bash]
+echo 'Acquire::http::Proxy "http://10.8.0.8:3142";' | sudo tee /etc/apt/apt.conf.d/00proxy
+sudo apt update
+\end{lstlisting}
+
+\section{Per repo (exempt local mirrors)}\label{wiki--40-Guides-Apt-Cache-per-repo-exempt-local-mirrors}
+
+\begin{lstlisting}
+Acquire::http::Proxy::deb.debian.org "http://10.8.0.8:3142";
+Acquire::http::Proxy::archive.ubuntu.com "http://10.8.0.8:3142";
+Acquire::http::Proxy::security.ubuntu.com "DIRECT";
+\end{lstlisting}
+
+\section{Verify / remove}\label{wiki--40-Guides-Apt-Cache-verify--remove}
+
+\begin{lstlisting}[language=bash]
+curl -I http://10.8.0.8:3142/acng-report.html
+# cache hits: /var/log/apt-cacher-ng/ on mireo
+sudo rm /etc/apt/apt.conf.d/00proxy
+\end{lstlisting}
+
+Only reachable inside LAN 10.8.0.0/\hspace{0pt}24.
+

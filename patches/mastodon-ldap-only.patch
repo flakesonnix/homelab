@@ -1,0 +1,31 @@
+diff --git a/lib/devise/strategies/two_factor_ldap_authenticatable.rb b/lib/devise/strategies/two_factor_ldap_authenticatable.rb
+--- a/lib/devise/strategies/two_factor_ldap_authenticatable.rb
++++ b/lib/devise/strategies/two_factor_ldap_authenticatable.rb
+@@ -16,6 +16,6 @@
+-        if resource && !resource.otp_required_for_login?
++        if resource
+           success!(resource)
+         else
+-          fail(:invalid) # rubocop:disable Style/SignalException -- method is from Warden::Strategies::Base
++          fail!(:invalid) # LDAP-only: never fall through to a local password.
+         end
+       end
+diff --git a/app/controllers/auth/sessions_controller.rb b/app/controllers/auth/sessions_controller.rb
+--- a/app/controllers/auth/sessions_controller.rb
++++ b/app/controllers/auth/sessions_controller.rb
+@@ -19,2 +19,0 @@
+-  include Auth::TwoFactorAuthenticationConcern
+-  include Auth::SignInTokenAuthenticationConcern
+@@ -61,3 +59,4 @@
+     if allow_external
+       user   = User.authenticate_with_ldap(user_params) if Devise.ldap_authentication
++      return user if Devise.ldap_authentication
+       user ||= User.authenticate_with_pam(user_params) if Devise.pam_authentication
+diff --git a/config/initializers/devise.rb b/config/initializers/devise.rb
+--- a/config/initializers/devise.rb
++++ b/config/initializers/devise.rb
+@@ -98,1 +98,3 @@
+-    manager.default_strategies(scope: :user).unshift :two_factor_ldap_authenticatable if Devise.ldap_authentication
++    if Devise.ldap_authentication
++      manager.default_strategies(scope: :user).replace([:two_factor_ldap_authenticatable])
++    end

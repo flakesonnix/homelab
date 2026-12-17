@@ -1,0 +1,36 @@
+====== DokuWiki ======
+
+^ Merkmal ^ Wert ^
+| Zugang | [[https://wiki.home.arpa/|wiki.home.arpa]] |
+| Anmeldung | LDAP-Gateway; ''users'' schreibt, ''admins'' verwaltet |
+| Gast | ''wiki'', ''10.8.0.36'', 768 MiB RAM |
+| Backend | Caddy / PHP-FPM, Port 8080, nur mireo |
+| Daten im Gast | ''/var/lib/dokuwiki/data'' |
+| Host-Volume | ''/var/lib/microvms/wiki/wiki-data.img'', 4 GiB |
+| Theme | eigenes Cyberdeck-Template mit lokalen Assets |
+
+===== Benutzung =====
+
+Über „Seite bearbeiten“ ändern, eine Zusammenfassung eintragen und speichern. Neue Seiten zuerst verlinken, dann den roten Link öffnen. Die Versionsgeschichte ermöglicht Vergleiche und Rücknahmen; Medien werden separat hochgeladen.
+
+Es gibt keine lokale Wiki-Passwortverwaltung und keine Selbstregistrierung. LDAP-Gruppen steuern die Rechte. Vertrauliche Dateien gehören trotz Login nicht unüberlegt in ein gemeinsam bearbeitbares Wiki.
+
+===== Betriebsdetails =====
+
+Der Seed-Dienst legt fehlende Repository-Seiten samt Namespace-Verzeichnissen an und überschreibt keine existierenden Dateien. Web-Änderungen bleiben bei Rebuild und Neustart erhalten. Eine vollständig gelöschte Seed-Datei kann beim nächsten Seed wieder erscheinen; eine vorhandene leere Datei bleibt unberührt.
+
+DokuWiki benötigt keine SQL-Datenbank. Seiten, Medien, Versionen und Metadaten liegen auf demselben Volume. Das Datenverzeichnis muss ''dokuwiki:caddy'' gehören; ein falscher root-eigener Zwischenordner blockiert tmpfiles und damit PHP.
+
+<code bash>
+# Im Wiki-Gast:
+findmnt /var/lib/dokuwiki
+systemctl status wiki-seed phpfpm-dokuwiki-wiki.home.arpa caddy --no-pager
+namei -l /var/lib/dokuwiki/data/pages
+df -h /var/lib/dokuwiki
+</code>
+
+Keinen Web-Installer starten und keine Pakete im Gast installieren. Theme und Erweiterungen werden über Nix gepflegt.
+
+Weiter: [[:betrieb:wiki_pflegen|Redaktion und Theme]] · [[:hilfe:wiki|Wiki-Probleme]] · [[:betrieb:sicherung|Sicherung]].
+
+Quellen: ''hosts/mireo/wiki-service.nix'', ''hosts/mireo/wiki-microvm.nix'', ''tests/dokuwiki.nix''.

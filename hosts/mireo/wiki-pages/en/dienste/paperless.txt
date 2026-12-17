@@ -1,0 +1,36 @@
+====== Paperless-ngx ======
+
+[[https://paperless.home.arpa/|Open Paperless]] · ''documents'' VM, ''10.8.0.22:28981'', LDAP gateway.
+
+Paperless archives documents and makes them searchable through OCR. Configured OCR handles German and English. One worker with two threads limits resource usage.
+
+===== Filing documents =====
+
+  - Sign in through the gateway.
+  - Upload a scan or PDF through the interface.
+  - Wait for processing, then check OCR and date.
+  - Assign correspondent, document type and tags.
+  - Review owner and sharing permissions; a successful upload does not mean other users should see the document.
+
+Do not delete originals from the scanner or computer until processing and an independent backup have been checked.
+
+===== Data and permissions =====
+
+SQLite database, index, originals and archives live on the 16-GiB ''paperless-data.img'', mounted at ''/data/paperless'' in the guest. This is independent of offline host ''/data''. The ''lucy'' user is separately provisioned as an administrator; LDAP administrative membership alone is not a blanket promise of Paperless superuser access.
+
+Regular local password login is disabled. Native API calls must use their intended authentication; an HTML login page is not an API response.
+
+===== Stuck document processing =====
+
+<code bash>
+# Inside the documents guest:
+systemctl status paperless-web paperless-consumer paperless-task-queue --no-pager
+journalctl -u paperless-consumer -u paperless-task-queue -b -n 100 --no-pager
+df -h /data/paperless
+</code>
+
+Do not “tidy up” by directly deleting files from the media directory: database and files would diverge. Stop the entire guest for a consistent offline backup.
+
+Next: [[:en:betrieb:sicherung|Backup]] · [[:en:hilfe:webdienste|Web failures]].
+
+Sources: ''hosts/mireo/documents-microvm.nix'', ''modules/nixos/paperless.nix''.

@@ -1,0 +1,34 @@
+
+\chapter{Modules overview}\label{wiki--20-Modules-Modules-MOC}\label{wiki--20-Modules-Modules-MOC-modules-overview}
+
+\hyperref[wiki--Home]{\textleftarrow{} Home}
+
+\begin{longtable}[]{@{}p{0.740\linewidth}p{0.148\linewidth}p{0.082\linewidth}@{}}
+\toprule\noalign{}
+Module doc & Namespace & Scope \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\hyperref[wiki--20-Modules-NixOS-Modules]{NixOS modules} & \passthrough{\lstinline!lucy.*!} & NixOS \\
+\hyperref[wiki--20-Modules-Home-Modules]{Home modules} & \passthrough{\lstinline!programs.*!} & home \\
+\hyperref[wiki--20-Modules-Editor]{Editor (Neovim IDE)} & \passthrough{\lstinline!programs.neovim!} & home \\
+\hyperref[wiki--20-Modules-Gaming-Stack]{Gaming stack} & \passthrough{\lstinline!lucy.gaming.*!} & NixOS \\
+\end{longtable}
+
+\begin{itemize}
+\tightlist
+\item
+  \hyperref[wiki--20-Modules-NixOS-Modules]{NixOS modules table} --- all 24 + gaming/\hspace{0pt}6
+\item
+  \hyperref[wiki--20-Modules-Home-Modules]{Home modules} --- niri, waybar, stylix, ssh, opencode, dunst + editor/\hspace{0pt}fonts
+\item
+  \hyperref[wiki--20-Modules-Editor]{Editor (Neovim IDE)} --- full LSP/\hspace{0pt}DAP/\hspace{0pt}test stack (\passthrough{\lstinline!home/lucy/editor.nix!})
+\item
+  \hyperref[wiki--20-Modules-Gaming-Stack]{Gaming stack} --- presets \textrightarrow{} submodules
+\end{itemize}
+
+\begin{quote}
+Modules are \textbf{not} auto-imported --- \passthrough{\lstinline!hosts/<name>/configuration.nix!} selects them explicitly per host. Source: \href{../docs/main.pdf}{\texttt{docs/modules}}, \passthrough{\lstinline!modules/nixos/default.nix!}, \passthrough{\lstinline!modules/home/default.nix!}.
+\end{quote}
+

@@ -1,0 +1,26 @@
+====== Time and public SSH keys ======
+
+===== NTP =====
+
+The ''ntp'' VM at ''10.8.0.11'' provides chrony over UDP 123. DHCPv4 distributes this address to LAN clients. p53 prefers it and uses public NixOS pools as a fallback while roaming.
+
+The router and MicroVMs retain their own upstream defaults so router startup does not depend on its own time guest. Always check system time when investigating certificate and sign-in issues.
+
+<code bash>
+timedatectl status
+# Inside the NTP guest:
+chronyc tracking
+chronyc sources -v
+</code>
+
+===== Public SSH keys =====
+
+[[http://sshkeys.home.arpa/|sshkeys.home.arpa]] at ''10.8.0.7'' publishes only public keys from the repository. It needs no data volume; its files are assembled during the build.
+
+A public key is not a password and may be distributed. Still verify its origin before adding it to ''authorized_keys''. Private counterparts must never be placed on the key server or in the wiki.
+
+**Do not confuse:** this service distributes user public keys. A guest's SSH host keys live separately in its VM directory and establish the server's identity.
+
+Next: [[:en:netzwerk:fernzugriff|SSH trust]] · [[:en:betrieb:secrets|Private keys]].
+
+Sources: ''hosts/mireo/ntp-microvm.nix'', ''hosts/mireo/sshkeys-microvm.nix'', ''data/hosts/p53/settings.nix''.

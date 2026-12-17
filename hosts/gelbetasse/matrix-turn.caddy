@@ -1,0 +1,9 @@
+# Import inside servers :443 -> listener_wrappers -> layer4, before @turn.
+# Caddy manages the certificate via the turn.nix2twink.gay HTTP vhost.
+@matrix_turn tls sni turn.nix2twink.gay
+route @matrix_turn {
+	tls
+	proxy tcp/127.0.0.1:3479 {
+		proxy_protocol v2
+	}
+}

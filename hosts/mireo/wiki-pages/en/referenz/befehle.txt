@@ -1,0 +1,49 @@
+====== Command reference ======
+
+===== Inside the repository =====
+
+^ Command ^ Effect ^
+| ''just'' | list available tasks |
+| ''nix run .#check-light'' | fast evaluation surface |
+| ''nix run .#check-full'' | complete CI build checks |
+| ''nix run .#check'' | combined checking workflow |
+| ''nix fmt -- --check'' | check formatting only |
+| ''nix fmt'' | format Nix files; changes files |
+| ''statix check'' | Nix linting |
+| ''nix run .#update'' | update flake inputs; changes lockfile |
+| ''nix run .#rebuild'' | activate local p53 |
+| ''nix run .#deploy-mireo'' | activate mireo |
+| ''nix build .#topology'' | build topology |
+| ''just docs-pdf'' / ''just wiki-pdf'' | build LaTeX books |
+| ''just new-host name'' / ''just new-vm name'' | create scaffold; changes repository |
+
+===== Targeted wiki checks =====
+
+<code bash>
+nix build --no-link .#checks.x86_64-linux.wiki-content
+nix build --no-link .#checks.x86_64-linux.dokuwiki
+nix build --no-link .#nixosConfigurations.mireo.config.microvm.vms.wiki.config.config.microvm.declaredRunner
+</code>
+
+===== On mireo =====
+
+<code bash>
+systemctl --failed
+systemctl list-units 'microvm@*' --no-pager
+journalctl -u microvm@wiki.service -b -n 100 --no-pager
+networkctl status br0 enp4s0
+findmnt --mountpoint /data
+df -h /
+</code>
+
+===== Inside the wiki guest =====
+
+<code bash>
+systemctl status wiki-seed phpfpm-dokuwiki-wiki.home.arpa caddy --no-pager
+findmnt /var/lib/dokuwiki
+namei -l /var/lib/dokuwiki/data/pages
+</code>
+
+Restart, deployment, restore and update commands are not read-only diagnostics. Check execution location and effects first.
+
+Sources: ''justfile'', ''flake/apps.nix'', ''hosts/mireo/wiki-service.nix'', ''tests/default.nix''.

@@ -1,4 +1,4 @@
-{lib, ...}: {
+{ lib, ... }: {
   # --- Internet gateway ---
   nodes.internet = {
     name = "Internet";
@@ -12,15 +12,6 @@
     nfs = {
       name = "NFS";
       info = "/data → 10.8.0.0/24";
-    };
-  };
-
-  # --- Yammat VM: manual service (no extractor) ---
-  nodes.yammat = {
-    deviceType = "nixos";
-    services.yammat = {
-      name = "YAMMAT";
-      info = "10.8.0.5:3000";
     };
   };
 
@@ -39,24 +30,6 @@
     services.sshkeys = {
       name = "SSH Public Keys";
       info = "10.8.0.7:80";
-    };
-  };
-
-  # --- APT cache VM ---
-  nodes.aptcache = {
-    deviceType = "nixos";
-    services.aptcache = {
-      name = "apt-cacher-ng";
-      info = "10.8.0.8:3142";
-    };
-  };
-
-  # --- Monerod VM: manual service (tor auto-detected, monerod is not) ---
-  nodes.monerod = {
-    deviceType = "nixos";
-    services.monerod = {
-      name = "Monerod";
-      info = "10.8.0.4:18080 (pruned)";
     };
   };
 
@@ -84,6 +57,24 @@
     services.ntp = {
       name = "chrony NTP";
       info = "10.8.0.11:123/udp (via DHCP option 42)";
+    };
+  };
+
+  # --- Linux gaming microVM: manual service ---
+  nodes.gaming = {
+    deviceType = "nixos";
+    services.gaming = {
+      name = "Gaming VM (Linux)";
+      info = "GTX 1070 VFIO · 10.8.0.38 · Sunshine/Steam";
+    };
+  };
+
+  # --- Windows gaming VM: libvirt domain, not nix-topology-detected ---
+  nodes.windows-gaming = {
+    deviceType = "nixos";
+    services.windows-gaming = {
+      name = "Windows 11 Gaming (libvirt)";
+      info = "GTX 1070 VFIO · 10.8.0.40 · Sunshine";
     };
   };
 }

@@ -1,0 +1,40 @@
+====== Network failures ======
+
+===== No IP or gateway =====
+
+On p53 check ''nmcli device status'', ''ip address'' and ''ip route''. A link-local address alone does not provide a valid LAN configuration. Check cable/Wi-Fi first, then dnsmasq on mireo.
+
+===== IP works, hostname does not =====
+
+<code bash>
+dig @10.8.0.30 wiki.home.arpa A
+dig @10.8.0.1 wiki.home.arpa A
+dig @10.8.0.1 example.org A
+</code>
+
+Only AdGuard fails: inspect the DNS guest. Both internal resolvers fail: inspect host DNS/bridge. Only public names fail: inspect upstream/WAN. Browser DNS-over-HTTPS and local caches may behave differently from terminal tests.
+
+===== LAN works, internet does not =====
+
+On mireo check WAN address, default route and FritzBox connectivity. The internal LAN can keep working during a WAN outage. Repairing Caddy/LDAP cannot restore a missing WAN route.
+
+<code bash>
+networkctl status enp4s0 br0
+ip route
+ip -6 route
+ping -c 3 192.168.178.1
+</code>
+
+Ping may be filtered; one missing echo reply is not conclusive evidence of a complete outage.
+
+===== IPv6 only =====
+
+p53 does not run IPv6. On a genuinely IPv6-capable client or mireo, check ULA, routes and NAT66. Distinguish a guest's AAAA record from a gateway web name's AAAA record.
+
+===== Locked out after a change =====
+
+Use the local console or an existing second connection. Do not indiscriminately flush firewalls: that can damage both protection and remote access. Revert the last network change selectively and verify a known state.
+
+Next: [[:en:netzwerk:dns|DNS/DHCP]] · [[:en:netzwerk:ipv6|IPv6]] · [[:en:hilfe:notfall|Emergency help]].
+
+Sources: ''data/hosts/mireo/settings.nix'', ''data/hosts/p53/settings.nix''.

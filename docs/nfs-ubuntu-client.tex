@@ -1,0 +1,322 @@
+
+\chapter{NFS Client Setup für Ubuntu}\label{docs--nfs-ubuntu-client}\label{docs--nfs-ubuntu-client-nfs-client-setup-fuxfcr-ubuntu}
+
+Anleitung zum Mounten des mireo NFS-Shares (\passthrough{\lstinline!10.8.0.1:/data!}) auf Ubuntu-Systemen.
+
+\section{Voraussetzungen}\label{docs--nfs-ubuntu-client-voraussetzungen}
+
+\begin{itemize}
+\tightlist
+\item
+  Ubuntu 20.04+ (oder Debian-basierte Distribution)
+\item
+  Netzwerkverbindung zum mireo Server (10.8.0.0/\hspace{0pt}24 Netz)
+\item
+  Root/\hspace{0pt}sudo-Rechte
+\end{itemize}
+
+\section{Installation}\label{docs--nfs-ubuntu-client-installation}
+
+\begin{lstlisting}[language=bash]
+# NFS Client installieren
+sudo apt update
+sudo apt install -y nfs-common
+\end{lstlisting}
+
+\section{Manuelles Mounten (Schnelltest)}\label{docs--nfs-ubuntu-client-manuelles-mounten-schnelltest}
+
+\begin{lstlisting}[language=bash]
+# Mount-Point erstellen
+sudo mkdir -p /mnt/mireo/data
+
+# Testen ob der Server erreichbar ist
+showmount -e 10.8.0.1
+
+# Temporaer mounten
+sudo mount -t nfs4 -o soft,timeo=50,retrans=2 10.8.0.1:/data /mnt/mireo/data
+
+# Pruefen
+mount | grep mireo
+ls -la /mnt/mireo/data
+
+# Schreibtest
+touch /mnt/mireo/data/test-$(hostname).txt
+\end{lstlisting}
+
+\section{Permanentes Mounten (Auto-Mount beim Boot)}\label{docs--nfs-ubuntu-client-permanentes-mounten-auto-mount-beim-boot}
+
+\subsection{Option 1: /\hspace{0pt}etc/\hspace{0pt}fstab (immer mounten)}\label{docs--nfs-ubuntu-client-option-1-etcfstab-immer-mounten}
+
+\begin{lstlisting}[language=bash]
+# Mount-Point erstellen
+sudo mkdir -p /mnt/mireo/data
+
+# fstab bearbeiten
+sudo nano /etc/fstab
+\end{lstlisting}
+
+Folgende Zeile hinzufügen:
+
+\begin{lstlisting}
+10.8.0.1:/data  /mnt/mireo/data  nfs4  soft,timeo=50,retrans=2,_netdev  0  0
+\end{lstlisting}
+
+\textbf{Parameter:}
+
+\begin{itemize}
+\tightlist
+\item
+  \passthrough{\lstinline!soft!} - Timeout statt endloses Hängen wenn Server nicht erreichbar
+\item
+  \passthrough{\lstinline!timeo=50!} - 5 Sekunden Timeout (50 x 0.1s)
+\item
+  \passthrough{\lstinline!retrans=2!} - 2 Wiederholungsversuche
+\item
+  \passthrough{\lstinline!\_netdev!} - Warten bis Netzwerk verfügbar ist
+\end{itemize}
+
+\begin{lstlisting}[language=bash]
+# Testen ohne Reboot
+sudo mount -a
+
+# Status pruefen
+df -h | grep mireo
+\end{lstlisting}
+
+\subsection{Option 2: systemd.automount (on-demand)}\label{docs--nfs-ubuntu-client-option-2-systemdautomount-on-demand}
+
+Mountet nur wenn darauf zugegriffen wird - vermeidet Bootprobleme wenn Server offline ist.
+
+\begin{lstlisting}[language=bash]
+# systemd mount unit erstellen
+sudo nano /etc/systemd/system/mnt-mireo-data.mount
+\end{lstlisting}
+
+Inhalt:
+
+\begin{lstlisting}
+[Unit]
+Description=mireo NFS data share
+Requires=network-online.target
+After=network-online.target
+
+[Mount]
+What=10.8.0.1:/data
+Where=/mnt/mireo/data
+Type=nfs4
+Options=soft,timeo=50,retrans=2
+
+[Install]
+WantedBy=multi-user.target
+\end{lstlisting}
+
+Automount unit erstellen:
+
+\begin{lstlisting}[language=bash]
+sudo nano /etc/systemd/system/mnt-mireo-data.automount
+\end{lstlisting}
+
+Inhalt:
+
+\begin{lstlisting}
+[Unit]
+Description=Automount mireo NFS data share
+
+[Automount]
+Where=/mnt/mireo/data
+TimeoutIdleSec=300
+
+[Install]
+WantedBy=multi-user.target
+\end{lstlisting}
+
+Aktivieren:
+
+\begin{lstlisting}[language=bash]
+sudo systemctl daemon-reload
+sudo systemctl enable mnt-mireo-data.automount
+sudo systemctl start mnt-mireo-data.automount
+
+# Status pruefen
+systemctl status mnt-mireo-data.automount
+
+# Automount triggern
+ls /mnt/mireo/data
+\end{lstlisting}
+
+\section{User-Symlink erstellen}\label{docs--nfs-ubuntu-client-user-symlink-erstellen}
+
+\begin{lstlisting}[language=bash]
+# Symlink fuer einfachen Zugriff
+ln -s /mnt/mireo/data ~/data
+
+# Verwenden
+cd ~/data
+echo "Hello from $(hostname)" > test.txt
+ls -la ~/data
+\end{lstlisting}
+
+\section{Berechtigungen}\label{docs--nfs-ubuntu-client-berechtigungen}
+
+Der mireo NFS-Server verwendet:
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{all\_squash} - Alle Zugriffe werden gemappt auf:
+
+  \begin{itemize}
+  \tightlist
+  \item
+    UID 1000 (typisch erster User)
+  \item
+    GID 100 (users-Gruppe)
+  \end{itemize}
+\end{itemize}
+
+Falls dein Ubuntu-User eine andere UID hat, prüfe mit:
+
+\begin{lstlisting}[language=bash]
+id
+# uid=1000(username) gid=1000(username) ...
+\end{lstlisting}
+
+Bei abweichender UID kannst du entweder:
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  \textbf{Empfohlen:} Via GUI/\hspace{0pt}Dolphin/\hspace{0pt}Nautilus zugreifen (funktioniert meist transparent)
+\item
+  Über FUSE-Wrapper mit User-Mapping (komplizierter)
+\end{enumerate}
+
+\section{Troubleshooting}\label{docs--nfs-ubuntu-client-troubleshooting}
+
+\subsection{Mount schlägt fehl: "Connection timed out"}\label{docs--nfs-ubuntu-client-mount-schluxe4gt-fehl-connection-timed-out}
+
+\begin{lstlisting}[language=bash]
+# Server-Erreichbarkeit pruefen
+ping -c 3 10.8.0.1
+
+# NFS-Port pruefen
+nc -zv 10.8.0.1 2049
+
+# Firewall pruefen (falls aktiviert)
+sudo ufw status
+# NFS erlauben falls noetig:
+sudo ufw allow from 10.8.0.0/24 to any port 2049
+\end{lstlisting}
+
+\subsection{Mount hängt beim Boot}\label{docs--nfs-ubuntu-client-mount-huxe4ngt-beim-boot}
+
+\begin{itemize}
+\item
+  Option 1 (fstab): Füge \passthrough{\lstinline!nofail!} Option hinzu:
+
+\begin{lstlisting}
+10.8.0.1:/data  /mnt/mireo/data  nfs4  soft,timeo=50,retrans=2,_netdev,nofail  0  0
+\end{lstlisting}
+\item
+  Option 2: Verwende systemd.automount (siehe oben)
+\end{itemize}
+
+\subsection{Schreibrechte fehlen}\label{docs--nfs-ubuntu-client-schreibrechte-fehlen}
+
+\begin{lstlisting}[language=bash]
+# Aktuelle User-ID pruefen
+id -u  # sollte 1000 sein
+
+# Falls anders, beim Mounten anpassen (nicht empfohlen):
+sudo mount -t nfs4 -o soft,timeo=50,retrans=2,uid=1000,gid=1000 10.8.0.1:/data /mnt/mireo/data
+\end{lstlisting}
+
+\subsection{Mount-Punkt ist schon gemountet}\label{docs--nfs-ubuntu-client-mount-punkt-ist-schon-gemountet}
+
+\begin{lstlisting}[language=bash]
+# Unmounten
+sudo umount /mnt/mireo/data
+
+# Falls "device is busy":
+sudo umount -l /mnt/mireo/data  # lazy unmount
+# oder
+sudo fuser -km /mnt/mireo/data  # Prozesse killen die zugreifen
+\end{lstlisting}
+
+\section{Performance-Tuning}\label{docs--nfs-ubuntu-client-performance-tuning}
+
+Für bessere Performance bei großen Dateien:
+
+\begin{lstlisting}[language=bash]
+# In fstab oder mount-Options:
+rsize=1048576,wsize=1048576,hard,intr,tcp
+\end{lstlisting}
+
+\textbf{Achtung:} \passthrough{\lstinline!hard!} mount kann Prozesse blockieren wenn Server ausfällt. Nur verwenden wenn Server sehr stabil ist.
+
+\section{Weitere Infos}\label{docs--nfs-ubuntu-client-weitere-infos}
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{mireo Server-IP:} 10.8.0.1
+\item
+  \textbf{Export:} \passthrough{\lstinline!/data!} für Netz \passthrough{\lstinline!10.8.0.0/24!}
+\item
+  \textbf{Avahi:} Server annonciert sich via mDNS als \passthrough{\lstinline!mireo.local!} (falls avahi-daemon auf Ubuntu läuft)
+\item
+  \textbf{Netdata Monitoring:} \url{http://10.8.0.1:19999}
+\end{itemize}
+
+\section{Desktop-Integration}\label{docs--nfs-ubuntu-client-desktop-integration}
+
+\subsection{GNOME (Ubuntu Desktop)}\label{docs--nfs-ubuntu-client-gnome-ubuntu-desktop}
+
+Nautilus unterstützt NFS nativ:
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  Files öffnen
+\item
+  "Other Locations" \textrightarrow{} "Connect to Server"
+\item
+  Eingeben: \passthrough{\lstinline!nfs://10.8.0.1/data!}
+\item
+  Enter \textrightarrow{} Bookmark setzen
+\end{enumerate}
+
+\subsection{KDE Plasma}\label{docs--nfs-ubuntu-client-kde-plasma}
+
+Dolphin via Avahi:
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  Dolphin öffnen
+\item
+  Sidebar: "Network" \textrightarrow{} "Shared Folders (NFS)"
+\item
+  mireo sollte automatisch erscheinen
+\item
+  Oder manuell: \passthrough{\lstinline!nfs://10.8.0.1/data!} in Adresszeile
+\end{enumerate}
+
+\section{Zusammenfassung Befehle}\label{docs--nfs-ubuntu-client-zusammenfassung-befehle}
+
+\begin{lstlisting}[language=bash]
+# Einmalig Setup
+sudo apt install -y nfs-common
+sudo mkdir -p /mnt/mireo/data
+echo "10.8.0.1:/data  /mnt/mireo/data  nfs4  soft,timeo=50,retrans=2,_netdev,nofail  0  0" | sudo tee -a /etc/fstab
+sudo mount -a
+ln -s /mnt/mireo/data ~/data
+
+# Testen
+echo "test" > ~/data/test-ubuntu.txt
+ls -la ~/data
+\end{lstlisting}
+

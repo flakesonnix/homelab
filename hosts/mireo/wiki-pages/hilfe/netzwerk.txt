@@ -1,0 +1,40 @@
+====== Netzwerkfehler ======
+
+===== Keine IP oder kein Gateway =====
+
+Auf p53 ''nmcli device status'', ''ip address'' und ''ip route'' prüfen. Eine Link-Local-Adresse allein ersetzt keine gültige LAN-Konfiguration. Kabel beziehungsweise WLAN-Verbindung und danach dnsmasq auf mireo prüfen.
+
+===== IP funktioniert, Name nicht =====
+
+<code bash>
+dig @10.8.0.30 wiki.home.arpa A
+dig @10.8.0.1 wiki.home.arpa A
+dig @10.8.0.1 example.org A
+</code>
+
+Nur AdGuard betroffen: DNS-Gast untersuchen. Beide internen Resolver betroffen: Host-DNS/Bridge prüfen. Nur öffentliche Namen betroffen: Upstream-/WAN-Weg prüfen. Browser-DNS-over-HTTPS und lokale Caches können vom Terminaltest abweichen.
+
+===== LAN funktioniert, Internet nicht =====
+
+Auf mireo WAN-Adresse, Default-Route und FritzBox-Zugang prüfen. Das interne LAN kann trotz WAN-Ausfall weiterarbeiten. Eine Caddy-/LDAP-Reparatur behebt keine fehlende WAN-Route.
+
+<code bash>
+networkctl status enp4s0 br0
+ip route
+ip -6 route
+ping -c 3 192.168.178.1
+</code>
+
+Ping kann gefiltert werden; ein einzelner fehlender Echo-Reply ist noch kein vollständiger Ausfallbeleg.
+
+===== Nur IPv6 betroffen =====
+
+p53 hat kein aktives IPv6. Auf einem tatsächlich IPv6-fähigen Client beziehungsweise mireo ULA, Route und NAT66 prüfen. DNS-AAAA auf einen Gast und DNS-AAAA auf den Gateway nicht verwechseln.
+
+===== Nach einer Änderung ausgesperrt =====
+
+Lokale Konsole oder bereits vorhandene zweite Verbindung verwenden. Keine wahllosen Firewall-Flushes: sie können Schutz und Fernzugriff weiter beschädigen. Letzte Netzänderung gezielt zurücknehmen und bekannten Zustand prüfen.
+
+Weiter: [[:netzwerk:dns|DNS/DHCP]] · [[:netzwerk:ipv6|IPv6]] · [[:hilfe:notfall|Notfallhilfe]].
+
+Quellen: ''data/hosts/mireo/settings.nix'', ''data/hosts/p53/settings.nix''.

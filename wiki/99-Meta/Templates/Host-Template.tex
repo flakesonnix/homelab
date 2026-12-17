@@ -1,0 +1,52 @@
+
+\chapter{\{\{title\}\} (host)}\label{wiki--99-Meta-Templates-Host-Template}\label{wiki--99-Meta-Templates-Host-Template-title-host}
+
+\begin{lstlisting}
+aliases: []
+tags: [host]
+type: host
+host: NAME
+ip: 10.8.0.X
+role: ROLE
+hardware: HW
+roles: []
+deploy: nix run .#deploy-NAME
+\end{lstlisting}
+
+\begin{quote}
+{[}!info{]} Profile
+\textbf{Role:} \ldots{} · \textbf{IP:} \passthrough{\lstinline!...!} · \textbf{Deploy:} \passthrough{\lstinline!...!}
+\end{quote}
+
+\hyperref[wiki--10-Hosts-Hosts-MOC]{\textleftarrow{} Hosts}
+
+\section{Features}\label{wiki--99-Meta-Templates-Host-Template-features}
+
+\begin{itemize}
+\tightlist
+\item
+\end{itemize}
+
+\section{Data}\label{wiki--99-Meta-Templates-Host-Template-data}
+
+\begin{itemize}
+\tightlist
+\item
+  \passthrough{\lstinline!data/hosts/NAME/settings.nix!}
+\item
+  \passthrough{\lstinline!hosts/NAME/host.nix!}
+\end{itemize}
+
+\section{Modules}\label{wiki--99-Meta-Templates-Host-Template-modules}
+
+\begin{itemize}
+\tightlist
+\item
+\end{itemize}
+
+\section{Deploy}\label{wiki--99-Meta-Templates-Host-Template-deploy}
+
+\begin{lstlisting}[language=bash]
+nix run .#deploy-NAME
+\end{lstlisting}
+

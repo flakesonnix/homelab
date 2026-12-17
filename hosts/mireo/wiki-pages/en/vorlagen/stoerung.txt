@@ -1,0 +1,28 @@
+====== Template — incident ======
+
+===== Summary =====
+
+^ Field ^ Entry ^
+| Start / end | date, time and time zone |
+| Affected | application, devices and user scope |
+| Symptom | exact error, status code, example without private data |
+| Last change | deployment, update, secret rotation or hardware |
+| Status | open, isolated, resolved or degraded |
+
+===== Findings =====
+
+Collect measurements with time, location and result. Keep log excerpts minimal and remove cookies, tokens and personal information.
+
+===== Actions =====
+
+Keep a chronological list of changes actually made. Clearly distinguish unexecuted ideas from actions.
+
+===== Cause and verification =====
+
+State confirmed cause and label hypotheses. After repair, test sign-in, data and affected user functionality; document restart/persistence tests where appropriate.
+
+===== Open items =====
+
+Record remaining limitations and necessary follow-up. A green status page does not replace complete recovery verification.
+
+Next: [[:en:hilfe:diagnose|Diagnostic process]] · [[:en:betrieb:wiederherstellung|Recovery]].

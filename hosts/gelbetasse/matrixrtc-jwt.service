@@ -1,0 +1,29 @@
+[Unit]
+Description=MatrixRTC LiveKit authorization service
+After=network-online.target matrixrtc-livekit.service
+Wants=network-online.target matrixrtc-livekit.service
+
+[Service]
+DynamicUser=yes
+LoadCredential=registration:/etc/matrixrtc/registration.json
+LoadCredential=livekit-keys:/etc/matrixrtc/livekit-keys
+Environment=LIVEKIT_URL=wss://rtc.nix2twink.gay/livekit/sfu
+Environment=LIVEKIT_KEY_FILE=/run/credentials/matrixrtc-jwt.service/livekit-keys
+Environment=LIVEKIT_AS_REGISTRATION_FILE=/run/credentials/matrixrtc-jwt.service/registration
+Environment=LIVEKIT_HS_SERVER_NAME=nix2twink.gay
+Environment=LIVEKIT_FULL_ACCESS_HOMESERVERS=nix2twink.gay
+# Federated participants may speak only after the appservice verifies room membership.
+Environment=LIVEKIT_REMOTE_CAN_PUBLISH_HOMESERVERS=*
+Environment=LIVEKIT_JWT_BIND=127.0.0.1:8086
+Environment=LIVEKIT_SANITY_CHECK_INTERVAL_SECONDS=30
+ExecStart=/nix/store/isqqwl3nhdm35rk16cq9plgdsrrvigmp-lk-jwt-service-0.10.0/bin/lk-jwt-service
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+
+[Install]
+WantedBy=multi-user.target

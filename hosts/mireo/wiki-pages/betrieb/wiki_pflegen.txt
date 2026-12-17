@@ -1,0 +1,44 @@
+====== Wiki pflegen ======
+
+===== Seiten und Namespaces =====
+
+Das Wiki verwendet kurze deutsche Seitennamen: ''hosts:mireo'', ''netzwerk:dns'', ''dienste:paperless'', ''betrieb:deployment'', ''hilfe:wiki'' und ''referenz:adressen''. Ein Doppelpunkt trennt Namespaces; auf dem Datenträger entspricht er einem Unterverzeichnis.
+
+Neue Seiten aus einem bestehenden Link anlegen. Für dauerhafte Navigation absolute Wiki-Links mit führendem Doppelpunkt verwenden. Die linke [[:sidebar|Seitenleiste]] wird als eigene Seite gepflegt.
+
+  * [[:vorlagen:dienst|Vorlage für einen Dienst]]
+  * [[:vorlagen:anleitung|Vorlage für eine Anleitung]]
+  * [[:vorlagen:stoerung|Vorlage für eine Störung]]
+  * [[https://www.dokuwiki.org/de:wiki:syntax|Offizielle DokuWiki-Syntax]]
+
+===== Gute Artikel =====
+
+Zweck, richtige URL, Anmeldung, zuständiger Host/Gast, Datenpfad, Abhängigkeiten und Diagnose nennen. Kommandos mit Ausführungsort beschriften. Zwischen konfiguriert, live geprüft, reserviert und deaktiviert unterscheiden.
+
+Bei technischen Angaben die betreffende Repository-Datei anführen und nach Änderungen prüfen. Die LaTeX-Bücher unter ''wiki/'' und ''docs/'' sind ergänzende Unterlagen; alte Aussagen nicht ungeprüft übernehmen.
+
+===== Deutsch und Englisch =====
+
+Oben im Seitenkopf verbindet **DE / EN** die Sprachversionen derselben Seite. Deutsche Seiten behalten ihre bisherigen IDs, Englisch ergänzt davor ''en:'', beispielsweise ''en:anleitungen:ubuntu''. Seitenleiste und Bedienelemente sind sprachabhängig; die Startseite wechselt nicht ungefragt anhand der Browsersprache.
+
+Übersetzungen werden redaktionell gepflegt, nicht automatisch erzeugt. Nach inhaltlichen Änderungen beide Versionen aktualisieren; das Translation-Plugin kann eine ältere englische Version als veraltet markieren. Neue Seiten in beiden Sprachen anlegen und englische interne Links im Namespace ''en:'' halten. Bestehende deutsche Seiten nicht nach ''de:'' verschieben.
+
+===== Versionen, Medien und Suche =====
+
+Vor dem Speichern eine aussagekräftige Zusammenfassung eintragen. Über „Ältere Versionen“ vergleichen und einzelne Änderungen zurücknehmen. Dateien über den Medienmanager hochladen; Seitenrevisionen ersetzen keine vollständige Mediensicherung.
+
+Neue Seiten werden von DokuWiki indexiert. Bei nachträglich importierten Inhalten kann der Administrator den mitgelieferten Indexer ausführen; keine manuellen Datenbankänderungen nötig. Neue Artikel immer aus einem Übersichtsartikel verlinken.
+
+===== Repository und Schutz von Bearbeitungen =====
+
+Ausgelieferte Artikel liegen unter ''hosts/mireo/wiki-pages/''. Der Seed kopiert rekursiv nur fehlende Dateien. Bestehende Artikel, auch leere, werden nicht aktualisiert. Webbearbeitungen sind nicht automatisch zurück in Git synchronisiert.
+
+Beim bewussten Import einer neuen Dokumentationsfassung zuerst Änderungen vergleichen. Bereits bearbeitete Live-Seiten nicht mit einer Repository-Kopie überschreiben. Änderungen an unveränderten Startseiten mit DokuWiki-Seitensperren und Versionsgeschichte veröffentlichen.
+
+===== Cyberdeck-Theme =====
+
+Das lokale Theme liegt unter ''pkgs/dokuwiki-cyberdeck/''. Es übernimmt die Struktur des mitgelieferten DokuWiki-Templates und ergänzt dunkle Violettflächen, Türkis/Pink, eigene Buchmarke, Karten, gut lesbare Codeblöcke und mobile Anpassungen. Es lädt keine externen Schriftarten oder Skripte.
+
+''palette.ini'' setzt DokuWiki-/Plugin-Farben; ''cyberdeck.css'' gestaltet die Oberfläche. ''wiki-service.nix'' aktiviert ''template = "cyberdeck"''. Das Theme wird über Nix gebaut, nicht über den Web-Installer verändert. Druckansicht, Tastaturfokus, Suche, Editor und Medienmanager bei Änderungen prüfen.
+
+Quellen: ''hosts/mireo/wiki-service.nix'', ''pkgs/dokuwiki-cyberdeck/default.nix'', ''pkgs/dokuwiki-cyberdeck/palette.ini'', ''tests/dokuwiki.nix''.

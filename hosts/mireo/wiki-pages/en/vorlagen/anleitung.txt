@@ -1,0 +1,28 @@
+====== Template — guide ======
+
+===== Goal =====
+
+Describe the verifiable result to be achieved.
+
+===== Requirements =====
+
+List necessary privileges, machines, networking, packages, backups and maintenance windows. Name secrets without documenting their values.
+
+===== Procedure =====
+
+  - Inspect the starting state.
+  - Perform one manageable step.
+  - Check the expected result and abort conditions.
+  - Only then continue.
+
+Label commands “on p53”, “on mireo” or “inside the guest”. Clearly mark placeholders; avoid unchecked copy-and-paste deletion commands.
+
+===== Success and recovery path =====
+
+Describe functional tests, potential side effects and a controlled way back. Treat database restore and system rollback separately.
+
+===== Evidence =====
+
+Record last verification date, relevant versions and repository files.
+
+Next: [[:en:betrieb:wiki_pflegen|Editorial guidelines]] · [[:en:vorlagen:stoerung|Incident note]].

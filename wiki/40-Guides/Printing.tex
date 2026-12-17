@@ -1,0 +1,50 @@
+
+\chapter{Printing (CUPS VM 10.8.0.6)}\label{wiki--40-Guides-Printing}\label{wiki--40-Guides-Printing-printing-cups-vm-10806}
+
+\hyperref[wiki--40-Guides-Guides-MOC]{\textleftarrow{} Guides} · Source \href{../docs/main.pdf}{\texttt{docs/printing}}.
+
+Epson ET-2860 + Lexmark (driverless IPP), VM \passthrough{\lstinline!cups!} on 10.8.0.6:631, advertised via Avahi \passthrough{\lstinline!\_ipp.\_tcp!}.
+
+\section{NixOS (p53)}\label{wiki--40-Guides-Printing-nixos-p53}
+
+\passthrough{\lstinline!profiles/base.nix!} is enough --- CUPS + Avahi discover the printer automatically. Just print.
+
+\section{Other distros}\label{wiki--40-Guides-Printing-other-distros}
+
+\begin{lstlisting}[language=bash]
+# Ubuntu/Debian
+sudo apt install cups printer-driver-escpr avahi-daemon
+sudo systemctl enable --now cups
+# Fedora
+sudo dnf install cups epson-inkjet-printer-escpr avahi
+# Arch
+sudo pacman -S cups avahi nss-mdns
+\end{lstlisting}
+
+On Arch, add \passthrough{\lstinline!mdns\_minimal!} to the \passthrough{\lstinline!hosts:!} line in \passthrough{\lstinline!/etc/nsswitch.conf!}.
+
+\section{Manual setup (without Avahi)}\label{wiki--40-Guides-Printing-manual-setup-without-avahi}
+
+\begin{lstlisting}
+ipp://10.8.0.6/printers/Epson-ET-2860  -> ESC/P-R 2 driver
+ipp://10.8.0.6/printers/Lexmark        -> IPP Everywhere
+\end{lstlisting}
+
+\begin{lstlisting}[language=bash]
+lpadmin -p Epson-ET-2860 -E -v ipp://10.8.0.6/printers/Epson-ET-2860 \
+  -m epson-inkjet-printer-escpr2/Epson-ET-2860_Series-epson-escpr2-en.ppd -o PageSize=A4
+lpadmin -p Lexmark -E -v ipp://10.8.0.6/printers/Lexmark -m everywhere -o PageSize=A4
+lpoptions -d Epson-ET-2860
+echo test | lp -d Epson-ET-2860
+lpstat -p Epson-ET-2860; lpinfo -m | grep -i ET-2860
+\end{lstlisting}
+
+\section{Debugging}\label{wiki--40-Guides-Printing-debugging}
+
+\begin{lstlisting}[language=bash]
+ssh root@mireo systemctl status microvm@cups
+ssh root@cups lpstat -t; ssh root@cups lpq
+\end{lstlisting}
+
+Only reachable inside LAN 10.8.0.0/\hspace{0pt}24 (or via Tailscale).
+

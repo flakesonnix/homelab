@@ -3,21 +3,34 @@
   config,
   pkgs,
   ...
-}: let
+}:
+let
   cfg = config.lucy.services.ntfy;
-in {
+in
+{
   config = lib.mkIf cfg.enable {
-    networking.firewall.allowedTCPPorts = [443];
-    networking.firewall.interfaces."vm-communication" = {
-      allowedTCPPorts = [443];
+    networking.firewall.allowedTCPPorts = [ 80 ];
+    services.ntfy-sh = {
+      enable = true;
+      settings = {
+        base-url = "http://ntfy.home.arpa";
+        listen-http = "0.0.0.0:80";
+        cache-file = "${cfg.dataDir}/cache.db";
+        auth-file = "${cfg.dataDir}/users.db";
+        attachment-cache-dir = "${cfg.dataDir}/attachments";
+      };
     };
-    systemd.services.ntfy = {
-      description = "ntfy notification server";
-      wantedBy = ["multi-user.target"];
-      after = ["network.target"];
+    users.users.ntfy = {
+      isSystemUser = true;
+      group = "ntfy";
+    };
+    users.groups.ntfy = { };
+    systemd.services.ntfy-sh = {
       serviceConfig = {
-        Type = "simple";
-        ExecStart = "${pkgs.ntfy}/bin/ntfy serve";
+        DynamicUser = lib.mkForce false;
+        User = "ntfy";
+        Group = "ntfy";
+        ReadWritePaths = [ cfg.dataDir ];
       };
     };
     systemd.tmpfiles.rules = [

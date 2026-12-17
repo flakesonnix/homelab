@@ -1,0 +1,67 @@
+
+\chapter{Audio latency}\label{wiki--40-Guides-Audio-Latency}\label{wiki--40-Guides-Audio-Latency-audio-latency}
+
+\hyperref[wiki--40-Guides-Guides-MOC]{\textleftarrow{} Guides} · \hyperref[wiki--20-Modules-Gaming-Stack]{Gaming stack} · Source \href{../docs/main.pdf}{\texttt{docs/audio-latency}}.
+
+\section{NixOS p53 (declarative, gaming role)}\label{wiki--40-Guides-Audio-Latency-nixos-p53-declarative-gaming-role}
+
+Chain: \passthrough{\lstinline!data/roles/gaming.nix!} \textrightarrow{} \passthrough{\lstinline!data/presets/gaming-performance.nix!} \textrightarrow{} \passthrough{\lstinline!modules/nixos/gaming/\{common,audio,performance,sysctl\}.nix!}.
+
+\begin{longtable}[]{@{}p{0.656\linewidth}p{0.314\linewidth}@{}}
+\toprule\noalign{}
+Setting & Value \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+PipeWire quantum & 64 \\
+CPU governor & performance \\
+rtkit & via \passthrough{\lstinline!security.rtkit.enable!} \\
+sched\_migration\_cost\_ns & 5000000 \\
+tcp\_low\_latency & 1 \\
+net.core.\{r,w\}mem\_max & 16777216 \\
+\end{longtable}
+
+Nothing to do manually --- just check that \passthrough{\lstinline!data/hosts/p53/roles.nix!} contains \passthrough{\lstinline!gaming!}.
+
+\section{Ubuntu 24.04 (manual)}\label{wiki--40-Guides-Audio-Latency-ubuntu-2404-manual}
+
+\begin{lstlisting}[language=bash]
+sudo apt install rtkit linux-tools-common linux-tools-$(uname -r)
+sudo cpupower frequency-set -g performance
+sudo usermod -aG audio $USER
+\end{lstlisting}
+
+\texttt{/etc/pipewir\allowbreak{}e/pipewire.c\allowbreak{}onf.d/latenc\allowbreak{}y.conf}:
+
+\begin{lstlisting}
+context.properties = {
+    default.clock.rate = 48000
+    default.clock.quantum = 64
+    default.clock.min-quantum = 64
+    default.clock.max-quantum = 512
+}
+\end{lstlisting}
+
+\begin{lstlisting}[language=bash]
+systemctl --user restart pipewire pipewire-pulse
+\end{lstlisting}
+
+Reboot after joining the \passthrough{\lstinline!audio!} group.
+
+\section{Generic (non-NixOS)}\label{wiki--40-Guides-Audio-Latency-generic-non-nixos}
+
+\passthrough{\lstinline!\~/.config/pipewire/pipewire.conf.d/latency.conf!} (quantum 256, min 128, max 1024), then \passthrough{\lstinline!systemctl --user restart pipewire pipewire-pulse!}.
+
+Legacy PulseAudio \passthrough{\lstinline!/etc/pulse/daemon.conf!}: \passthrough{\lstinline!default-fragments=2!}, \passthrough{\lstinline!default-fragment-size-msec=5!}, then \passthrough{\lstinline!pulseaudio -k!}.
+
+Realtime \passthrough{\lstinline!/etc/security/limits.d/audio.conf!}:
+
+\begin{lstlisting}
+@audio - rtprio 95
+@audio - memlock 4194304
+\end{lstlisting}
+
+USB tip: prefer USB 2.0 ports over 3.0, optionally \passthrough{\lstinline!echo 0 | sudo tee /sys/module/snd\_usb\_audio/parameters/vendor\_specific!}.
+Check: \passthrough{\lstinline!cpupower frequency-info -g!}.
+

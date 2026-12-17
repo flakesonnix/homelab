@@ -3,9 +3,8 @@
   config,
   pkgs,
   ...
-}: let
-  systemScripts = import ../../lib/system-scripts.nix pkgs;
-in {
+}:
+{
   options = {
     lucy.base = {
       enable = lib.mkEnableOption "Base configuration shared across all hosts";
@@ -21,13 +20,8 @@ in {
         description = "Default locale";
       };
       sshKey = lib.mkOption {
-        type = lib.types.str;
-        description = "SSH public key for user authentication";
-      };
-      sshKeyComment = lib.mkOption {
-        type = lib.types.str;
-        default = "lucy@dotfiles";
-        description = "SSH key comment";
+        type = lib.types.listOf lib.types.str;
+        description = "SSH public keys for user authentication (one per line, with comment)";
       };
       initrdSshPort = lib.mkOption {
         type = lib.types.int;
@@ -38,7 +32,7 @@ in {
 
     lucy.topology = lib.mkOption {
       type = lib.types.attrs;
-      default = {};
+      default = { };
       description = "Metadata for nix-topology rendering (icon, hardware.info, deviceType)";
     };
   };
@@ -76,9 +70,8 @@ in {
       onShutdown = "shutdown";
     };
 
-    # virt-manager GUI client (polkit rules included). Decoupled from the
-    # local daemon so remote-only use (qemu+ssh://mireo/system) keeps working
-    # while the local daemon stays disabled (x270 TPM workaround).
+    # virt-manager GUI client (polkit rules included). Local daemon on p53
+    # (TPM present) + remote mireo via qemu+ssh://10.8.0.1/system.
     programs.virt-manager.enable = lib.mkIf (!config.lucy.base.isServer) true;
 
     environment.systemPackages = with pkgs; [
@@ -88,33 +81,39 @@ in {
       wl-clipboard
     ];
 
-    users.users.lucy.extraGroups = lib.mkIf (!config.lucy.base.isServer) ["libvirtd"];
+    users.users.lucy.extraGroups = lib.mkIf (!config.lucy.base.isServer) [ "libvirtd" ];
 
     networking.firewall = {
       enable = true;
-      allowedTCPPorts =
-        [22]
-        ++ lib.optionals (!config.lucy.base.isServer) ([24800] ++ lib.range 5555 5585);
-      allowedUDPPorts = lib.optionals (!config.lucy.base.isServer) [5555 5585];
+      allowedTCPPorts = [
+        22
+      ]
+      ++ lib.optionals (!config.lucy.base.isServer) ([ 24800 ] ++ lib.range 5555 5585);
+      allowedUDPPorts = lib.optionals (!config.lucy.base.isServer) [
+        5555
+        5585
+      ];
     };
 
-    users.users.lucy.openssh.authorizedKeys.keys = [
-      "${config.lucy.base.sshKey} ${config.lucy.base.sshKeyComment}"
-    ];
+    users.users.lucy.openssh.authorizedKeys.keys = config.lucy.base.sshKey;
 
-    users.users.root.openssh.authorizedKeys.keys = [
-      "${config.lucy.base.sshKey} ${config.lucy.base.sshKeyComment}"
-    ];
+    users.users.root.openssh.authorizedKeys.keys = config.lucy.base.sshKey;
 
     boot.initrd.network.ssh = {
       enable = true;
       port = config.lucy.base.initrdSshPort;
-      hostKeys = ["/etc/secrets/initrd/ssh_host_ed25519_key"];
+      hostKeys = [ "/etc/secrets/initrd/ssh_host_ed25519_key" ];
       authorizedKeys = config.users.users.root.openssh.authorizedKeys.keys;
     };
-    boot.initrd.availableKernelModules = ["r8169" "e1000e"];
+    boot.initrd.availableKernelModules = [
+      "r8169"
+      "e1000e"
+    ];
 
-    nix.settings.trusted-users = ["root" "lucy"];
+    nix.settings.trusted-users = [
+      "root"
+      "lucy"
+    ];
     nix.settings.require-sigs = false;
 
     nix.gc = {
@@ -130,35 +129,5 @@ in {
     security.polkit.persistentAuthentication = lib.mkDefault true;
 
     boot.loader.efi.canTouchEfiVariables = true;
-
-    fileSystems = lib.optionalAttrs (!config.lucy.base.isServer) {
-      "/mnt/mireo/data" = {
-        device = "10.8.0.1:/data";
-        fsType = "nfs";
-        # Mounted on demand by the NetworkManager dispatcher (mkMireoDataDispatcher)
-        # only while mireo's NFS server answers, so programs touching ~/data fail
-        # instantly instead of hanging on the automount when we're away from home.
-        # soft + short timeo still keep mid-session drops from blocking apps for
-        # the default hard-mount 90s.
-        options = [
-          "noauto"
-          "soft"
-          "timeo=50"
-          "retrans=2"
-        ];
-      };
-    };
-
-    systemd.tmpfiles.rules = lib.optionals (!config.lucy.base.isServer) [
-      "d /mnt/mireo/data 0700 lucy lucy - -"
-      "L /home/lucy/data - - - - /mnt/mireo/data"
-    ];
-
-    networking.networkmanager.dispatcherScripts = lib.mkIf (!config.lucy.base.isServer) [
-      {
-        source = systemScripts.mkMireoDataDispatcher;
-        type = "basic";
-      }
-    ];
   };
 }

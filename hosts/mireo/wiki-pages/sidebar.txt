@@ -1,0 +1,30 @@
+===== Homelab =====
+
+  * [[:start|Übersicht]]
+  * [[:betrieb:erste_schritte|Erste Schritte]]
+  * [[:anleitungen:start|Praktische Guides]]
+  * [[:anleitungen:musik|Musik abspielen]]
+  * [[:anleitungen:zertifikate|Zertifikat installieren]]
+  * [[:dienste|Alle Dienste]]
+
+===== Infrastruktur =====
+
+  * [[:infrastruktur|Hosts & Speicher]]
+  * [[:hosts:microvms|MicroVMs]]
+  * [[:netzwerk:start|Netzwerk]]
+  * [[:referenz:adressen|Adressen & Ports]]
+
+===== Betrieb =====
+
+  * [[:betrieb|Betriebshandbuch]]
+  * [[:betrieb:deployment|Build & Deploy]]
+  * [[:betrieb:sicherung|Sicherung]]
+  * [[:hilfe:diagnose|Fehler finden]]
+  * [[:hilfe:notfall|Notfallhilfe]]
+
+===== Wissen =====
+
+  * [[:referenz:repository|Repository]]
+  * [[:referenz:befehle|Befehle]]
+  * [[:referenz:glossar|Glossar]]
+  * [[:betrieb:wiki_pflegen|Wiki bearbeiten]]
