@@ -75,7 +75,31 @@
         services.sunshine = {
           enable = true;
           autoStart = true;
-          capSysAdmin = true;
+          # X11 capture needs no capabilities. The setcap wrapper
+          # (/run/wrappers/bin/sunshine) runs glibc "secure mode", which
+          # ignores LD_LIBRARY_PATH — FFmpeg then cannot dlopen
+          # libcuda.so.1 and NVENC is unavailable (verified live in the
+          # guest 2026-12-17). Unwrapped binary + explicit driver path:
+          capSysAdmin = false;
+        };
+        systemd.user.services.sunshine = {
+          environment.LD_LIBRARY_PATH = "/run/opengl-driver/lib";
+          wants = [ "sunshine-tray-off.service" ];
+          after = [ "sunshine-tray-off.service" ];
+        };
+        # The Qt system tray aborts Sunshine in microVM guests: every Qt
+        # platform plugin fails to map ("failed to map to memory: No such
+        # device") from the virtiofs ro-store. Headless VM needs no tray.
+        systemd.user.services.sunshine-tray-off = {
+          description = "Keep Sunshine system tray off (headless microVM)";
+          serviceConfig.Type = "oneshot";
+          serviceConfig.ExecStart = "${pkgs.writeShellScript "sunshine-tray-off" ''
+            set -eu
+            conf="$HOME/.config/sunshine/sunshine.conf"
+            mkdir -p "$(dirname "$conf")"
+            touch "$conf"
+            grep -q '^system_tray' "$conf" || echo 'system_tray = off' >>"$conf"
+          ''}";
         };
         programs.steam.enable = true;
         users.users.lucy = {

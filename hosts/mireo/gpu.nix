@@ -197,6 +197,15 @@ in
     "vfio_iommu_type1"
     "vfio"
   ];
+  # microVM QEMU (user microvm) must open /dev/vfio/<group> (0600 root by
+  # kernel default). Without group+rule the gaming VM dies in a restart
+  # loop with "Could not open '/dev/vfio/2': Permission denied" (live
+  # 2026-12-17). Libvirt domains run QEMU as root and never hit this.
+  users.groups.vfio = { };
+  users.users.microvm.extraGroups = [ "vfio" ];
+  services.udev.extraRules = ''
+    KERNEL=="vfio/[0-9]*", GROUP="vfio", MODE="0660"
+  '';
 
   hardware.graphics.enable = true;
   # Headless server without X, but the nixpkgs NVIDIA module only pulls

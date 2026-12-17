@@ -188,6 +188,14 @@ assert
     "vfio-pci,host=01:00.1,id=gpu0audio"
   ];
 assert (vm "gaming").services.sunshine.enable && (vm "gaming").programs.steam.enable;
+# Sunshine in the guest: unwrapped binary (capSysAdmin off) so
+# LD_LIBRARY_PATH reaches libcuda for NVENC; tray disabled via oneshot.
+assert !(vm "gaming").services.sunshine.capSysAdmin;
+assert
+  (vm "gaming").systemd.user.services.sunshine.environment.LD_LIBRARY_PATH
+  == "/run/opengl-driver/lib";
+assert (vm "gaming").systemd.user.services ? sunshine-tray-off;
+assert lib.elem "vfio" host.users.users.microvm.extraGroups;
 assert lib.any (
   v: v.image == "gaming-data.img" && v.mountPoint == "/srv/games" && v.size == 65536
 ) (vm "gaming").microvm.volumes;
