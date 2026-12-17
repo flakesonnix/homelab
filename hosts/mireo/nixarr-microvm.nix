@@ -51,7 +51,10 @@ in
         {
           image = "nixarr-media.img";
           mountPoint = "/media";
-          size = 16384;
+          # 2026-12-17: 16G -> 116G (+100G for qBittorrent downloads in
+          # /media/qbittorrent). Image on mireo grown offline via
+          # truncate + resize2fs; microvm.nix does not resize existing images.
+          size = 118784;
         }
       ];
       shares = [

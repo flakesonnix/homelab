@@ -500,6 +500,10 @@ assert lib.any (v: v.image == "nixarr-state.img" && v.mountPoint == "/var/lib/ni
   (vm "nixarr").microvm.volumes;
 assert lib.any (v: v.image == "nixarr-media.img" && v.mountPoint == "/media")
   (vm "nixarr").microvm.volumes;
+# /media (qBittorrent downloads): 16G + 100G = 116G, see nixarr-microvm.nix.
+assert lib.any (
+  v: v.image == "nixarr-media.img" && v.mountPoint == "/media" && v.size == 118784
+) (vm "nixarr").microvm.volumes;
 assert lib.all (name: host.services.caddy.virtualHosts ? "http://${name}.home.arpa") [
   "prowlarr"
   "sonarr"
