@@ -96,11 +96,15 @@
               Type = "simple";
               Restart = "on-failure";
               RestartSec = 15;
-              Environment = [ "HOME=/root" ];
+              Environment = [
+                "HOME=/root"
+                "PATH=/run/current-system/sw/bin:/usr/bin:/bin"
+              ];
               ExecStart = "${pkgs.writeShellScript "nixlfs-build" ''
                 set -o pipefail
                 export HOME=/root
                 src=/data/nixlfs/src/NixLFS
+                git config --global --add safe.directory "$src" 2>/dev/null || true
                 mkdir -p "$(dirname "$src")" /data/nixlfs/log
                 # Clone once; afterwards the checkout is managed manually
                 # (ssh/rsync) - no auto-pull on restart.
