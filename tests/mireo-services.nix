@@ -240,17 +240,16 @@ assert lib.any (s: s.tag == "ro-store" && s.cache == "metadata") (vm "dns").micr
 # Virtio-balloon (free-page reporting) on all guests; KSM ordered first.
 assert lib.all (name: (vm name).microvm.balloon) (lib.attrNames host.microvm.vms);
 assert host.systemd.services ? enable-ksm;
-assert
-  lib.all
-    (name: lib.elem "enable-ksm.service" host.systemd.services."microvm@${name}".after)
-    (lib.attrNames host.microvm.vms);
+assert lib.all (name: lib.elem "enable-ksm.service" host.systemd.services."microvm@${name}".after) (
+  lib.attrNames host.microvm.vms
+);
 # Autostart RAM budget (declared MiB, jellyfin spec included though
 # /data-gated): round-3 total after the V6 reverts. Guards creep.
-assert
-  (lib.foldl' (acc: n: acc + (vm n).microvm.mem) 0 (
+assert (
+  lib.foldl' (acc: n: acc + (vm n).microvm.mem) 0 (
     lib.attrNames (lib.filterAttrs (_: v: v.autostart) host.microvm.vms)
-  )
-  == 17536);
+  ) == 17536
+);
 assert !(host.services.uptime-kuma-sync.monitors ? network-services);
 assert builtins.any (
   p: p ? name && lib.hasPrefix "gpu-switch" p.name
