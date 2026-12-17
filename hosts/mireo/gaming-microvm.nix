@@ -127,8 +127,41 @@
           ''}";
         };
         programs.steam.enable = true;
+        programs.gamemode.enable = true;
+        programs.fish.enable = true;
+        # CLI tools (mirrors the p53 selection) + gaming launchers.
+        # Binaries live in the read-only store; configs under ~ are
+        # ephemeral unless on a volume (see sunshine-data above).
+        environment.systemPackages = with pkgs; [
+          git
+          helix
+          emacs-pgtk
+          neovim
+          fzf
+          bat
+          eza
+          ripgrep
+          fd
+          jq
+          wget
+          curl
+          htop
+          btop
+          fastfetch
+          tmux
+          gh
+          python3
+          alacritty
+          heroic
+          lutris
+          protonup-qt
+          mangohud
+          gamescope
+          vesktop
+        ];
         users.users.lucy = {
           isNormalUser = true;
+          shell = pkgs.fish;
           extraGroups = [
             "wheel"
             "video"

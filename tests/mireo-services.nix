@@ -188,6 +188,27 @@ assert
     "vfio-pci,host=01:00.1,id=gpu0audio"
   ];
 assert (vm "gaming").services.sunshine.enable && (vm "gaming").programs.steam.enable;
+assert (vm "gaming").programs.gamemode.enable;
+assert (vm "gaming").users.users.lucy.shell.pname == "fish";
+assert lib.all (n: lib.any (p: p.pname == n) (vm "gaming").environment.systemPackages) [
+  "git"
+  "helix"
+  "emacs-pgtk"
+  "neovim"
+  "fzf"
+  "bat"
+  "eza"
+  "ripgrep"
+  "fd"
+  "jq"
+  "alacritty"
+  "heroic"
+  "lutris"
+  "protonup-qt"
+  "mangohud"
+  "gamescope"
+  "vesktop"
+];
 assert (vm "gaming").services.xserver.desktopManager.cinnamon.enable;
 assert (vm "gaming").services.displayManager.defaultSession == "cinnamon";
 assert !(vm "gaming").services.xserver.windowManager.openbox.enable;
