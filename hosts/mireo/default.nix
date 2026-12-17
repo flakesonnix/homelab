@@ -41,6 +41,7 @@
     # ./maps-microvm.nix # Unimplemented maps stack; retain existing disk images.
     ./fxsync-microvm.nix
     ./openclaw-microvm.nix
+    ./nixlfs-microvm.nix
   ];
 
   # All microvm tap interfaces join the LAN bridge.

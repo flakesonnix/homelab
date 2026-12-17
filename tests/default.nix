@@ -867,6 +867,7 @@ let
     "documents"
     "fxsync"
     "media"
+    "nixlfs"
     "sync"
   ];
   checkMicrovmSecretsShares = builtins.all builtins.isBool (

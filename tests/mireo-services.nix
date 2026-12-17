@@ -284,7 +284,7 @@ assert lib.all (name: lib.elem "enable-ksm.service" host.systemd.services."micro
 assert (
   lib.foldl' (acc: n: acc + (vm n).microvm.mem) 0 (
     lib.attrNames (lib.filterAttrs (_: v: v.autostart) host.microvm.vms)
-  ) == 14464
+  ) == 18560
 );
 assert !(host.services.uptime-kuma-sync.monitors ? network-services);
 assert builtins.any (
