@@ -188,6 +188,9 @@ assert
     "vfio-pci,host=01:00.1,id=gpu0audio"
   ];
 assert (vm "gaming").services.sunshine.enable && (vm "gaming").programs.steam.enable;
+assert (vm "gaming").services.xserver.desktopManager.cinnamon.enable;
+assert (vm "gaming").services.displayManager.defaultSession == "cinnamon";
+assert !(vm "gaming").services.xserver.windowManager.openbox.enable;
 # Sunshine in the guest: unwrapped binary (capSysAdmin off) so
 # LD_LIBRARY_PATH reaches libcuda for NVENC; tray disabled via oneshot.
 assert !(vm "gaming").services.sunshine.capSysAdmin;

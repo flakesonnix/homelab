@@ -66,11 +66,18 @@
               Modes "1920x1080"
             EndSubSection
           '';
-          windowManager.openbox.enable = true;
         };
-        services.displayManager.autoLogin = {
-          enable = true;
-          user = "lucy";
+        # Cinnamon desktop (X11) instead of Openbox. LightDM autologin
+        # from the shared base stays; the forced-mode DFP-0 framebuffer
+        # above gives Cinnamon a 1920x1080 display headless and
+        # Sunshine captures this X11 session.
+        services.xserver.desktopManager.cinnamon.enable = true;
+        services.displayManager = {
+          defaultSession = "cinnamon";
+          autoLogin = {
+            enable = true;
+            user = "lucy";
+          };
         };
         services.sunshine = {
           enable = true;
