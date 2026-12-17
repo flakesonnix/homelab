@@ -100,31 +100,40 @@
           # guest 2026-12-17). Unwrapped binary + explicit driver path:
           capSysAdmin = false;
         };
-        systemd.user.services.sunshine = {
-          environment.LD_LIBRARY_PATH = "/run/opengl-driver/lib";
-          wants = [ "sunshine-conf.service" ];
-          after = [ "sunshine-conf.service" ];
-        };
-        # Headless-microVM Sunshine fixes, written before the service:
+        systemd.user.services.sunshine.environment.LD_LIBRARY_PATH = "/run/opengl-driver/lib";
+        # Headless-microVM Sunshine state fixes (systemd.services below,
+        # runs as root before the user manager):
+        # - the state volume's root directory is root-owned after mount
+        #   (tmpfiles runs before the volume mount), so chown it to lucy
+        #   or Sunshine cannot create credentials/ or its config;
         # - system_tray=off: the Qt system tray aborts Sunshine in
         #   microVM guests (every Qt platform plugin fails to map from
-        #   the virtiofs ro-store, "failed to map to memory").
+        #   the virtiofs ro-store, "failed to map to memory");
         # - csrf_allowed_origins: Sunshine's CSRF protection blocks the
         #   Web-UI credential POST when accessed by IP/hostname origin
         #   (verified live: "CSRF protection blocked request from
         #   origin: https://10.8.0.38:47990" on password setup).
-        systemd.user.services.sunshine-conf = {
-          description = "Sunshine config for headless microVM (tray off, CSRF origins)";
-          serviceConfig.Type = "oneshot";
-          serviceConfig.ExecStart = "${pkgs.writeShellScript "sunshine-conf" ''
-            set -eu
-            conf="$HOME/.config/sunshine/sunshine.conf"
-            mkdir -p "$(dirname "$conf")"
-            touch "$conf"
-            grep -q '^system_tray' "$conf" || echo 'system_tray = off' >>"$conf"
-            grep -q '^csrf_allowed_origins' "$conf" || \
-              echo 'csrf_allowed_origins = https://10.8.0.38:47990,https://gaming.home.arpa:47990' >>"$conf"
-          ''}";
+        systemd.services.sunshine-conf = {
+          description = "Sunshine state volume + config for headless microVM (tray off, CSRF origins)";
+          wantedBy = [ "multi-user.target" ];
+          before = [ "user@1000.service" ];
+          unitConfig.RequiresMountsFor = "/home/lucy/.config/sunshine";
+          serviceConfig = {
+            Type = "oneshot";
+            RemainAfterExit = true;
+            ExecStart = "${pkgs.writeShellScript "sunshine-conf" ''
+              set -eu
+              state=/home/lucy/.config/sunshine
+              chown lucy:users "$state"
+              install -d -o lucy -g users "$state/credentials"
+              conf="$state/sunshine.conf"
+              touch "$conf"
+              grep -q '^system_tray' "$conf" || echo 'system_tray = off' >>"$conf"
+              grep -q '^csrf_allowed_origins' "$conf" || \
+                echo 'csrf_allowed_origins = https://10.8.0.38:47990,https://gaming.home.arpa:47990' >>"$conf"
+              chown lucy:users "$conf"
+            ''}";
+          };
         };
         programs.steam.enable = true;
         programs.gamemode.enable = true;
