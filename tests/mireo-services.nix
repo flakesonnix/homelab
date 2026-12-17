@@ -203,6 +203,9 @@ assert lib.elem "vfio" host.users.users.microvm.extraGroups;
 assert lib.any (
   v: v.image == "gaming-data.img" && v.mountPoint == "/srv/games" && v.size == 65536
 ) (vm "gaming").microvm.volumes;
+assert lib.any (
+  v: v.image == "sunshine-data.img" && v.mountPoint == "/home/lucy/.config/sunshine" && v.size == 256
+) (vm "gaming").microvm.volumes;
 assert host.services.ollama.enable;
 assert lib.hasInfix "-DCMAKE_CUDA_ARCHITECTURES='61'" host.services.ollama.package.preBuild;
 assert lib.hasInfix "-DOLLAMA_LLAMA_BACKENDS=cuda_v12" host.services.ollama.package.preBuild;

@@ -36,6 +36,17 @@
           user = "lucy";
           group = "users";
         }
+        {
+          # Sunshine credentials/state must survive guest reboots: the
+          # microVM rootfs is ephemeral, so without this volume every
+          # restart resets the WebUI password, Moonlight pairing and
+          # the TLS certificate (verified live 2026-12-17).
+          image = "sunshine-data.img";
+          mountPoint = "/home/lucy/.config/sunshine";
+          size = 256;
+          user = "lucy";
+          group = "users";
+        }
       ];
       config = {
         # Pascal needs the proprietary driver for NVENC encode in Sunshine
