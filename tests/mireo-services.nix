@@ -194,7 +194,8 @@ assert !(vm "gaming").services.sunshine.capSysAdmin;
 assert
   (vm "gaming").systemd.user.services.sunshine.environment.LD_LIBRARY_PATH
   == "/run/opengl-driver/lib";
-assert (vm "gaming").systemd.user.services ? sunshine-tray-off;
+assert (vm "gaming").systemd.user.services ? sunshine-conf;
+assert lib.elem "sunshine-conf.service" (vm "gaming").systemd.user.services.sunshine.wants;
 assert lib.elem "vfio" host.users.users.microvm.extraGroups;
 assert lib.any (
   v: v.image == "gaming-data.img" && v.mountPoint == "/srv/games" && v.size == 65536

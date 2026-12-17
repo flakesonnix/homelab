@@ -84,21 +84,28 @@
         };
         systemd.user.services.sunshine = {
           environment.LD_LIBRARY_PATH = "/run/opengl-driver/lib";
-          wants = [ "sunshine-tray-off.service" ];
-          after = [ "sunshine-tray-off.service" ];
+          wants = [ "sunshine-conf.service" ];
+          after = [ "sunshine-conf.service" ];
         };
-        # The Qt system tray aborts Sunshine in microVM guests: every Qt
-        # platform plugin fails to map ("failed to map to memory: No such
-        # device") from the virtiofs ro-store. Headless VM needs no tray.
-        systemd.user.services.sunshine-tray-off = {
-          description = "Keep Sunshine system tray off (headless microVM)";
+        # Headless-microVM Sunshine fixes, written before the service:
+        # - system_tray=off: the Qt system tray aborts Sunshine in
+        #   microVM guests (every Qt platform plugin fails to map from
+        #   the virtiofs ro-store, "failed to map to memory").
+        # - csrf_allowed_origins: Sunshine's CSRF protection blocks the
+        #   Web-UI credential POST when accessed by IP/hostname origin
+        #   (verified live: "CSRF protection blocked request from
+        #   origin: https://10.8.0.38:47990" on password setup).
+        systemd.user.services.sunshine-conf = {
+          description = "Sunshine config for headless microVM (tray off, CSRF origins)";
           serviceConfig.Type = "oneshot";
-          serviceConfig.ExecStart = "${pkgs.writeShellScript "sunshine-tray-off" ''
+          serviceConfig.ExecStart = "${pkgs.writeShellScript "sunshine-conf" ''
             set -eu
             conf="$HOME/.config/sunshine/sunshine.conf"
             mkdir -p "$(dirname "$conf")"
             touch "$conf"
             grep -q '^system_tray' "$conf" || echo 'system_tray = off' >>"$conf"
+            grep -q '^csrf_allowed_origins' "$conf" || \
+              echo 'csrf_allowed_origins = https://10.8.0.38:47990,https://gaming.home.arpa:47990' >>"$conf"
           ''}";
         };
         programs.steam.enable = true;
