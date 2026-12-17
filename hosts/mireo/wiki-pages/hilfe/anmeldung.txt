@@ -2,7 +2,7 @@
 
 ===== Zuerst den richtigen Weg wählen =====
 
-Wiki/Paperless/Dashboard verwenden den zentralen Gateway. Grafana/Jellyfin haben native LDAP-Anmeldung. Immich hat eigene Konten. Firefox verwendet ein Mozilla-Konto. Das LDAP-Passwort überall auszuprobieren ist keine sichere Diagnose.
+Wiki/Paperless/Dashboard verwenden den zentralen Gateway. Grafana/Jellyfin haben native LDAP-Anmeldung. Firefox verwendet ein Mozilla-Konto. Das LDAP-Passwort überall auszuprobieren ist keine sichere Diagnose.
 
 ===== Prüfliste =====
 

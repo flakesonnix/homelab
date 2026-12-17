@@ -28,7 +28,7 @@ Fehlerhaftes ext4 nicht durch einen Testschreibzugriff prüfen. Dateisystemrepar
 
 ===== Gast-Volumes =====
 
-''/data/immich'', ''/data/paperless'' und ''/media'' im nixarr-Gast sind eigene virtuelle Datenträger. Ein ähnlicher Pfadname sagt nichts über die Host-Platte aus.
+''/data/paperless'' und ''/media'' im nixarr-Gast sind eigene virtuelle Datenträger. Ein ähnlicher Pfadname sagt nichts über die Host-Platte aus.
 
 Auf dem Host zeigen ''df'' und ''du'' den Speicher der Image-Dateien, im Gast ''df'' die Dateisystemkapazität im Image. Bei Sparse-Dateien kann die belegte Hostgröße kleiner sein als die logische Größe.
 

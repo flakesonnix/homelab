@@ -12,7 +12,6 @@
     ./sshkeys-microvm.nix
     ./uptime-kuma-microvm.nix
     ./jellyfin-microvm.nix
-    ./media-microvm.nix
     ./nixarr-microvm.nix
     ./ntp-microvm.nix
     ./lldap-microvm.nix
@@ -33,6 +32,7 @@
     # uncomment to activate — IPs/DNS stay reserved in vm-ips.nix, so there is
     # no address conflict):
     # ./network-services-microvm.nix # self-described empty stub (2026-12-16)
+    # ./media-microvm.nix # Immich dropped 2026-12-17; data volume retained on host
     # ./identity-microvm.nix
     # ./postgres-microvm.nix
     # ./devops-microvm.nix

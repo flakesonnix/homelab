@@ -23,7 +23,6 @@ let
     };
   ldapWeb = import ../data/network/ldap-web.nix;
   serviceNames = {
-    immich = "10.8.0.1";
     music = "10.8.0.1";
     ntfy = "10.8.0.23";
     attic = "10.8.0.1";
@@ -211,7 +210,6 @@ assert (vm "nixarr").microvm.mem == 3072;
 assert (vm "communication").microvm.mem == 1024;
 # RAM audit round 2 (live guest `used`, 2026-12-14): ~3.5G less QEMU
 # allocation across 13 VMs (see per-spec comments in hosts/mireo/).
-assert (vm "media").microvm.mem == 3072;
 assert (vm "documents").microvm.mem == 1792;
 # RAM audit 3 (2026-12-16, live guest avail): small-tier right-sizing.
 assert (vm "artifacts").microvm.mem == 512;
@@ -244,11 +242,12 @@ assert lib.all (name: lib.elem "enable-ksm.service" host.systemd.services."micro
   lib.attrNames host.microvm.vms
 );
 # Autostart RAM budget (declared MiB, jellyfin spec included though
-# /data-gated): round-3 total after the V6 reverts. Guards creep.
+# /data-gated): round-3 total after V6 reverts, minus media/Immich
+# (dropped 2026-12-17). Guards creep.
 assert (
   lib.foldl' (acc: n: acc + (vm n).microvm.mem) 0 (
     lib.attrNames (lib.filterAttrs (_: v: v.autostart) host.microvm.vms)
-  ) == 17536
+  ) == 14464
 );
 assert !(host.services.uptime-kuma-sync.monitors ? network-services);
 assert builtins.any (
@@ -505,8 +504,6 @@ assert lib.all (name: dashboardTiles.${name}.href == "https://${lib.toLower name
   "qBittorrent"
 ];
 assert dashboardTiles.Mastodon.href == "https://cuddles.jetzt/";
-assert dashboardTiles.Immich.href == "https://immich.home.arpa/";
-assert dashboardTiles."immich.home.arpa".href == "https://immich.home.arpa/";
 assert dashboardTiles.Jitsi.href == "https://radmobil.casa/";
 assert dashboardTiles.Paperless.href == "https://paperless.home.arpa/";
 assert lib.all
@@ -712,8 +709,6 @@ pkgs.testers.runNixOSTest {
         for name in ["Sonarr", "Radarr", "Prowlarr", "Bazarr", "qBittorrent"]:
             assert tiles[name]["href"] == f"https://{name.lower()}.home.arpa/"
         assert tiles["Mastodon"]["href"] == "https://cuddles.jetzt/"
-        assert tiles["Immich"]["href"] == "https://immich.home.arpa/"
-        assert tiles["immich.home.arpa"]["href"] == "https://immich.home.arpa/"
         assert tiles["Jitsi"]["href"] == "https://radmobil.casa/"
         assert tiles["Paperless"]["href"] == "https://paperless.home.arpa/"
         communication_links = ${builtins.toJSON communicationLinks}

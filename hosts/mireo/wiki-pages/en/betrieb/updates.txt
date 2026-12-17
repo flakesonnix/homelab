@@ -24,7 +24,7 @@ These are instructions, not an automatic update job. A full check can take time 
 
 ===== Particular care =====
 
-  * Immich and Matrix: consider database and application versions together.
+  * Matrix: consider database and application versions together.
   * PostgreSQL: a major upgrade is not just a package replacement.
   * Firefox Sync: review local build-compatibility adjustments when changing packages.
   * DokuWiki: the template builds on the bundled standard template; test editor, media manager, search and mobile layout.

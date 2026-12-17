@@ -28,7 +28,7 @@ Do not test damaged ext4 by attempting writes. Perform filesystem repair only of
 
 ===== Guest volumes =====
 
-''/data/immich'', ''/data/paperless'' and ''/media'' in the nixarr guest are separate virtual disks. Similar path names do not identify the host disk.
+''/data/paperless'' and ''/media'' in the nixarr guest are separate virtual disks. Similar path names do not identify the host disk.
 
 On the host, ''df'' and ''du'' describe image-file storage; inside the guest, ''df'' describes the image's filesystem capacity. Sparse files can occupy less host space than their logical size.
 

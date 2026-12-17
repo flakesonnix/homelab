@@ -8,7 +8,6 @@ Für Browser immer den Dienstnamen verwenden, nicht die Backend-IP. Bei **Gatewa
 | Homepage | [[https://start.home.arpa/|Dashboard]] | [[:dienste:dashboard|Startseite]] · Gateway |
 | DokuWiki | [[https://wiki.home.arpa/|Wiki]] | [[:dienste:wiki|Wiki]] · Gateway |
 | Paperless-ngx | [[https://paperless.home.arpa/|Dokumente]] | [[:dienste:paperless|Scannen und Archivieren]] · Gateway |
-| Immich | [[https://immich.home.arpa/|Fotos]] | [[:dienste:immich|Fotos und Mobilgeräte]] · eigenes Konto |
 | Jellyfin | [[https://jellyfin.home.arpa/|Medien]] | [[:dienste:jellyfin|Wiedergabe]] · natives LDAP; benötigt Host-''/data'' |
 | Musicbox | [[https://music.home.arpa/|Musiksteuerung]] | [[:dienste:musik|Audio am Mischpult]] · Gateway |
 | CUPS | [[http://cups.home.arpa:631/|Druckserver]] | [[:dienste:drucken|Lexmark drucken]] · IPP |

@@ -35,7 +35,7 @@ Run steps individually and inspect exit statuses. If copying fails, restart the 
 
 ===== Other applications =====
 
-Matrix needs its data and PostgreSQL; Immich needs media and database; Firefox Sync needs database and generated secrets. Blindly copying a live database file is not a consistent SQL backup.
+Matrix needs its data and PostgreSQL; Firefox Sync needs database and generated secrets. Blindly copying a live database file is not a consistent SQL backup.
 
 ===== Verification =====
 

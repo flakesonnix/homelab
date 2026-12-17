@@ -17,7 +17,7 @@ System changes belong in the repository; content and application data remain per
 ===== Routine checks =====
 
   - Check ''systemctl --failed'' on mireo.
-  - Check free space on the root filesystem and VM volumes; Immich and downloads can grow quickly.
+  - Check free space on the root filesystem and VM volumes; downloads can grow quickly.
   - Review Uptime Kuma and Grafana; a working HTTP login does not prove a healthy database.
   - Record changes and manual interventions with dates, without logging secrets.
   - Before risky changes, create a recoverable backup. No automatic backup service is configured here.

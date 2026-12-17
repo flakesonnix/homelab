@@ -12,7 +12,6 @@ Guests run with QEMU on mireo and connect to ''br0'' through taps. VM name, DNS 
 | ntp | 10.8.0.11 | 256 | chrony / UDP 123 |
 | lldap | 10.8.0.12 | 384 | directory service |
 | artifacts | 10.8.0.20 | 512 | Attic cache |
-| media | 10.8.0.21 | 3072 | Immich, independent 64-GiB data volume |
 | documents | 10.8.0.22 | 1792 | Paperless-ngx |
 | communication | 10.8.0.23 | 1024 | Matrix, PostgreSQL and ntfy |
 | remote | 10.8.0.25 | 256 | RustDesk |

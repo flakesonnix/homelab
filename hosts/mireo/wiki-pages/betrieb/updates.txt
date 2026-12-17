@@ -24,7 +24,7 @@ Diese Befehle sind eine Anleitung, kein automatischer Updatejob. Ein vollständi
 
 ===== Besondere Vorsicht =====
 
-  * Immich und Matrix: Datenbank- und Anwendungsversion gemeinsam betrachten.
+  * Matrix: Datenbank- und Anwendungsversion gemeinsam betrachten.
   * PostgreSQL: Major-Upgrades nicht mit einem simplen Paketwechsel gleichsetzen.
   * Firefox Sync: lokale Build-Kompatibilitätsanpassungen beim Paketwechsel prüfen.
   * DokuWiki: Template baut auf dem mitgelieferten Standardtemplate auf; Editor, Medienmanager, Suche und Mobilansicht testen.

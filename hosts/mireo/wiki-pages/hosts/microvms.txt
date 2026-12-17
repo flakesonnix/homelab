@@ -12,7 +12,6 @@ Die Gäste laufen mit QEMU auf mireo und sind über Taps mit ''br0'' verbunden. 
 | ntp | 10.8.0.11 | 256 | chrony / UDP 123 |
 | lldap | 10.8.0.12 | 384 | Verzeichnisdienst |
 | artifacts | 10.8.0.20 | 512 | Attic-Cache |
-| media | 10.8.0.21 | 3072 | Immich, eigenes 64-GiB-Datenvolume |
 | documents | 10.8.0.22 | 1792 | Paperless-ngx |
 | communication | 10.8.0.23 | 1024 | Matrix, PostgreSQL und ntfy |
 | remote | 10.8.0.25 | 256 | RustDesk |

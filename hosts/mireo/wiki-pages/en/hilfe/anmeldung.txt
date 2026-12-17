@@ -2,7 +2,7 @@
 
 ===== Choose the correct authentication path =====
 
-Wiki/Paperless/dashboard use the central gateway. Grafana/Jellyfin use native LDAP. Immich has separate accounts. Firefox uses a Mozilla account. Trying the LDAP password everywhere is not safe troubleshooting.
+Wiki/Paperless/dashboard use the central gateway. Grafana/Jellyfin use native LDAP. Firefox uses a Mozilla account. Trying the LDAP password everywhere is not safe troubleshooting.
 
 ===== Checklist =====
 

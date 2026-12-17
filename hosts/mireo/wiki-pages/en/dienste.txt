@@ -8,7 +8,6 @@ In browsers, use the service hostname rather than its backend IP. **Gateway** me
 | Homepage | [[https://start.home.arpa/|Dashboard]] | [[:en:dienste:dashboard|Start page]] · gateway |
 | DokuWiki | [[https://wiki.home.arpa/|Wiki]] | [[:en:dienste:wiki|Wiki]] · gateway |
 | Paperless-ngx | [[https://paperless.home.arpa/|Documents]] | [[:en:dienste:paperless|Scanning and archiving]] · gateway |
-| Immich | [[https://immich.home.arpa/|Photos]] | [[:en:dienste:immich|Photos and mobile devices]] · separate account |
 | Jellyfin | [[https://jellyfin.home.arpa/|Media]] | [[:en:dienste:jellyfin|Playback]] · native LDAP; requires host ''/data'' |
 | Musicbox | [[https://music.home.arpa/|Music controls]] | [[:en:dienste:musik|Mixer audio]] · gateway |
 | CUPS | [[http://cups.home.arpa:631/|Print server]] | [[:en:dienste:drucken|Lexmark printing]] · IPP |

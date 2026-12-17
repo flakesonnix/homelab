@@ -27,7 +27,7 @@ Find operating instructions, dependencies and help with outages here. The curren
 
 ===== Important operating status =====
 
-**The large host disk mounted at ''/data'' is offline.** NFS and dependent guests, especially Jellyfin, are skipped without the mount. Wiki, Paperless, Immich, nixarr and the new Musicbox use other storage paths. Never try to “repair” this by writing into the unmounted ''/data'' directory.
+**The large host disk mounted at ''/data'' is offline.** NFS and dependent guests, especially Jellyfin, are skipped without the mount. Wiki, Paperless, nixarr and the new Musicbox use other storage paths. Never try to “repair” this by writing into the unmounted ''/data'' directory.
 
 **Persistence is not a backup.** This wiki does not configure automatic backups. The repository does not replace VM volumes, database contents or private keys.
 

@@ -27,7 +27,7 @@ Hier stehen Bedienung, Abhängigkeiten und Hilfe bei Ausfällen. Grundlage ist d
 
 ===== Wichtiger Betriebsstand =====
 
-**Der große Host-Datenträger ''/data'' ist offline.** NFS und davon abhängige Gäste, insbesondere Jellyfin, werden ohne Mount übersprungen. Wiki, Paperless, Immich, nixarr und die neue Musicbox verwenden andere Speicherwege. Niemals zum „Reparieren“ in das ungemountete ''/data'' schreiben.
+**Der große Host-Datenträger ''/data'' ist offline.** NFS und davon abhängige Gäste, insbesondere Jellyfin, werden ohne Mount übersprungen. Wiki, Paperless, nixarr und die neue Musicbox verwenden andere Speicherwege. Niemals zum „Reparieren“ in das ungemountete ''/data'' schreiben.
 
 **Persistenz ist kein Backup.** Dieses Wiki richtet keine automatische Sicherung ein. Das Repository ersetzt weder VM-Volumes noch Datenbankinhalte oder private Schlüssel.
 

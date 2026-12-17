@@ -17,7 +17,7 @@
 ===== Regelmäßige Kontrolle =====
 
   - Auf mireo ''systemctl --failed'' prüfen.
-  - Platzverbrauch von Root-Dateisystem und VM-Volumes prüfen; Immich und Downloads können schnell wachsen.
+  - Platzverbrauch von Root-Dateisystem und VM-Volumes prüfen; Downloads können schnell wachsen.
   - Uptime Kuma und Grafana prüfen; ein erfolgreicher HTTP-Login beweist noch keine gesunde Datenbank.
   - Änderungen und manuelle Eingriffe mit Datum dokumentieren, ohne Geheimnisse zu protokollieren.
   - Vor einer riskanten Änderung eine wiederherstellbare Sicherung erstellen. Es gibt hier keinen eingerichteten automatischen Backup-Dienst.

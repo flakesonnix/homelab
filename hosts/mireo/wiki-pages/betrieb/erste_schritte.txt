@@ -8,7 +8,7 @@
   - Mit LDAP-Benutzername und Passwort anmelden; für normale Dienste ist die Gruppe ''users'' erforderlich.
   - Im [[:dienste|Dienstekatalog]] die gewünschte Anwendung wählen.
 
-Immich verwendet ein eigenes Konto; Firefox Sync behält das Mozilla-Konto. Die jeweilige Dienstseite beschreibt Abweichungen. Browserwarnungen nicht dauerhaft wegklicken und Passwörter nicht auf einer Seite mit unerwartetem Hostnamen eingeben.
+Firefox Sync behält das Mozilla-Konto. Die jeweilige Dienstseite beschreibt Abweichungen. Browserwarnungen nicht dauerhaft wegklicken und Passwörter nicht auf einer Seite mit unerwartetem Hostnamen eingeben.
 
 ===== Als Administrator =====
 

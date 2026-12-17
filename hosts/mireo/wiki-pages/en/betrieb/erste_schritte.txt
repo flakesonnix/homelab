@@ -8,7 +8,7 @@
   - Sign in with LDAP username and password; normal services require ''users'' membership.
   - Choose the desired application in the [[:en:dienste|service catalogue]].
 
-Immich uses a separate account; Firefox Sync retains the Mozilla account. Each service page explains exceptions. Do not permanently dismiss browser warnings or enter passwords at unexpected hostnames.
+Firefox Sync retains the Mozilla account. Each service page explains exceptions. Do not permanently dismiss browser warnings or enter passwords at unexpected hostnames.
 
 ===== As an administrator =====
 

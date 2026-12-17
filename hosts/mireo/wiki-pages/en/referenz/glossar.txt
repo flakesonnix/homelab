@@ -28,7 +28,7 @@
 
 ===== Common confusions =====
 
-  * VM ''media'' means Immich; DNS alias ''media.home.arpa'' belongs to the Jellyfin web entry.
+  * VM ''media'' was Immich (decommissioned 12/2026); DNS alias ''media.home.arpa'' belongs to the Jellyfin web entry.
   * Guest ''network-services'' is not the DHCP/DNS server.
   * Guest ''/data/paperless'' is not host ''/data''.
   * NixOS rollback is not database restoration.

@@ -28,7 +28,7 @@ The physical LAN ports ''enp9s0'', ''enp3s0f0'' and ''enp3s0f1'' belong to ''br0
   * **Nix store:** reproducible software and configuration, not an application-data backup.
   * **MicroVM images:** files in ''/var/lib/microvms/<vm>/'' on mireo, mounted at application-specific paths inside guests.
   * **Host ''/data'':** currently offline; the empty directory is not a substitute.
-  * **Guest ''/data/immich'' or ''/data/paperless'':** independent VM volumes, not the offline host mount.
+  * **Guest ''/data/paperless'':** independent VM volume, not the offline host mount.
   * **''/run/secrets'':** secrets decrypted at runtime; do not copy them into the wiki or backup logs.
 
 Next: [[:en:netzwerk:start|Network]] · [[:en:betrieb:speicher|Storage operations]] · [[:en:referenz:adressen|Address plan]].

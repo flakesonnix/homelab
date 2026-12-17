@@ -35,7 +35,7 @@ Diese Schritte einzeln mit Prüfung der Rückgabewerte ausführen. Bei Kopierfeh
 
 ===== Andere Anwendungen =====
 
-Matrix benötigt Daten und PostgreSQL, Immich Medien und Datenbank, Firefox Sync Datenbank und generierte Secrets. Eine laufende Datenbankdatei blind zu kopieren ist kein konsistenter SQL-Backup.
+Matrix benötigt Daten und PostgreSQL, Firefox Sync Datenbank und generierte Secrets. Eine laufende Datenbankdatei blind zu kopieren ist kein konsistenter SQL-Backup.
 
 ===== Sicherung prüfen =====
 

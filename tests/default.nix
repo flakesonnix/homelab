@@ -1186,7 +1186,6 @@ in
   topology-unit = topologyUnit;
   builders-unit = buildersUnit;
   uptime-kuma = import ./uptime-kuma.nix { inherit pkgs lib self; };
-  immich = import ./immich.nix { inherit pkgs lib self; };
   mireo-services = import ./mireo-services.nix { inherit pkgs lib self; };
   windows-gaming = import ./windows-gaming.nix { inherit pkgs lib self; };
   lldap = import ./lldap.nix { inherit pkgs lib self; };

@@ -11,9 +11,7 @@ Do not delete originals before successful archiving and an independent backup. S
 
 ===== Backing up phone photos =====
 
-Configure the Immich app with ''https://immich.home.arpa'' and your **Immich account**. Internal CA trust and network access must work on the phone. Upload a test photo and verify it through the web interface before enabling desired albums.
-
-A second copy on the homelab host is not an independent backup. Do not remove all phone photos after the first green upload counter. [[:en:dienste:immich|Immich handbook]].
+Immich was decommissioned on 2026-12-17 — there is no active photo service in the homelab anymore. Existing photos remain in the former ''media'' VM's data volume on mireo (''/var/lib/microvms/media/''); a second copy on the homelab host is not an independent backup anyway.
 
 ===== Controlling shared music =====
 

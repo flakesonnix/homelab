@@ -11,9 +11,7 @@ Originale nicht vor der erfolgreichen Archivierung und unabhängigen Sicherung l
 
 ===== Fotos vom Telefon sichern =====
 
-Die Immich-App mit ''https://immich.home.arpa'' und dem **Immich-Konto** einrichten. Interne CA und Netzweg müssen auf dem Telefon funktionieren. Erst ein Testfoto hochladen und in der Weboberfläche prüfen, dann gewünschte Alben aktivieren.
-
-Eine zweite Kopie auf dem Homelab-Host ersetzt keine unabhängige Sicherung. Nicht alle Fotos nach dem ersten grünen Uploadzähler vom Telefon entfernen. [[:dienste:immich|Immich-Handbuch]].
+Immich wurde am 17.12.2026 stillgelegt — es gibt keinen aktiven Fotodienst mehr im Homelab. Die vorhandenen Fotos bleiben im Datenvolume der früheren ''media''-VM auf mireo erhalten (''/var/lib/microvms/media/''); eine zweite Kopie auf dem Homelab-Host ersetzt ohnehin keine unabhängige Sicherung.
 
 ===== Gemeinsame Musik steuern =====
 
