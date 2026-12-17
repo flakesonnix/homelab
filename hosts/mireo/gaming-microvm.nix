@@ -124,7 +124,10 @@
             ExecStart = "${pkgs.writeShellScript "sunshine-conf" ''
               set -eu
               state=/home/lucy/.config/sunshine
-              chown lucy:users "$state"
+              # Fresh ephemeral home: /home/lucy/.config is root-owned at
+              # boot, which silently breaks the Cinnamon session (session
+              # save + dconf writes fail, window manager never starts).
+              chown lucy:users /home/lucy/.config "$state"
               install -d -o lucy -g users "$state/credentials"
               conf="$state/sunshine.conf"
               touch "$conf"
