@@ -104,6 +104,7 @@ pkgs.runCommand "windows-gaming" {
   grep -q "managed='no'" ${xml}
   grep -q "<backend model='random'>/dev/urandom</backend>" ${xml}
   grep -q "<stimer state='on'>" ${xml}
+  grep -q "<vpindex state='on'/>" ${xml}
   grep -q "<driver name='vfio'/>" ${xml}
   grep -q "/var/lib/libvirt/images/windows-gaming.qcow2" ${xml}
   grep -q "<listen type='address' address='127.0.0.1'/>" ${xml}

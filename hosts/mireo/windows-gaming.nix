@@ -69,6 +69,7 @@ let
             <direct state='on'/>
           </stimer>
           <frequencies state='on'/>
+          <vpindex state='on'/>
           <tlbflush state='on'/>
           <ipi state='on'/>
         </hyperv>
