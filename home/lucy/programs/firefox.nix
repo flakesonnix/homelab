@@ -47,6 +47,13 @@ in
           "browser.urlbar.showSearchSuggestionsFirst" = false;
           "browser.urlbar.autoFill" = false;
 
+          # macOS-smooth scrolling. WebRender is default-on; the gfx
+          # pin is only a force-on guard against blocklisting.
+          "general.smoothScroll" = true;
+          "mousewheel.min_line_scroll_amount" = 3;
+          "apz.overscroll.enabled" = true; # elastic rubber-band overscroll
+          "gfx.webrender.all" = true;
+
           # Kein VAAPI-Backend auf dieser Kiste (NVIDIA proprietär ohne
           # nvidia-vaapi-driver): true lässt den HW-Decoder scheitern und
           # YouTube-Videos spielen nicht (Seite lädt, Video steht).
