@@ -18,7 +18,7 @@ function element() {
   };
 }
 const elements = {};
-for (const id of ['form', 'url', 'choice', 'pending-url', 'pending-title', 'choice-note', 'play-now', 'queue', 'cancel', 'pause', 'pause-label', 'pause-icon', 'play-icon', 'state-dot', 'previous', 'next', 'stop', 'volume', 'volume-value', 'message', 'login', 'title', 'status', 'seek', 'elapsed', 'duration', 'queue-list', 'queue-meta', 'queue-empty', 'queue-clear', 'autoplay', 'search-form', 'search-source', 'search-query', 'search-submit', 'search-results', 'search-status', 'account-label', 'sign-in', 'control-hint']) {
+for (const id of ['form', 'url', 'choice', 'pending-url', 'pending-title', 'choice-note', 'play-now', 'queue', 'cancel', 'pause', 'pause-label', 'pause-icon', 'play-icon', 'state-dot', 'previous', 'next', 'stop', 'restart', 'volume', 'volume-value', 'message', 'login', 'title', 'status', 'seek', 'elapsed', 'duration', 'queue-list', 'queue-meta', 'queue-empty', 'queue-clear', 'autoplay', 'search-form', 'search-source', 'search-query', 'search-submit', 'search-results', 'search-status', 'account-label', 'sign-in', 'control-hint']) {
   elements[id] = element();
 }
 elements.login.hidden = true;
@@ -70,6 +70,7 @@ async function main() {
   assert.equal(elements.previous.disabled, false);
   assert.equal(elements['account-label'].textContent, 'Angemeldet als lucy');
   assert.equal(elements['sign-in'].hidden, true);
+  assert.equal(elements.restart.hidden, false);
   assert.equal(elements['queue-list'].children.length, 3);
   const firstQueued = elements['queue-list'].children[1];
   assert.equal(firstQueued.children[1].children[0].textContent, '<img src=x onerror=alert(1)>');
@@ -323,7 +324,7 @@ async function main() {
   assert.equal(elements['sign-in'].hidden, false);
   assert.equal(elements['control-hint'].hidden, false);
   assert.equal(elements['play-now'].hidden, true);
-  for (const id of ['pause', 'stop', 'previous', 'next', 'volume', 'seek', 'queue-clear', 'play-now', 'autoplay']) {
+  for (const id of ['pause', 'stop', 'previous', 'next', 'restart', 'volume', 'seek', 'queue-clear', 'play-now', 'autoplay']) {
     assert.equal(elements[id].disabled, true, id + ' is unavailable to guests');
   }
   assert.equal(elements['queue-list'].children[1].children.length, 2, 'guests must not see reorder/play/remove actions');
@@ -346,6 +347,16 @@ async function main() {
   await new Promise(setImmediate);
   assert.equal(elements['account-label'].textContent, 'Angemeldet als ' + state.user, 'identity must be rendered as text');
   assert.equal(elements.pause.disabled, false);
+  assert.equal(elements.restart.hidden, false, 'login exposes restart control');
+  const beforeRestart = calls.length;
+  confirmed = false;
+  elements.restart.fire('click');
+  assert.equal(calls.length, beforeRestart, 'restart requires confirmation');
+  confirmed = true;
+  elements.restart.fire('click');
+  assert.deepEqual(calls.at(-1), {action: 'restart'});
+  await new Promise(setImmediate);
+  assert.equal(elements.message.textContent, 'Player wurde neu gestartet.');
   assert.equal(elements.next.disabled, false);
   assert.equal(elements['play-now'].hidden, false);
   assert.equal(elements['queue-list'].children[1].children.length, 3, 'login restores authenticated queue controls');
@@ -353,6 +364,7 @@ async function main() {
   interval();
   await new Promise(setImmediate);
   assert.equal(elements.pause.disabled, true, 'missing permissions must fail closed');
+  assert.equal(elements.restart.hidden, true, 'restart stays hidden without permissions');
 
   for (const request of requests) {
     assert.equal(request.options.headers.Accept, 'application/json', 'request JSON so LDAP returns 401 instead of redirecting');

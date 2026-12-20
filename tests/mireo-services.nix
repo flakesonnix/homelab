@@ -156,9 +156,13 @@ assert lib.hasInfix "--audio-device=alsa/plughw:CARD=CODEC,DEV=0"
   (vm "musicbox").systemd.services.musicbox-player.serviceConfig.ExecStart;
 assert lib.hasInfix "--af=lavfi=[lowshelf=f=70:w=1:g=3"
   (vm "musicbox").systemd.services.musicbox-player.serviceConfig.ExecStart;
-assert builtins.elem "musicbox-player.service"
-  (vm "musicbox").systemd.services.musicbox-web.requires;
+assert builtins.elem "musicbox-player.service" (vm "musicbox").systemd.services.musicbox-web.wants;
 assert builtins.elem "audio" (vm "musicbox").users.users.musicbox.extraGroups;
+assert (vm "musicbox").security.polkit.enable;
+assert lib.hasInfix ''action.lookup("unit") == "musicbox-player.service"''
+  (vm "musicbox").security.polkit.extraConfig;
+assert lib.hasInfix ''action.lookup("verb") == "restart"''
+  (vm "musicbox").security.polkit.extraConfig;
 assert (vm "musicbox").microvm.devices == [ ];
 assert
   (vm "musicbox").microvm.qemu.extraArgs == [

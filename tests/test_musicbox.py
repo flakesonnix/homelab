@@ -249,6 +249,13 @@ class MusicboxTest(unittest.TestCase):
         base = f"http://127.0.0.1:{server.server_port}"
         try:
             with patch.object(musicbox.Search, "search", return_value=[{"title": "Song"}]) as search, patch.object(musicbox, "mpv_command") as mpv:
+                with urlopen(base + "/manifest.webmanifest") as response:
+                    manifest = json.load(response)
+                    self.assertEqual(response.headers["Content-Type"], "application/manifest+json; charset=utf-8")
+                    self.assertEqual(manifest["display"], "standalone")
+                    self.assertIn("maskable", manifest["icons"][1]["purpose"])
+                with urlopen(base + "/musicbox-icon.svg") as response:
+                    self.assertIn(b"<svg", response.read())
                 with urlopen(base + "/api/search?" + urlencode({"source": "soundcloud", "q": "artist & title"})) as response:
                     self.assertEqual(json.load(response), {"items": [{"title": "Song"}]})
                     self.assertEqual(response.headers["Cache-Control"], "no-store")
@@ -300,7 +307,7 @@ class MusicboxTest(unittest.TestCase):
                 self.assertIsNone(state["user"])
                 self.assertEqual(state["permissions"], {"queue": True, "control": False})
                 for action in ("play", "pause", "stop", "next", "previous", "clear-queue", "autoplay",
-                               "volume", "play-item", "remove-item", "move-up", "move-down", "seek"):
+                               "volume", "play-item", "remove-item", "move-up", "move-down", "seek", "restart"):
                     before = list(commands)
                     request = Request(base + "/api/control", data=json.dumps({
                         "action": action, "url": "https://youtu.be/song", "id": 0, "value": 50,
@@ -381,6 +388,15 @@ class MusicboxTest(unittest.TestCase):
                 self.assertEqual(post({"action": "autoplay", "value": False}, headers), 200)
                 with urlopen(base + "/api/status") as response:
                     self.assertIs(json.load(response)["autoplay"], False)
+                with patch.object(musicbox.subprocess, "run") as restart:
+                    self.assertEqual(post({"action": "restart"}, headers), 200)
+                    restart.assert_called_once_with(
+                        ["systemctl", "restart", "musicbox-player.service"],
+                        check=True, timeout=20, stdout=musicbox.subprocess.DEVNULL,
+                        stderr=musicbox.subprocess.DEVNULL,
+                    )
+                with patch.object(musicbox.subprocess, "run", side_effect=musicbox.subprocess.TimeoutExpired("systemctl", 20)):
+                    self.assertEqual(post({"action": "restart"}, headers), 503)
                 self.assertEqual(post({"action": "remove-item", "id": 10}, headers), 400)
                 self.assertEqual(post({"action": "remove-item", "id": 999}, headers), 400)
                 self.assertEqual(post({"action": "remove-item", "id": True}, headers), 400)

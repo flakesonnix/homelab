@@ -3,6 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101311">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/musicbox-icon.svg" type="image/svg+xml">
   <title>Musicbox</title>
   <style>
     :root { color-scheme: dark; font-family: Inter, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; background: #101311; color: #f0f3ed; font-synthesis: none; }
@@ -165,6 +168,7 @@
             <button id="pause" class="primary" type="button" disabled><svg id="pause-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h3v14H7zM14 5h3v14h-3z"/></svg><svg id="play-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" hidden><path d="M7 4v16l12-8z"/></svg><span id="pause-label">Pause / Fortsetzen</span></button>
             <button id="next" class="icon-button" type="button" aria-label="Nächster Titel" title="Nächster Titel" disabled><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 5v14l9-7-9-7zm11 0h3v14h-3z"/></svg></button>
             <button id="stop" class="icon-button" type="button" aria-label="Stoppen" title="Stoppen" disabled><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1"/></svg></button>
+            <button id="restart" class="icon-button" type="button" aria-label="Player neu starten" title="Player neu starten" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.6 9a7 7 0 0 1 11.6-2L20 12M4 12l2.8 5a7 7 0 0 0 11.6-2"/></svg><span>Neustart</span></button>
           </div>
           <div class="volume"><div class="volume-head"><label for="volume">Lautstärke</label><output id="volume-value" for="volume">70 %</output></div><input id="volume" type="range" min="0" max="100" value="70" disabled></div>
         </div>
@@ -226,11 +230,12 @@
     canControl = state.permissions?.control === true && typeof state.user === 'string' && !!state.user;
     $('account-label').textContent = canControl ? 'Angemeldet als ' + state.user : 'Gastmodus';
     $('sign-in').hidden = canControl;
+    $('restart').hidden = !canControl;
     $('control-hint').hidden = canControl;
     $('play-now').hidden = !canControl;
     $('play-now').disabled = !canControl;
     $('choice-note').textContent = canControl ? 'Direkt abspielen ersetzt die aktuelle Warteschlange.' : 'Der Titel wird hinten angehängt. Die aktuelle Wiedergabe läuft weiter.';
-    for (const id of ['pause', 'stop', 'volume', 'autoplay']) $(id).disabled = !canControl;
+    for (const id of ['pause', 'stop', 'restart', 'volume', 'autoplay']) $(id).disabled = !canControl;
   }
   function renderAutoplay(enabled) {
     autoplayEnabled = enabled === true;
@@ -393,7 +398,7 @@
     }
     try {
       await api('/api/control', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Musicbox': '1'}, body: JSON.stringify({action, ...extra})});
-      $('message').textContent = action === 'play' || action === 'queue' ? 'Titel wurde hinzugefügt.' : '';
+      $('message').textContent = action === 'play' || action === 'queue' ? 'Titel wurde hinzugefügt.' : action === 'restart' ? 'Player wurde neu gestartet.' : '';
       if ((action === 'play' || action === 'queue') && $('url').value.trim() === extra.url) $('url').value = '';
       await refresh();
     } catch (error) { $('message').textContent = error.message || 'Anfrage fehlgeschlagen'; }
@@ -445,6 +450,9 @@
   $('queue').addEventListener('click', () => { $('choice').close(); send('queue', {url: pendingUrl}); });
   $('cancel').addEventListener('click', () => $('choice').close());
   for (const action of ['pause', 'previous', 'next', 'stop']) $(action).addEventListener('click', () => send(action));
+  $('restart').addEventListener('click', () => {
+    if (confirm('Musicbox-Player neu starten? Die aktuelle Wiedergabe wird beendet.')) send('restart');
+  });
   $('autoplay').addEventListener('click', () => send('autoplay', {value: !autoplayEnabled}));
   $('queue-clear').addEventListener('click', () => {
     if (confirm('Alle wartenden Titel entfernen? Der aktuelle Titel läuft weiter.')) send('clear-queue');
