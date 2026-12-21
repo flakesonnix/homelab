@@ -249,6 +249,12 @@ in
           # must additionally be chosen as /srv/games in the launcher.
           "d ${epicDir}/share-com.epicgames.eglv2 0750 lucy users - -"
           "d ${epicDir}/cache-com.epicgames.eglv2 0750 lucy users - -"
+          # Parent dirs must be lucy-owned tmpfiles entries too, or
+          # tmpfiles refuses the L below (root-owned .local transition,
+          # verified live) and the launcher cannot write its state.
+          "d /home/lucy/.local 0750 lucy users - -"
+          "d /home/lucy/.local/share 0750 lucy users - -"
+          "d /home/lucy/.cache 0750 lucy users - -"
           "L /home/lucy/.local/share/com.epicgames.eglv2 - - - - ${epicDir}/share-com.epicgames.eglv2"
           "L /home/lucy/.cache/com.epicgames.eglv2 - - - - ${epicDir}/cache-com.epicgames.eglv2"
         ];
