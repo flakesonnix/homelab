@@ -32,7 +32,7 @@ All VM IPs are \textbf{dnsmasq DHCP reservations} (\passthrough{\lstinline!dhcp-
 \item
   NFS \passthrough{\lstinline!/data!} \textrightarrow{} 10.8.0.0/\hspace{0pt}24, Avahi \passthrough{\lstinline!\_nfs.\_tcp!}, Nautilus autodiscovery
 \item
-  PXE via Pixiecore (ProxyDHCP/\hspace{0pt}TFTP, Boot-HTTP \passthrough{\lstinline!10.8.0.1:8080!}) neben dnsmasq DHCP/\hspace{0pt}DNS. BIOS/\hspace{0pt}UEFI starten das festgelegte netboot.xyz-Menü \passthrough{\lstinline!3.0.3!} über ein lokales iPXE-Skript (IPv4-DNS, HTTPS mit HTTP-Fallback). Kein \passthrough{\lstinline!/data!}, Caddy, GRUB oder Payload-Sync im normalen Bootpfad. DNS/\hspace{0pt}Internet erforderlich, Secure Boot aus. \passthrough{\lstinline!pxe-desktop-boot!} bleibt ein optionaler eigener Installer.
+  PXE via iVentoy (ProxyDHCP/\hspace{0pt}TFTP auf \passthrough{\lstinline!10.8.0.1!}, WebUI \passthrough{\lstinline!:26000!}, Boot-HTTP \passthrough{\lstinline!:16000!}) neben dnsmasq DHCP/\hspace{0pt}DNS; iVentoy antwortet nur auf UDP 4011. ISOs in \passthrough{\lstinline!/var/lib/iventoy/iso!}, kein \passthrough{\lstinline!/data!} im normalen Bootpfad. Frühere Pixiecore/\hspace{0pt}netboot.xyz-Konfiguration bleibt deaktiviert. \passthrough{\lstinline!pxe-desktop-boot!} bleibt ein optionaler eigener Installer.
 \item
   Printing: IPP + Avahi \passthrough{\lstinline!\_ipp.\_tcp!} (10.8.0.6)
 \item

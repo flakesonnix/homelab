@@ -472,7 +472,8 @@ let
     && checkEpg
     && checkOllama
     && checkMireoOptionalData
-    && checkMireoVoiceDisabled;
+    && checkMireoVoiceDisabled
+    && checkIventoy;
 
   ollamaCfg = self.nixosConfigurations.p53.config;
   checkOllama =
@@ -526,6 +527,45 @@ let
     && forceB (
       !(mireoCfg.systemd.services ? asterisk) && !(mireoCfg.systemd.services ? fax-poller)
     ) "mireo: no asterisk/fax units";
+
+  # ---- iventoy module unit tests (eval-time, no PXE hardware) ----
+  iventoyEnabled = nixosEval [
+    ../modules/nixos/lucy-services.nix
+    ../modules/nixos/iventoy.nix
+    { lucy.services.iventoy.enable = true; }
+  ];
+  iventoyDisabled = nixosEval [
+    ../modules/nixos/lucy-services.nix
+    ../modules/nixos/iventoy.nix
+  ];
+  checkIventoy =
+    forceB (
+      iventoyDisabled.lucy.services.iventoy.enable == false
+    ) "iventoy: must be disabled by default"
+    && forceB (!(iventoyDisabled.systemd.services ? iventoy)) "iventoy: no service when disabled"
+    && forceB (
+      iventoyEnabled.systemd.services.iventoy.serviceConfig.ExecStart
+      == "/var/lib/iventoy/iventoy.sh -R start"
+    ) "iventoy: auto-run start from state dir"
+    && forceB (
+      iventoyEnabled.systemd.services.iventoy.serviceConfig.Type == "forking"
+      && iventoyEnabled.systemd.services.iventoy.serviceConfig.PIDFile == "/var/run/iventoy.pid"
+    ) "iventoy: daemonizing upstream binary tracked via pidfile"
+    && forceB iventoyEnabled.programs.nix-ld.enable "iventoy: nix-ld loader for pristine ELF"
+    && forceB (
+      lib.elem pkgs.pcre2 iventoyEnabled.programs.nix-ld.libraries
+      && lib.elem pkgs.libffi iventoyEnabled.programs.nix-ld.libraries
+    ) "iventoy: bundled libglib deps via nix-ld"
+    && forceB (
+      lib.elem 26000 iventoyEnabled.networking.firewall.interfaces.br0.allowedTCPPorts
+      && lib.elem 16000 iventoyEnabled.networking.firewall.interfaces.br0.allowedTCPPorts
+      && lib.elem 69 iventoyEnabled.networking.firewall.interfaces.br0.allowedUDPPorts
+      && lib.elem 4011 iventoyEnabled.networking.firewall.interfaces.br0.allowedUDPPorts
+    ) "iventoy: PXE ports on br0 only"
+    && forceB (
+      !lib.elem 26000 iventoyEnabled.networking.firewall.allowedTCPPorts
+      && !lib.elem 69 iventoyEnabled.networking.firewall.allowedUDPPorts
+    ) "iventoy: no WAN exposure";
   checkMireoOptionalData =
     let
       setup = mireoCfg.systemd.services.mireo-data-setup;
@@ -537,8 +577,9 @@ let
     && forceB (lib.hasInfix "insecure,mountpoint)" mireoCfg.services.nfs.server.exports) "mireo: NFS never exports the root filesystem fallback"
     && forceB (
       !(mireoCfg.services.dnsmasq.settings ? enable-tftp)
-      && mireoCfg.services.pixiecore.enable
-      && lib.hasPrefix "/nix/store/" mireoCfg.services.pixiecore.kernel
+      && mireoCfg.lucy.services.iventoy.enable
+      && lib.hasPrefix "/var/lib/" mireoCfg.lucy.services.iventoy.dataDir
+      && !(lib.hasPrefix "/data" mireoCfg.lucy.services.iventoy.dataDir)
     ) "mireo: PXE is independent of mutable data storage"
     && forceB (lib.any (
       cmd: lib.hasInfix "--boot --exclude-prefix=/dev --exclude-prefix=/data" cmd
@@ -582,7 +623,7 @@ let
         [
           "sshd"
           "dnsmasq"
-          "pixiecore"
+          "iventoy"
           "systemd-networkd"
           "caddy"
           "microvm@dns"
@@ -1270,14 +1311,17 @@ in
   openclaw = import ./openclaw.nix { inherit pkgs lib self; };
   i2p = import ./i2p.nix { inherit pkgs lib self; };
   ssh-activation = import ./ssh-activation.nix { inherit pkgs lib self; };
-  netboot-xyz =
+  iventoy-pxe =
     let
-      cfg = mireoCfg.services.pixiecore;
+      cfg = mireoCfg.lucy.services.iventoy;
       dnsmasq = mireoCfg.services.dnsmasq;
-      unit = mireoCfg.systemd.services.pixiecore;
+      unit = mireoCfg.systemd.services.iventoy;
     in
-    assert cfg.enable && cfg.mode == "boot" && cfg.dhcpNoBind;
-    assert cfg.listen == "10.8.0.1" && cfg.port == 8080 && cfg.statusPort == 8080 && !cfg.openFirewall;
+    # iVentoy (ProxyDHCP) replaced Pixiecore/netboot.xyz; both claim
+    # UDP 4011+69 on 10.8.0.1 so they cannot co-run. dnsmasq remains
+    # the sole DHCP authority (no boot/TFTP keys), as before.
+    assert cfg.enable && cfg.dataDir == "/var/lib/iventoy";
+    assert !mireoCfg.services.pixiecore.enable;
     assert dnsmasq.enable && dnsmasq.settings.interface == [ "br0" ];
     assert lib.all (key: !(builtins.hasAttr key dnsmasq.settings)) [
       "dhcp-boot"
@@ -1287,7 +1331,13 @@ in
       "pxe-service"
     ];
     assert lib.elem "br0" mireoCfg.networking.firewall.trustedInterfaces;
-    assert !lib.elem cfg.port mireoCfg.networking.firewall.allowedTCPPorts;
+    assert lib.elem 26000 mireoCfg.networking.firewall.interfaces.br0.allowedTCPPorts;
+    assert lib.elem 16000 mireoCfg.networking.firewall.interfaces.br0.allowedTCPPorts;
+    assert lib.all (port: lib.elem port mireoCfg.networking.firewall.interfaces.br0.allowedUDPPorts) [
+      69
+      4011
+    ];
+    assert !lib.elem 26000 mireoCfg.networking.firewall.allowedTCPPorts;
     assert lib.all (port: !lib.elem port mireoCfg.networking.firewall.allowedUDPPorts) [
       69
       4011
@@ -1295,26 +1345,12 @@ in
     assert
       lib.elem "network-online.target" unit.after
       && lib.elem "sys-devices-virtual-net-br0.device" unit.bindsTo;
-    assert lib.hasInfix "--dhcp-no-bind" unit.serviceConfig.ExecStart;
-    assert builtins.length cfg.extraArguments == 1;
-    assert lib.hasSuffix "/undionly.kpxe" cfg.initrd;
-    assert lib.head cfg.extraArguments == "${builtins.dirOf cfg.initrd}/snp.efi";
-    pkgs.runCommand "netboot-xyz-check" { } ''
-      grep -Fx '#!ipxe' ${lib.escapeShellArg cfg.kernel}
-      grep -Fx 'set ipxe_version ''${version}' ${lib.escapeShellArg cfg.kernel}
-      grep -Fx 'set version 3.0.3' ${lib.escapeShellArg cfg.kernel}
-      grep -Fx 'set dns6:hex 00' ${lib.escapeShellArg cfg.kernel}
-      grep -Fx 'iseq ''${platform} efi && set netboot_loader initrd1 || set netboot_loader initrd0' ${lib.escapeShellArg cfg.kernel}
-      grep -Fx 'chain --autofree ''${netboot_loader}' ${lib.escapeShellArg cfg.kernel}
-      test -s ${lib.escapeShellArg cfg.initrd}
-      test -s ${lib.escapeShellArg (lib.head cfg.extraArguments)}
-      grep -aq 'imgverify' ${lib.escapeShellArg (lib.head cfg.extraArguments)}
-      grep -aq 'md5sum' ${lib.escapeShellArg (lib.head cfg.extraArguments)}
-      # The embedded loader has neither imgverify nor netboot.xyz's CA.
-      # It also lacks HTTPS: only chain the locally built full loaders.
-      ! grep -E '^[[:space:]]*chain .*https?://|^[[:space:]]*chain .*menu[.]ipxe' ${lib.escapeShellArg cfg.kernel}
-      grep -Fx 'set dns6:hex 00' ${lib.escapeShellArg "${builtins.dirOf cfg.initrd}/menu.ipxe"}
-      grep -Fx 'chain --autofree https://boot.netboot.xyz/3.0.3/menu.ipxe' ${lib.escapeShellArg "${builtins.dirOf cfg.initrd}/menu.ipxe"}
+    assert lib.hasInfix "-R start" unit.serviceConfig.ExecStart;
+    assert mireoCfg.programs.nix-ld.enable;
+    pkgs.runCommand "iventoy-pxe-check" { } ''
+      test -x ${lib.escapeShellArg "${cfg.package}/lib/iventoy"}
+      test -x ${lib.escapeShellArg "${cfg.package}/iventoy.sh"}
+      grep -Fx 'SCRIPT_PATH=$(readlink -f "''${BASH_SOURCE[0]}")' ${lib.escapeShellArg "${cfg.package}/iventoy.sh"}
       touch "$out"
     '';
 }

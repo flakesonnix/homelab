@@ -217,7 +217,7 @@ nix run .#deploy-mireo  # SSH to 10.8.0.1
 \item
   dnsmasq on host: DHCPv4 (+NTP option 42 \textrightarrow{} ntp VM .11), stateful DHCPv6 (explicit ULA range), DNS, IPv6 RA/\hspace{0pt}SLAAC (constructor:br0) for LAN (br0), \passthrough{\lstinline!home.arpa!} kept strictly local.
 \item
-  PXE boot via Pixiecore ProxyDHCP/\hspace{0pt}TFTP on \passthrough{\lstinline!10.8.0.1!}, alongside dnsmasq\textquotesingle s unchanged DHCP/\hspace{0pt}DNS. Boot HTTP uses \passthrough{\lstinline!:8080!}, leaving Caddy on \passthrough{\lstinline!:80!}. BIOS and UEFI receive iPXE plus a store-backed bootstrap pinned to the netboot.xyz \passthrough{\lstinline!3.0.3!} menu, avoiding the rolling menu\textquotesingle s bootloader replacement. The bootstrap uses IPv4 DNS (UEFI\textquotesingle s IPv6 path is unreliable), with HTTPS preferred and HTTP fallback for loaders without HTTPS. No \passthrough{\lstinline!/data!}, payload sync or custom installer build required. Clients need DNS/\hspace{0pt}Internet access and Secure Boot disabled. \passthrough{\lstinline!pxe-desktop-boot!} remains an optional custom installer, not the default boot path.
+  PXE boot via iVentoy ProxyDHCP/\hspace{0pt}TFTP on \passthrough{\lstinline!10.8.0.1!} (WebUI \passthrough{\lstinline!:26000!}, boot files \passthrough{\lstinline!:16000!}), alongside dnsmasq\textquotesingle s unchanged DHCP/\hspace{0pt}DNS; iVentoy answers only UDP 4011 and never leases. ISOs live in \passthrough{\lstinline!/var/lib/iventoy/iso!}, independent of \passthrough{\lstinline!/data!}. iVentoy replaces the former Pixiecore/netboot.xyz path (configuration retained, disabled; both cannot co-run on UDP 4011/69). \passthrough{\lstinline!pxe-desktop-boot!} remains an optional custom installer, not the default boot path.
 \item
   NFS export of \passthrough{\lstinline!/data!} to \passthrough{\lstinline!10.8.0.0/24!}
 \item
@@ -242,7 +242,7 @@ nix run .#deploy-mireo  # SSH to 10.8.0.1
   \item
     \textbf{grafana} (10.8.0.2): Prometheus scraping router + all hosts, Grafana with mireo-router dashboard
   \item
-    \textbf{network-services} (10.8.0.3): reserved stub (no services; host dnsmasq provides DHCP/\hspace{0pt}DNS, Pixiecore provides PXE)
+    \textbf{network-services} (10.8.0.3): reserved stub (no services; host dnsmasq provides DHCP/\hspace{0pt}DNS, iVentoy provides PXE)
   \item
     \textbf{cups} (10.8.0.6): Lexmark MX410de print server (IPP, Avahi, A4 duplex)
   \item
@@ -376,7 +376,7 @@ None (server profile, framework data in \passthrough{\lstinline!data/hosts/mireo
 \begin{itemize}
 \tightlist
 \item
-  \passthrough{\lstinline!data/hosts/mireo/settings.nix!} --- hostname, network, NAT, dnsmasq, Pixiecore/\hspace{0pt}netboot.xyz, NFS, Avahi and Caddy
+  \passthrough{\lstinline!data/hosts/mireo/settings.nix!} --- hostname, network, NAT, dnsmasq, iVentoy PXE (Pixiecore retained disabled), NFS, Avahi and Caddy
 \item
   \passthrough{\lstinline!data/hosts/mireo/services.nix!} --- Asterisk/\hspace{0pt}VoIP/\hspace{0pt}fax, Minecraft and monitor declarations
 \item

@@ -507,7 +507,10 @@ in
           });
     in
     {
-      enable = true;
+      # Disabled: replaced by lucy.services.iventoy (ProxyDHCP) in
+      # services.nix. Both claim UDP 4011+69 on 10.8.0.1, so they
+      # cannot co-run. Roll back by flipping these two enables.
+      enable = false;
       # quick xyz hardcodes a BIOS-only .lkrn; select a full iPXE loader
       # for each firmware instead. Pixiecore's embedded iPXE lacks imgverify
       # and netboot.xyz's signing CA, so chaining menu.ipxe directly breaks

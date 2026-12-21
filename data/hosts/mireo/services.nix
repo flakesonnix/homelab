@@ -515,6 +515,18 @@
   # lucy-ca apt repo is served separately via Caddy at https://apt.home.arpa/.
   lucy.services.aptCache.enable = true;
 
+  # --- iVentoy PXE on the host (ProxyDHCP, replaces Pixiecore) ---
+  # dnsmasq stays the DHCP authority; iVentoy only contributes
+  # next-server/bootfile (UDP 4011) and serves ISOs from
+  # /var/lib/iventoy/iso. First start is manual (no config.dat yet):
+  #   systemctl stop iventoy
+  #   /var/lib/iventoy/iventoy.sh start
+  # then http://10.8.0.1:26000 -> server IP 10.8.0.1, mode Proxy,
+  # green start button (saves data/config.dat). After that the
+  # service auto-runs with -R. Once /data is back, the ISO dir can
+  # move: replace /var/lib/iventoy/iso with a symlink to /data/iso.
+  lucy.services.iventoy.enable = true;
+
   services.mastodon = {
     enable = true;
     # LDAP failure must terminate authentication, not try a local password.

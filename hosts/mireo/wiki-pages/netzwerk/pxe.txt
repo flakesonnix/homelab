@@ -1,26 +1,42 @@
-====== PXE und Netboot ======
+====== PXE und iVentoy ======
 
-Pixiecore läuft auf dem mireo-Host und stellt einen ProxyDHCP-/TFTP-Einstieg für netboot.xyz bereit. dnsmasq vergibt weiterhin die IP-Adressen; es soll kein zweiter vollständiger DHCP-Server eingerichtet werden.
+iVentoy läuft auf dem mireo-Host und stellt den ProxyDHCP-/TFTP-Einstieg für PXE bereit; es ersetzt Pixiecore/netboot.xyz (Rollback siehe unten). dnsmasq vergibt weiterhin die IP-Adressen; iVentoy läuft im Proxy-Modus und antwortet nur mit next-server/bootfile, es soll kein zweiter vollständiger DHCP-Server eingerichtet werden.
+
+===== Ersteinrichtung =====
+
+iVentoy speichert seine Konfiguration erst nach dem ersten Start über die Weboberfläche (''data/config.dat''); bis dahin schlägt der Auto-Run des Dienstes fehl. Einmalig:
+
+<code bash>
+systemctl stop iventoy
+/var/lib/iventoy/iventoy.sh start
+</code>
+
+  - Weboberfläche ''http://10.8.0.1:26000'' öffnen, Server-IP ''10.8.0.1'' wählen, DHCP-Modus ''Proxy'' einstellen und mit dem grünen Button starten/speichern.
+  - ISOs nach ''/var/lib/iventoy/iso'' kopieren (Dateinamen ohne Leerzeichen oder Unicode). Wenn die Datenplatte zurück ist, kann das Verzeichnis durch einen Symlink auf ''/data/iso'' ersetzt werden.
+  - Danach läuft der Dienst automatisch: ''systemctl start iventoy''.
 
 ===== Netzwerkstart verwenden =====
 
   - Zielgerät per LAN verbinden und im Firmware-Bootmenü Netzwerkstart wählen.
   - Eine gültige DHCP-Adresse und Erreichbarkeit von mireo sicherstellen.
-  - Das Netboot-Menü starten und ein passendes Installations- oder Rettungssystem wählen.
+  - Im iVentoy-Menü ein passendes Installations- oder Rettungs-ISO wählen.
   - **Vor Partitionierung Zielgerät und Datenträger eindeutig identifizieren.** Eine gestartete Installer-Oberfläche ist keine Freigabe zum Löschen.
 
-Die Konfiguration pinnt netboot.xyz und berücksichtigt dessen Signatur-/CA-Dateien. Secure-Boot-Unterstützung hängt zusätzlich von Firmware und Bootkette des Clients ab; bei Problemen nicht pauschal Secure Boot auf allen Geräten ausschalten.
+Secure Boot hängt von Firmware und Bootkette des Clients ab; bei Problemen nicht pauschal Secure Boot auf allen Geräten ausschalten.
 
 ===== Diagnose auf mireo =====
 
 <code bash>
-systemctl status pixiecore dnsmasq --no-pager
-journalctl -u pixiecore -u dnsmasq -b -n 100 --no-pager
+systemctl status iventoy dnsmasq --no-pager
+journalctl -u iventoy -u dnsmasq -b -n 100 --no-pager
+tail -n 100 /var/lib/iventoy/log/log.txt
 networkctl status br0
 </code>
 
-Kein Menü bei funktionierendem DHCP deutet auf ProxyDHCP/TFTP, Client-Firmware oder Netzwerkfilter hin. Ein Menü mit fehlendem Download kann dagegen DNS oder Internetzugriff betreffen.
+Kein Menü bei funktionierendem DHCP deutet auf ProxyDHCP/TFTP, Client-Firmware oder Netzwerkfilter hin. Ein Menü mit fehlendem Download kann dagegen DNS oder Internetzugriff betreffen. Schlägt der Dienst mit fehlender ''config.dat'' fehl, wurde die Ersteinrichtung oben noch nicht abgeschlossen.
+
+Rollback auf Pixiecore/netboot.xyz: ''services.pixiecore.enable'' in ''data/hosts/mireo/settings.nix'' auf ''true'' und ''lucy.services.iventoy.enable'' in ''data/hosts/mireo/services.nix'' auf ''false'' setzen. Beide Anbieter gleichzeitig sind nicht möglich (beide beanspruchen UDP 4011 und 69 auf ''10.8.0.1'').
 
 Weiter: [[:netzwerk:dns|DHCP]] · [[:hilfe:netzwerk|Netzwerkdiagnose]].
 
-Quelle: ''data/hosts/mireo/settings.nix''.
+Quelle: ''data/hosts/mireo/services.nix'', ''modules/nixos/iventoy.nix''.

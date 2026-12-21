@@ -69,6 +69,7 @@ assert
     "cachix-deploy"
     "dwl-scroll"
     "full-ci-checks"
+    "iventoy"
     "lucy-ca"
     "lucy-ca-apt-repo"
     "lucy-ca-deb"
