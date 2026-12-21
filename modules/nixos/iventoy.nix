@@ -88,6 +88,17 @@ in
 
     systemd.services.iventoy-fetch-isos = lib.mkIf cfg.autoFetchIsos {
       description = "iVentoy: fetch/update common boot ISOs";
+      # Service PATH does not include the login profile; the script
+      # needs curl/jq + coreutils explicitly.
+      environment.PATH = lib.makeBinPath [
+        pkgs.curl
+        pkgs.jq
+        pkgs.coreutils
+        pkgs.gawk
+        pkgs.findutils
+        pkgs.gnugrep
+        pkgs.util-linux
+      ];
       serviceConfig = {
         Type = "oneshot";
         ExecStart = "${pkgs.bash}/bin/bash ${../../scripts/iventoy-fetch-isos.sh} ${cfg.dataDir}/iso";
@@ -102,7 +113,9 @@ in
       timerConfig = {
         OnCalendar = "weekly";
         RandomizedDelaySec = "1h";
-        Persistent = true;
+        # Not Persistent: a catch-up run must not join the switch
+        # transaction (multi-GB downloads would stall activation).
+        Persistent = false;
       };
     };
 
