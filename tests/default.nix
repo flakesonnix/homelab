@@ -553,6 +553,11 @@ let
     ) "iventoy: daemonizing upstream binary tracked via pidfile"
     && forceB iventoyEnabled.programs.nix-ld.enable "iventoy: nix-ld loader for pristine ELF"
     && forceB (
+      lib.any (env: lib.hasPrefix "NIX_LD=${pkgs.stdenv.cc.libc}/lib/ld-linux" env) (
+        iventoyEnabled.systemd.services.iventoy.serviceConfig.Environment
+      )
+    ) "iventoy: NIX_LD points at the glibc loader (not gcc lib)"
+    && forceB (
       lib.elem pkgs.pcre2 iventoyEnabled.programs.nix-ld.libraries
       && lib.elem pkgs.libffi iventoyEnabled.programs.nix-ld.libraries
     ) "iventoy: bundled libglib deps via nix-ld"

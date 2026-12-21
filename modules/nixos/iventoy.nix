@@ -87,11 +87,11 @@ in
         Environment = [
           "IVENTOY_API_ALL=1"
           "IVENTOY_AUTO_RUN=1"
-          "NIX_LD=${pkgs.stdenv.cc.cc.lib}/lib/ld-linux-x86-64.so.2"
+          "NIX_LD=${pkgs.stdenv.cc.libc}/lib/ld-linux-x86-64.so.2"
           "NIX_LD_LIBRARY_PATH=${
             lib.concatStringsSep ":" (
               map (p: "${lib.getLib p}/lib") [
-                pkgs.stdenv.cc.cc
+                pkgs.stdenv.cc.libc
                 pkgs.pcre2
                 pkgs.libffi
                 pkgs.zlib
