@@ -557,6 +557,7 @@ let
         lib.concatStringsSep " " iventoyEnabled.systemd.services.iventoy.serviceConfig.Environment
       ))
     ) "iventoy: NIX_LD points at the glibc loader (not gcc lib)"
+    && forceB (lib.hasInfix "/lib/lin64" (lib.concatStringsSep " " iventoyEnabled.systemd.services.iventoy.serviceConfig.Environment)) "iventoy: bundled libs found via lin64 in library path"
     && forceB (
       lib.elem pkgs.pcre2 iventoyEnabled.programs.nix-ld.libraries
       && lib.elem pkgs.libffi iventoyEnabled.programs.nix-ld.libraries

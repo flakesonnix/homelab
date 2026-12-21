@@ -2,6 +2,7 @@
   lib,
   stdenv,
   fetchurl,
+  patchelf,
 }:
 
 # NOTE: keep the shipped ELF byte-identical. iVentoy verifies its own
@@ -20,6 +21,17 @@ stdenv.mkDerivation (finalAttrs: {
 
   sourceRoot = "iventoy";
   dontBuild = true;
+  # The binary self-verifies its SHA256; stripping in fixup would
+  # change its bytes and trip the check (9052e946... != b161170b...).
+  dontStrip = true;
+
+  nativeBuildInputs = [ patchelf ];
+
+  # Fixup also rewrites DT_RPATH to DT_RUNPATH (one byte, still trips
+  # the checksum: f46b2c49...). Restore the shipped tag after fixup.
+  postFixup = ''
+    patchelf --set-rpath ./lib/lin64 --force-rpath "$out/lib/iventoy"
+  '';
 
   installPhase = ''
     runHook preInstall
