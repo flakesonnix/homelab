@@ -1,13 +1,13 @@
 ====== PXE und iVentoy ======
 
-iVentoy läuft auf dem mireo-Host und stellt den ProxyDHCP-/TFTP-Einstieg für PXE bereit; es ersetzt Pixiecore/netboot.xyz (Rollback siehe unten). dnsmasq vergibt weiterhin die IP-Adressen; iVentoy läuft im Proxy-Modus und antwortet nur mit next-server/bootfile, es soll kein zweiter vollständiger DHCP-Server eingerichtet werden.
+iVentoy läuft auf dem mireo-Host und stellt den ProxyDHCP-/TFTP-Einstieg für PXE bereit; es ersetzt Pixiecore/netboot.xyz (Rollback siehe unten). dnsmasq vergibt weiterhin die IP-Adressen; iVentoy läuft im ProxyNet-Modus (lauscht zusätzlich auf UDP 67, weil iPXE-Clients keinen Discover an 4011 senden) und antwortet nur mit next-server/bootfile, es soll kein zweiter vollständiger DHCP-Server eingerichtet werden.
 
 ===== Ersteinrichtung =====
 
 iVentoy speichert seine Konfiguration erst nach dem ersten Start über die Weboberfläche (''data/config.dat''). Solange keine Konfiguration existiert, startet der Dienst nur die Weboberfläche (kein PXE). Einmalig:
 
-  - Weboberfläche ''http://10.8.0.1:26000'' öffnen, Server-IP ''10.8.0.1'' wählen, DHCP-Modus ''Proxy'' einstellen und mit dem grünen Button starten/speichern.
-  - ISOs nach ''/var/lib/iventoy/iso'' kopieren (Dateinamen ohne Leerzeichen oder Unicode). Wenn die Datenplatte zurück ist, kann das Verzeichnis durch einen Symlink auf ''/data/iso'' ersetzt werden.
+  - ISOs nach ''/var/lib/iventoy/iso'' kopieren (Dateinamen ohne Leerzeichen oder Unicode; mindestens eine muss vorliegen, sonst meldet der Start ''noimg''). Wenn die Datenplatte zurück ist, kann das Verzeichnis durch einen Symlink auf ''/data/iso'' ersetzt werden.
+  - Weboberfläche ''http://10.8.0.1:26000'' öffnen, Server-IP ''10.8.0.1'' wählen, DHCP-Modus ''ProxyNet'' einstellen und mit dem grünen Button starten/speichern.
   - Danach läuft der Dienst automatisch im Auto-Run: ''systemctl restart iventoy''.
 
 ===== Netzwerkstart verwenden =====

@@ -68,16 +68,19 @@ in
     ];
 
     # br0 is trusted already; keep the PXE ports explicit so it is
-    # obvious that no WAN interface is allowed. Proxy mode: dnsmasq
-    # stays the DHCP authority; iVentoy only answers UDP 4011
-    # (next-server/bootfile) plus TFTP 69, serves boot files on
-    # TCP 16000 and the WebUI on 26000.
+    # obvious that no WAN interface is allowed. ProxyNet mode (set
+    # in the WebUI, persisted in data/config.dat): dnsmasq stays
+    # the DHCP authority; iVentoy snoops UDP 67 and answers on
+    # 4011 with next-server/bootfile only (iPXE clients never send
+    # a discover to 4011), plus TFTP 69, boot files on TCP 16000
+    # and the WebUI on 26000.
     networking.firewall.interfaces.br0 = {
       allowedTCPPorts = [
         26000
         16000
       ];
       allowedUDPPorts = [
+        67
         69
         4011
       ];

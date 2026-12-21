@@ -517,12 +517,16 @@
 
   # --- iVentoy PXE on the host (ProxyDHCP, replaces Pixiecore) ---
   # dnsmasq stays the DHCP authority; iVentoy only contributes
-  # next-server/bootfile (UDP 4011) and serves ISOs from
-  # /var/lib/iventoy/iso. Without a saved config.dat the service
-  # starts WebUI-only; open http://10.8.0.1:26000 once, set server
-  # IP 10.8.0.1 + mode Proxy, green start button (saves
-  # data/config.dat), then `systemctl restart iventoy` auto-runs
-  # with -R thereafter. Once /data is back, the ISO dir can
+  # next-server/bootfile and serves ISOs from /var/lib/iventoy/iso.
+  # Mode is ProxyNet (not Proxy): it also snoops UDP 67 because
+  # iPXE/QEMU clients never send a discover to 4011 (verified with
+  # a VM boot test); it still never leases addresses. Without a
+  # saved config.dat the service starts WebUI-only; open
+  # http://10.8.0.1:26000 once, set server IP 10.8.0.1 + mode
+  # ProxyNet (put at least one ISO in iso/ first), green start
+  # button (saves data/config.dat), then `systemctl restart
+  # iventoy` auto-runs with -R thereafter. Once /data is back, the
+  # ISO dir can
   # move: replace /var/lib/iventoy/iso with a symlink to /data/iso.
   lucy.services.iventoy.enable = true;
 
