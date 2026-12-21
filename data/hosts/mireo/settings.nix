@@ -543,7 +543,11 @@ in
       statusPort = 8080;
       openFirewall = false;
     };
-  systemd.services.pixiecore = {
+  # Guarded by enable: with pixiecore disabled (iVentoy replaced it) the
+  # upstream module emits no serviceConfig, so an unguarded override
+  # creates a unit without ExecStart= ("bad unit file setting") that
+  # fails every mireo activation.
+  systemd.services.pixiecore = lib.mkIf config.services.pixiecore.enable {
     after = [
       "network-online.target"
       "sys-devices-virtual-net-br0.device"

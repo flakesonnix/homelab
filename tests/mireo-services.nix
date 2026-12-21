@@ -213,6 +213,7 @@ assert lib.all (n: lib.any (p: p.pname == n) (vm "gaming").environment.systemPac
   "gamescope"
   "vesktop"
 ];
+assert !(host.systemd.services ? pixiecore); # disabled (iVentoy): no dangling unit without ExecStart
 # Fortnite FPS guide (adapted for microVM/Pascal; no nixos-eac/lanzaboote,
 # no nvidia.open): epic-games wrapper, 10 GiB shader caches on /srv/games.
 assert lib.any (p: lib.hasPrefix "epic-games" (p.name or ""))
