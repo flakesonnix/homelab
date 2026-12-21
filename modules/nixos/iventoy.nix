@@ -90,15 +90,17 @@ in
       description = "iVentoy: fetch/update common boot ISOs";
       # Service PATH does not include the login profile; the script
       # needs curl/jq + coreutils explicitly.
-      environment.PATH = lib.makeBinPath [
-        pkgs.curl
-        pkgs.jq
-        pkgs.coreutils
-        pkgs.gawk
-        pkgs.findutils
-        pkgs.gnugrep
-        pkgs.util-linux
-      ];
+      environment.PATH = lib.mkForce (
+        lib.makeBinPath [
+          pkgs.curl
+          pkgs.jq
+          pkgs.coreutils
+          pkgs.gawk
+          pkgs.findutils
+          pkgs.gnugrep
+          pkgs.util-linux
+        ]
+      );
       serviceConfig = {
         Type = "oneshot";
         ExecStart = "${pkgs.bash}/bin/bash ${../../scripts/iventoy-fetch-isos.sh} ${cfg.dataDir}/iso";
