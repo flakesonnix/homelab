@@ -86,6 +86,26 @@ in
       ];
     };
 
+    systemd.services.iventoy-fetch-isos = lib.mkIf cfg.autoFetchIsos {
+      description = "iVentoy: fetch/update common boot ISOs";
+      serviceConfig = {
+        Type = "oneshot";
+        ExecStart = "${pkgs.bash}/bin/bash ${../../scripts/iventoy-fetch-isos.sh} ${cfg.dataDir}/iso";
+        Nice = 10;
+        IOSchedulingClass = "idle";
+        TimeoutStartSec = "6h";
+      };
+    };
+
+    systemd.timers.iventoy-fetch-isos = lib.mkIf cfg.autoFetchIsos {
+      wantedBy = [ "timers.target" ];
+      timerConfig = {
+        OnCalendar = "weekly";
+        RandomizedDelaySec = "1h";
+        Persistent = true;
+      };
+    };
+
     systemd.services.iventoy = {
       description = "iVentoy PXE boot server (ProxyDHCP mode)";
       wantedBy = [ "multi-user.target" ];

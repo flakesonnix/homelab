@@ -529,6 +529,8 @@
   # ISO dir can
   # move: replace /var/lib/iventoy/iso with a symlink to /data/iso.
   lucy.services.iventoy.enable = true;
+  # Weekly timer keeps Ubuntu/Debian/Fedora/NixOS ISOs in iso/ current.
+  lucy.services.iventoy.autoFetchIsos = true;
 
   services.mastodon = {
     enable = true;

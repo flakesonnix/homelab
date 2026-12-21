@@ -538,6 +538,14 @@ let
     ../modules/nixos/lucy-services.nix
     ../modules/nixos/iventoy.nix
   ];
+  iventoyFetchEnabled = nixosEval [
+    ../modules/nixos/lucy-services.nix
+    ../modules/nixos/iventoy.nix
+    {
+      lucy.services.iventoy.enable = true;
+      lucy.services.iventoy.autoFetchIsos = true;
+    }
+  ];
   checkIventoy =
     forceB (
       iventoyDisabled.lucy.services.iventoy.enable == false
@@ -572,7 +580,16 @@ let
     && forceB (
       !lib.elem 26000 iventoyEnabled.networking.firewall.allowedTCPPorts
       && !lib.elem 69 iventoyEnabled.networking.firewall.allowedUDPPorts
-    ) "iventoy: no WAN exposure";
+    ) "iventoy: no WAN exposure"
+    && forceB (
+      !(iventoyEnabled.systemd.timers ? iventoy-fetch-isos)
+    ) "iventoy: no fetch timer by default"
+    && forceB (
+      iventoyFetchEnabled.systemd.timers.iventoy-fetch-isos.timerConfig.OnCalendar == "weekly"
+      && lib.hasInfix "iventoy-fetch-isos.sh" (
+        iventoyFetchEnabled.systemd.services.iventoy-fetch-isos.serviceConfig.ExecStart
+      )
+    ) "iventoy: weekly ISO fetch timer when enabled";
   checkMireoOptionalData =
     let
       setup = mireoCfg.systemd.services.mireo-data-setup;
@@ -1327,7 +1344,7 @@ in
     # iVentoy (ProxyDHCP) replaced Pixiecore/netboot.xyz; both claim
     # UDP 4011+69 on 10.8.0.1 so they cannot co-run. dnsmasq remains
     # the sole DHCP authority (no boot/TFTP keys), as before.
-    assert cfg.enable && cfg.dataDir == "/var/lib/iventoy";
+    assert cfg.enable && cfg.autoFetchIsos && cfg.dataDir == "/var/lib/iventoy";
     assert !mireoCfg.services.pixiecore.enable;
     assert dnsmasq.enable && dnsmasq.settings.interface == [ "br0" ];
     assert lib.all (key: !(builtins.hasAttr key dnsmasq.settings)) [
