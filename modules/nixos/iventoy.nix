@@ -17,6 +17,17 @@ let
   # WebUI-saved config.dat next to symlinked shipped files, iso/ is a
   # real directory for operator-supplied ISOs (may be a symlink to
   # /data/iso once the mireo data disk is back).
+  # Without a saved config.dat the -R auto-run exits immediately,
+  # which would fail service activation. Fall back to a WebUI-only
+  # start so the first-time browser setup can happen; once the
+  # config is saved, later starts use -R.
+  startScript = pkgs.writeShellScript "iventoy-start" ''
+    set -euo pipefail
+    if [ -f "${cfg.dataDir}/data/config.dat" ]; then
+      exec ${cfg.dataDir}/iventoy.sh -R start
+    fi
+    exec ${cfg.dataDir}/iventoy.sh start
+  '';
   initScript = pkgs.writeShellScript "iventoy-init" ''
     set -euo pipefail
     dataDir=${cfg.dataDir}
@@ -100,7 +111,7 @@ in
           }"
         ];
         ExecStartPre = [ "${initScript}" ];
-        ExecStart = "${cfg.dataDir}/iventoy.sh -R start";
+        ExecStart = "${startScript}";
         ExecStop = "${cfg.dataDir}/iventoy.sh stop";
         WorkingDirectory = cfg.dataDir;
         Restart = "on-failure";

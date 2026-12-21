@@ -4,16 +4,11 @@ iVentoy runs on the mireo host and provides the ProxyDHCP/TFTP entry point for P
 
 ===== First-time setup =====
 
-iVentoy only stores its configuration after the first start via the web UI (''data/config.dat''); until then the service auto-run fails. One-time setup:
-
-<code bash>
-systemctl stop iventoy
-/var/lib/iventoy/iventoy.sh start
-</code>
+iVentoy only stores its configuration after the first start via the web UI (''data/config.dat''). Until a configuration exists, the service only starts the web UI (no PXE). One-time setup:
 
   - Open the web UI at ''http://10.8.0.1:26000'', select server IP ''10.8.0.1'', set DHCP mode to ''Proxy'' and start/save with the green button.
   - Copy ISOs to ''/var/lib/iventoy/iso'' (file names without spaces or unicode). Once the data disk is back, the directory can be replaced by a symlink to ''/data/iso''.
-  - Afterwards the service runs automatically: ''systemctl start iventoy''.
+  - Afterwards the service runs in auto-run mode: ''systemctl restart iventoy''.
 
 ===== Using network boot =====
 
@@ -33,7 +28,7 @@ tail -n 100 /var/lib/iventoy/log/log.txt
 networkctl status br0
 </code>
 
-No menu despite working DHCP suggests ProxyDHCP/TFTP, client firmware or network filtering. A menu with failed downloads may instead indicate DNS or internet connectivity. If the service fails with a missing ''config.dat'', the first-time setup above has not been completed yet.
+No menu despite working DHCP suggests ProxyDHCP/TFTP, client firmware or network filtering. A menu with failed downloads may instead indicate DNS or internet connectivity. Without a saved ''config.dat'' only the web UI runs, no PXE yet — complete the first-time setup above.
 
 Rollback to Pixiecore/netboot.xyz: set ''services.pixiecore.enable'' to ''true'' in ''data/hosts/mireo/settings.nix'' and ''lucy.services.iventoy.enable'' to ''false'' in ''data/hosts/mireo/services.nix''. Both providers cannot run at the same time (both claim UDP 4011 and 69 on ''10.8.0.1'').
 

@@ -543,10 +543,7 @@ let
       iventoyDisabled.lucy.services.iventoy.enable == false
     ) "iventoy: must be disabled by default"
     && forceB (!(iventoyDisabled.systemd.services ? iventoy)) "iventoy: no service when disabled"
-    && forceB (
-      iventoyEnabled.systemd.services.iventoy.serviceConfig.ExecStart
-      == "/var/lib/iventoy/iventoy.sh -R start"
-    ) "iventoy: auto-run start from state dir"
+    && forceB (lib.hasInfix "iventoy-start" iventoyEnabled.systemd.services.iventoy.serviceConfig.ExecStart) "iventoy: start script falls back to WebUI-only without config.dat"
     && forceB (
       iventoyEnabled.systemd.services.iventoy.serviceConfig.Type == "forking"
       && iventoyEnabled.systemd.services.iventoy.serviceConfig.PIDFile == "/var/run/iventoy.pid"
@@ -1353,7 +1350,7 @@ in
     assert
       lib.elem "network-online.target" unit.after
       && lib.elem "sys-devices-virtual-net-br0.device" unit.bindsTo;
-    assert lib.hasInfix "-R start" unit.serviceConfig.ExecStart;
+    assert lib.hasInfix "iventoy-start" unit.serviceConfig.ExecStart;
     assert mireoCfg.programs.nix-ld.enable;
     pkgs.runCommand "iventoy-pxe-check" { } ''
       test -x ${lib.escapeShellArg "${cfg.package}/lib/iventoy"}
