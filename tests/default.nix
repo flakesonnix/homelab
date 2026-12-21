@@ -586,9 +586,7 @@ let
     ) "iventoy: no fetch timer by default"
     && forceB (
       iventoyFetchEnabled.systemd.timers.iventoy-fetch-isos.timerConfig.OnCalendar == "weekly"
-      && lib.hasInfix "iventoy-fetch-isos.sh" (
-        iventoyFetchEnabled.systemd.services.iventoy-fetch-isos.serviceConfig.ExecStart
-      )
+      && lib.hasInfix "iventoy-fetch-isos.sh" iventoyFetchEnabled.systemd.services.iventoy-fetch-isos.serviceConfig.ExecStart
     ) "iventoy: weekly ISO fetch timer when enabled";
   checkMireoOptionalData =
     let
