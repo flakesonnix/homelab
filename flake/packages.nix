@@ -20,7 +20,6 @@
         lucy-ca-rpm = pkgs.callPackage ../pkgs/lucy-ca/rpm.nix { };
         lucy-ca-apt-repo = pkgs.callPackage ../pkgs/lucy-ca/apt-repo.nix { };
         uptime-kuma-api2 = pkgs.python3Packages.callPackage ../pkgs/uptime-kuma-api2 { };
-        iventoy = pkgs.callPackage ../pkgs/iventoy { };
         pxe-desktop-boot = import ../hosts/pxe-desktop/boot.nix {
           inherit pkgs;
           inherit (inputs) nixpkgs;
