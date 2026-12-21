@@ -4,6 +4,90 @@
 # swaps the driver binding and starts the matching unit. The VM never
 # autostarts. Streaming via Sunshine in the guest (Moonlight client).
 { lib, pkgs, ... }:
+let
+  # Epic Games Launcher wrapper, adapted from
+  # https://github.com/bl4dee/fortnite-linux-fps-guide (examples/fortnite-launcher.nix):
+  # steam-run with host /tmp (EAC installer), VKD3D Xid-109 workaround,
+  # APPIMAGE self-update loop, Intel-hybrid taskset pinning (no-op here:
+  # no cpu_core sysfs in the microVM). Adaptations for this guest:
+  # AppImage + appimage-run cache live on the persistent /srv/games volume
+  # (guest home is ephemeral), NOT in ~/Downloads / ~/.cache.
+  # Deliberately NOT imported from upstream: lanzaboote + nixos-eac
+  # (needs bare-metal UEFI/systemd-boot + CachyOS-signed kernel — a
+  # microvm.nix guest direct-boots with no EFI/TPM/lockdown; see wiki
+  # dienste/gaming) and hardware.nvidia.open (Pascal GTX 1070 needs the
+  # closed legacy_580 below).
+  epicDir = "/srv/games/epic";
+  steamRun = (pkgs.steam.override { privateTmp = false; }).run;
+  # stdenv.cc.cc.lib: steam-run's FHS rootfs ships no libstdc++.so.6, so
+  # the launcher dies at exec without it (verified live 2026-12-21).
+  epicExtraLibs = lib.makeLibraryPath (
+    with pkgs;
+    [
+      libgpg-error
+      libgcrypt
+      e2fsprogs
+      gmp
+      stdenv.cc.cc.lib
+    ]
+  );
+  epicGames = pkgs.writeShellApplication {
+    name = "epic-games";
+    runtimeInputs = with pkgs; [
+      coreutils
+      findutils
+      util-linux
+      appimage-run
+      libnotify
+    ];
+    text = ''
+      newest() {
+        { find "${epicDir}" -maxdepth 1 -name 'EpicGamesLauncher*.AppImage' -printf '%T@ %p\n' 2>/dev/null
+          find "$HOME/Downloads" -maxdepth 1 -name 'EpicGamesLauncher*.AppImage' -printf '%T@ %p\n' 2>/dev/null
+        } | sort -rn | head -n1 | cut -d' ' -f2- || true
+      }
+      img=$(newest)
+      if [ -z "$img" ]; then
+        notify-send "Epic Games" "No EpicGamesLauncher*.AppImage in ${epicDir}" || true
+        echo "Download the Linux launcher from https://launcher.epicgames.com into ${epicDir}" >&2
+        exit 1
+      fi
+      export VKD3D_DISABLE_EXTENSIONS="VK_NV_raw_access_chains''${VKD3D_DISABLE_EXTENSIONS:+,$VKD3D_DISABLE_EXTENSIONS}"
+      # /usr/lib64: inside steam-run's FHS that dir holds libX11 etc., but
+      # the FHS ld.so.cache doesn't index it — without this the launcher
+      # dies with "libX11.so.6: cannot open shared object" (verified live).
+      export LD_LIBRARY_PATH="${epicExtraLibs}:/usr/lib64''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+      pin=()
+      if [ -r /sys/devices/cpu_core/cpus ]; then
+        pin=(taskset -c "$(cat /sys/devices/cpu_core/cpus)")
+      fi
+      cache="${epicDir}/appimage-run"
+      mkdir -p "$cache"
+      while true; do
+        sum=$(sha256sum "$img" | cut -d' ' -f1)
+        r="$cache/$sum"
+        [ -x "$r/AppRun" ] || appimage-run -x "$r" "$img" >/dev/null
+        for d in "$cache"/*/; do
+          d=''${d%/}
+          [ "$d" != "$r" ] && [ -e "$d/usr/bin/EpicGamesLauncher" ] && rm -rf "$d"
+        done
+        status=0
+        APPIMAGE="$img" "''${pin[@]}" ${steamRun}/bin/steam-run "$r/AppRun" "$@" || status=$?
+        img=$(newest)
+        [ -n "$img" ] && [ "$(sha256sum "$img" | cut -d' ' -f1)" != "$sum" ] || exit "$status"
+        echo "Epic Games Launcher updated, restarting" >&2
+      done
+    '';
+  };
+  epicDesktop = pkgs.makeDesktopItem {
+    name = "epic-games";
+    desktopName = "Epic Games Launcher";
+    exec = "epic-games %U";
+    icon = "applications-games";
+    categories = [ "Game" ];
+    mimeTypes = [ "x-scheme-handler/com.epicgames.launcher" ];
+  };
+in
 {
   imports = [
     (import ./mk-microvm.nix {
@@ -141,6 +225,33 @@
         programs.steam.enable = true;
         programs.gamemode.enable = true;
         programs.fish.enable = true;
+        # Fortnite FPS guide (adapted, see epicGames above): 10 GiB shader
+        # caches persisted on /srv/games (guest home is ephemeral, so cache
+        # paths are redirected off ~/.cache). The guide's performance
+        # power profile is dropped: the guest has no cpufreq governor
+        # sysfs and its power-profiles-daemon only offers
+        # power-saver/balanced (verified live 2026-12-21: `set performance`
+        # exits 2) — vCPUs are host-scheduled, host governor untouched.
+        environment.variables = {
+          __GL_SHADER_DISK_CACHE_SIZE = "10737418240"; # 10 GiB, NVIDIA
+          __GL_SHADER_DISK_CACHE_SKIP_CLEANUP = "1";
+          __GL_SHADER_DISK_CACHE_PATH = "${epicDir}/shader-cache";
+          MESA_SHADER_CACHE_MAX_SIZE = "10G"; # AMD/Intel (unused on Pascal, harmless)
+          MESA_SHADER_CACHE_DIR = "${epicDir}/mesa-cache";
+        };
+        systemd.tmpfiles.rules = [
+          "d ${epicDir} 0750 lucy users - -"
+          "d ${epicDir}/appimage-run 0750 lucy users - -"
+          "d ${epicDir}/shader-cache 0750 lucy users - -"
+          "d ${epicDir}/mesa-cache 0750 lucy users - -"
+          # Launcher state (verified live: ~/.local/share|cache/com.epicgames.eglv2)
+          # persisted on the volume; home is ephemeral. Install/games path
+          # must additionally be chosen as /srv/games in the launcher.
+          "d ${epicDir}/share-com.epicgames.eglv2 0750 lucy users - -"
+          "d ${epicDir}/cache-com.epicgames.eglv2 0750 lucy users - -"
+          "L /home/lucy/.local/share/com.epicgames.eglv2 - - - - ${epicDir}/share-com.epicgames.eglv2"
+          "L /home/lucy/.cache/com.epicgames.eglv2 - - - - ${epicDir}/cache-com.epicgames.eglv2"
+        ];
         # CLI tools (mirrors the p53 selection) + gaming launchers.
         # Binaries live in the read-only store; configs under ~ are
         # ephemeral unless on a volume (see sunshine-data above).
@@ -170,6 +281,8 @@
           mangohud
           gamescope
           vesktop
+          epicGames
+          epicDesktop
         ];
         users.users.lucy = {
           isNormalUser = true;

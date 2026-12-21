@@ -213,6 +213,21 @@ assert lib.all (n: lib.any (p: p.pname == n) (vm "gaming").environment.systemPac
   "gamescope"
   "vesktop"
 ];
+# Fortnite FPS guide (adapted for microVM/Pascal; no nixos-eac/lanzaboote,
+# no nvidia.open): epic-games wrapper, 10 GiB shader caches on /srv/games.
+assert lib.any (p: lib.hasPrefix "epic-games" (p.name or ""))
+  (vm "gaming").environment.systemPackages;
+assert (vm "gaming").environment.variables.__GL_SHADER_DISK_CACHE_SIZE == "10737418240";
+assert
+  (vm "gaming").environment.variables.__GL_SHADER_DISK_CACHE_PATH == "/srv/games/epic/shader-cache";
+assert (vm "gaming").environment.variables.MESA_SHADER_CACHE_MAX_SIZE == "10G";
+assert (vm "gaming").environment.variables.MESA_SHADER_CACHE_DIR == "/srv/games/epic/mesa-cache";
+assert !(vm "gaming").systemd.services ? performance-power-profile; # guest ppd has no "performance" profile (verified live)
+assert lib.any (r: lib.hasInfix "/srv/games/epic/shader-cache" r)
+  (vm "gaming").systemd.tmpfiles.rules;
+assert lib.any (r: lib.hasInfix "com.epicgames.eglv2" r && lib.hasPrefix "L " r)
+  (vm "gaming").systemd.tmpfiles.rules; # launcher state persisted off ephemeral home
+assert !(vm "gaming").hardware.nvidia.open; # Pascal GTX 1070: closed legacy_580 only
 assert (vm "gaming").services.xserver.desktopManager.cinnamon.enable;
 assert (vm "gaming").services.displayManager.defaultSession == "cinnamon";
 assert !(vm "gaming").services.xserver.windowManager.openbox.enable;
