@@ -91,6 +91,12 @@
               # First boot must not auto-clone: the ported tree is rsynced
               # in manually after the overlay smoke test; only then start.
               ConditionPathExists = "/data/nixlfs/src/NixLFS/.git";
+              # Bounded retries: a deterministic build failure must not
+              # loop forever (2026-12-19..22: 7657 restarts in 3 days on
+              # the diffutils cross-configure error). After 5 starts
+              # within 10 minutes the unit stays failed until manual reset.
+              StartLimitIntervalSec = "10min";
+              StartLimitBurst = 5;
             };
             serviceConfig = {
               Type = "simple";

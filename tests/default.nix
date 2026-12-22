@@ -467,6 +467,7 @@ let
     && checkMopidy
     && checkMinecraft
     && checkMicrovmSecretsShares
+    && checkNixlfsBuild
     && checkMicrovmHostKeys
     && checkMicrovmWait
     && checkEpg
@@ -947,6 +948,22 @@ let
         "microvm ${vm}: no share with source /run/secrets/${vm} without host sops secrets (breaks QEMU at switch)"
     ) secretlessVMs
   );
+
+  # ---- nixlfs-build restart limit ----
+  # Regression 2026-12-19..22: a deterministic diffutils cross-configure
+  # failure looped 7657x (Restart=on-failure without StartLimit). The
+  # build must give up after a bounded burst instead of spinning forever.
+  nixlfsGuestCfg = self.nixosConfigurations.mireo.config.microvm.vms.nixlfs.config.config;
+  checkNixlfsBuild =
+    forceB (
+      nixlfsGuestCfg.systemd.services.nixlfs-build.serviceConfig.Restart == "on-failure"
+    ) "nixlfs: build retries transient failures"
+    && forceB (
+      nixlfsGuestCfg.systemd.services.nixlfs-build.unitConfig.StartLimitBurst == 5
+    ) "nixlfs: bounded restarts (StartLimitBurst=5)"
+    && forceB (
+      nixlfsGuestCfg.systemd.services.nixlfs-build.unitConfig.StartLimitIntervalSec == "10min"
+    ) "nixlfs: StartLimitIntervalSec=10min (no infinite failure loop)";
 
   # ---- microvm stable host keys (no rotation on rebuild) ----
   hostKeysCfg = nixosEval [
