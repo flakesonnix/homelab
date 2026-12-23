@@ -66,12 +66,11 @@ assert lib.elem "d ${site.stateDir} 0750 dokuwiki caddy - -" guest.systemd.tmpfi
 assert lib.hasInfix "php_fastcgi" guest.services.caddy.virtualHosts."wiki.home.arpa".extraConfig;
 assert lib.hasSuffix ":8080" guest.services.caddy.virtualHosts."wiki.home.arpa".hostName;
 assert lib.hasInfix "web-only" guest.networking.firewall.extraCommands;
-assert
-  lib.hasInfix "request_header -Remote-User"
-    host.services.caddy.virtualHosts."https://wiki.home.arpa".extraConfig
-  ||
-    lib.hasInfix "request_header -X-Auth-Request-User"
-      host.services.caddy.virtualHosts."https://wiki.home.arpa".extraConfig;
+# SSO gateway retired 2026-12-23 (abf0a02): the host vhost is a plain
+# proxy to the wiki guest now, without header stripping/forward-auth.
+# The VM test below still stubs a gateway to pin the authgateway plugin.
+assert lib.hasInfix "reverse_proxy ${(import ../hosts/mireo/vm-ips.nix).wiki}:8080"
+  host.services.caddy.virtualHosts."https://wiki.home.arpa".extraConfig;
 assert lib.elem "wiki.home.arpa,wiki,10.8.0.1,fd00:cafe:1::1"
   host.services.dnsmasq.settings.host-record;
 assert lib.elem "wiki.home.arpa" host.microvm.vms.dns.config.config.networking.hosts."10.8.0.1";
