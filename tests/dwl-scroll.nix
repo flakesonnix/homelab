@@ -133,7 +133,7 @@ assert lib.all
   (
     name:
     enabled.lucy.dwlScroll.terminalPackage.appearance.${name}
-    == enabled.home-manager.users.lucy.programs.alacritty.settings.${name}
+    == enabled.home-manager.users.lucy.lucy.alacrittySettings.${name}
   )
   [
     "font"

@@ -2,11 +2,17 @@
   config,
   lib,
   pkgs,
+  wrappers,
   ...
 }:
 {
   config = {
-    home.packages = [ pkgs.easyeffects ];
+    home.packages = [
+      (wrappers.lib.wrapPackage {
+        inherit pkgs;
+        package = pkgs.easyeffects;
+      })
+    ];
 
     xdg.configFile."easyeffects/config.json".text = builtins.toJSON {
       input = {

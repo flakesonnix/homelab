@@ -2,6 +2,7 @@
   config,
   lib,
   pkgs,
+  wrappers,
   frameworkLib,
   ...
 }:
@@ -10,45 +11,59 @@ let
 in
 {
   config = lib.mkIf config.programs.rofi.enable {
-    home.packages = [ pkgs.rofi ];
+    home.packages = [
+      (wrappers.wrapperModules.rofi.apply {
+        inherit pkgs;
+        # Upstream generates "config.rasi" from `settings`/`theme` and
+        # `lines` concatenates definitions, so plain content would be
+        # appended after the generated block. mkForce replaces it,
+        # keeping the original config.rasi byte-for-byte. The upstream
+        # `theme` option cannot be combined with that: it is ignored
+        # under mkForce, a derivation path errors with "Unhandled value
+        # type set", and an attrset theme would requote/reformat the
+        # rasi values. So theme.rasi stays an xdg.configFile below and
+        # is referenced by its absolute xdg path -- the same file the
+        # relative "theme.rasi" resolved to when the config lived
+        # alongside it in ~/.config/rofi/.
+        "config.rasi".content = lib.mkForce ''
+          configuration {
+            modi: "drun,run,window";
+            drun-display-format: "{name}";
+            show-icons: true;
+            icon-theme: "Papirus-Dark";
+            drun-icon-theme: "Papirus-Dark";
+            font: "Iosevka 12";
+            terminal: ${builtins.toJSON config.home.sessionVariables.TERMINAL};
+            location: 0;
+            yoffset: 0;
+            xoffset: 0;
+            fixate: false;
+            sidebar-mode: false;
+            hover-select: false;
+            eh: 1;
+            auto-select: false;
+            sort: true;
+            matching: "fuzzy";
+            case-sensitive: false;
+            cycle: true;
+            close-on-select: true;
+            close-on-start: false;
+            click-to-exit: true;
+            drag-margin: 49;
+            show-match: true;
+            padding: 18;
+            separator-style: "solid";
+            hide-scrollbar: false;
+            fullscreen: false;
+            width: 52;
+            lines: 9;
+            columns: 1;
+          }
 
-    xdg.configFile."rofi/config.rasi".text = ''
-      configuration {
-        modi: "drun,run,window";
-        drun-display-format: "{name}";
-        show-icons: true;
-        icon-theme: "Papirus-Dark";
-        drun-icon-theme: "Papirus-Dark";
-        font: "Iosevka 12";
-        terminal: ${builtins.toJSON config.home.sessionVariables.TERMINAL};
-        location: 0;
-        yoffset: 0;
-        xoffset: 0;
-        fixate: false;
-        sidebar-mode: false;
-        hover-select: false;
-        eh: 1;
-        auto-select: false;
-        sort: true;
-        matching: "fuzzy";
-        case-sensitive: false;
-        cycle: true;
-        close-on-select: true;
-        close-on-start: false;
-        click-to-exit: true;
-        drag-margin: 49;
-        show-match: true;
-        padding: 18;
-        separator-style: "solid";
-        hide-scrollbar: false;
-        fullscreen: false;
-        width: 52;
-        lines: 9;
-        columns: 1;
-      }
-
-      @theme "theme.rasi"
-    '';
+          @theme "${config.xdg.configHome}/rofi/theme.rasi"
+        '';
+      }).wrapper
+    ];
 
     xdg.configFile."rofi/theme.rasi".text = ''
       * {

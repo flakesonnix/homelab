@@ -36,8 +36,8 @@ assert lib.assertMsg (
     "monospace"
   ]
   && homeCfg.gtk.font.name == "Iosevka"
-  && homeCfg.programs.alacritty.settings.font.normal.family == "Iosevka"
-  && homeCfg.programs.alacritty.settings.font.bold.family == "Iosevka"
+  && homeCfg.lucy.alacrittySettings.font.normal.family == "Iosevka"
+  && homeCfg.lucy.alacrittySettings.font.bold.family == "Iosevka"
   && homeCfg.dconf.settings."org/gnome/desktop/interface".font-name == "Iosevka 11"
   && homeCfg.dconf.settings."org/gnome/desktop/interface".monospace-font-name == "Iosevka 11"
 ) "Iosevka must be the desktop/app default, with icon and emoji fallbacks retained";

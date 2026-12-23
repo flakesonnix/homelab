@@ -1,9 +1,15 @@
 {
   lib,
   config,
+  pkgs,
+  wrappers,
   ...
 }:
 let
+  vesktopWrapped = wrappers.lib.wrapPackage {
+    inherit pkgs;
+    package = pkgs.vesktop;
+  };
   settingsJson = builtins.toJSON {
     arRPC = true;
     discordBranch = "stable";
@@ -17,6 +23,12 @@ let
 in
 {
   config = lib.mkIf config.programs.vesktop.enable {
+    # The wrapped package replaces the HM module's unwrapped install. The
+    # module stays enabled for its vencord settings/themes generation
+    # (stylix), which has no wrapper equivalent.
+    programs.vesktop.package = null;
+    home.packages = [ vesktopWrapped ];
+
     home.activation.vesktopWritableSettings = lib.hm.dag.entryBefore [ "checkLinkTargets" ] ''
             settings_dir="$HOME/.config/vesktop/settings"
             settings_file="$settings_dir/settings.json"

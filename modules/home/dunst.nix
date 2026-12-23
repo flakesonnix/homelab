@@ -2,16 +2,21 @@
   lib,
   config,
   pkgs,
+  wrappers,
   ...
 }:
 let
   colors = config.lib.stylix.colors.withHashtag;
+  dunstWrapped = wrappers.lib.wrapPackage {
+    inherit pkgs;
+    package = pkgs.dunst;
+  };
 in
 {
   options.programs.dunst.enable = lib.mkEnableOption "Dunst notification daemon";
 
   config = lib.mkIf (config.programs.dunst.enable && !(config.programs.niri.enable or false)) {
-    home.packages = [ pkgs.dunst ];
+    home.packages = [ dunstWrapped ];
 
     xdg.configFile."dunst/dunstrc".text = ''
       [global]
@@ -94,7 +99,7 @@ in
       Service = {
         Type = "dbus";
         BusName = "org.freedesktop.Notifications";
-        ExecStart = "${pkgs.dunst}/bin/dunst";
+        ExecStart = "${lib.getExe dunstWrapped}";
         Restart = "on-failure";
       };
       Install = {

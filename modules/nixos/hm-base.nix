@@ -4,6 +4,7 @@
   nix-flatpak,
   frameworkLib,
   plasma-manager,
+  wrappers,
   ...
 }:
 {
@@ -22,6 +23,6 @@
   };
 
   home-manager.extraSpecialArgs = {
-    inherit frameworkLib;
+    inherit frameworkLib wrappers;
   };
 }

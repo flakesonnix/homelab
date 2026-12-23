@@ -2,6 +2,7 @@
   lib,
   config,
   pkgs,
+  wrappers,
   frameworkLib,
   ...
 }:
@@ -78,8 +79,10 @@ let
           config.home.sessionVariables.WALLPAPER
         ])
       ]
+      # Bare name: PATH waybar is the lassulus wrapper carrying config+style;
+      # the absolute pkgs.waybar would miss both.
       ++ lib.optionals config.programs.waybar.enable [
-        (niriFramework.startupSpawn [ (lib.getExe pkgs.waybar) ])
+        (niriFramework.startupSpawn [ "waybar" ])
       ]
       ++ lib.optionals (config.programs.eww.enable or false) [
         (niriFramework.startupSpawn [
@@ -342,6 +345,32 @@ let
       }
     ''
   ];
+
+  # Replicates HM services.mako's config rendering so the mako wrapper's
+  # --config file is byte-identical to the HM-generated ~/.config/mako/config.
+  makoFormatValue = v: if builtins.isBool v then (if v then "true" else "false") else toString v;
+  makoConfigText =
+    let
+      inherit (config.services.mako) settings extraConfig;
+      globalSettings = lib.filterAttrs (_n: v: !(lib.isAttrs v)) settings;
+      sectionSettings = lib.filterAttrs (_n: v: lib.isAttrs v) settings;
+      lines =
+        attrs: lib.concatStringsSep "\n" (lib.mapAttrsToList (k: v: "${k}=${makoFormatValue v}") attrs);
+      sectionLines = lib.concatStringsSep "\n" (
+        lib.mapAttrsToList (name: attrs: "\n[${name}]\n" + lines attrs) sectionSettings
+      );
+    in
+    # HM merges these as `lines` definitions, joined with "\n".
+    lib.concatStringsSep "\n" (
+      [ (lines globalSettings) ]
+      ++ lib.optional (sectionSettings != { }) sectionLines
+      ++ lib.optional (extraConfig != "") ("\n" + extraConfig)
+    );
+  makoPackage =
+    (wrappers.wrapperModules.mako.apply {
+      inherit pkgs;
+      configFile.content = makoConfigText;
+    }).wrapper;
 in
 {
   options.programs.niri.enable = lib.mkEnableOption "Niri compositor config";
@@ -351,6 +380,7 @@ in
     xdg.configFile."niri/config.kdl".text = niriConfig;
     services.mako = {
       enable = true;
+      package = makoPackage;
       settings = lib.mkForce {
         anchor = "top-right";
         sort = "-time";

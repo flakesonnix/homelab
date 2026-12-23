@@ -2,6 +2,7 @@
   lib,
   config,
   pkgs,
+  wrappers,
   frameworkLib,
   ...
 }:
@@ -300,20 +301,24 @@ let
       on-click = "wlogout";
     };
   };
+  waybarWrapped =
+    (wrappers.wrapperModules.waybar.apply {
+      inherit pkgs;
+      package = pkgs.waybar;
+      settings = [ mainBar ];
+      "style.css".content = waybarStyle;
+    }).wrapper;
 in
 {
   config = lib.mkIf config.programs.waybar.enable {
+    # HM installs cfg.package; routing the wrapper through it avoids a plain
+    # pkgs.waybar duplicate in the profile when the toggle is on.
+    programs.waybar.package = waybarWrapped;
+
     home.packages = [
       pkgs.siji
       pkgs.libnotify
       pkgs.curl
     ];
-    programs.waybar = {
-      package = pkgs.waybar;
-      settings = [ mainBar ];
-    };
-    xdg.configFile."waybar/style.css" = lib.mkForce {
-      source = pkgs.writeText "waybar-style.css" waybarStyle;
-    };
   };
 }

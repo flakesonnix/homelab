@@ -26,11 +26,16 @@
         };
       };
       targets = {
-        waybar.enable = true;
+        # fuzzel config comes from the lassulus wrapper (programs/fuzzel.nix);
+        # keep stylix from also writing inert HM programs.fuzzel settings.
+        fuzzel.enable = false;
+        # waybar config+style come from the lassulus wrapper (waybar.nix).
+        waybar.enable = false;
         alacritty.enable = false;
         gtk.enable = true;
         bat.enable = true;
-        btop.enable = true;
+        # btop theme is replicated inside the wrapper (programs/btop.nix).
+        btop.enable = false;
         fzf.enable = true;
         mako.enable = false;
         rofi.enable = false;

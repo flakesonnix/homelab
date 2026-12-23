@@ -6,6 +6,14 @@
   ...
 }:
 {
+  # Stays HM, no faithful wrappers conversion: upstream wrappers has no
+  # neovim module (only helix, via XDG_CONFIG_HOME linkFarm + env), and
+  # HM's programs.neovim builds finalPackage with wrapNeovimUnstable
+  # (plugin packpath, withPython3/withRuby/withNodeJs providers,
+  # extraPackages as PATH suffix, vi/vim aliases) plus xdg pack/hm
+  # packDir and nvim/init.lua. A wrapModule/`nvim -u` or a second
+  # wrapPackage around pkgs.neovim would lose/break plugin runtime
+  # paths (treesitter parsers, lua_ls runtime library) for no gain.
   config = lib.mkIf config.programs.neovim.enable {
     # rust-analyzer finds stdlib sources here (no rustup in Nix).
     home.sessionVariables.RUST_SRC_PATH = "${pkgs.rustPlatform.rustLibSrc}";

@@ -12,6 +12,12 @@ let
   '';
 in
 {
+  # Stays HM, no faithful wrappers conversion: this module customizes no
+  # package flags/env/runtimeInputs, so wrapPackage pkgs.opencode would be
+  # a no-op exec shim. HM programs.opencode owns settings -> xdg json +
+  # OPENCODE_CLI_CONFIG_CONTENT + validation, and the bash/zsh PATH exports
+  # must live in shell init (wrapper env is per-process only). Upstream
+  # wrappers has no opencode module.
   config = lib.mkIf cfg.enable (
     lib.mkMerge [
       {

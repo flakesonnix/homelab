@@ -3,16 +3,43 @@
   lib,
   pkgs,
   frameworkLib,
+  wrappers,
   ...
 }:
 let
   theme = frameworkLib.theme.fromStylix config;
   inherit (theme) colors;
   ca = pkgs.callPackage ../../../pkgs/lucy-ca { };
+  # No flags/env/nativeMessagingHosts to preserve (none existed in this
+  # file). HM detects a reconfigurable Firefox package by `cfg` in
+  # `lib.functionArgs package.override` and only then applies policies,
+  # pkcs11Modules, and configPath (appDataDir) via that override. The
+  # generic wrapPackage override (a single `overrideArgs` parameter)
+  # fails that check, so HM would warn and silently drop policies and
+  # the legacy configPath below. Mirror the nixpkgs wrapper's override
+  # signature (functor + __functionArgs, as lib.makeOverridable does)
+  # so HM's function-style override call reaches pkgs.firefox.override
+  # and the result is re-wrapped. HM profile/policy management stays
+  # HM's; this only swaps the underlying package.
+  wrapFirefox =
+    package:
+    wrappers.lib.wrapPackage {
+      inherit
+        pkgs
+        package
+        ;
+    };
+  firefox = (wrapFirefox pkgs.firefox) // {
+    override = {
+      __functor = _: args: wrapFirefox (pkgs.firefox.override args);
+      __functionArgs = lib.functionArgs pkgs.firefox.override;
+    };
+  };
 in
 {
   config = lib.mkIf config.programs.firefox.enable {
     programs.firefox = {
+      package = firefox;
       # Firefox launched from the existing nix profile still uses the legacy
       # directory. Keep the populated profile rather than creating an empty one.
       configPath = ".mozilla/firefox";

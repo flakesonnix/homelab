@@ -3,6 +3,7 @@
   lib,
   pkgs,
   frameworkLib,
+  wrappers,
   ...
 }:
 let
@@ -11,7 +12,13 @@ let
 in
 {
   config = lib.mkIf config.programs.thunderbird.enable {
-    home.packages = [ pkgs.thunderbird ];
+    # No flags/env to preserve (none existed); wrapPackage is a no-op
+    # seam. HM installs programs.thunderbird.finalPackage itself, so
+    # the package must not also be listed in home.packages.
+    programs.thunderbird.package = wrappers.lib.wrapPackage {
+      inherit pkgs;
+      package = pkgs.thunderbird;
+    };
 
     xdg.configFile."thunderbird/userChrome.css".text = ''
       /* Thunderbird userChrome.css */

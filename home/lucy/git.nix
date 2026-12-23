@@ -3,6 +3,7 @@
   lib,
   pkgs,
   frameworkLib,
+  wrappers,
   ...
 }:
 let
@@ -44,35 +45,44 @@ let
 in
 {
   config = lib.mkIf config.programs.git.enable {
-    programs.git = {
-      settings = {
-        user = {
-          name = "Lucy";
-          email = "lucy@example.com";
-        };
-        alias = {
-          co = "checkout";
-          st = "status";
-          ci = "commit";
-          br = "branch";
-          lg = "log --graph --pretty=format:'%Cred%h%Creset -%C(yellow)%d%Creset %s %Cgreen(%cr)%Creset' --abbrev-commit --date=relative";
-        };
-        core = {
-          editor = "nvim";
-          pager = "less -FR";
-        };
-        init = {
-          defaultBranch = "main";
-        };
-        pull = {
-          rebase = true;
-        };
-        url = {
-          "https://github.com/" = {
-            insteadOf = "gh:";
+    # The lassulus git wrapper is the sole git package and config writer:
+    # it installs bin/git and points GIT_CONFIG_GLOBAL at its generated
+    # gitconfig. Suppress HM's own git package (bin/git collision) and its
+    # ~/.config/git/config file so there is exactly one writer per file.
+    programs.git.package = lib.mkForce null;
+    xdg.configFile."git/config".enable = lib.mkForce false;
+    home.packages = [
+      (wrappers.wrapperModules.git.apply {
+        inherit pkgs;
+        settings = {
+          user = {
+            name = "Lucy";
+            email = "lucy@example.com";
+          };
+          alias = {
+            co = "checkout";
+            st = "status";
+            ci = "commit";
+            br = "branch";
+            lg = "log --graph --pretty=format:'%Cred%h%Creset -%C(yellow)%d%Creset %s %Cgreen(%cr)%Creset' --abbrev-commit --date=relative";
+          };
+          core = {
+            editor = "nvim";
+            pager = "less -FR";
+          };
+          init = {
+            defaultBranch = "main";
+          };
+          pull = {
+            rebase = true;
+          };
+          url = {
+            "https://github.com/" = {
+              insteadOf = "gh:";
+            };
           };
         };
-      };
-    };
+      }).wrapper
+    ];
   };
 }

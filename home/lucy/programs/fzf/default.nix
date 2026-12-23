@@ -1,6 +1,15 @@
-{ lib, ... }: {
+{
+  pkgs,
+  wrappers,
+  ...
+}:
+{
   config.programs.fzf = {
     enable = true;
+    package = wrappers.lib.wrapPackage {
+      inherit pkgs;
+      package = pkgs.fzf;
+    };
     defaultOptions = [
       "--height 40%"
       "--border"

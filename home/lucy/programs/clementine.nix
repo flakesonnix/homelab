@@ -1,7 +1,18 @@
-{ lib, pkgs, ... }:
+{
+  lib,
+  pkgs,
+  wrappers,
+  ...
+}:
+let
+  clementineWrapped = wrappers.lib.wrapPackage {
+    inherit pkgs;
+    package = pkgs.clementine;
+  };
+in
 {
   home.packages = [
-    pkgs.clementine
+    clementineWrapped
     pkgs.mprisence
   ];
 

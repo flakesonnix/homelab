@@ -7,10 +7,24 @@ let
   home = self.nixosConfigurations.p53.config.home-manager.users.lucy;
   unit = home.systemd.user.services.mprisence;
   rpcConfig = home.xdg.configFile."mprisence/config.toml".source;
+  clementineWrapped = lib.findFirst (p: lib.getName p == "clementine") null home.home.packages;
+  vesktopWrapped = lib.findFirst (p: lib.getName p == "vesktop") null home.home.packages;
+  vesktopSettings = home.home.activation.vesktopWritableSettings.data;
 in
 assert lib.any (p: lib.getName p == "clementine") home.home.packages;
 assert lib.any (p: lib.getName p == "mprisence") home.home.packages;
-assert home.programs.vesktop.enable;
+assert clementineWrapped != null && clementineWrapped.outPath != pkgs.clementine.outPath;
+assert vesktopWrapped != null && vesktopWrapped.outPath != pkgs.vesktop.outPath;
+assert lib.hasInfix ''"arRPC":true'' vesktopSettings;
+assert lib.hasInfix ''"customTitleBar":true'' vesktopSettings;
+assert lib.hasInfix ''"discordBranch":"stable"'' vesktopSettings;
+assert lib.hasInfix ''"minimizeToTray":true'' vesktopSettings;
+assert lib.hasInfix ''"staticTitle":true'' vesktopSettings;
+assert lib.hasInfix ''"theme":"dark"'' vesktopSettings;
+assert lib.hasInfix ''"splashBackground":"${home.lib.stylix.colors.withHashtag.base00}"''
+  vesktopSettings;
+assert lib.hasInfix ''"splashColor":"${home.lib.stylix.colors.withHashtag.base0E}"''
+  vesktopSettings;
 assert unit.Service.ExecStart == [ (lib.getExe pkgs.mprisence) ];
 assert unit.Service.Restart == "on-failure" && unit.Service.RestartSec == 5;
 assert unit.Unit.After == [ "graphical-session.target" ];
@@ -47,7 +61,9 @@ pkgs.runCommand "clementine-rpc-check" { nativeBuildInputs = [ pkgs.python3 ]; }
   }, values
   PY
   ${lib.getExe pkgs.mprisence} --version
-  test -x ${lib.getExe pkgs.clementine}
-  test -f ${pkgs.clementine}/share/applications/org.clementine_player.Clementine.desktop
+  test -x ${lib.getExe clementineWrapped}
+  test -f ${clementineWrapped}/share/applications/org.clementine_player.Clementine.desktop
+  test -x ${lib.getExe vesktopWrapped}
+  test -f ${vesktopWrapped}/share/applications/vesktop.desktop
   touch "$out"
 ''

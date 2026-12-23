@@ -8,8 +8,6 @@
     bash.enable = true;
     git.enable = true;
     neovim.enable = true;
-    htop.enable = true;
-    btop.enable = true;
     bat.enable = true;
     fzf.enable = true;
     ssh.enable = true;

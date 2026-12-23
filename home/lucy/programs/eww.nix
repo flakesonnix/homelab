@@ -2,6 +2,7 @@
   config,
   lib,
   pkgs,
+  wrappers,
   frameworkLib,
   ...
 }:
@@ -277,7 +278,10 @@ in
 {
   config = lib.mkIf config.programs.eww.enable {
     home.packages = [
-      pkgs.eww
+      (wrappers.lib.wrapPackage {
+        inherit pkgs;
+        package = pkgs.eww;
+      })
       pkgs.curl
     ];
 

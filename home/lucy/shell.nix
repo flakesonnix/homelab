@@ -33,6 +33,13 @@ let
   '';
 in
 {
+  # Stays HM, no faithful wrappers conversion: programs.bash.* is rendered
+  # by HM into ~/.bashrc/~/.profile, initExtra sources the HM-generated
+  # hm-session-vars.sh, home.sessionVariables feeds that machinery, and
+  # programs.zsh.enable=mkDefault false is an HM priority guard. Upstream
+  # wrappers has no bash module (only zsh, disabled here); wrapping
+  # bashInteractive with no flags/env is a no-op exec shim and SHELL below
+  # already points at bashInteractive directly.
   config = lib.mkIf config.programs.bash.enable {
     programs.bash = {
       enableCompletion = true;
