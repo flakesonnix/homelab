@@ -108,12 +108,11 @@ in
           enable = true;
           daemon.settings = {
             data-root = "/var/lib/nanoclaw/docker";
-            # Containers/builds resolve via LAN AdGuard (fast, cached);
-            # Mullvad DNS (10.64.0.1) starved apt in image builds live.
-            dns = [
-              "10.8.0.30"
-              "10.64.0.1"
-            ];
+            # Containers/builds resolve via Mullvad DNS inside the
+            # tunnel. LAN AdGuard (10.8.0.30) does not answer DNS
+            # queries from this guest/docker subnets (verified live:
+            # UDP timeout, TCP refused), which starved apt builds.
+            dns = [ "10.64.0.1" ];
             ipv6 = true;
             fixed-cidr-v6 = "fd00:cafe:42::/64";
           };
@@ -132,11 +131,15 @@ in
         };
         systemd.services.docker.after = [ "wg-quick-nanoclawwan.service" ];
         systemd.services.docker.wants = [ "wg-quick-nanoclawwan.service" ];
-        # Mullvad DNS inside the tunnel; LAN resolver as fallback only.
+        # Mullvad DNS inside the tunnel, exclusively: DHCP-learned
+        # LAN DNS (10.8.0.30, unreachable for this guest's containers)
+        # must not leak into resolv.conf/docker upstreams.
+        networking.nameservers = [ "10.64.0.1" ];
+        systemd.network.networks."20-lan".dhcpV4Config.UseDNS = false;
         services.resolved.settings.Resolve = {
           DNS = "10.64.0.1";
           Domains = "~.";
-          FallbackDNS = "10.8.0.30";
+          FallbackDNS = "10.64.0.1";
         };
 
         # LDAP guest logins (LLDAP on mireo, linux-users group). Bind
