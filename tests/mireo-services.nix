@@ -198,7 +198,7 @@ assert lib.elem "option:ntp-server,10.8.0.11" host.services.dnsmasq.settings.dhc
 assert (vm "ntp").services.chrony.enable;
 assert !host.services.mopidy.enable;
 assert !(vm "musicbox").services.music-assistant.enable;
-assert (vm "musicbox").microvm.mem == 512; # RAM audit 3 kept 512 (yt-dlp/deno bursts)
+assert (vm "musicbox").microvm.mem == 1536; # raised from 512 (deno OOM, ccb6929)
 assert lib.hasInfix "--audio-device=alsa/plughw:CARD=CODEC,DEV=0"
   (vm "musicbox").systemd.services.musicbox-player.serviceConfig.ExecStart;
 assert lib.hasInfix "--af=lavfi=[lowshelf=f=70:w=1:g=3"
@@ -324,11 +324,11 @@ assert lib.all (name: lib.elem "enable-ksm.service" host.systemd.services."micro
 # plus communication 768->1920 for the Matrix bridges (heisenbridge,
 # mautrix-whatsapp/-discord) (2026-12-23), plus SSO migration:
 # pocket-id VM (512) added; lldap VM (384) retained for smolkitten
-# POSIX/SSSD only. Guards creep.
+# POSIX/SSSD only. Plus musicbox 512->1536 (deno OOM fix). Guards creep.
 assert (
   lib.foldl' (acc: n: acc + (vm n).microvm.mem) 0 (
     lib.attrNames (lib.filterAttrs (_: v: v.autostart) host.microvm.vms)
-  ) == 17664
+  ) == 18688
 );
 assert !(host.services.uptime-kuma-sync.monitors ? network-services);
 assert !lib.any (p: p ? name && lib.hasPrefix "gpu-switch" p.name) host.environment.systemPackages; # gpu-switch dropped with the gaming guests
