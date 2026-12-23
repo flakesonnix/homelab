@@ -72,6 +72,8 @@ let
     "users"
     "linux-users"
     "lldap_strict_readonly"
+    "hydra_admin"
+    "hydra_dev"
   ];
   seedMemberships = [
     {
@@ -113,6 +115,14 @@ let
     {
       user = "sssd-smolkitten";
       group = "lldap_strict_readonly";
+    }
+    {
+      user = "lucy";
+      group = "hydra_admin";
+    }
+    {
+      user = "lucy";
+      group = "hydra_dev";
     }
   ];
   seedJson = pkgs.writeText "lldap-seed-users.json" (builtins.toJSON seedUsers);
