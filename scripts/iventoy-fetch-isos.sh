@@ -41,7 +41,7 @@ FAILED=()
 log() { printf '[%s] %s\n' "$(date '+%F %T')" "$*"; }
 die() { log "ERROR: $*"; exit 1; }
 
-for cmd in curl sha256sum sha512sum jq unzip df awk grep sort tail; do
+for cmd in curl sha256sum sha512sum jq unzip df awk grep sed sort tail; do
   command -v "$cmd" >/dev/null 2>&1 || die "required command missing: $cmd"
 done
 

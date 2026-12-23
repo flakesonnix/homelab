@@ -98,6 +98,7 @@ in
           pkgs.gawk
           pkgs.findutils
           pkgs.gnugrep
+          pkgs.gnused
           pkgs.util-linux
           pkgs.unzip
         ]
