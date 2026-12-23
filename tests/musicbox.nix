@@ -305,5 +305,12 @@ pkgs.testers.runNixOSTest {
         control("stop")
         state = status()
         assert state["idle"] and state["autoplay"] and not state["autoplay_searching"], state
+    with subtest("only authenticated users can restart the player"):
+        machine.succeed("test $(curl --noproxy '*' -ksS -X POST -H 'Content-Type: application/json' -H 'X-Musicbox: 1' -d '{\"action\":\"restart\"}' -o /dev/null -w '%{http_code}' https://music.home.arpa/api/control) = 403")
+        old_pid = machine.succeed("systemctl show musicbox-player.service -p MainPID --value").strip()
+        machine.succeed(authenticated + " -d '{\"action\":\"restart\"}' https://music.home.arpa/api/control")
+        machine.wait_until_succeeds("test \"$(systemctl show musicbox-player.service -p MainPID --value)\" != \"" + old_pid + "\"")
+        machine.wait_until_succeeds("test -S /run/musicbox/mpv.sock")
+        machine.wait_until_succeeds("curl -fsS http://127.0.0.1:8095/api/status | grep '\"idle\": true'")
   '';
 }

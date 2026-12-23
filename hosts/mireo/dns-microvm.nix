@@ -38,7 +38,7 @@ in
     (import ./mk-microvm.nix {
       name = "dns";
       ip = vmIps.dns;
-      mem = 384;
+      mem = 256; # RAM audit 4 (2026-12-23): guest used 143M of 330M
       vcpu = 1;
       tcpPorts = [
         22

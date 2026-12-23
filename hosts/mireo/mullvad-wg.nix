@@ -18,7 +18,9 @@ let
       confFile = "${secretDir}/wg.conf";
     in
     {
-      description = "Generate Mullvad WireGuard config for ${if forLan then "the LAN" else "nixarr"}";
+      description = "Generate Mullvad WireGuard config for ${
+        if forLan then "the LAN" else baseNameOf secretDir
+      }";
       wantedBy = [ "multi-user.target" ];
       after = [ "network-online.target" ];
       wants = [ "network-online.target" ];

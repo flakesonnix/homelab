@@ -408,6 +408,19 @@
         group = "Apps";
         tags.role = "gaming";
       };
+      nanobot = {
+        type = "http";
+        target = "http://10.8.0.39:8765/";
+        group = "Apps";
+        tags.role = "llm";
+      };
+      ollama = {
+        type = "port";
+        target = "10.8.0.1";
+        port = 11434;
+        group = "Platform";
+        tags.role = "llm";
+      };
       dash = {
         type = "http";
         target = "https://dash.home.arpa/ldap/";
@@ -515,6 +528,24 @@
   # lucy-ca apt repo is served separately via Caddy at https://apt.home.arpa/.
   lucy.services.aptCache.enable = true;
 
+  # --- iVentoy PXE on the host (ProxyDHCP, replaces Pixiecore) ---
+  # dnsmasq stays the DHCP authority; iVentoy only contributes
+  # next-server/bootfile and serves ISOs from /var/lib/iventoy/iso.
+  # Mode is ProxyNet (not Proxy): it also snoops UDP 67 because
+  # iPXE/QEMU clients never send a discover to 4011 (verified with
+  # a VM boot test); it still never leases addresses. Without a
+  # saved config.dat the service starts WebUI-only; open
+  # https://iventoy.home.arpa once (LDAP login, admins group; the
+  # direct :26000 port is closed on br0), set server IP 10.8.0.1 + mode
+  # ProxyNet (put at least one ISO in iso/ first), green start
+  # button (saves data/config.dat), then `systemctl restart
+  # iventoy` auto-runs with -R thereafter. Once /data is back, the
+  # ISO dir can
+  # move: replace /var/lib/iventoy/iso with a symlink to /data/iso.
+  lucy.services.iventoy.enable = true;
+  # Daily timer keeps Ubuntu/Debian/Fedora/NixOS/BSD ISOs in iso/ current (latest only).
+  lucy.services.iventoy.autoFetchIsos = true;
+
   services.mastodon = {
     enable = true;
     # LDAP failure must terminate authentication, not try a local password.
@@ -525,7 +556,7 @@
     configureNginx = false; # Caddy on mireo owns :80; VPS terminates TLS
     enableUnixSocket = false; # web reachable via TCP from local Caddy
     webPort = 3000;
-    webProcesses = 2;
+    webProcesses = 1; # single-user instance: 2nd puma worker was ~200-300M idle RSS (RAM audit 4)
     webThreads = 5;
     streamingProcesses = 1;
     smtp.fromAddress = "mastodon@cuddles.jetzt";
@@ -566,6 +597,8 @@
   # Devops
   sops.secrets."devops/woodpecker-secret" = { };
   sops.secrets."devops/hydra-secret" = { };
+  sops.secrets."devops/hydra-ldap-bindpw" = { }; # Wert = lldap/admin-password
+  sops.secrets."devops/hydra-builder-key" = { }; # privater Builder-SSH-Key (p53)
   # Registry
   sops.secrets."registry/auth" = { };
   # Matrix

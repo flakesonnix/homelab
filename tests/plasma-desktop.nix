@@ -98,7 +98,7 @@ assert lib.assertMsg
     && bottom.alignment == "center"
     && bottom.lengthMode == "fit"
     && hasWidget bottom "org.kde.plasma.icontasks"
-    && builtins.length bottom.widgets == 1
+    && builtins.length bottom.widgets == 3 # icontasks + separator + trash
     && hasWidget top "org.kde.plasma.appmenu"
     && hasWidget top "org.kde.plasma.systemtray"
     && hasWidget top "org.kde.plasma.digitalclock"
@@ -120,9 +120,9 @@ assert lib.assertMsg
     && kv "kwinrc" "org.kde.kdecoration2" "ButtonsOnRight" == ""
     && kv "kwinrc" "org.kde.kdecoration2" "ButtonsOnLeft" == "XIA"
     && kv "kwinrc" "Plugins" "blurEnabled"
-    && kv "breezerc" "Common" "ShadowSize" == "ShadowSmall"
+    && kv "breezerc" "Common" "ShadowSize" == "ShadowLarge"
   )
-  "plasma-desktop: KWin keeps close/minimise/maximise on the left, blur on and small Breeze shadows";
+  "plasma-desktop: KWin keeps close/minimise/maximise on the left, blur on and large Breeze shadows";
 assert lib.assertMsg
   (
     kv "kdeglobals" "General" "ColorScheme" == "MacOSDark"
@@ -162,6 +162,6 @@ pkgs.runCommand "plasma-desktop" { } ''
   grep -q '^ButtonsOnRight=$' ${kwinrc}
   grep -q '^blurEnabled=true$' ${kwinrc}
   grep -q '^\[Common\]$' ${breezerc}
-  grep -q '^ShadowSize=ShadowSmall$' ${breezerc}
+  grep -q '^ShadowSize=ShadowLarge$' ${breezerc}
   touch "$out"
 ''

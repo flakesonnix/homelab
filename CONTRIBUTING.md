@@ -16,7 +16,8 @@
 - `tests/` contains repository/module/integration checks.
 - `nixbsd/` is an independent experimental flake. Keep its inputs/lockfile isolated
   and follow its [disk-safety instructions](nixbsd/README.md).
-- `docs/` and `wiki/` are LaTeX books; build the PDFs with `just docs-pdf` / `just wiki-pdf`.
+- `docs/topology/` holds generated nix-topology SVGs (CI); the handbook is the
+  live DokuWiki page set in `hosts/mireo/wiki-pages/`.
 
 Add hosts with `just new-host`; the generator updates `flake/hosts.nix`, not the
 root flake. Deployment stays explicit in `flake/deploy.nix`. Keep host-specific

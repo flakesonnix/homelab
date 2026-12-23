@@ -507,7 +507,10 @@ in
           });
     in
     {
-      enable = true;
+      # Disabled: replaced by lucy.services.iventoy (ProxyDHCP) in
+      # services.nix. Both claim UDP 4011+69 on 10.8.0.1, so they
+      # cannot co-run. Roll back by flipping these two enables.
+      enable = false;
       # quick xyz hardcodes a BIOS-only .lkrn; select a full iPXE loader
       # for each firmware instead. Pixiecore's embedded iPXE lacks imgverify
       # and netboot.xyz's signing CA, so chaining menu.ipxe directly breaks
@@ -540,7 +543,11 @@ in
       statusPort = 8080;
       openFirewall = false;
     };
-  systemd.services.pixiecore = {
+  # Guarded by enable: with pixiecore disabled (iVentoy replaced it) the
+  # upstream module emits no serviceConfig, so an unguarded override
+  # creates a unit without ExecStart= ("bad unit file setting") that
+  # fails every mireo activation.
+  systemd.services.pixiecore = lib.mkIf config.services.pixiecore.enable {
     after = [
       "network-online.target"
       "sys-devices-virtual-net-br0.device"
@@ -622,6 +629,8 @@ in
             # IP from vm-ips.nix (single source) instead of a literal like above.
             jellyfin = "${(import ../../../hosts/mireo/vm-ips.nix).jellyfin}:8096";
             lldap = "${(import ../../../hosts/mireo/vm-ips.nix).lldap}:17170";
+            # Hydra CI in der DevOps-VM (woodpecker-IP .17, gleicher Gast).
+            hydra = "${(import ../../../hosts/mireo/vm-ips.nix).woodpecker}:3000";
             # Alias vhost (same target as jellyfin; DNS CNAME above).
             media = "${(import ../../../hosts/mireo/vm-ips.nix).jellyfin}:8096";
             # Lightweight web controller in the musicbox VM.
@@ -706,6 +715,11 @@ in
             tls ${certs.wildcardCertPath} ${certs.wildcardKeyPath}
             root * ${aptRepo}
             file_server
+          '';
+          "http://nanobot.home.arpa".extraConfig = "redir https://nanobot.home.arpa{uri} 308";
+          "https://nanobot.home.arpa".extraConfig = ''
+            tls ${certs.wildcardCertPath} ${certs.wildcardKeyPath}
+            reverse_proxy ${(import ../../../hosts/mireo/vm-ips.nix).nanobot}:8765
           '';
           "http://attic.home.arpa".extraConfig = "redir https://attic.home.arpa{uri} 308";
           "https://attic.home.arpa".extraConfig = ''
@@ -893,13 +907,12 @@ in
   };
 
   # --- NFS export /data ---
-  # The untrusted Windows gaming guest (.40, windows-gaming.nix) is
-  # explicitly excluded: the export is rw-as-lucy for the whole LAN,
-  # which is fine for trusted NixOS guests but not for a hostile guest.
+  # The export is rw-as-lucy for trusted LAN ranges only (the former
+  # untrusted Windows gaming guest at .40 was dropped 2026-12-23).
   services.nfs.server = {
     enable = true;
     exports = ''
-      /data 10.8.0.0/28(rw,sync,no_subtree_check,all_squash,anonuid=1000,anongid=100,insecure,mountpoint) 10.8.0.16/28(rw,sync,no_subtree_check,all_squash,anonuid=1000,anongid=100,insecure,mountpoint) 10.8.0.32/29(rw,sync,no_subtree_check,all_squash,anonuid=1000,anongid=100,insecure,mountpoint) 10.8.0.41/32(rw,sync,no_subtree_check,all_squash,anonuid=1000,anongid=100,insecure,mountpoint) 10.8.0.42/31(rw,sync,no_subtree_check,all_squash,anonuid=1000,anongid=100,insecure,mountpoint) 10.8.0.44/30(rw,sync,no_subtree_check,all_squash,anonuid=1000,anongid=100,insecure,mountpoint) 10.8.0.48/28(rw,sync,no_subtree_check,all_squash,anonuid=1000,anongid=100,insecure,mountpoint) 10.8.0.64/26(rw,sync,no_subtree_check,all_squash,anonuid=1000,anongid=100,insecure,mountpoint) 10.8.0.128/25(rw,sync,no_subtree_check,all_squash,anonuid=1000,anongid=100,insecure,mountpoint)
+      /data 10.8.0.0/28(rw,sync,no_subtree_check,all_squash,anonuid=1000,anongid=100,insecure,mountpoint) 10.8.0.16/28(rw,sync,no_subtree_check,all_squash,anonuid=1000,anongid=100,insecure,mountpoint) 10.8.0.32/29(rw,sync,no_subtree_check,all_squash,anonuid=1000,anongid=100,insecure,mountpoint) 10.8.0.42/31(rw,sync,no_subtree_check,all_squash,anonuid=1000,anongid=100,insecure,mountpoint) 10.8.0.44/30(rw,sync,no_subtree_check,all_squash,anonuid=1000,anongid=100,insecure,mountpoint) 10.8.0.48/28(rw,sync,no_subtree_check,all_squash,anonuid=1000,anongid=100,insecure,mountpoint) 10.8.0.64/26(rw,sync,no_subtree_check,all_squash,anonuid=1000,anongid=100,insecure,mountpoint) 10.8.0.128/25(rw,sync,no_subtree_check,all_squash,anonuid=1000,anongid=100,insecure,mountpoint)
     '';
   };
 

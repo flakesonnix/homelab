@@ -44,7 +44,7 @@ let
       # the VM's own names explicitly.
       controlUi.allowedOrigins = [
         "http://openclaw.home.arpa:18789"
-        "http://10.8.0.39:18789"
+        "http://10.8.0.38:18789"
       ];
     };
     models.providers.ollama = {
@@ -176,14 +176,14 @@ in
   # Sleep mode (RAM audit 2026-12-16): no messaging channels configured
   # and nothing connects inbound today, so the gateway need not idle
   # at ~1.6 GiB guest RSS around the clock. Start on demand with
-  # `systemctl start microvm@openclaw` on mireo (gaming pattern).
+  # `systemctl start microvm@openclaw` on mireo.
   # Revisit the moment a chat channel is configured — then it must
   # autostart again to receive messages.
   microvm.vms.openclaw.autostart = lib.mkForce false;
 
   # The shared base expects host-provisioned SSH keys. Create only this
   # guest's keys, idempotently and before virtiofsd opens its source
-  # directory (same pattern as i2p/wiki/gaming).
+  # directory (same pattern as wiki).
   systemd.services.openclaw-host-keys = {
     description = "Provision stable SSH host keys for the OpenClaw guest";
     requiredBy = [ "microvm-virtiofsd@openclaw.service" ];

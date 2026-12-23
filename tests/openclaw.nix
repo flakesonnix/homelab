@@ -31,8 +31,8 @@ assert builtins.any (
   v: v.image == "openclaw-data.img" && v.mountPoint == "/var/lib/openclaw" && v.size == 4096
 ) guest.microvm.volumes;
 assert guest.users.users.openclaw.isSystemUser;
-# DNS/DHCP come from vm-ips.nix (= 10.8.0.39).
-assert builtins.elem "openclaw.home.arpa,openclaw,10.8.0.39,fd00:cafe:1::39"
+# DNS/DHCP come from vm-ips.nix (= 10.8.0.38).
+assert builtins.elem "openclaw.home.arpa,openclaw,10.8.0.38,fd00:cafe:1::38"
   host.services.dnsmasq.settings.host-record;
 # Gateway service: token from the first-boot generated env file, config
 # from the writable volume copy installed by openclaw-setup.

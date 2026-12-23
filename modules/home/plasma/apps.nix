@@ -112,10 +112,12 @@ in
         colorScheme = "Cyberdeck";
         extraConfig = {
           General = {
-            # konsole src/profile/Profile.cpp property names
+            # konsole src/profile/Profile.cpp property names.
+            # ScrollBarPosition enum: 0=Left, 1=Right, 2=Hidden
+            # (verified in libkonsoleprivate applyScrollBarPosition).
             Name = "macOS";
-            TerminalMargin = 8;
-            ScrollBarPosition = 0; # ScrollBarLeft
+            TerminalMargin = 12;
+            ScrollBarPosition = 2; # hidden, closest to macOS auto-hide
           };
           Appearance = {
             Font = "Iosevka,13,-1,5,50,0,0,0,0,0";
@@ -144,6 +146,9 @@ in
           GlobalViewProps = true;
           LockPanels = true;
           RenameInline = true;
+          AlwaysShowTabBar = true; # Finder always shows its tab bar
+          ShowSelectionToggle = false; # touch selection-mode bar, not Finder
+          ShowPasteBarAfterCopying = false; # companion paste bar of the above
         };
 
         # Icon-only toolbars everywhere (kxmlgui src/ktoolbar.cpp reads
@@ -184,12 +189,29 @@ in
 
         # KRunner: launcher plus the runners below; the rest are off.
         krunnerrc.Plugins = lib.listToAttrs (map (id: lib.nameValuePair "${id}Enabled" false) krunnerOff);
+
+        # Notifications: macOS-style top-right banners with a 5s
+        # dismiss. The settings live in plasmanotifyrc [Notifications]
+        # (notificationsettings.kcfg), not plasmarc. PopupTimeout
+        # 5000 is also the kcfg default; pinned so a KCM save that
+        # rewrites the file shows up as a declarative diff.
+        plasmanotifyrc.Notifications = {
+          PopupPosition = "TopRight";
+          PopupTimeout = 5000;
+        };
       };
 
       spectacle.shortcuts = {
         launch = "Print"; # rectangular region (default launchAction)
-        captureEntireDesktop = "Ctrl+Print";
+        captureEntireDesktop = [
+          "Ctrl+Print"
+          "Meta+Shift+3" # macOS Cmd+Shift+3
+        ];
         captureActiveWindow = "Alt+Print";
+        captureRectangularRegion = "Meta+Shift+4"; # macOS Cmd+Shift+4
+        # Closest Cmd+Shift+5 equivalent (screenshot options UI);
+        # macOS's recording menu has no Spectacle counterpart.
+        launchWithoutCapturing = "Meta+Shift+5";
       };
 
       krunner.shortcuts.launch = [

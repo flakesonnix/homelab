@@ -11,20 +11,20 @@ Guests run with QEMU on mireo and connect to ''br0'' through taps. VM name, DNS 
 | jellyfin | 10.8.0.10 | 2304 | requires host ''/data'', currently conditionally skipped |
 | ntp | 10.8.0.11 | 256 | chrony / UDP 123 |
 | lldap | 10.8.0.12 | 384 | directory service |
-| artifacts | 10.8.0.20 | 512 | Attic cache |
-| documents | 10.8.0.22 | 1792 | Paperless-ngx |
-| communication | 10.8.0.23 | 1024 | Matrix, PostgreSQL and ntfy |
+| devops | 10.8.0.17 | 4096 | Woodpecker and Hydra (CI) |
+| artifacts | 10.8.0.20 | 384 | Attic cache |
+| documents | 10.8.0.22 | 1536 | Paperless-ngx |
+| communication | 10.8.0.23 | 768 | Matrix, PostgreSQL and ntfy |
 | remote | 10.8.0.25 | 256 | RustDesk |
-| dns | 10.8.0.30 | 384 | AdGuard Home |
+| dns | 10.8.0.30 | 256 | AdGuard Home |
 | fxsync | 10.8.0.31 | 512 | Firefox Sync and MariaDB |
 | dash | 10.8.0.32 | 512 | Homepage |
-| nixarr | 10.8.0.33 | 3072 | media management in a VPN namespace |
-| i2p | 10.8.0.34 | 384 | i2pd |
+| nixarr | 10.8.0.33 | 1792 | media management in a VPN namespace |
 | musicbox | 10.8.0.35 | 512 | mpv and web controls, USB audio |
-| wiki | 10.8.0.36 | 384 | DokuWiki |
+| wiki | 10.8.0.36 | 256 | DokuWiki |
 | radius | 10.8.0.37 | 256 | FreeRADIUS / LDAP |
-| gaming | 10.8.0.38 | 8192 | Steam + Sunshine, autostart off (''gpu-switch gaming'') |
-| openclaw | 10.8.0.39 | 2304 | autostart off (sleep mode; ''systemctl start microvm@openclaw'') |
+| openclaw | 10.8.0.38 | 2304 | agent gateway (token), autostart off (sleep mode) |
+| nanobot | 10.8.0.39 | 1536 | autostart off (sleep mode; ''systemctl start microvm@nanobot'') |
 
 ===== Persistence and addressing =====
 

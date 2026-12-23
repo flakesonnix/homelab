@@ -15,7 +15,7 @@ Create new pages from an existing link. Use absolute wiki links with a leading c
 
 Include purpose, correct URL, authentication, responsible host/guest, data paths, dependencies and diagnostics. Label commands with their execution location. Distinguish configured, verified live, reserved and disabled.
 
-Cite the relevant repository file for technical details and review after changes. LaTeX books in ''wiki/'' and ''docs/'' supplement this handbook; do not copy old claims without checking them.
+Cite the relevant repository file for technical details and review after changes. Do not copy old claims without checking them.
 
 ===== German and English =====
 

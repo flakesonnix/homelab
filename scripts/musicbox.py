@@ -25,6 +25,47 @@ ALLOWED_HOSTS = {
 MAX_BODY = 8192
 SEARCH_SOURCES = {"youtube": "ytsearch10", "soundcloud": "scsearch10"}
 IMAGE_HOSTS = ("ytimg.com", "sndcdn.com")
+STATIC_ASSETS = {
+    "/manifest.webmanifest": (
+        "application/manifest+json; charset=utf-8",
+        '''{
+  "id": "/",
+  "name": "Musicbox",
+  "short_name": "Musicbox",
+  "description": "Musikplayer für dein Zuhause",
+  "lang": "de",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#101311",
+  "theme_color": "#101311",
+  "icons": [
+    {"src": "/musicbox-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"},
+    {"src": "/musicbox-maskable.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable"}
+  ]
+}'''.encode("utf-8"),
+    ),
+    "/musicbox-icon.svg": (
+        "image/svg+xml",
+        b'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#a9dec0"/>
+  <g fill="none" stroke="#15241b" stroke-linecap="round" stroke-width="30">
+    <path d="M140 205v102M198 145v222M256 100v312M314 155v202M372 210v92"/>
+  </g>
+</svg>''',
+    ),
+    "/musicbox-maskable.svg": (
+        "image/svg+xml",
+        b'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#15241b"/>
+  <circle cx="256" cy="256" r="220" fill="#a9dec0"/>
+  <g fill="none" stroke="#15241b" stroke-linecap="round" stroke-width="27">
+    <path d="M168 216v80M212 170v172M256 136v240M300 176v160M344 220v72"/>
+  </g>
+</svg>''',
+    ),
+}
 # The guest firewall only permits mireo to reach this service. Identity is
 # injected by its Caddy/LDAP gateway, never accepted from arbitrary peers.
 TRUSTED_PROXIES = {"127.0.0.1", "::1", "10.8.0.1", "fd00:cafe:1::1"}
@@ -394,6 +435,9 @@ def make_handler(socket_path, html, *, monitor_player=False):
         def do_GET(self):
             if self.path == "/":
                 return self.respond(200, html, "text/html; charset=utf-8")
+            if self.path in STATIC_ASSETS:
+                content_type, body = STATIC_ASSETS[self.path]
+                return self.respond(200, body, content_type)
             if urlsplit(self.path).path == "/api/search":
                 try:
                     params = parse_qs(urlsplit(self.path).query, max_num_fields=4)
@@ -481,6 +525,8 @@ def make_handler(socket_path, html, *, monitor_player=False):
                     if type(request.get("value")) is not bool:
                         raise ValueError("Ungültiger Autoplay-Wert")
                     command = None
+                elif action == "restart":
+                    command = None
                 elif action == "volume":
                     value = request.get("value")
                     if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 100:
@@ -490,6 +536,17 @@ def make_handler(socket_path, html, *, monitor_player=False):
                     command = None  # Validated against live player state under the lock below.
                 else:
                     raise ValueError("Unbekannte Aktion")
+                if action == "restart":
+                    try:
+                        subprocess.run(
+                            ["systemctl", "restart", "musicbox-player.service"],
+                            check=True, timeout=20, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                        )
+                    except (OSError, subprocess.SubprocessError):
+                        return self.respond(503, {"error": "Player konnte nicht neu gestartet werden"})
+                    with player_lock:
+                        autoplay.track = autoplay.finished = None
+                    return self.respond(200, {"ok": True})
                 with player_lock:
                     if action == "autoplay":
                         autoplay.enabled = request["value"]

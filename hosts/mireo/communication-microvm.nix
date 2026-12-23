@@ -34,7 +34,7 @@
       ip = (import ./vm-ips.nix).matrix;
       # interface id must stay <=15 chars (Linux IFNAMSIZ)
       interfaceId = "vm-comm";
-      mem = 1024; # measured ~450M used of 2304 (2026-12-14)
+      mem = 768; # RAM audit 4 (2026-12-23): guest used 545M of 959M (Matrix retired; ntfy + postgres)
       vcpu = 2;
       tcpPorts = [
         22

@@ -235,6 +235,8 @@ in
         windowTitle = {
           family = "Inter";
           pointSize = 10;
+          # macOS titles are semibold at the same nominal size.
+          weight = "demiBold";
         };
       };
 
@@ -249,18 +251,22 @@ in
             LookAndFeelPackage = lookAndFeel;
             widgetStyle = "Breeze";
             contrast = "4";
+            # macOS double-click tolerance (KDE default is 400ms).
+            DoubleClickInterval = 500;
           };
         }
         // inlinePalette;
         plasmarc.Theme.name = "default";
-        # Breeze decoration with 1px borders. `Tiny` is the smallest size that
-        # keeps a border on all sides (`None` removes every border, `NoSides`
-        # the side ones); `BorderSizeAuto` must be off for it to apply
-        # (kwin src/decorations/settings.cpp).
+        # Breeze decoration without a frame border: macOS windows
+        # are defined by their shadow only. `None` removes every
+        # border (Tiny would still draw a ~4px frame); edges stay
+        # resizable via KWin's window-edge grabbing. `BorderSizeAuto`
+        # must be off for the kwinrc value to apply
+        # (kwindecorationsettings.kcfg).
         kwinrc."org.kde.kdecoration2" = {
           library = "org.kde.breeze";
           theme = "Breeze";
-          BorderSize = "Tiny";
+          BorderSize = "None";
           BorderSizeAuto = false;
         };
       };
@@ -270,7 +276,52 @@ in
       workspace = {
         inherit wallpaper;
         wallpaperFillMode = "preserveAspectCrop";
+        # Same cursor the GTK side already uses (stylix pointerCursor
+        # package, modules/home/stylix.nix) — with the KDE target off,
+        # kcminputrc is the only place the Plasma session reads it.
+        cursor = {
+          theme = "HelloKittyPeachMilkDonut";
+          size = 32;
+        };
       };
+
+      # Desktop clock widget, top-right like macOS Sonoma widgets.
+      # PM wires this as a priority-2 desktopScript (addWidget), so
+      # containment/applet ids are assigned by plasmashell at runtime
+      # and cannot collide with the panel applets. Positions are
+      # absolute logical px for p53's 1920x1080 screen: 1920 - 24px
+      # margin - 320px width. The script wipes GUI-added desktop
+      # widgets on each activation — declarative only.
+      desktop.widgets = [
+        {
+          digitalClock = {
+            position = {
+              horizontal = 1576;
+              vertical = 56;
+            };
+            size = {
+              width = 320;
+              height = 180;
+            };
+            screen = "all";
+            date = {
+              enable = true;
+              format = "longDate";
+              position = "belowTime";
+            };
+            time = {
+              format = "24h";
+              showSeconds = "never";
+            };
+            calendar.firstDayOfWeek = "monday";
+            font = {
+              family = "Inter";
+              size = 30;
+              bold = true;
+            };
+          };
+        }
+      ];
     };
 
     # Stylix's Qt target sets qt.style.name = "kvantum", which Home Manager

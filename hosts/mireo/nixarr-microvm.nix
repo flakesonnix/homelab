@@ -30,9 +30,8 @@ in
     (import ./mk-microvm.nix {
       name = "nixarr";
       ip = (import ./vm-ips.nix).nixarr;
-      # Never exactly 2048 MB (QEMU hangs, microvm.nix#171). The arr apps
-      # plus qBittorrent need more headroom than the smaller service VMs.
-      mem = 3072; # measured ~1G used of 4096 (2026-12-14); 3G keeps 3x headroom
+      # Never exactly 2048 MB (QEMU hangs, microvm.nix#171).
+      mem = 1792; # minimum tier (2026-12-23): live guest used ~1.1G idle; with the *arr services running the anon floor is ~1.5G, so 1024/1536 would OOM
       vcpu = 4;
       tcpPorts = [
         22
@@ -51,7 +50,10 @@ in
         {
           image = "nixarr-media.img";
           mountPoint = "/media";
-          size = 16384;
+          # 2026-12-17: 16G -> 116G (+100G for qBittorrent downloads in
+          # /media/qbittorrent). Image on mireo grown offline via
+          # truncate + resize2fs; microvm.nix does not resize existing images.
+          size = 118784;
         }
       ];
       shares = [

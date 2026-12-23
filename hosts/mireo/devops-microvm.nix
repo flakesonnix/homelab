@@ -5,11 +5,12 @@
     (import ./mk-microvm.nix {
       name = "devops";
       ip = (import ./vm-ips.nix).woodpecker;
-      mem = 2048;
+      mem = 4096;
       vcpu = 4;
       tcpPorts = [
         22
         80
+        3000
       ];
       volumes = [
         {
@@ -22,12 +23,19 @@
         {
           image = "hydra-data.img";
           mountPoint = "/data/hydra";
-          size = 2048;
+          size = 16384;
           user = "hydra";
           group = "hydra";
         }
       ];
       shares = [
+        {
+          # nixbsd-p53-Repo (Flake-Jobset-Quelle) + jobsets.json, read-only
+          tag = "hydra-src";
+          source = "/home/lucy/hydra-src";
+          mountPoint = "/run/hydra-src";
+          readOnly = true;
+        }
         {
           tag = "devops-secrets";
           source = "/run/secrets/devops";
@@ -58,6 +66,8 @@
           databaseName = "hydra";
           databaseUser = "hydra";
           databasePasswordSecret = "database/hydra";
+          builderHost = "p53";
+          builderPublicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILB+jgUIAaHU6nQN4ZRuk0itmGGToFmer6Tl9VwDIPFd";
         };
       };
     })

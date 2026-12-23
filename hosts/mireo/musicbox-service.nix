@@ -18,6 +18,18 @@
     extraGroups = [ "audio" ];
   };
 
+  security.polkit.enable = true;
+  security.polkit.extraConfig = ''
+    polkit.addRule(function(action, subject) {
+      if (action.id == "org.freedesktop.systemd1.manage-units" &&
+          subject.user == "musicbox" &&
+          action.lookup("unit") == "musicbox-player.service" &&
+          action.lookup("verb") == "restart") {
+        return polkit.Result.YES;
+      }
+    });
+  '';
+
   systemd.services.musicbox-player = {
     description = "Musicbox mpv audio player";
     wantedBy = [ "multi-user.target" ];
@@ -74,9 +86,12 @@
   systemd.services.musicbox-web = {
     description = "Musicbox web controller";
     wantedBy = [ "multi-user.target" ];
-    requires = [ "musicbox-player.service" ];
+    wants = [ "musicbox-player.service" ];
     after = [ "musicbox-player.service" ];
-    path = [ pkgs.yt-dlp ];
+    path = [
+      pkgs.yt-dlp
+      pkgs.systemd
+    ];
     serviceConfig = {
       User = "musicbox";
       Group = "musicbox";

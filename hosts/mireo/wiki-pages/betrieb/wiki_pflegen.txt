@@ -15,7 +15,7 @@ Neue Seiten aus einem bestehenden Link anlegen. Für dauerhafte Navigation absol
 
 Zweck, richtige URL, Anmeldung, zuständiger Host/Gast, Datenpfad, Abhängigkeiten und Diagnose nennen. Kommandos mit Ausführungsort beschriften. Zwischen konfiguriert, live geprüft, reserviert und deaktiviert unterscheiden.
 
-Bei technischen Angaben die betreffende Repository-Datei anführen und nach Änderungen prüfen. Die LaTeX-Bücher unter ''wiki/'' und ''docs/'' sind ergänzende Unterlagen; alte Aussagen nicht ungeprüft übernehmen.
+Bei technischen Angaben die betreffende Repository-Datei anführen und nach Änderungen prüfen. Alte Aussagen nicht ungeprüft übernehmen.
 
 ===== Deutsch und Englisch =====
 

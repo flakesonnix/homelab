@@ -14,7 +14,6 @@
 | ''nix run .#rebuild'' | activate local p53 |
 | ''nix run .#deploy-mireo'' | activate mireo |
 | ''nix build .#topology'' | build topology |
-| ''just docs-pdf'' / ''just wiki-pdf'' | build LaTeX books |
 | ''just new-host name'' / ''just new-vm name'' | create scaffold; changes repository |
 
 ===== Targeted wiki checks =====

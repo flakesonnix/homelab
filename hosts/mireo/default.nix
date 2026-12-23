@@ -6,6 +6,7 @@
     ./microvm-wait.nix
     ./microvm-packages.nix
     ./optional-data.nix
+    ./merrick-g.nix
     ./soju.nix
     ./xmpp.nix
     ./cups-microvm.nix
@@ -21,11 +22,8 @@
     ./communication-microvm.nix
     ./remote-microvm.nix
     ./dash-microvm.nix
-    ./i2p-microvm.nix
     ./musicbox-microvm.nix
     ./gpu.nix
-    ./gaming-microvm.nix
-    ./windows-gaming.nix
     ./documents-microvm.nix
     ./wiki-microvm.nix
     # DISABLED (stub VMs without real services, they only cost RAM/build time;
@@ -35,11 +33,12 @@
     # ./media-microvm.nix # Immich dropped 2026-12-17; data volume retained on host
     # ./identity-microvm.nix
     # ./postgres-microvm.nix
-    # ./devops-microvm.nix
+    ./devops-microvm.nix
     # ./cloud-microvm.nix
     # ./sync-microvm.nix
     # ./maps-microvm.nix # Unimplemented maps stack; retain existing disk images.
     ./fxsync-microvm.nix
+    ./nanobot-microvm.nix
     ./openclaw-microvm.nix
   ];
 

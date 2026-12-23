@@ -14,7 +14,6 @@
 | ''nix run .#rebuild'' | lokalen p53 aktivieren |
 | ''nix run .#deploy-mireo'' | mireo aktivieren |
 | ''nix build .#topology'' | Topologie bauen |
-| ''just docs-pdf'' / ''just wiki-pdf'' | LaTeX-Bücher bauen |
 | ''just new-host name'' / ''just new-vm name'' | Scaffold anlegen; verändert Repository |
 
 ===== Gezielt Wiki prüfen =====

@@ -66,8 +66,10 @@ pkgs.testers.runNixOSTest {
         };
       };
       services.pixiecore = {
+        # VM template: mireo host now runs iVentoy, so enable the
+        # inherited pixiecore config explicitly in this test node.
+        enable = true;
         inherit (pixiecore)
-          enable
           mode
           kernel
           initrd

@@ -60,21 +60,21 @@
     };
   };
 
-  # --- Linux gaming microVM: manual service ---
-  nodes.gaming = {
+  # --- OpenClaw agent microVM: manual service ---
+  nodes.openclaw = {
     deviceType = "nixos";
-    services.gaming = {
-      name = "Gaming VM (Linux)";
-      info = "GTX 1070 VFIO · 10.8.0.38 · Sunshine/Steam";
+    services.openclaw = {
+      name = "OpenClaw agent";
+      info = "10.8.0.38 · gateway :18789 · host Ollama (GTX 1070)";
     };
   };
 
-  # --- Windows gaming VM: libvirt domain, not nix-topology-detected ---
-  nodes.windows-gaming = {
+  # --- nanobot agent microVM: manual service ---
+  nodes.nanobot = {
     deviceType = "nixos";
-    services.windows-gaming = {
-      name = "Windows 11 Gaming (libvirt)";
-      info = "GTX 1070 VFIO · 10.8.0.40 · Sunshine";
+    services.nanobot = {
+      name = "nanobot agent";
+      info = "10.8.0.39 · WebUI :8765 · host Ollama (GTX 1070)";
     };
   };
 }

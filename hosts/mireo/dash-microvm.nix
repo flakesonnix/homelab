@@ -165,6 +165,31 @@ in
               ];
             }
             {
+              KI = [
+                {
+                  nanobot = {
+                    icon = "mdi-robot-outline";
+                    href = "https://nanobot.home.arpa/";
+                    description = "Agent WebUI (Token) · Host-Ollama GTX 1070";
+                  };
+                }
+                {
+                  OpenClaw = {
+                    icon = "mdi-shield-half-full";
+                    href = "http://openclaw.home.arpa:18789/";
+                    description = "Agent Gateway (Token) · Host-Ollama GTX 1070";
+                  };
+                }
+                {
+                  Ollama = {
+                    icon = "mdi-brain";
+                    href = "http://mireo.home.arpa:11434/";
+                    description = "Model API qwen2.5-coder:7b (LAN only)";
+                  };
+                }
+              ];
+            }
+            {
               Monitoring = [
                 {
                   Grafana = {

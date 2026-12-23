@@ -156,9 +156,13 @@ assert lib.hasInfix "--audio-device=alsa/plughw:CARD=CODEC,DEV=0"
   (vm "musicbox").systemd.services.musicbox-player.serviceConfig.ExecStart;
 assert lib.hasInfix "--af=lavfi=[lowshelf=f=70:w=1:g=3"
   (vm "musicbox").systemd.services.musicbox-player.serviceConfig.ExecStart;
-assert builtins.elem "musicbox-player.service"
-  (vm "musicbox").systemd.services.musicbox-web.requires;
+assert builtins.elem "musicbox-player.service" (vm "musicbox").systemd.services.musicbox-web.wants;
 assert builtins.elem "audio" (vm "musicbox").users.users.musicbox.extraGroups;
+assert (vm "musicbox").security.polkit.enable;
+assert lib.hasInfix ''action.lookup("unit") == "musicbox-player.service"''
+  (vm "musicbox").security.polkit.extraConfig;
+assert lib.hasInfix ''action.lookup("verb") == "restart"''
+  (vm "musicbox").security.polkit.extraConfig;
 assert (vm "musicbox").microvm.devices == [ ];
 assert
   (vm "musicbox").microvm.qemu.extraArgs == [
@@ -177,65 +181,37 @@ assert lib.hasInfix "remote_ip 127.0.0.1 ::1 10.8.0.0/24 fd00:cafe:1::/64"
   host.services.caddy.virtualHosts."https://music.home.arpa".extraConfig;
 assert lib.hasInfix "forward_auth"
   host.services.caddy.virtualHosts."https://music.home.arpa".extraConfig;
-# Gaming VM + host GPU stack (gpu.nix): GTX 1070 time-shared between
-# VFIO passthrough (gaming) and host Ollama (nvidia); gpu-switch swaps.
-assert !host.microvm.vms.gaming.autostart;
-assert
-  (vm "gaming").microvm.qemu.extraArgs == [
-    "-device"
-    "vfio-pci,host=01:00.0,id=gpu0"
-    "-device"
-    "vfio-pci,host=01:00.1,id=gpu0audio"
-  ];
-assert (vm "gaming").services.sunshine.enable && (vm "gaming").programs.steam.enable;
-assert (vm "gaming").programs.gamemode.enable;
-assert (vm "gaming").users.users.lucy.shell.pname == "fish";
-assert lib.all (n: lib.any (p: p.pname == n) (vm "gaming").environment.systemPackages) [
-  "git"
-  "helix"
-  "emacs-pgtk"
-  "neovim"
-  "fzf"
-  "bat"
-  "eza"
-  "ripgrep"
-  "fd"
-  "jq"
-  "alacritty"
-  "heroic"
-  "lutris"
-  "protonup-qt"
-  "mangohud"
-  "gamescope"
-  "vesktop"
-];
-assert (vm "gaming").services.xserver.desktopManager.cinnamon.enable;
-assert (vm "gaming").services.displayManager.defaultSession == "cinnamon";
-assert !(vm "gaming").services.xserver.windowManager.openbox.enable;
-# Sunshine in the guest: unwrapped binary (capSysAdmin off) so
-# LD_LIBRARY_PATH reaches libcuda for NVENC; tray disabled via oneshot.
-assert !(vm "gaming").services.sunshine.capSysAdmin;
-assert
-  (vm "gaming").systemd.user.services.sunshine.environment.LD_LIBRARY_PATH
-  == "/run/opengl-driver/lib";
-assert (vm "gaming").systemd.services ? sunshine-conf;
-assert lib.hasInfix "/home/lucy/.config/sunshine"
-  (vm "gaming").systemd.services.sunshine-conf.unitConfig.RequiresMountsFor;
-assert lib.elem "vfio" host.users.users.microvm.extraGroups;
+# LLM-only GPU stack (gpu.nix): GTX 1070 permanently on host Ollama;
+# both gaming guests (Linux .38, Windows .40) dropped 2026-12-23, and
+# with them gpu-switch, VFIO passthrough, and the sunshine/steam guest.
+assert !(host.microvm.vms ? gaming);
+assert !(host.microvm.vms ? windows-gaming);
+assert !lib.any (p: p ? name && lib.hasPrefix "gpu-switch" p.name) host.environment.systemPackages;
+assert !(host.systemd.services ? pixiecore); # disabled (iVentoy): no dangling unit without ExecStart
+# nanobot guest (replaces openclaw): lightweight gateway, sleep mode.
+assert !host.microvm.vms.nanobot.autostart && !host.microvm.vms.openclaw.autostart;
+assert (vm "nanobot").microvm.mem == 1536 && (vm "nanobot").microvm.vcpu == 2;
+assert (vm "nanobot").users.users.nanobot.isSystemUser;
 assert lib.any (
-  v: v.image == "gaming-data.img" && v.mountPoint == "/srv/games" && v.size == 65536
-) (vm "gaming").microvm.volumes;
+  v: v.image == "nanobot-data.img" && v.mountPoint == "/var/lib/nanobot" && v.size == 4096
+) (vm "nanobot").microvm.volumes;
+assert lib.any (p: lib.hasPrefix "nanobot-ai" (p.name or ""))
+  (vm "nanobot").environment.systemPackages;
+# OpenClaw guest (.38, former gaming slot): upstream gateway, sleep mode.
+assert !host.microvm.vms.openclaw.autostart;
+assert (vm "openclaw").microvm.mem == 2304 && (vm "openclaw").microvm.vcpu == 2;
+assert (vm "openclaw").users.users.openclaw.isSystemUser;
 assert lib.any (
-  v: v.image == "sunshine-data.img" && v.mountPoint == "/home/lucy/.config/sunshine" && v.size == 256
-) (vm "gaming").microvm.volumes;
+  v: v.image == "openclaw-data.img" && v.mountPoint == "/var/lib/openclaw" && v.size == 4096
+) (vm "openclaw").microvm.volumes;
 assert host.services.ollama.enable;
 assert lib.hasInfix "-DCMAKE_CUDA_ARCHITECTURES='61'" host.services.ollama.package.preBuild;
 assert lib.hasInfix "-DOLLAMA_LLAMA_BACKENDS=cuda_v12" host.services.ollama.package.preBuild;
 assert lib.elem 11434 host.networking.firewall.interfaces.br0.allowedTCPPorts;
 assert !host.services.ollama.openFirewall;
-assert lib.elem "intel_iommu=on" host.boot.kernelParams;
+assert !lib.elem "intel_iommu=on" host.boot.kernelParams; # no VFIO consumers left
 assert lib.elem "nouveau" host.boot.blacklistedKernelModules;
-assert lib.elem "vfio_pci" host.boot.kernelModules;
+assert !lib.elem "vfio_pci" host.boot.kernelModules;
 assert builtins.any (p: p ? name && lib.hasInfix "nvidia" p.name) host.boot.extraModulePackages;
 assert lib.elem "nvidia" host.boot.initrd.kernelModules;
 # RAM audit 2026-12-14: zram swap + measured VM right-sizing.
@@ -243,25 +219,29 @@ assert host.zramSwap.enable && host.zramSwap.memoryPercent == 25;
 assert
   host.boot.kernel.sysctl."vm.swappiness" == 100 && host.boot.kernel.sysctl."vm.page-cluster" == 0;
 assert host.lucy.services.minecraft.memory == "4G";
-assert (vm "nixarr").microvm.mem == 3072;
-assert (vm "communication").microvm.mem == 1024;
+assert (vm "nixarr").microvm.mem == 1792;
+assert (vm "communication").microvm.mem == 768;
 # RAM audit round 2 (live guest `used`, 2026-12-14): ~3.5G less QEMU
 # allocation across 13 VMs (see per-spec comments in hosts/mireo/).
-assert (vm "documents").microvm.mem == 1792;
+assert (vm "documents").microvm.mem == 1536;
 # RAM audit 3 (2026-12-16, live guest avail): small-tier right-sizing.
-assert (vm "artifacts").microvm.mem == 512;
+assert (vm "artifacts").microvm.mem == 384;
 assert (vm "dash").microvm.mem == 512;
 assert (vm "fxsync").microvm.mem == 512;
-assert (vm "wiki").microvm.mem == 384;
+assert (vm "wiki").microvm.mem == 256;
+assert (vm "dns").microvm.mem == 256;
 assert (vm "cups").microvm.mem == 384;
 assert (vm "remote").microvm.mem == 256;
-assert (vm "i2p").microvm.mem == 384;
+# i2p dropped completely 2026-12-23 (VM, DNS reservation, tests, wiki).
+assert !(host.microvm.vms ? "i2p");
+# nixlfs dropped completely 2026-12-23 (NixLFS build VM no longer needed).
+assert !(host.microvm.vms ? "nixlfs");
 assert (vm "lldap").microvm.mem == 384;
 assert (vm "radius").microvm.mem == 256;
 # network-services is a retired empty stub: not imported (IP reserved).
 assert !(host.microvm.vms ? "network-services");
-# OpenClaw sleeps until manually started (no channels configured).
-assert !host.microvm.vms.openclaw.autostart;
+# nanobot/nanoclaw sleep until manually started (no channels configured).
+assert !host.microvm.vms.nanobot.autostart && !host.microvm.vms.openclaw.autostart;
 # Guests: systemd-resolved enabled — networkd hands it the DNS servers
 # and resolved owns /etc/resolv.conf; without it guests get a
 # nameserver-less resolv.conf (glibc falls back to 127.0.0.1, silently
@@ -280,16 +260,18 @@ assert lib.all (name: lib.elem "enable-ksm.service" host.systemd.services."micro
 );
 # Autostart RAM budget (declared MiB, jellyfin spec included though
 # /data-gated): round-3 total after V6 reverts, minus media/Immich
-# (dropped 2026-12-17). Guards creep.
+# (dropped 2026-12-17) and nixlfs 8G (dropped 2026-12-23),
+# minus i2p dropped and nixarr 3072->1792 (both 2026-12-23 RAM trim),
+# plus devops 4096 (2026-12-23, Hydra/Woodpecker), minus RAM audit
+# round 4 trims (documents/communication/artifacts/wiki/dns, -896).
+# Guards creep.
 assert (
   lib.foldl' (acc: n: acc + (vm n).microvm.mem) 0 (
     lib.attrNames (lib.filterAttrs (_: v: v.autostart) host.microvm.vms)
-  ) == 14464
+  ) == 16000
 );
 assert !(host.services.uptime-kuma-sync.monitors ? network-services);
-assert builtins.any (
-  p: p ? name && lib.hasPrefix "gpu-switch" p.name
-) host.environment.systemPackages;
+assert !lib.any (p: p ? name && lib.hasPrefix "gpu-switch" p.name) host.environment.systemPackages; # gpu-switch dropped with the gaming guests
 assert dashboardTiles."LAN-VPN".href == "https://vpn.home.arpa/";
 assert host.lucy.services.sso.protectedHosts."vpn.home.arpa".allowedGroups == [ "admins" ];
 assert lib.hasInfix "unix//run/lan-vpn.sock"
@@ -500,6 +482,10 @@ assert lib.any (v: v.image == "nixarr-state.img" && v.mountPoint == "/var/lib/ni
   (vm "nixarr").microvm.volumes;
 assert lib.any (v: v.image == "nixarr-media.img" && v.mountPoint == "/media")
   (vm "nixarr").microvm.volumes;
+# /media (qBittorrent downloads): 16G + 100G = 116G, see nixarr-microvm.nix.
+assert lib.any (
+  v: v.image == "nixarr-media.img" && v.mountPoint == "/media" && v.size == 118784
+) (vm "nixarr").microvm.volumes;
 assert lib.all (name: host.services.caddy.virtualHosts ? "http://${name}.home.arpa") [
   "prowlarr"
   "sonarr"
