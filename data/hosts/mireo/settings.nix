@@ -716,6 +716,11 @@ in
             root * ${aptRepo}
             file_server
           '';
+          "http://nanobot.home.arpa".extraConfig = "redir https://nanobot.home.arpa{uri} 308";
+          "https://nanobot.home.arpa".extraConfig = ''
+            tls ${certs.wildcardCertPath} ${certs.wildcardKeyPath}
+            reverse_proxy ${(import ../../../hosts/mireo/vm-ips.nix).nanobot}:8765
+          '';
           "http://attic.home.arpa".extraConfig = "redir https://attic.home.arpa{uri} 308";
           "https://attic.home.arpa".extraConfig = ''
             tls ${certs.wildcardCertPath} ${certs.wildcardKeyPath}

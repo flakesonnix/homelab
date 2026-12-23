@@ -169,7 +169,7 @@ in
                 {
                   nanobot = {
                     icon = "mdi-robot-outline";
-                    href = "http://nanobot.home.arpa:8765/";
+                    href = "https://nanobot.home.arpa/";
                     description = "Agent WebUI (Token) · Host-Ollama GTX 1070";
                   };
                 }
