@@ -108,6 +108,34 @@ assert lib.any (volume: volume.image == "mautrix-discord-data.img")
   (vm "communication").microvm.volumes;
 assert (vm "communication").services.ntfy-sh.enable;
 assert (vm "communication").services.ntfy-sh.settings.base-url == "http://ntfy.home.arpa";
+# IRC bouncer via Matrix (heisenbridge) + Discord portals (mautrix-discord,
+# bot+relay only). Both are loopback appservices in the guest: no new ports.
+assert (vm "communication").services.heisenbridge.enable;
+assert (vm "communication").services.heisenbridge.owner == "@lucy:nix2twink.gay";
+assert (vm "communication").services.heisenbridge.homeserver == "http://127.0.0.1:8008";
+assert (vm "communication").services.mautrix-discord.enable;
+assert (vm "communication").services.mautrix-discord.registerToSynapse;
+assert (vm "communication").services.mautrix-discord.settings.bridge.permissions."*" == "relay";
+assert
+  (vm "communication").services.mautrix-discord.settings.bridge.permissions."@lucy:nix2twink.gay"
+  == "admin";
+assert !(vm "communication").services.mautrix-discord.settings.bridge.federate_rooms;
+assert lib.any (f: lib.hasInfix "/var/lib/heisenbridge/registration.yml" f)
+  (vm "communication").services.matrix-synapse.settings.app_service_config_files;
+assert lib.any (
+  f: lib.hasInfix "/var/lib/mautrix-discord/discord-registration.yaml" f
+) (vm "communication").services.matrix-synapse.settings.app_service_config_files;
+assert lib.any (
+  volume:
+  volume.image == "heisenbridge-data.img" && toString volume.mountPoint == "/var/lib/heisenbridge"
+) (vm "communication").microvm.volumes;
+assert lib.any (
+  volume:
+  volume.image == "mautrix-discord-data.img"
+  && toString volume.mountPoint == "/var/lib/mautrix-discord"
+) (vm "communication").microvm.volumes;
+assert !(builtins.elem 9898 (vm "communication").networking.firewall.allowedTCPPorts);
+assert !(builtins.elem 29334 (vm "communication").networking.firewall.allowedTCPPorts);
 assert
   !(builtins.elem "vm-communication" (
     builtins.attrNames (vm "communication").networking.firewall.interfaces
@@ -281,8 +309,8 @@ assert lib.all (name: lib.elem "enable-ksm.service" host.systemd.services."micro
 # minus i2p dropped and nixarr 3072->1792 (both 2026-12-23 RAM trim),
 # plus devops 4096 (2026-12-23, Hydra/Woodpecker), minus RAM audit
 # round 4 trims (documents/communication/artifacts/wiki/dns, -896),
-# plus communication 768->1920 for the Matrix bridges (2026-12-23).
-# Guards creep.
+# plus communication 768->1920 for the Matrix bridges (heisenbridge,
+# mautrix-whatsapp/-discord) (2026-12-23). Guards creep.
 assert (
   lib.foldl' (acc: n: acc + (vm n).microvm.mem) 0 (
     lib.attrNames (lib.filterAttrs (_: v: v.autostart) host.microvm.vms)
