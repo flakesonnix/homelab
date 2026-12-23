@@ -70,6 +70,86 @@ STATIC_ASSETS = {
 # injected by its Caddy LDAP gateway (ldap-guard), never accepted from arbitrary peers.
 TRUSTED_PROXIES = {"127.0.0.1", "::1", "10.8.0.1", "fd00:cafe:1::1"}
 
+# The 3-band correction applied to the Polk T15 pair. Band templates are
+# duplicated in hosts/mireo/musicbox-service.nix (the player's initial --af);
+# gains have one source there and reach this process via --eq-defaults
+# (EQ_DEFAULTS below is only the fallback for tests/manual runs). The lavfi
+# bridge is labelled @meter: without a label af-metadata/* stays empty, and
+# astats must stay last so the meter sees the EQ'd signal.
+EQ_BANDS = (
+    ("bass", "lowshelf=f=70:w=1"),
+    ("mids", "equalizer=f=250:t=q:w=1.2"),
+    ("presence", "equalizer=f=3000:t=q:w=1.2"),
+)
+EQ_DEFAULTS = {"bass": 3, "mids": -1.5, "presence": 1.5}
+EQ_MIN, EQ_MAX = -12.0, 12.0
+EQ_METER_FILTER = "astats=metadata=1:reset=1"
+
+
+def valid_eq_gains(value):
+    if not isinstance(value, dict) or set(value) != {key for key, _ in EQ_BANDS}:
+        raise ValueError("Ungültige EQ-Werte")
+    gains = {}
+    for key, _ in EQ_BANDS:
+        gain = value[key]
+        if isinstance(gain, bool) or not isinstance(gain, (int, float)) or not math.isfinite(gain):
+            raise ValueError("Ungültige EQ-Werte")
+        if not EQ_MIN <= gain <= EQ_MAX or abs(gain * 2 - round(gain * 2)) > 1e-9:
+            raise ValueError("Ungültige EQ-Werte")
+        gains[key] = float(gain) + 0.0  # also normalises -0.0 to 0.0
+    return gains
+
+
+def eq_lavfi(gains):
+    parts = [f"{template}:g={gains[key]:g}" for key, template in EQ_BANDS]
+    return "@meter:lavfi=[" + ",".join(parts + [EQ_METER_FILTER]) + "]"
+
+
+def parse_eq_defaults(spec):
+    try:
+        gains = {key: float(gain) for key, gain in (pair.split("=", 1) for pair in spec.split(","))}
+        return valid_eq_gains(gains)
+    except ValueError:
+        raise ValueError("Ungültige EQ-Standardwerte") from None
+
+
+def meter_from(raw, volume, paused, idle):
+    """Post-volume dBFS peaks/RMS from astats metadata, or None when unusable.
+
+    astats sits before mpv's volume stage, so the current volume is applied
+    here. Paused players keep serving a stale snapshot, hence the gate.
+    """
+    if paused or idle or not isinstance(raw, dict):
+        return None
+    if isinstance(volume, bool) or not isinstance(volume, (int, float)) or not math.isfinite(volume):
+        compensation = 0.0
+    elif volume > 0:
+        compensation = 20 * math.log10(volume / 100)
+    else:
+        compensation = -60.0
+
+    def db(key):
+        try:
+            value = float(raw.get(key))
+        except (TypeError, ValueError):
+            return None
+        if math.isnan(value):
+            return None
+        if value == float("-inf"):
+            return -60.0
+        return round(max(-60.0, min(6.0, value + compensation)), 1)
+
+    peak_l, rms_l = db("lavfi.astats.1.Peak_level"), db("lavfi.astats.1.RMS_level")
+    peak_r, rms_r = db("lavfi.astats.2.Peak_level"), db("lavfi.astats.2.RMS_level")
+    if peak_l is None and peak_r is None:
+        return None
+    return {
+        "peak_l": peak_l,
+        "peak_r": peak_l if peak_r is None else peak_r,  # mono source: no channel 2
+        "rms_l": rms_l,
+        "rms_r": rms_l if rms_r is None else rms_r,
+    }
+
 
 def valid_thumbnail(value):
     if not isinstance(value, str) or len(value) > 4096:
@@ -400,11 +480,15 @@ class Autoplay:
                     self.finished = None
 
 
-def make_handler(socket_path, html, *, monitor_player=False):
+def make_handler(socket_path, html, live_html=None, *, monitor_player=False, eq_defaults=None):
     player_lock = threading.Lock()
     titles = TitleResolver()
     search = Search()
     autoplay = Autoplay(socket_path, player_lock, search)
+    # Runtime EQ lives only in the player; a player restart reloads the Nix
+    # defaults, so the restart action resets this back to initial_eq below.
+    initial_eq = dict(eq_defaults) if eq_defaults is not None else dict(EQ_DEFAULTS)
+    eq_state = {"gains": dict(initial_eq)}
     if monitor_player:
         threading.Thread(target=autoplay.monitor, name="musicbox-autoplay", daemon=True).start()
 
@@ -435,6 +519,10 @@ def make_handler(socket_path, html, *, monitor_player=False):
         def do_GET(self):
             if self.path == "/":
                 return self.respond(200, html, "text/html; charset=utf-8")
+            if self.path == "/live":
+                if live_html is None:
+                    return self.respond(404, {"error": "Nicht gefunden"})
+                return self.respond(200, live_html, "text/html; charset=utf-8")
             if self.path in STATIC_ASSETS:
                 content_type, body = STATIC_ASSETS[self.path]
                 return self.respond(200, body, content_type)
@@ -459,13 +547,14 @@ def make_handler(socket_path, html, *, monitor_player=False):
                 with player_lock:
                     playlist = prop("playlist") or []
                     current = next((i for i, item in enumerate(playlist) if item.get("current")), -1)
+                    paused, idle, volume = prop("pause"), prop("idle-active"), prop("volume")
                     state = {
                         "user": self.user(),
                         "permissions": {"queue": True, "control": self.user() is not None},
                         "title": prop("media-title"),
-                        "paused": prop("pause"),
-                        "idle": prop("idle-active"),
-                        "volume": prop("volume"),
+                        "paused": paused,
+                        "idle": idle,
+                        "volume": volume,
                         "position": prop("time-pos"),
                         "duration": prop("duration"),
                         "seekable": prop("seekable"),
@@ -473,6 +562,8 @@ def make_handler(socket_path, html, *, monitor_player=False):
                         "can_previous": current > 0,
                         "autoplay": autoplay.enabled,
                         "autoplay_searching": autoplay.finished is not None,
+                        "eq": dict(eq_state["gains"]),
+                        "meter": meter_from(prop("af-metadata/meter"), volume, paused, idle),
                     }
                 exhausted = current < 0 and state["idle"] is True
                 state["items"] = [
@@ -532,6 +623,11 @@ def make_handler(socket_path, html, *, monitor_player=False):
                     if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 100:
                         raise ValueError("Ungültige Lautstärke")
                     command = ["set_property", "volume", value]
+                elif action == "eq":
+                    # Strict validation is the only guard: mpv accepts a broken
+                    # lavfi graph with "success" and then plays unfiltered.
+                    new_eq = valid_eq_gains(request.get("value"))
+                    command = ["set_property", "af", eq_lavfi(new_eq)]
                 elif action in ("play-item", "remove-item", "move-up", "move-down", "seek"):
                     command = None  # Validated against live player state under the lock below.
                 else:
@@ -546,6 +642,7 @@ def make_handler(socket_path, html, *, monitor_player=False):
                         return self.respond(503, {"error": "Player konnte nicht neu gestartet werden"})
                     with player_lock:
                         autoplay.track = autoplay.finished = None
+                    eq_state["gains"] = dict(initial_eq)  # player reloads the Nix --af defaults
                     return self.respond(200, {"ok": True})
                 with player_lock:
                     if action == "autoplay":
@@ -600,6 +697,8 @@ def make_handler(socket_path, html, *, monitor_player=False):
                             command = ["playlist-move", index + 1, index]
                     if command is not None:
                         mpv_command(socket_path, command)
+                    if action == "eq":
+                        eq_state["gains"] = new_eq
                     if action in ("play", "queue", "stop", "next", "previous", "play-item"):
                         autoplay.finished = None
                     if action == "stop":
@@ -622,8 +721,18 @@ def main():
     parser.add_argument("--port", type=int, default=8095)
     parser.add_argument("--socket", required=True)
     parser.add_argument("--html", required=True)
+    parser.add_argument("--live-html", required=True)
+    parser.add_argument("--eq-defaults")
     args = parser.parse_args()
-    handler = make_handler(args.socket, Path(args.html).read_bytes(), monitor_player=True)
+    try:
+        eq_defaults = parse_eq_defaults(args.eq_defaults) if args.eq_defaults else None
+    except ValueError as error:
+        parser.error(str(error))
+    handler = make_handler(
+        args.socket, Path(args.html).read_bytes(),
+        live_html=Path(args.live_html).read_bytes(),
+        monitor_player=True, eq_defaults=eq_defaults,
+    )
     ThreadingHTTPServer((args.listen, args.port), handler).serve_forever()
 
 

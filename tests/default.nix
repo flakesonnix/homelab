@@ -1331,6 +1331,7 @@ in
         export PYTHONDONTWRITEBYTECODE=1
         python ${./test_musicbox.py} ${../scripts/musicbox.py}
         node ${./test_musicbox_ui.js} ${../scripts/musicbox.html}
+        node ${./test_musicbox_live_ui.js} ${../scripts/musicbox-live.html}
         touch "$out"
       '';
   xmpp = import ./xmpp.nix { inherit pkgs lib self; };

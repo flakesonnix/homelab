@@ -201,8 +201,16 @@ assert !(vm "musicbox").services.music-assistant.enable;
 assert (vm "musicbox").microvm.mem == 1536; # raised from 512 (deno OOM, ccb6929)
 assert lib.hasInfix "--audio-device=alsa/plughw:CARD=CODEC,DEV=0"
   (vm "musicbox").systemd.services.musicbox-player.serviceConfig.ExecStart;
-assert lib.hasInfix "--af=lavfi=[lowshelf=f=70:w=1:g=3"
+assert lib.hasInfix "--af=@meter:lavfi=[lowshelf=f=70:w=1:g=3"
   (vm "musicbox").systemd.services.musicbox-player.serviceConfig.ExecStart;
+assert lib.hasInfix ",astats=metadata=1:reset=1]"
+  (vm "musicbox").systemd.services.musicbox-player.serviceConfig.ExecStart;
+assert lib.hasInfix "--live-html"
+  (vm "musicbox").systemd.services.musicbox-web.serviceConfig.ExecStart;
+assert lib.hasInfix "musicbox-live.html"
+  (vm "musicbox").systemd.services.musicbox-web.serviceConfig.ExecStart;
+assert lib.hasInfix "--eq-defaults=bass=3,mids=-1.500000,presence=1.500000"
+  (vm "musicbox").systemd.services.musicbox-web.serviceConfig.ExecStart;
 assert builtins.elem "musicbox-player.service" (vm "musicbox").systemd.services.musicbox-web.wants;
 assert builtins.elem "audio" (vm "musicbox").users.users.musicbox.extraGroups;
 assert (vm "musicbox").security.polkit.enable;

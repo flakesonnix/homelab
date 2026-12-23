@@ -3,6 +3,7 @@
     "--ao=alsa"
     "--audio-device=alsa/plughw:CARD=CODEC,DEV=0"
   ],
+  liveHtml ? ../../scripts/musicbox-live.html,
 }:
 {
   lib,
@@ -10,6 +11,23 @@
   utils,
   ...
 }:
+let
+  # Single source for the EQ gains: the player gets them via --af below, the
+  # web controller via --eq-defaults (so /api/status never lies after a player
+  # restart). The band templates themselves are mirrored in scripts/musicbox.py
+  # EQ_BANDS, which rebuilds this graph at runtime; tests pin both sides.
+  eqGains = {
+    bass = 3;
+    mids = -1.5;
+    presence = 1.5;
+  };
+  # @meter label is load-bearing: without it mpv exposes no af-metadata/* for
+  # astats, and the Live UI would have no real level meter.
+  eqAf = "@meter:lavfi=[lowshelf=f=70:w=1:g=${toString eqGains.bass},equalizer=f=250:t=q:w=1.2:g=${toString eqGains.mids},equalizer=f=3000:t=q:w=1.2:g=${toString eqGains.presence},astats=metadata=1:reset=1]";
+  eqDefaultsArg = lib.concatStringsSep "," (
+    lib.mapAttrsToList (name: gain: "${name}=${toString gain}") eqGains
+  );
+in
 {
   users.groups.musicbox = { };
   users.users.musicbox = {
@@ -76,7 +94,8 @@
           # lower mids, and add a little presence. All bands stay below 4 kHz
           # so the graph is valid even for low-sample-rate sources. Applied
           # identically to both channels via the ALSA/Behringer output.
-          "--af=lavfi=[lowshelf=f=70:w=1:g=3,equalizer=f=250:t=q:w=1.2:g=-1.5,equalizer=f=3000:t=q:w=1.2:g=1.5]"
+          # astats last: meters the EQ'd signal for the Live UI (af-metadata/meter).
+          "--af=${eqAf}"
         ]
         ++ audioArgs
       );
@@ -108,6 +127,9 @@
         "/run/musicbox/mpv.sock"
         "--html"
         "${../../scripts/musicbox.html}"
+        "--live-html"
+        "${liveHtml}"
+        "--eq-defaults=${eqDefaultsArg}"
       ];
     };
   };

@@ -256,6 +256,10 @@ class MusicboxTest(unittest.TestCase):
                     self.assertIn("maskable", manifest["icons"][1]["purpose"])
                 with urlopen(base + "/musicbox-icon.svg") as response:
                     self.assertIn(b"<svg", response.read())
+                with self.assertRaises(HTTPError) as response:
+                    urlopen(base + "/live")
+                self.assertEqual(response.exception.code, 404)
+                response.exception.close()
                 with urlopen(base + "/api/search?" + urlencode({"source": "soundcloud", "q": "artist & title"})) as response:
                     self.assertEqual(json.load(response), {"items": [{"title": "Song"}]})
                     self.assertEqual(response.headers["Cache-Control"], "no-store")
@@ -272,6 +276,112 @@ class MusicboxTest(unittest.TestCase):
                 urlopen(base + "/api/search?a=1&b=2&c=3&d=4&e=5")
             self.assertEqual(response.exception.code, 400)
             response.exception.close()
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join()
+
+    def test_eq_defaults_parse_and_drift_guard(self):
+        self.assertEqual(musicbox.parse_eq_defaults("bass=3,mids=-1.5,presence=1.5"), musicbox.EQ_DEFAULTS)
+        for spec in ("bass=3", "bass=x,mids=0,presence=0", "bass=99,mids=0,presence=0", ""):
+            with self.subTest(spec=spec), self.assertRaises(ValueError):
+                musicbox.parse_eq_defaults(spec)
+        self.assertEqual(
+            musicbox.eq_lavfi(musicbox.EQ_DEFAULTS),
+            "@meter:lavfi=[lowshelf=f=70:w=1:g=3,equalizer=f=250:t=q:w=1.2:g=-1.5,"
+            "equalizer=f=3000:t=q:w=1.2:g=1.5,astats=metadata=1:reset=1]",
+        )
+
+    def test_live_page_eq_action_and_meter(self):
+        commands = []
+        properties = {
+            "playlist": [], "idle-active": False, "pause": False, "volume": 50,
+            "af-metadata/meter": {
+                "lavfi.astats.1.Peak_level": "-6.0", "lavfi.astats.1.RMS_level": "-9.0",
+                "lavfi.astats.2.Peak_level": "-20.0", "lavfi.astats.2.RMS_level": "-23.0",
+            },
+        }
+
+        def fake_mpv(_socket, command):
+            commands.append(command)
+            return properties.get(command[-1])
+
+        handler = musicbox.make_handler("unused", b"musicbox", live_html=b"<html>live</html>")
+        server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        base = f"http://127.0.0.1:{server.server_port}"
+        headers = {"Content-Type": "application/json", "X-Musicbox": "1", "Remote-User": "lucy"}
+
+        def post(data, guest=False):
+            request_headers = {k: v for k, v in headers.items() if not guest or k != "Remote-User"}
+            request = Request(base + "/api/control", data=json.dumps(data).encode(),
+                                headers=request_headers, method="POST")
+            try:
+                with urlopen(request) as response:
+                    return response.status
+            except HTTPError as error:
+                code = error.code
+                error.close()
+                return code
+
+        def status():
+            with urlopen(base + "/api/status") as response:
+                return json.load(response)
+
+        try:
+            with patch.object(musicbox, "mpv_command", fake_mpv):
+                with urlopen(base + "/live") as response:
+                    self.assertEqual(response.read(), b"<html>live</html>")
+                    self.assertTrue(response.headers["Content-Type"].startswith("text/html"))
+                with urlopen(base + "/") as response:
+                    self.assertEqual(response.read(), b"musicbox")
+                with self.assertRaises(HTTPError) as response:
+                    urlopen(base + "/live/")
+                self.assertEqual(response.exception.code, 404)
+                response.exception.close()
+                # Volume 50 compensates by -6.02 dB in the meter conversion.
+                state = status()
+                self.assertEqual(state["eq"], {"bass": 3, "mids": -1.5, "presence": 1.5})
+                self.assertEqual(state["meter"], {"peak_l": -12.0, "peak_r": -26.0, "rms_l": -15.0, "rms_r": -29.0})
+                properties["pause"] = True
+                self.assertIsNone(status()["meter"], "paused players serve a stale astats snapshot")
+                properties["pause"] = False
+                properties["volume"] = 0
+                self.assertEqual(status()["meter"]["peak_l"], -60.0)
+                properties["volume"] = 50
+                properties["af-metadata/meter"] = {"lavfi.astats.1.Peak_level": "-inf", "lavfi.astats.1.RMS_level": "-inf"}
+                mono = status()["meter"]
+                self.assertEqual((mono["peak_l"], mono["peak_r"]), (-60.0, -60.0))
+                properties["af-metadata/meter"] = {}
+                self.assertIsNone(status()["meter"])
+                properties["af-metadata/meter"] = {"lavfi.astats.1.Peak_level": "nan"}
+                self.assertIsNone(status()["meter"])
+                # A valid eq rebuilds the whole @meter graph and is echoed in status.
+                self.assertEqual(post({"action": "eq", "value": {"bass": 6, "mids": 0, "presence": -3}}), 200)
+                self.assertEqual(commands[-1], ["set_property", "af",
+                    "@meter:lavfi=[lowshelf=f=70:w=1:g=6,equalizer=f=250:t=q:w=1.2:g=0,"
+                    "equalizer=f=3000:t=q:w=1.2:g=-3,astats=metadata=1:reset=1]"])
+                self.assertEqual(status()["eq"], {"bass": 6, "mids": 0, "presence": -3})
+                for bad in (
+                    {"bass": 1, "mids": 0}, {"bass": 1, "mids": 0, "presence": 0, "extra": 0},
+                    {"bass": True, "mids": 0, "presence": 0}, {"bass": 13, "mids": 0, "presence": 0},
+                    {"bass": 0.3, "mids": 0, "presence": 0}, {"bass": "3", "mids": 0, "presence": 0},
+                    {"bass": float("nan"), "mids": 0, "presence": 0}, [6, 0, -3], None, 50,
+                ):
+                    before = list(commands)
+                    self.assertEqual(post({"action": "eq", "value": bad}), 400, repr(bad))
+                    self.assertEqual(commands, before, "invalid eq must not reach the player: " + repr(bad))
+                self.assertEqual(status()["eq"], {"bass": 6, "mids": 0, "presence": -3})
+                # Guests get 403 before validation even runs.
+                before = list(commands)
+                self.assertEqual(post({"action": "eq", "value": {"bass": "bad"}}, guest=True), 403)
+                self.assertEqual(commands, before)
+                # A player restart reloads the Nix defaults; status must follow.
+                with patch.object(musicbox.subprocess, "run") as restart:
+                    self.assertEqual(post({"action": "restart"}), 200)
+                    restart.assert_called_once()
+                self.assertEqual(status()["eq"], {"bass": 3, "mids": -1.5, "presence": 1.5})
         finally:
             server.shutdown()
             server.server_close()
@@ -307,7 +417,7 @@ class MusicboxTest(unittest.TestCase):
                 self.assertIsNone(state["user"])
                 self.assertEqual(state["permissions"], {"queue": True, "control": False})
                 for action in ("play", "pause", "stop", "next", "previous", "clear-queue", "autoplay",
-                               "volume", "play-item", "remove-item", "move-up", "move-down", "seek", "restart"):
+                               "volume", "eq", "play-item", "remove-item", "move-up", "move-down", "seek", "restart"):
                     before = list(commands)
                     request = Request(base + "/api/control", data=json.dumps({
                         "action": action, "url": "https://youtu.be/song", "id": 0, "value": 50,
