@@ -79,12 +79,11 @@ in
     # a trusted interface, so the allowlist alone cannot enforce
     # this — drop the port explicitly before the firewall chain.
     networking.nftables.tables."iventoy-webui" = {
-      ruleset = ''
-        table inet iventoy {
-          chain input {
-            type filter hook input priority -10; policy accept;
-            iifname "br0" tcp dport 26000 drop
-          }
+      family = "inet";
+      content = ''
+        chain input {
+          type filter hook input priority -10; policy accept;
+          iifname "br0" tcp dport 26000 drop
         }
       '';
     };
