@@ -158,6 +158,10 @@ in
     # Local PG data on the Hydra data disk instead of the rootfs.
     services.postgresql.dataDir = lib.mkIf (cfg.postgresHost == null) "${cfg.dataDir}/postgresql";
 
+    # /data/hydra is 0750 hydra:hydra — postgres needs +x to traverse it
+    # to reach its data dir below.
+    users.users.postgres.extraGroups = lib.mkIf (cfg.postgresHost == null) [ "hydra" ];
+
     # External builder (p53): do not let heavy cross-builds (NixBSD image)
     # pound away in the 4-vCPU VM. Local builder always remains available.
     nix.buildMachines = lib.optional (cfg.builderHost != null) (
@@ -189,7 +193,11 @@ in
         "hydra-server.service"
         "hydra-queue-runner.service"
         "hydra-evaluator.service"
-      ];
+      ]
+      # Also before PostgreSQL when local: the setup script creates the
+      # PG data dir (see below), which the namespace setup of
+      # postgresql.service needs to exist (RequiresMountsFor).
+      ++ lib.optional (cfg.postgresHost == null) "postgresql.service";
       requiredBy = [
         "hydra-server.service"
         "hydra-queue-runner.service"
@@ -200,15 +208,29 @@ in
       script = ''
         set -eu
         mkdir -p /run/secrets/database /run/secrets/devops /var/lib/hydra
+        ${lib.optionalString (cfg.postgresHost == null) ''
+          # PG data dir must exist before postgresql.service namespace
+          # setup (RequiresMountsFor + ReadWritePaths bind-mount it and
+          # fail with 226/NAMESPACE when missing). tmpfiles alone is not
+          # enough: tmpfiles-setup can run before the data volume is
+          # mounted and then be shadowed by the mount. This unit runs
+          # after local-fs (multi-user) and before postgresql (above).
+          install -d -o postgres -g postgres -m0700 ${cfg.dataDir}/postgresql
+        ''}
         find /run/secrets/devops -maxdepth 1 -type f -print0 | while IFS= read -r -d "" f; do
           install -D -o hydra -g hydra -m0400 "$f" "/run/secrets/devops/$(basename "$f")"
         done
         ${lib.optionalString ldap.enable ''
+          # Fail loud instead of letting hydra-server crash-loop on the
+          # missing Config::General include below (ldap-password.conf).
           if [ -f /run/secrets/devops/hydra-ldap-bindpw ]; then
             printf 'bindpw = %s\n' "$(cat /run/secrets/devops/hydra-ldap-bindpw)" \
               > /var/lib/hydra/ldap-password.conf
             chown hydra:hydra /var/lib/hydra/ldap-password.conf
             chmod 0400 /var/lib/hydra/ldap-password.conf
+          else
+            echo "hydra-secrets-setup: LDAP enabled but devops/hydra-ldap-bindpw is missing (stale virtiofs secrets share? restart the VM/virtiofsd)" >&2
+            exit 1
           fi
         ''}
         ${lib.optionalString (cfg.postgresHost != null) ''
@@ -226,6 +248,11 @@ in
 
     systemd.tmpfiles.rules = [
       "d ${cfg.dataDir} 0750 hydra hydra - -"
-    ];
+    ]
+    # Declarative baseline; hydra-secrets-setup re-creates this after the
+    # volume mount in case tmpfiles ran before it (see there).
+    ++ lib.optional (cfg.postgresHost == null) (
+      "d ${cfg.dataDir}/postgresql 0700 postgres postgres - -"
+    );
   };
 }

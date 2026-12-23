@@ -27,6 +27,13 @@
           user = "hydra";
           group = "hydra";
         }
+        {
+          # Writable /nix/store overlay upper (see writableStoreOverlay
+          # below). Build outputs from Hydra land here.
+          image = "hydra-nix-overlay.img";
+          mountPoint = "/nix/.rw-store";
+          size = 32768;
+        }
       ];
       shares = [
         {
@@ -48,6 +55,15 @@
         "d /data/hydra 0750 hydra hydra - -"
       ];
       config = {
+        # Without a writable store overlay microvm.nix masks nix-daemon
+        # (mkDefault false: "nix-daemon works only with a writable
+        # /nix/store"), and every Hydra unit Requires nix-daemon.socket
+        # → Hydra can never start on the read-only host-store share.
+        # Caveat (microvm.nix docs): the guest Nix DB lives on the tmpfs
+        # rootfs and is forgotten on reboot; build outputs stay on the
+        # overlay volume but become unregistered — wipe/recreate the
+        # overlay volume when it accumulates orphans.
+        microvm.writableStoreOverlay = "/nix/.rw-store";
         imports = [
           (import ../../modules/nixos/woodpecker.nix)
           (import ../../modules/nixos/hydra.nix)
