@@ -86,6 +86,13 @@ pkgs.testers.runNixOSTest {
     config = {
       services.soju.tlsCertificate = lib.mkForce "${cert}/cert.pem";
       systemd.services.soju.serviceConfig.LoadCredential = lib.mkForce [ "tls-key:${cert}/key.pem" ];
+      # Test-only: downgrading soju's Requires= on the auth hook to
+      # Wants= keeps soju up when the hook is stopped below (Requires
+      # would cascade-stop soju and mask the fail-closed asserts),
+      # while still pulling the hook in at boot. Prod wiring stays
+      # asserted above (host requires the hook).
+      systemd.services.soju.requires = lib.mkForce [ ];
+      systemd.services.soju.wants = [ "soju-local-auth.service" ];
       systemd.services.fixture-soju-passwords = {
         before = [ "soju-local-auth.service" ];
         requiredBy = [ "soju-local-auth.service" ];
@@ -129,9 +136,11 @@ pkgs.testers.runNixOSTest {
     machine.wait_for_unit("soju.service")
     machine.succeed("sojuctl user status lucy | grep -q lucy")
     machine.succeed("python3 ${login} lucy fixture-sso-password allow")
-    # Kill (not stop) the hook: stopping it also stops soju (Requires),
-    # which would mask the fail-closed assertion below.
-    machine.succeed("systemctl kill soju-local-auth.service")
+    # Stop the hook: with Requires downgraded to Wants in this test
+    # node (see config above) soju stays up while its backend is down, so
+    # every password must fail closed — including the correct one.
+    # (Kill would race the hook's Restart=always and soju's restart.)
+    machine.succeed("systemctl stop soju-local-auth.service")
     machine.succeed("python3 ${login} lucy fixture-local-password deny")
     machine.succeed("python3 ${login} lucy fixture-sso-password deny")
   '';
