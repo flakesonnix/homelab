@@ -755,11 +755,6 @@ in
             root * ${aptRepo}
             file_server
           '';
-          "http://nanobot.home.arpa".extraConfig = "redir https://nanobot.home.arpa{uri} 308";
-          "https://nanobot.home.arpa".extraConfig = ''
-            tls ${certs.wildcardCertPath} ${certs.wildcardKeyPath}
-            reverse_proxy ${(import ../../../hosts/mireo/vm-ips.nix).nanobot}:8765
-          '';
           # Woodpecker CI (devops guest :8000): LAN plain HTTP for browsing.
           # Logins + GitHub webhooks use the public name below (there is a
           # single WOODPECKER_HOST), so LAN logins redirect to it.

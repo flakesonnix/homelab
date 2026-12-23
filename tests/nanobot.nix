@@ -33,9 +33,12 @@ assert builtins.any (
   v: v.image == "nanobot-data.img" && v.mountPoint == "/var/lib/nanobot" && v.size == 4096
 ) guest.microvm.volumes;
 assert guest.users.users.nanobot.isSystemUser;
-# DNS/DHCP come from vm-ips.nix (= 10.8.0.39).
-assert builtins.elem "nanobot.home.arpa,nanobot,10.8.0.39,fd00:cafe:1::39"
+# DNS: nanobot.home.arpa resolves to mireo (.1) via the sso-web native
+# loginHosts override — Caddy terminates TLS there and proxies to the
+# guest (vm-ips .39); the guest's own address stays DHCP-reserved.
+assert builtins.elem "nanobot.home.arpa,nanobot,10.8.0.1,fd00:cafe:1::1"
   host.services.dnsmasq.settings.host-record;
+assert host.services.caddy.virtualHosts ? "https://nanobot.home.arpa";
 # Gateway service: websocket secret from the first-boot generated env
 # file, config from the writable volume copy (nanobot-setup).
 assert lib.hasInfix "nanobot gateway"

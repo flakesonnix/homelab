@@ -51,6 +51,7 @@ in
     "hydra.home.arpa".upstream = "http://${ips.woodpecker}:3000";
   };
   native = {
+    "nanobot.home.arpa".upstream = "http://${ips.nanobot}:8765";
     "grafana.home.arpa".upstream = "http://${ips.grafana}:3000";
     # LLDAP UI only; the directory itself (3890/6360) is for smolkitten SSSD.
     "lldap.home.arpa".upstream = "http://${ips.lldap}:17170";
