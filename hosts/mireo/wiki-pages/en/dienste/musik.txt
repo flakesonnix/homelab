@@ -1,6 +1,6 @@
 ====== Musicbox ======
 
-[[https://music.home.arpa/|Open Musicbox]] · ''musicbox'' VM, ''10.8.0.35:8095'', no login on LAN, LDAP elsewhere.
+[[https://music.home.arpa/|Open Musicbox]] · ''musicbox'' VM, ''10.8.0.35:8095'', no login on LAN, SSO elsewhere.
 
 The new Musicbox is a lightweight mpv player with web controls and local ALSA output. It replaces the former host Mopidy/MPD setup and **does not require** offline host ''/data''.
 
@@ -17,7 +17,7 @@ The interface deliberately accepts only allowlisted YouTube/SoundCloud addresses
 
 The login exception applies only to Musicbox and direct connections from ''10.8.0.0/24'', ''fd00:cafe:1::/64'' and loopback. Caddy checks the actual source address, not client-supplied forwarding headers. HTTPS, cross-origin control protections and the restriction of the backend port to mireo remain in place.
 
-Guests can search, view status and append tracks. **“Mit LDAP anmelden”** is optional and unlocks pause, skip and the remaining player controls for authorised LDAP users. Caddy checks existing LDAP sessions and strips forged identity headers. The backend enforces permissions independently of the interface; expired sessions fall back to guest permissions on the LAN.
+Guests can search, view status and append tracks. **“Mit SSO anmelden”** is optional and unlocks pause, skip and the remaining player controls for authorised SSO users. Caddy checks existing SSO sessions and strips forged identity headers. The backend enforces permissions independently of the interface; expired sessions fall back to guest permissions on the LAN.
 
 ===== No sound =====
 

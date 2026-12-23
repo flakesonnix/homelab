@@ -2,7 +2,7 @@
 
 ^ Merkmal ^ Wert ^
 | Zugang | [[https://wiki.home.arpa/|wiki.home.arpa]] |
-| Anmeldung | LDAP-Gateway; ''users'' schreibt, ''admins'' verwaltet |
+| Anmeldung | SSO-Gateway; ''users'' schreibt, ''admins'' verwaltet |
 | Gast | ''wiki'', ''10.8.0.36'', 768 MiB RAM |
 | Backend | Caddy / PHP-FPM, Port 8080, nur mireo |
 | Daten im Gast | ''/var/lib/dokuwiki/data'' |
@@ -13,7 +13,7 @@
 
 Über „Seite bearbeiten“ ändern, eine Zusammenfassung eintragen und speichern. Neue Seiten zuerst verlinken, dann den roten Link öffnen. Die Versionsgeschichte ermöglicht Vergleiche und Rücknahmen; Medien werden separat hochgeladen.
 
-Es gibt keine lokale Wiki-Passwortverwaltung und keine Selbstregistrierung. LDAP-Gruppen steuern die Rechte. Vertrauliche Dateien gehören trotz Login nicht unüberlegt in ein gemeinsam bearbeitbares Wiki.
+Es gibt keine lokale Wiki-Passwortverwaltung und keine Selbstregistrierung. SSO-Gruppen steuern die Rechte. Vertrauliche Dateien gehören trotz Login nicht unüberlegt in ein gemeinsam bearbeitbares Wiki.
 
 ===== Betriebsdetails =====
 

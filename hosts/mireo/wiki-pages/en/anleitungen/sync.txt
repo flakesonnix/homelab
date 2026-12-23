@@ -1,6 +1,6 @@
 ====== Firefox Sync on Ubuntu and Fedora ======
 
-The homelab supplies its own Firefox Sync storage. **Your Firefox account remains a Mozilla account**, not LDAP. Configure the same intended server consistently on all participating clients.
+The homelab supplies its own Firefox Sync storage. **Your Firefox account remains a Mozilla account**, not SSO. Configure the same intended server consistently on all participating clients.
 
 ===== Preparation =====
 

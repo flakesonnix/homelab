@@ -12,7 +12,7 @@
 | EAP-TTLS/PAP | verschlüsselter WLAN-Anmeldeweg mit innerer Passwortprüfung |
 | Flake / Lockfile | Nix-Projekt und gepinnte Eingabeversionen |
 | Gateway | hier entweder LAN-Router oder zentraler Web-Anmeldeprüfer; Kontext beachten |
-| LDAP / LLDAP | Protokoll beziehungsweise Verzeichnisimplementierung für Konten/Gruppen |
+| SSO / Pocket ID | zentrale Web-Anmeldung über OIDC (oauth2-proxy-Gateway oder native OIDC-Clients) |
 | MicroVM | kleiner QEMU-Gast mit eigener Dienstumgebung |
 | Namespace | Wiki-Seitenbereich oder isolierter Linux-Netzwerkbereich; nicht dasselbe |
 | NAT / NAT66 | IPv4-/IPv6-Adressübersetzung für den Internetweg |

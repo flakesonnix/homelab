@@ -576,7 +576,7 @@ let
       && lib.elem 67 iventoyEnabled.networking.firewall.interfaces.br0.allowedUDPPorts
       && lib.elem 69 iventoyEnabled.networking.firewall.interfaces.br0.allowedUDPPorts
       && lib.elem 4011 iventoyEnabled.networking.firewall.interfaces.br0.allowedUDPPorts
-    ) "iventoy: PXE ports on br0, WebUI loopback-only behind LDAP gate"
+    ) "iventoy: PXE ports on br0, WebUI loopback-only behind SSO gate"
     && forceB (
       !lib.elem 26000 iventoyEnabled.networking.firewall.allowedTCPPorts
       && !lib.elem 69 iventoyEnabled.networking.firewall.allowedUDPPorts
@@ -1254,7 +1254,6 @@ in
   builders-unit = buildersUnit;
   uptime-kuma = import ./uptime-kuma.nix { inherit pkgs lib self; };
   mireo-services = import ./mireo-services.nix { inherit pkgs lib self; };
-  lldap = import ./lldap.nix { inherit pkgs lib self; };
   hydra = import ./hydra.nix { inherit pkgs lib self; };
   paperless = import ./paperless.nix { inherit pkgs lib self; };
   dokuwiki = import ./dokuwiki.nix { inherit pkgs lib self; };
@@ -1310,10 +1309,9 @@ in
   flaresolverr = import ./flaresolverr.nix { inherit pkgs self; };
   lan-vpn = import ./lan-vpn.nix { inherit pkgs; };
   matrix = import ./matrix.nix { inherit pkgs self; };
-  ldap-login = import ./ldap-login.nix { inherit pkgs lib self; };
-  radius-ldap = import ./radius-ldap.nix { inherit pkgs lib self; };
-  jellyfin-ldap = import ./jellyfin-ldap.nix { inherit pkgs; };
-  mastodon-ldap = import ./mastodon-ldap.nix { inherit pkgs self; };
+  lldap = import ./lldap.nix { inherit pkgs lib self; };
+  sso-login = import ./sso-login.nix { inherit pkgs lib self; };
+  radius = import ./radius.nix { inherit pkgs lib self; };
   mastodon-proxy = import ./mastodon-proxy.nix { inherit pkgs lib self; };
   mireo-optional-data-vm = import ./mireo-optional-data.nix {
     inherit pkgs;

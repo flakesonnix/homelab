@@ -26,7 +26,7 @@ in
       config = {
         imports = [
           ../../modules/nixos/immich.nix
-          # Reuse the host-only backend firewall, not the LDAP browser gateway.
+          # Reuse the host-only backend firewall, not the SSO browser gateway.
           (import ./ldap-web-guard.nix [ 2283 ])
         ];
         lucy.services.immich = {

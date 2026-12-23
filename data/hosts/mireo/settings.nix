@@ -280,11 +280,11 @@ in
         vmIps
         // {
           mireo = "10.8.0.1";
-          # LDAP login portal (host service, not a VM).
+          # SSO login portal (host service, not a VM).
           auth = "10.8.0.1";
-          # Native LDAP entry points and the old portal aliases.
+          # Native entry points and the old portal aliases.
           "uptime-kuma" = "10.8.0.1";
-          # Central LDAP login directory.
+          # Central SSO login directory.
           sso = "10.8.0.1";
           # TLS terminates on the host, not on the Sync guest (.31).
           fxsync = "10.8.0.1";
@@ -296,7 +296,7 @@ in
           ntfy = (import ../../../hosts/mireo/vm-ips.nix).matrix;
           # nixarr apps share one guest; give each WebUI its own name so mireo's
           # Caddy can route by host header instead of fragile URL subpaths.
-          pocket-id = "10.8.0.1"; # retired endpoint returns 410, never a login
+          pocket-id = "10.8.0.1"; # Pocket ID UI/issuer alias; Caddy proxies to the pocket-id guest (:1411)
           nixarr = nixarrIp;
           prowlarr = nixarrIp;
           sonarr = nixarrIp;
@@ -306,7 +306,7 @@ in
         }
         // lib.genAttrs (map (host: lib.removeSuffix ".home.arpa" host) (
           let
-            web = import ../../network/ldap-web.nix;
+            web = import ../../network/sso-web.nix;
           in
           lib.attrNames (web.gateway // web.native)
         )) (_: "10.8.0.1");
@@ -595,12 +595,12 @@ in
 
   environment.etc."homelab-portal/index.html".text =
     let
-      web = import ../../network/ldap-web.nix;
+      web = import ../../network/sso-web.nix;
     in
     ''
       <!doctype html>
-      <html lang="de"><head><meta charset="utf-8"><title>Homelab – LDAP</title></head>
-      <body><h1>Homelab</h1><p>Anmeldung nur mit deinem LLDAP-Benutzernamen und Passwort.</p>
+      <html lang="de"><head><meta charset="utf-8"><title>Homelab – SSO</title></head>
+      <body><h1>Homelab</h1><p>Anmeldung über Pocket ID (SSO).</p>
       <ul>
       ${lib.concatMapStringsSep "\n" (host: ''<li><a href="https://${host}/">${host}</a></li>'') (
         lib.attrNames (web.gateway // web.native)
@@ -618,7 +618,7 @@ in
     let
       nixarrIp = (import ../../../hosts/mireo/vm-ips.nix).nixarr;
       aptRepo = pkgs.callPackage ../../../pkgs/lucy-ca/apt-repo.nix { };
-      web = import ../../network/ldap-web.nix;
+      web = import ../../network/sso-web.nix;
       webUIs =
         lib.filterAttrs (name: _: !(web.gateway ? "${name}.home.arpa" || web.native ? "${name}.home.arpa"))
           {
@@ -628,9 +628,10 @@ in
             sshkeys = "10.8.0.7:80";
             # IP from vm-ips.nix (single source) instead of a literal like above.
             jellyfin = "${(import ../../../hosts/mireo/vm-ips.nix).jellyfin}:8096";
-            lldap = "${(import ../../../hosts/mireo/vm-ips.nix).lldap}:17170";
             # Hydra CI in der DevOps-VM (woodpecker-IP .17, gleicher Gast).
             hydra = "${(import ../../../hosts/mireo/vm-ips.nix).woodpecker}:3000";
+            # LLDAP-UI (Verzeichnis nur fuer smolkitten-POSIX/SSSD).
+            lldap = "${(import ../../../hosts/mireo/vm-ips.nix).lldap}:17170";
             # Alias vhost (same target as jellyfin; DNS CNAME above).
             media = "${(import ../../../hosts/mireo/vm-ips.nix).jellyfin}:8096";
             # Lightweight web controller in the musicbox VM.
@@ -709,7 +710,7 @@ in
         ) web.native
         // {
           # Minimal apt repo for Ubuntu/Debian clients: the public CA .deb.
-          # Deliberately not behind LDAP — clients need it before they can
+          # Deliberately not behind SSO — clients need it before they can
           # trust any TLS endpoint. Wildcard TLS authenticates mireo.
           "https://apt.home.arpa".extraConfig = ''
             tls ${certs.wildcardCertPath} ${certs.wildcardKeyPath}
@@ -806,8 +807,15 @@ in
               }
             }
           '';
+          # Pocket ID public issuer (OIDC discovery/JWKS for native clients
+          # such as Mastodon/Grafana); the VPS terminates TLS and proxies
+          # here over plain HTTP, mireo forwards to the pocket-id guest.
           "http://id.helianthus.jetzt".extraConfig = ''
-            respond "OIDC retired; use your application's LDAP login." 410
+            reverse_proxy ${(import ../../../hosts/mireo/vm-ips.nix).pocket-id}:1411 {
+              header_up X-Forwarded-Proto https
+              header_up X-Forwarded-Host id.helianthus.jetzt
+              header_up Host id.helianthus.jetzt
+            }
           '';
           # The central login portal owns the public root now.
           "http://helianthus.jetzt".extraConfig = ''
@@ -815,7 +823,7 @@ in
             file_server
           '';
           # Public read-only status page; never expose Kuma's unauthenticated
-          # admin UI or Socket.IO API (local auth is disabled behind LDAP).
+          # admin UI or Socket.IO API (local auth is disabled behind SSO).
           # TLS terminates on gelbetasse; keep all page/API requests on this
           # public origin instead of redirecting visitors to *.home.arpa.
           "http://status.helianthus.jetzt".extraConfig =
@@ -840,14 +848,12 @@ in
                 respond "Not Found" 404
               }
             '';
-          "http://pocket-id.home.arpa".extraConfig = ''
-            respond "Pocket ID retired." 410
-          '';
+          "http://pocket-id.home.arpa".extraConfig = "redir https://pocket-id.home.arpa{uri} 308";
           "https://pocket-id.home.arpa".extraConfig = ''
             tls ${certs.wildcardCertPath} ${certs.wildcardKeyPath}
-            respond "Pocket ID retired." 410
+            reverse_proxy ${(import ../../../hosts/mireo/vm-ips.nix).pocket-id}:1411
           '';
-          # Compatibility URLs now offer only the LDAP entry points.
+          # Compatibility URLs now offer only the SSO entry points.
           "https://sso.home.arpa".extraConfig = ''
             tls ${certs.wildcardCertPath} ${certs.wildcardKeyPath}
             root * /etc/homelab-portal

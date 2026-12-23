@@ -1,4 +1,4 @@
-# Documents microVM: Paperless-ngx, behind mireo's HTTPS/LDAP gateway.
+# Documents microVM: Paperless-ngx, behind mireo's HTTPS/SSO gateway.
 # SQLite, search index and documents survive guest restarts on one local volume.
 { ... }: {
   imports = [
@@ -21,17 +21,17 @@
         }
       ];
       # No secret share: NixOS generates a persistent signing key in dataDir;
-      # LDAP passwords stay on mireo, never in the guest or the Nix store.
+      # SSO/Pocket ID credentials stay on mireo, never in the guest or the Nix store.
       config = {
         imports = [
           ../../modules/nixos/paperless.nix
           (import ./ldap-web-guard.nix [ 28981 ])
           ({ config, ... }: {
-            # Provision directory administrators without local passwords.
+            # Provision SSO administrators without local passwords.
             # Run after migrations, before the first proxied request can create
             # an unprivileged account with the same name.
             systemd.services.paperless-admin-setup = {
-              description = "Provision Paperless LDAP administrator";
+              description = "Provision Paperless SSO administrator";
               wantedBy = [ "multi-user.target" ];
               requires = [ "paperless-scheduler.service" ];
               after = [ "paperless-scheduler.service" ];

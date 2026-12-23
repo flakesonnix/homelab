@@ -2,7 +2,6 @@ pkgs:
 let
   inherit (pkgs) lib;
   servicesLib = import ./services.nix { inherit lib pkgs; };
-  identityLib = import ./identity.nix { inherit lib pkgs; };
   networkLib = import ./network.nix { inherit lib pkgs; };
   storageLib = import ./storage.nix { inherit lib pkgs; };
   reconciliationLib = import ./reconciliation.nix { inherit lib pkgs; };
@@ -24,15 +23,6 @@ in
     mkOIDCClient
     mkPrometheusExporter
     mkSopsSecret
-    ;
-
-  # ── Identity helpers ─────────────────────────────────
-  inherit (identityLib)
-    mkLDAPService
-    mkKeycloakService
-    mkKeycloakRealm
-    mkKeycloakReconciler
-    mkLDAPReconciler
     ;
 
   # ── Network helpers ──────────────────────────────────

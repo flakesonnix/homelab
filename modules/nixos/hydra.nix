@@ -16,7 +16,6 @@
 }:
 let
   cfg = config.lucy.services.hydra;
-  inherit (cfg) ldap;
 in
 {
   options.lucy.services.hydra = {
@@ -60,40 +59,6 @@ in
       default = "";
       description = "Builder host key (from ssh-keyscan / copy from the builder).";
     };
-
-    ldap = {
-      enable = lib.mkEnableOption "LDAP login against the homelab LLDAP" // {
-        default = true;
-      };
-
-      server = lib.mkOption {
-        type = lib.types.str;
-        default = "ldap://10.8.0.12:3890";
-        description = "LLDAP address (mireo lldap VM). Plaintext on the LAN/VLAN only.";
-      };
-
-      baseDN = lib.mkOption {
-        type = lib.types.str;
-        default = "dc=home,dc=arpa";
-      };
-
-      bindDN = lib.mkOption {
-        type = lib.types.str;
-        default = "uid=admin,ou=people,dc=home,dc=arpa";
-      };
-
-      adminGroup = lib.mkOption {
-        type = lib.types.str;
-        default = "hydra_admin";
-        description = "LLDAP group (cn) → Hydra role admin.";
-      };
-
-      devGroup = lib.mkOption {
-        type = lib.types.str;
-        default = "hydra_dev";
-        description = "LLDAP group (cn) → create-projects/eval-jobset/restart-jobs/cancel-build/bump-to-front.";
-      };
-    };
   };
 
   config = lib.mkIf cfg.enable {
@@ -103,6 +68,8 @@ in
       allowedTCPPorts = [ 3000 ];
     };
 
+    # Browser access (hydra.home.arpa) is gated by the SSO gateway;
+    # Hydra local users remain as break-glass (admin).
     services.hydra = {
       enable = true;
       inherit (cfg) hydraURL;
@@ -114,45 +81,6 @@ in
       dbUrl = lib.mkIf (
         cfg.postgresHost != null
       ) "postgres://${cfg.databaseUser}@${cfg.postgresHost}:5432/${cfg.databaseName}";
-      extraConfig = lib.optionalString ldap.enable ''
-        <ldap>
-          <config>
-            <credential>
-              class = Password
-              password_field = password
-              password_type = self_check
-            </credential>
-            <store>
-              class = LDAP
-              ldap_server = ${ldap.server}
-              <ldap_server_options>
-                timeout = 30
-              </ldap_server_options>
-              binddn = "${ldap.bindDN}"
-              include ldap-password.conf
-              start_tls = 0
-              user_basedn = "${ldap.baseDN}"
-              user_filter = "(&(objectClass=inetOrgPerson)(uid=%s))"
-              user_scope = sub
-              user_field = uid
-              use_roles = 1
-              role_basedn = "ou=groups,${ldap.baseDN}"
-              role_filter = "(&(objectClass=groupOfNames)(member=%s))"
-              role_scope = one
-              role_field = cn
-              role_value = dn
-            </store>
-          </config>
-          <role_mapping>
-            ${ldap.adminGroup} = admin
-            ${ldap.devGroup} = create-projects
-            ${ldap.devGroup} = eval-jobset
-            ${ldap.devGroup} = restart-jobs
-            ${ldap.devGroup} = cancel-build
-            ${ldap.devGroup} = bump-to-front
-          </role_mapping>
-        </ldap>
-      '';
     };
 
     # Local PG data on the Hydra data disk instead of the rootfs.
@@ -184,8 +112,7 @@ in
     );
 
     # Stage secrets from the virtiofs share (as in the stub) + generate
-    # derived files: LLDAP bind password file for the Config::General
-    # include (relative to /var/lib/hydra/hydra.conf) and optional pgpass.
+    # derived file: optional pgpass (shared-postgres only).
     systemd.services.hydra-secrets-setup = {
       description = "Stage Hydra secrets from virtiofs share";
       before = [
@@ -220,19 +147,6 @@ in
         find /run/secrets/devops -maxdepth 1 -type f -print0 | while IFS= read -r -d "" f; do
           install -D -o hydra -g hydra -m0400 "$f" "/run/secrets/devops/$(basename "$f")"
         done
-        ${lib.optionalString ldap.enable ''
-          # Fail loud instead of letting hydra-server crash-loop on the
-          # missing Config::General include below (ldap-password.conf).
-          if [ -f /run/secrets/devops/hydra-ldap-bindpw ]; then
-            printf 'bindpw = %s\n' "$(cat /run/secrets/devops/hydra-ldap-bindpw)" \
-              > /var/lib/hydra/ldap-password.conf
-            chown hydra:hydra /var/lib/hydra/ldap-password.conf
-            chmod 0400 /var/lib/hydra/ldap-password.conf
-          else
-            echo "hydra-secrets-setup: LDAP enabled but devops/hydra-ldap-bindpw is missing (stale virtiofs secrets share? restart the VM/virtiofsd)" >&2
-            exit 1
-          fi
-        ''}
         ${lib.optionalString (cfg.postgresHost != null) ''
           if [ -f /run/secrets/devops/hydra-db-password ]; then
             printf '%s:5432:%s:%s:%s\n' '${cfg.postgresHost}' '${cfg.databaseName}' \

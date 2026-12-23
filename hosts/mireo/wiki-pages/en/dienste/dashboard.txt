@@ -1,6 +1,6 @@
 ====== Dashboard ======
 
-[[https://start.home.arpa/|start.home.arpa]] and [[https://dash.home.arpa/|dash.home.arpa]] open the same Homepage application. It runs in ''dash'' at ''10.8.0.32:8082'' and uses the LDAP gateway.
+[[https://start.home.arpa/|start.home.arpa]] and [[https://dash.home.arpa/|dash.home.arpa]] open the same Homepage application. It runs in ''dash'' at ''10.8.0.32:8082'' and uses the SSO gateway.
 
 ===== Purpose =====
 
@@ -11,7 +11,7 @@ Tiles are declared in ''dash-microvm.nix''. Changes to titles, links and groups 
 ===== Broken links or sign-in =====
 
   - Both aliases must resolve to the proxy.
-  - Without a session, an LDAP redirect is normal.
+  - Without a session, an SSO redirect is normal.
   - A 502 for both names suggests the backend/gateway rather than a single broken tile.
   - Check outdated tile descriptions against the linked service handbook and its Nix configuration.
 

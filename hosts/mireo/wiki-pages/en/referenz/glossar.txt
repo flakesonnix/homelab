@@ -12,7 +12,7 @@
 | EAP-TTLS/PAP | encrypted Wi-Fi authentication with inner password checking |
 | Flake / lockfile | Nix project and pinned input versions |
 | Gateway | either LAN router or central web authentication gate; context matters |
-| LDAP / LLDAP | protocol / directory implementation for accounts and groups |
+| SSO / Pocket ID | central web sign-in via OIDC (oauth2-proxy gateway or native OIDC clients) |
 | MicroVM | small QEMU guest with a separate service environment |
 | Namespace | wiki page area or isolated Linux network scope; not the same thing |
 | NAT / NAT66 | IPv4/IPv6 address translation for internet access |

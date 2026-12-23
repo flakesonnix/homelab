@@ -13,8 +13,6 @@
     ./packages.nix
     ./lucy-services.nix
     ./postgres.nix
-    ./identity-openldap.nix
-    ./identity-keycloak.nix
     ./dns-adguard.nix
     ./apt-cache.nix
     ./iventoy.nix

@@ -21,7 +21,6 @@ assert lib.elem "d /data/hydra/postgresql 0700 postgres postgres - -" guest.syst
 assert lib.elem "hydra" guest.users.users.postgres.extraGroups;
 assert lib.elem "postgresql.service" guest.systemd.services.hydra-secrets-setup.before;
 assert lib.hasInfix "install -d -o postgres -g postgres -m0700 /data/hydra/postgresql" setupScript;
-assert lib.hasInfix "devops/hydra-ldap-bindpw is missing" setupScript;
 assert guest.microvm.writableStoreOverlay == "/nix/.rw-store";
 assert lib.any (
   volume: volume.image == "hydra-nix-overlay.img" && volume.mountPoint == "/nix/.rw-store"

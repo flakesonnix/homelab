@@ -36,9 +36,13 @@ assert guest.services.paperless.settings.PAPERLESS_ENABLE_HTTP_REMOTE_USER_API;
 assert guest.services.paperless.settings.PAPERLESS_DISABLE_REGULAR_LOGIN;
 assert !(guest.services.paperless.settings ? PAPERLESS_AUTO_LOGIN_USERNAME);
 assert !(guest.systemd.services ? paperless);
-assert lib.hasInfix "ldap-web-only" guest.networking.firewall.extraCommands;
-assert lib.hasInfix "request_header -Remote-User"
-  host.services.caddy.virtualHosts."https://paperless.home.arpa".extraConfig;
+assert lib.hasInfix "web-only" guest.networking.firewall.extraCommands;
+assert
+  lib.hasInfix "request_header -Remote-User"
+    host.services.caddy.virtualHosts."https://paperless.home.arpa".extraConfig
+  ||
+    lib.hasInfix "request_header -X-Auth-Request-User"
+      host.services.caddy.virtualHosts."https://paperless.home.arpa".extraConfig;
 assert lib.any (
   volume:
   volume.image == "paperless-data.img"
@@ -108,7 +112,7 @@ pkgs.testers.runNixOSTest {
                    "http://127.0.0.1:28981")
     wait_for_paperless()
 
-    with subtest("authentication is required and LDAP administrator is usable"):
+    with subtest("authentication is required and SSO administrator is usable"):
         machine.succeed(
             "curl -sS -o /dev/null -w '%{http_code}' -H 'Host: paperless.home.arpa' "
             "http://127.0.0.1:28981/api/documents/ | grep -Ex '401|403'"
@@ -121,12 +125,12 @@ pkgs.testers.runNixOSTest {
         assert json.loads(machine.succeed(api + "/api/documents/"))["count"] == 0
         machine.succeed(api + "/ | grep -i paperless")
 
-    with subtest("existing second LDAP administrator receives Paperless permissions"):
+    with subtest("existing second SSO administrator receives Paperless permissions"):
         machine.succeed(
             "paperless-manage shell -c 'from django.contrib.auth import get_user_model; "
             'get_user_model().objects.filter(username="natasha").update('
             'is_staff=False, is_superuser=False, password="", '
-            "first_name=\"Existing LDAP account\")'"
+            "first_name=\"Existing SSO account\")'"
         )
         machine.succeed(
             "curl -sS -o /dev/null -w '%{http_code}' -H 'Host: paperless.home.arpa' "
@@ -138,7 +142,7 @@ pkgs.testers.runNixOSTest {
             "paperless-manage shell -c 'from django.contrib.auth import get_user_model; "
             'u = get_user_model().objects.get(username="natasha"); '
             'assert u.is_active and u.is_staff and u.is_superuser; '
-            'assert u.first_name == "Existing LDAP account"; '
+            'assert u.first_name == "Existing SSO account"; '
             "assert not u.has_usable_password()'"
         )
         for endpoint in ["/api/ui_settings/", "/api/saved_views/", "/api/documents/"]:
@@ -168,7 +172,7 @@ pkgs.testers.runNixOSTest {
         machine.succeed("test ! -e /data/paperless/consume/regression.png")
         machine.succeed("sha256sum /data/paperless/nixos-paperless-secret-key.env > /root/paperless-key.sha256")
 
-    with subtest("documents, signing key and LDAP administrator survive reboot"):
+    with subtest("documents, signing key and SSO administrator survive reboot"):
         machine.shutdown()
         machine.start()
         wait_for_paperless()

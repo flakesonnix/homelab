@@ -20,8 +20,8 @@ Recovery order follows dependencies:
   - Host, disks and time.
   - Bridge, WAN, routing, DNS/DHCP.
   - Required sops/age keys and secret provisioning.
-  - LLDAP.
-  - Caddy and LDAP gateway.
+  - Pocket ID.
+  - Caddy and SSO gateway (oauth2-proxy).
   - Application guests with their existing volumes.
   - Monitoring, followed by user tests.
 
@@ -39,4 +39,4 @@ Recovery is complete only after testing sign-in, reading/writing and persistence
 
 Next: [[:en:hilfe:notfall|Emergency help]] · [[:en:vorlagen:stoerung|Incident report]].
 
-Sources: ''hosts/mireo/optional-data.nix'', ''hosts/mireo/wiki-microvm.nix'', ''hosts/mireo/lldap-microvm.nix''.
+Sources: ''hosts/mireo/optional-data.nix'', ''hosts/mireo/wiki-microvm.nix'', ''hosts/mireo/pocket-id-microvm.nix''.

@@ -61,7 +61,7 @@ in
         # NOTE: the old ff-bb Freifunk reservation (10.8.0.193) is not
         # currently deployed, so it is deliberately not inventoried.
       };
-      web = import ./ldap-web.nix;
+      web = import ./sso-web.nix;
       loginHosts = lib.genAttrs (map (host: lib.removeSuffix ".home.arpa" host) (
         lib.attrNames (web.gateway // web.native)
       )) (_: "10.8.0.1");

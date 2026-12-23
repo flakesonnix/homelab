@@ -27,7 +27,7 @@ Extend a stable structure at its intended data location rather than rebuilding t
 
 ===== Source rather than memory =====
 
-For the current VM inventory, inspect imported host configuration; for addresses, ''vm-ips.nix''; for browser authentication, ''ldap-web.nix''. Comments, older books and DNS reservations can be older than effective configuration.
+For the current VM inventory, inspect imported host configuration; for addresses, ''vm-ips.nix''; for browser authentication, ''modules/nixos/sso.nix''. Comments, older books and DNS reservations can be older than effective configuration.
 
 The former Purr DSL workflow was removed. Do not treat old generator hooks or generated Nix files as current sources.
 

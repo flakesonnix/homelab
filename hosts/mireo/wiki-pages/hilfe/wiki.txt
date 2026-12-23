@@ -25,7 +25,7 @@ Seite öffnen und normale Indexierung abwarten. Bei einem größeren Import kann
 
 ===== Theme fehlt oder sieht veraltet aus =====
 
-Die Seite muss Assets unter ''lib/tpl/cyberdeck/'' verwenden. Browsercache gezielt neu laden und PHP-/Caddy-Logs prüfen. CSS darf nicht durch einen LDAP-HTML-Redirect ersetzt werden. Das Template wird im Nix-Paket gebaut, nicht in einem schreibgeschützten Storepfad editiert.
+Die Seite muss Assets unter ''lib/tpl/cyberdeck/'' verwenden. Browsercache gezielt neu laden und PHP-/Caddy-Logs prüfen. CSS darf nicht durch einen SSO-HTML-Redirect ersetzt werden. Das Template wird im Nix-Paket gebaut, nicht in einem schreibgeschützten Storepfad editiert.
 
 ===== Keine Schreibrechte =====
 

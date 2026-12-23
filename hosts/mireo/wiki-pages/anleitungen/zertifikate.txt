@@ -55,6 +55,6 @@ Auf NixOS sind Systemtrust und Firefox-Policy bereits über das lokale CA-Modul 
 curl -I --connect-timeout 3 --max-time 10 https://wiki.home.arpa/
 </code>
 
-Eine Antwort 302/303 zur LDAP-Anmeldung ist ohne Sitzung richtig. TLS muss ohne ''-k'' funktionieren. Danach im Browser Wiki und Musicbox öffnen.
+Eine Antwort 302/303 zur SSO-Anmeldung ist ohne Sitzung richtig. TLS muss ohne ''-k'' funktionieren. Danach im Browser Wiki und Musicbox öffnen.
 
 Quellen: ''pkgs/lucy-ca/default.nix'', ''pkgs/lucy-ca/root.crt'', ''modules/nixos/lucy-ca.nix''.

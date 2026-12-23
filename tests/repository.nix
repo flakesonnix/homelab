@@ -7,7 +7,6 @@ let
   services = import ../lib/services.nix { inherit lib pkgs; };
   network = import ../lib/network.nix { inherit lib pkgs; };
   storage = import ../lib/storage.nix { inherit lib pkgs; };
-  identity = import ../lib/identity.nix { inherit lib pkgs; };
   docs = import ../lib/docs { inherit lib pkgs; };
   generatedDocs = docs.generate.generate {
     hosts.fixture = {
@@ -113,20 +112,6 @@ assert
     size = 1024;
     user = "fixture";
     group = "fixture";
-  };
-assert
-  identity.mkKeycloakRealm {
-    realmName = "fixture";
-    clients = [ "fixture-client" ];
-    groups = [ "fixture-group" ];
-    roles = [ "fixture-role" ];
-  } == {
-    realm = "fixture";
-    enabled = true;
-    sslRequired = "external";
-    clients = [ "fixture-client" ];
-    groups = [ "fixture-group" ];
-    roles = [ "fixture-role" ];
   };
 assert generatedDocs.docs.fixture.id == "fixture";
 assert generatedDocs.docs.fixture.description == "Fixture host";

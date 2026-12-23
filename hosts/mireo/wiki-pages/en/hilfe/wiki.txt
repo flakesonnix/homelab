@@ -25,7 +25,7 @@ Open the page and allow normal indexing. For bulk imports, an administrator can 
 
 ===== Theme missing or outdated =====
 
-The page should use assets under ''lib/tpl/cyberdeck/''. Reload the browser cache deliberately and check PHP/Caddy logs. CSS must not be replaced by an LDAP HTML redirect. The template is built in the Nix package, not edited inside a read-only store path.
+The page should use assets under ''lib/tpl/cyberdeck/''. Reload the browser cache deliberately and check PHP/Caddy logs. CSS must not be replaced by an SSO HTML redirect. The template is built in the Nix package, not edited inside a read-only store path.
 
 ===== No write permission =====
 

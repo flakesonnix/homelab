@@ -77,7 +77,7 @@ in
           ])
         ];
 
-        # The LDAP gateway is the only browser login. API keys are retained.
+        # The SSO gateway is the only browser login. API keys are retained.
         services.sonarr.settings.auth.method = "External";
         services.radarr.settings.auth.method = "External";
         services.prowlarr.settings.auth.method = "External";

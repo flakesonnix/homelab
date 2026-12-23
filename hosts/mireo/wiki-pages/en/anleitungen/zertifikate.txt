@@ -55,6 +55,6 @@ NixOS already provides system trust and Firefox policy through the local CA modu
 curl -I --connect-timeout 3 --max-time 10 https://wiki.home.arpa/
 </code>
 
-A 302/303 redirect to LDAP sign-in is correct without a session. TLS must work without ''-k''. Then open the wiki and Musicbox in the browser.
+A 302/303 redirect to SSO sign-in is correct without a session. TLS must work without ''-k''. Then open the wiki and Musicbox in the browser.
 
 Sources: ''pkgs/lucy-ca/default.nix'', ''pkgs/lucy-ca/root.crt'', ''modules/nixos/lucy-ca.nix''.

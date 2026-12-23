@@ -40,7 +40,7 @@ Unter ''about:policies'' ist erkennbar, ob eine Organisationsrichtlinie Zertifik
 | falscher Hostname | exakt ''wiki.home.arpa'' statt Gast-IP |
 | abgelaufen / noch nicht gültig | Clientzeit und Zertifikatslaufzeit |
 | curl klappt, Firefox nicht | Browserprofil, Sandbox oder Policy |
-| Login-Schleife nach gültigem TLS | Cookies/LDAP; kein CA-Problem mehr |
+| Login-Schleife nach gültigem TLS | Cookies/SSO; kein CA-Problem mehr |
 
 Keine dauerhafte Serverausnahme als Ersatz für den CA-Import anlegen. Entfernen lässt sich eine manuell importierte CA wieder im selben Reiter; durch Richtlinien installierte Einträge müssen an der Richtlinienquelle verwaltet werden.
 

@@ -15,7 +15,6 @@ See [[:en:hosts:microvms|MicroVMs]] for active guest inventory, RAM and VM names
 ===== Reservations without their own active application =====
 
 ^ Reservation ^ IP ^ Classification ^
-| pocket-id | 10.8.0.13 | old reservation; not a current login method |
 | nextcloud | 10.8.0.14 | reserved, cloud guest disabled |
 | librenms | 10.8.0.15 | retired (management VM removed); ''.15'' stays reserved, ''.16'' free |
 | woodpecker | 10.8.0.17 | DevOps guest disabled |
@@ -36,7 +35,7 @@ See [[:en:hosts:microvms|MicroVMs]] for active guest inventory, RAM and VM names
 | DHCPv4 | UDP 67/68 | dnsmasq on host |
 | NTP | UDP 123 | ''.11'' |
 | IPP/CUPS | TCP 631 | ''.6'' |
-| LDAP | TCP 3890 | ''.12'', not a public LDAPS endpoint |
+| Pocket ID | TCP 1411 | ''.13'', OIDC/SSO; UI via ''pocket-id.home.arpa'' and ''id.helianthus.jetzt'' |
 | RADIUS | UDP 1812/1813 | ''.37'', AP client |
 | Mumble | TCP/UDP 64738 | public SSH path is TCP only |
 | Minecraft | TCP 25565 | host service / reverse tunnel |

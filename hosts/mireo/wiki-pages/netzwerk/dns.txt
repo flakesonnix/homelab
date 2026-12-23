@@ -35,4 +35,4 @@ networkctl status br0
 
 Leases enthalten Geräteinformationen; nicht ungeprüft öffentlich teilen. Ein zweiter DHCP-Server auf ''br0'' kann falsche Gateways und wechselnde DNS-Einstellungen verursachen.
 
-Quellen: ''data/hosts/mireo/settings.nix'', ''hosts/mireo/dns-microvm.nix'', ''hosts/mireo/vm-ips.nix'', ''data/network/ldap-web.nix''.
+Quellen: ''data/hosts/mireo/settings.nix'', ''hosts/mireo/dns-microvm.nix'', ''hosts/mireo/vm-ips.nix'', ''modules/nixos/sso.nix''.

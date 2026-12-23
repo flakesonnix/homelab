@@ -2,7 +2,7 @@
 
 ^ Property ^ Value ^
 | Access | [[https://wiki.home.arpa/|wiki.home.arpa]] |
-| Authentication | LDAP gateway; ''users'' edits, ''admins'' administers |
+| Authentication | SSO gateway; ''users'' edits, ''admins'' administers |
 | Guest | ''wiki'', ''10.8.0.36'', 768 MiB RAM |
 | Backend | Caddy / PHP-FPM, port 8080, mireo only |
 | Guest data | ''/var/lib/dokuwiki/data'' |
@@ -13,7 +13,7 @@
 
 Choose “Edit this page”, make your changes, enter a summary and save. To create a page, link it first, then open the missing-page link. Revision history supports comparisons and restoring earlier versions; media is uploaded separately.
 
-There is no local wiki password management or self-registration. LDAP groups control permissions. Even behind a login, consider carefully before placing confidential files in a collaboratively editable wiki.
+There is no local wiki password management or self-registration. SSO groups control permissions. Even behind a login, consider carefully before placing confidential files in a collaboratively editable wiki.
 
 ===== Operating details =====
 

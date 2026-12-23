@@ -1,13 +1,17 @@
-# WPA-Enterprise via EAP-TTLS/PAP against LLDAP, in a self-contained configDir.
+# WPA-Enterprise via EAP-TTLS/PAP against local accounts, in a
+# self-contained configDir.
 #
-# LLDAP stores hashed passwords, so FreeRADIUS cannot retrieve a cleartext
-# password for PAP.  It therefore binds to LDAP as the authenticating user
-# (Auth-Type LDAP, bind-as-user).  That only works inside an encrypted EAP
-# tunnel: TTLS/PAP, never PEAP/MSCHAPv2 and never plain PAP.
+# Protocol logins cannot do OIDC, so users authenticate with local
+# accounts provisioned from per-user password files
+# (/run/secrets/sso/users/<id>, sops keys lldap/users/<id>): the
+# freeradius ExecStartPre renders them into a FreeRADIUS `users` file
+# (/run/radius/users, Cleartext-Password) consumed by rlm_files, and the
+# stored cleartext is checked by rlm_pap inside the encrypted EAP tunnel
+# (TTLS/PAP, never PEAP/MSCHAPv2 and never plain PAP off-LAN).
 #
 # All state (config + TLS material) lives under /var/lib/freeradius, generated
-# at runtime.  Clients must trust radius-CA.pem and expect
-# radius.nix2twink.gay.  The AP secret and LDAP bind password arrive via sops
+# at runtime.  Clients must trust the Let's Encrypt certificate for
+# nix2twink.gay.  The AP secret and the per-user passwords arrive via sops
 # templates/systemd credentials, never through the Nix store.
 {
   config,
@@ -16,11 +20,17 @@
   ...
 }:
 let
-  cfg = config.lucy.services.radiusLdap;
+  cfg = config.lucy.services.radius;
   stateDir = "/var/lib/freeradius";
   configDir = "${stateDir}/raddb";
-  ldapServer = "ldap://10.8.0.12:3890";
-  ldapBase = "dc=home,dc=arpa";
+  # Local accounts provisioned from sops password files (guest secret
+  # paths, declared by the importing microVM). Credential names in the
+  # freeradius unit are "<user>-password".
+  provisionedUsers = [
+    "lucy"
+    "test"
+  ];
+  usersFile = "/run/radius/users";
   # The AP and the laptop validate this name in the Let's Encrypt certificate.
   serverName = "nix2twink.gay";
   radiusd = "${pkgs.freeradius}/bin/radiusd";
@@ -73,7 +83,8 @@ let
     proxy_requests = no
     modules {
       $INCLUDE ${configDir}/mods/eap
-      $INCLUDE ${configDir}/mods/ldap
+      $INCLUDE ${configDir}/mods/files
+      $INCLUDE ${configDir}/mods/pap
     }
     instantiate { }
     policy {
@@ -105,17 +116,9 @@ let
     }
   '';
 
-  ldapConf = ''
-    ldap {
-      server = "${ldapServer}"
-      identity = "uid=admin,ou=people,${ldapBase}"
-      password = "REPLACED_AT_START"
-      base_dn = "${ldapBase}"
-      user_dn = "LDAP-UserDn"
-      user {
-        base_dn = "${ldapBase}"
-        filter = "(&(uid=%{%{Stripped-User-Name}:-%{User-Name}})(memberOf=cn=users,ou=groups,${ldapBase}))"
-      }
+  filesConf = ''
+    files {
+      filename = ${usersFile}
     }
   '';
 
@@ -137,10 +140,10 @@ let
         eap {
           ok = return
         }
-        ldap
+        files
         if ((ok || updated) && User-Password && !control:Auth-Type) {
           update control {
-            Auth-Type := LDAP
+            Auth-Type := PAP
           }
         }
         expiration
@@ -149,8 +152,8 @@ let
       }
 
       authenticate {
-        Auth-Type LDAP {
-          ldap
+        Auth-Type PAP {
+          pap
         }
         eap
       }
@@ -185,10 +188,10 @@ let
         eap {
           ok = return
         }
-        ldap
+        files
         if ((ok || updated) && User-Password && !control:Auth-Type) {
           update control {
-            Auth-Type := LDAP
+            Auth-Type := PAP
           }
         }
         expiration
@@ -197,8 +200,8 @@ let
       }
 
       authenticate {
-        Auth-Type LDAP {
-          ldap
+        Auth-Type PAP {
+          pap
         }
         eap
       }
@@ -223,21 +226,22 @@ let
   '';
 
   # Module definitions from the package that our minimal config references.
-  # The LDAP module file is generated at runtime (bind password injected).
+  # The files module file is generated at runtime (users file path); the
+  # users file itself is rendered from credential password files.
   packagedModules = [
     "eap"
     "expiration"
+    "files"
     "logintime"
     "pap"
   ];
 in
 {
-  options.lucy.services.radiusLdap = {
-    enable = lib.mkEnableOption "FreeRADIUS with LLDAP for Aruba WPA-Enterprise";
+  options.lucy.services.radius = {
+    enable = lib.mkEnableOption "FreeRADIUS with local accounts for Aruba WPA-Enterprise";
   };
 
   config = lib.mkIf cfg.enable {
-    sops.templates."radius/ldap-bind-password".content = config.sops.placeholder."lldap/admin-password";
     sops.templates."radius/clients.conf" = {
       content = ''
         client localhost {
@@ -326,57 +330,72 @@ in
     systemd.services.freeradius = {
       after = [ "radius-certificates.service" ];
       wants = [ "radius-certificates.service" ];
-      serviceConfig = lib.mkMerge [
-        {
-          LoadCredential = [
-            "ldap-bind-password:/run/secrets/rendered/radius/ldap-bind-password"
-            "clients.conf:/run/secrets/rendered/radius/clients.conf"
-          ];
-          RuntimeDirectory = "radius";
-          StateDirectory = "freeradius";
-          NoNewPrivileges = true;
-          PrivateTmp = true;
-          ProtectHome = true;
-          ProtectSystem = "strict";
-        }
-        (lib.mkOverride 90 {
-          ExecStartPre =
-            let
-              body = ''
-                set -eu
-                install -d -o radius -g radius -m 0750 ${configDir}/mods ${configDir}/sites ${configDir}/policy.d ${stateDir}/tls ${stateDir}/log
+      # The nixpkgs module's preStart runs `radiusd -C` before our
+      # ExecStartPre has generated any config; suppress it. (Plain
+      # serviceConfig attrset on purpose: a mkMerge/mkOverride around the
+      # whole attrset makes the module-system priority filter drop every
+      # other key, including ExecStart and LoadCredential.)
+      preStart = lib.mkForce "";
+      serviceConfig = {
+        LoadCredential = [
+          "lucy-password:/run/secrets/sso/users/lucy"
+          "test-password:/run/secrets/sso/users/test"
+          "clients.conf:/run/secrets/rendered/radius/clients.conf"
+        ];
+        RuntimeDirectory = "radius";
+        StateDirectory = "freeradius";
+        NoNewPrivileges = true;
+        PrivateTmp = true;
+        ProtectHome = lib.mkForce true;
+        ProtectSystem = lib.mkForce "strict";
+        ExecStartPre =
+          let
+            body = ''
+              set -eu
+              install -d -o radius -g radius -m 0750 ${configDir}/mods ${configDir}/sites ${configDir}/policy.d ${stateDir}/tls ${stateDir}/log
 
-                ${lib.concatMapStringsSep "\n" (
-                  name:
-                  "install -o radius -g radius -m 0640 ${pkgs.freeradius}/etc/raddb/mods-available/${name} ${configDir}/mods/${name}"
-                ) packagedModules}
+              ${lib.concatMapStringsSep "\n" (
+                name:
+                "install -o radius -g radius -m 0640 ${pkgs.freeradius}/etc/raddb/mods-available/${name} ${configDir}/mods/${name}"
+              ) packagedModules}
 
-                install -o radius -g radius -m 0640 ${radiusdConf} ${configDir}/radiusd.conf
-                install -o radius -g radius -m 0640 ${eapConf} ${configDir}/mods/eap
-                install -o radius -g radius -m 0640 ${sitesConf} ${configDir}/sites/default
-                install -o radius -g radius -m 0640 ${policyFilter} ${configDir}/policy.d/filter
+              install -o radius -g radius -m 0640 ${radiusdConf} ${configDir}/radiusd.conf
+              install -o radius -g radius -m 0640 ${eapConf} ${configDir}/mods/eap
+              install -o radius -g radius -m 0640 ${filesConf} ${configDir}/mods/files
+              install -o radius -g radius -m 0640 ${sitesConf} ${configDir}/sites/default
+              install -o radius -g radius -m 0640 ${policyFilter} ${configDir}/policy.d/filter
 
-                # Let's Encrypt leaf + chain and key are staged by
-                # radius-certificates.service. Fail loudly if missing.
-                test -s ${tlsDir}/nix2twink.gay.crt
-                test -s ${tlsDir}/nix2twink.gay.key
-                openssl x509 -in ${tlsDir}/nix2twink.gay.crt -noout \
-                  -checkhost ${serverName} -checkend 86400 >/dev/null
-                chown -R radius:radius ${tlsDir} ${stateDir}/log ${configDir}
+              # Let's Encrypt leaf + chain and key are staged by
+              # radius-certificates.service. Fail loudly if missing.
+              test -s ${tlsDir}/nix2twink.gay.crt
+              test -s ${tlsDir}/nix2twink.gay.key
+              openssl x509 -in ${tlsDir}/nix2twink.gay.crt -noout \
+                -checkhost ${serverName} -checkend 86400 >/dev/null
+              chown -R radius:radius ${tlsDir} ${stateDir}/log ${configDir}
 
-                # Bind password and AP secret only exist in credential files.
-                ldap_pw=$(cat /run/credentials/freeradius.service/ldap-bind-password)
-                install -o radius -g radius -m 0640 ${pkgs.writeText "ldap-template" ldapConf} \
-                  ${configDir}/mods/ldap
-                sed -i "s|REPLACED_AT_START|$ldap_pw|" ${configDir}/mods/ldap
-                install -o radius -g radius -m 0640 /run/credentials/freeradius.service/clients.conf \
-                  ${configDir}/clients.conf
-                ${radiusd} -C -d ${configDir} -l stdout
-              '';
-            in
-            "${pkgs.bash}/bin/bash -c ${lib.escapeShellArg body}";
-        })
-      ];
+              # Local accounts: render the FreeRADIUS users file from the
+              # credential password files (cleartext, checked by PAP only
+              # inside the EAP-TTLS tunnel). Escape for users-file quoting.
+              install -d -o radius -g radius -m 0750 /run/radius
+              tmp_users=$(mktemp /run/radius/.users.XXXXXXXX)
+              for user in ${lib.concatStringsSep " " provisionedUsers}; do
+                pw=$(cat "/run/credentials/freeradius.service/$user-password")
+                test -n "$pw"
+                pw=''${pw//\\/\\\\}
+                pw=''${pw//\"/\\\"}
+                printf '%s Cleartext-Password := "%s"\n' "$user" "$pw" >> "$tmp_users"
+              done
+              install -o radius -g radius -m 0400 "$tmp_users" ${usersFile}
+              rm -f "$tmp_users"
+
+              # AP secret only exists in credential files.
+              install -o radius -g radius -m 0640 /run/credentials/freeradius.service/clients.conf \
+                ${configDir}/clients.conf
+              ${radiusd} -C -d ${configDir} -l stdout
+            '';
+          in
+          "${pkgs.bash}/bin/bash -c ${lib.escapeShellArg body}";
+      };
       path = with pkgs; [
         bash
         coreutils

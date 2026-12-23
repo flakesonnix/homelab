@@ -8,13 +8,13 @@
   - If SSH is unavailable, use the local console.
   - Check host state, free root space, kernel I/O errors and the last change.
   - Repair networking/DNS before applications.
-  - Check LLDAP and gateway before dependent logins.
+  - Check Pocket ID and gateway before dependent logins.
 
 <code bash>
 systemctl --failed
 df -h /
 journalctl -k -b -p warning --no-pager
-systemctl status dnsmasq caddy authelia-ldap --no-pager
+systemctl status dnsmasq caddy oauth2-proxy --no-pager
 </code>
 
 ===== Disk full or read-only =====

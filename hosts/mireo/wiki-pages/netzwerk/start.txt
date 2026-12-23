@@ -14,7 +14,7 @@
 
   * [[:netzwerk:dns|DNS und DHCP]] — lokale Namen, AdGuard und Reservierungen.
   * [[:netzwerk:ipv6|IPv6]] — ULA, NAT66 und vorbereitete Präfixdelegation.
-  * [[:netzwerk:https|HTTPS und LDAP-Gateway]] — Zertifikate, Proxy und Anmeldung.
+  * [[:netzwerk:https|HTTPS und SSO-Gateway]] — Zertifikate, Proxy und Anmeldung.
   * [[:netzwerk:wlan|WPA-Enterprise / RADIUS]] — Access Point und Client-Einstellungen.
   * [[:netzwerk:fernzugriff|Fernzugriff]] — SSH, Tailscale und öffentliche Weiterleitungen.
   * [[:netzwerk:pxe|PXE]] — Netboot und Installationsvorsicht.
@@ -23,8 +23,8 @@
 
 Das LAN ist auf dem Host als vertrauenswürdige Bridge konfiguriert. Einzelne Gäste sperren ihre Webports trotzdem gegen direkten Zugriff und erlauben nur den Reverse Proxy. Ein offener Port ist keine allgemeine Berechtigung, eine Anwendung ohne Login anzusprechen.
 
-Browsernamen des LDAP-Gateways zeigen auf mireo, obwohl die Anwendung in einem Gast läuft. Für SSH ist dagegen die **Gast-IP** relevant. ''wiki.home.arpa'' im Browser und ''10.8.0.36'' als SSH-Ziel erfüllen unterschiedliche Aufgaben.
+Browsernamen des SSO-Gateways zeigen auf mireo, obwohl die Anwendung in einem Gast läuft. Für SSH ist dagegen die **Gast-IP** relevant. ''wiki.home.arpa'' im Browser und ''10.8.0.36'' als SSH-Ziel erfüllen unterschiedliche Aufgaben.
 
 Bei Ausfällen von außen nach innen prüfen: Client-Adresse → Gateway → DNS → TLS → Login → Anwendung → Datenträger.
 
-Quellen: ''data/hosts/mireo/settings.nix'', ''data/network/ldap-web.nix'', ''hosts/mireo/ldap-web-guard.nix''.
+Quellen: ''data/hosts/mireo/settings.nix'', ''modules/nixos/sso.nix'', ''hosts/mireo/pocket-id-microvm.nix''.

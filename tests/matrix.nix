@@ -2,12 +2,35 @@
 let
   host = self.nixosConfigurations.mireo.config;
   guest = host.microvm.vms.communication.config.config;
+  settings = guest.services.matrix-synapse.settings;
+  oidcProviders = settings.oidc_providers or [ ];
+  provider = builtins.head oidcProviders;
   turnDenyRules = pkgs.lib.concatStringsSep "\n" (
     pkgs.lib.filter (line: pkgs.lib.hasPrefix "denied-peer-ip=" line) (
       pkgs.lib.splitString "\n" (builtins.readFile ../hosts/gelbetasse/matrix-turn.conf)
     )
   );
 in
+# Pocket ID OIDC is the only login provider; no LDAP module or local passwords.
+assert builtins.length oidcProviders == 1;
+assert provider.idp_id == "pocketid";
+assert provider.issuer == "https://id.helianthus.jetzt";
+assert provider.client_id == "matrix";
+assert pkgs.lib.hasInfix "matrix-oidc-secret" provider.client_secret_path;
+assert !(pkgs.lib.hasInfix "ldap" (builtins.toString (settings.modules or [ ])));
+assert pkgs.lib.all (p: !pkgs.lib.hasInfix "ldap" (builtins.toString p)) (
+  guest.services.matrix-synapse.plugins or [ ]
+);
+assert pkgs.lib.any (
+  cred: pkgs.lib.hasInfix "matrix-oidc-secret:" cred
+) guest.systemd.services.matrix-synapse.serviceConfig.LoadCredential;
+assert
+  !(pkgs.lib.any (
+    cred: pkgs.lib.hasInfix "ldap" cred
+  ) guest.systemd.services.matrix-synapse.serviceConfig.LoadCredential);
+assert host.sops.templates ? "communication/matrix-oidc-secret";
+assert !settings.password_config.localdb_enabled;
+assert !settings.enable_registration;
 pkgs.testers.runNixOSTest {
   name = "matrix-nix2twink";
   globalTimeout = 300;
@@ -25,8 +48,6 @@ pkgs.testers.runNixOSTest {
       inherit (guest.services.matrix-synapse) plugins extraConfigFiles;
       settings = {
         inherit (guest.services.matrix-synapse.settings)
-          password_config
-          modules
           turn_uris
           turn_user_lifetime
           turn_allow_guests
@@ -34,6 +55,7 @@ pkgs.testers.runNixOSTest {
           max_event_delay_duration
           matrix_rtc
           ;
+        modules = guest.services.matrix-synapse.settings.modules or [ ];
         # The bridges are not enabled in this test guest, so their
         # module-generated registrations under /var/lib/mautrix-* do
         # not exist here; keep only the credential-loaded ones (rtc +
@@ -41,6 +63,16 @@ pkgs.testers.runNixOSTest {
         app_service_config_files = builtins.filter (
           path: pkgs.lib.hasPrefix "/run/credentials/" path
         ) guest.services.matrix-synapse.settings.app_service_config_files;
+        # Fixture only: the real Pocket ID issuer is unreachable in the VM
+        # test, so Synapse loads no OIDC provider here (production wiring
+        # is pinned by the eval asserts above). A shared-secret admin
+        # registration below mints the fixture account instead; that API
+        # needs the local password DB, hence localdb enabled HERE ONLY.
+        password_config = {
+          localdb_enabled = true;
+        };
+        oidc_providers = [ ];
+        registration_shared_secret = "matrix-test-shared-secret";
       };
     };
     networking.hosts."127.0.0.1" = [ "turn.nix2twink.gay" ];
@@ -65,21 +97,7 @@ pkgs.testers.runNixOSTest {
         prefixLength = 32;
       }
     ];
-    # A fixture directory and bind password exercise credential loading without
-    # putting production secrets into a Nix store path or the test output.
-    services.lldap = {
-      enable = true;
-      settings = {
-        ldap_user_pass = "matrix-test-password";
-        ldap_base_dn = "dc=home,dc=arpa";
-        ldap_user_email = "admin@example.test";
-      };
-    };
     networking.interfaces.eth1.ipv4.addresses = [
-      {
-        address = "10.8.0.12";
-        prefixLength = 24;
-      }
       {
         address = "10.8.0.23";
         prefixLength = 24;
@@ -91,8 +109,8 @@ pkgs.testers.runNixOSTest {
       serviceConfig.Type = "oneshot";
       script = ''
         install -d -m0700 /run/secrets/communication
-        printf '%s' matrix-test-password > /run/secrets/communication/lldap-bind-password
-        chmod 0400 /run/secrets/communication/lldap-bind-password
+        printf '%s' matrix-fixture-oidc-secret > /run/secrets/communication/matrix-oidc-secret
+        chmod 0400 /run/secrets/communication/matrix-oidc-secret
         printf '%s' '{"turn_shared_secret":"matrix-turn-test-secret"}' \
           > /run/secrets/communication/turn.yaml
         chmod 0400 /run/secrets/communication/turn.yaml
@@ -125,7 +143,7 @@ pkgs.testers.runNixOSTest {
     import shlex
 
     machine.start()
-    for unit in ["postgresql.service", "lldap.service", "matrix-synapse.service", "caddy.service", "coturn.service"]:
+    for unit in ["postgresql.service", "matrix-synapse.service", "caddy.service", "coturn.service"]:
         machine.wait_for_unit(unit)
     machine.wait_for_open_port(8008)
 
@@ -171,36 +189,35 @@ pkgs.testers.runNixOSTest {
         # Admin API must never be exposed by the public proxy.
         machine.succeed("curl -sS -o /dev/null -w '%{http_code}' -H 'Host: nix2twink.gay' http://127.0.0.1/_synapse/admin/v1/server_version | grep -Fx 404")
 
-    with subtest("public registration and non-directory login are rejected"):
+    with subtest("public registration is rejected"):
         machine.succeed("curl -sS -H 'Host: nix2twink.gay' -H 'Content-Type: application/json' --data '{}' http://127.0.0.1/_matrix/client/v3/register | grep M_FORBIDDEN")
-        machine.succeed("curl -sS -H 'Host: nix2twink.gay' -H 'Content-Type: application/json' --data '{\"type\":\"m.login.password\",\"identifier\":{\"type\":\"m.id.user\",\"user\":\"missing\"},\"password\":\"wrong\"}' http://127.0.0.1/_matrix/client/v3/login | grep M_FORBIDDEN")
+        # Password-login rejection in production (OIDC only, localdb off)
+        # is pinned by the eval asserts above; this fixture node enables
+        # localdb only to mint its account (issuer unreachable in VM).
 
-    with subtest("directory members can log in and provision their Matrix account"):
-        auth = json.loads(machine.succeed(
-            "curl -fsS -H 'Content-Type: application/json' --data "
-            + shlex.quote(json.dumps({"username": "admin", "password": "matrix-test-password"}))
-            + " http://127.0.0.1:17170/auth/simple/login"
+    with subtest("fixture account is provisioned via shared-secret registration"):
+        # The Pocket ID issuer is unreachable in this VM test; mint the
+        # fixture account through Synapse's admin registration API instead.
+        nonce = json.loads(machine.succeed(
+            "curl -fsS http://127.0.0.1:8008/_synapse/admin/v1/register"
+        ))["nonce"]
+        mac = hmac.new(
+            b"matrix-test-shared-secret",
+            b"\x00".join([nonce.encode(), b"lucy", b"matrix-fixture-password", b"notadmin"]),
+            hashlib.sha1, # Synapse >=1.165 register HMAC is SHA1
+        ).hexdigest()
+        registered = json.loads(machine.succeed(
+            "curl -fsS -H 'Host: nix2twink.gay' -H 'Content-Type: application/json' --data "
+            + shlex.quote(json.dumps({
+                "nonce": nonce, "username": "lucy",
+                "password": "matrix-fixture-password", "admin": False, "mac": mac,
+            }))
+            + " http://127.0.0.1:8008/_synapse/admin/v1/register"
         ))
-
-        def graphql(query):
-            return json.loads(machine.succeed(
-                "curl -fsS -H 'Content-Type: application/json' -H "
-                + shlex.quote("Authorization: Bearer " + auth["token"])
-                + " --data " + shlex.quote(json.dumps({"query": query}))
-                + " http://127.0.0.1:17170/api/graphql"
-            ))["data"]
-
-        group = graphql('mutation { createGroup(name:"users") { id } }')["createGroup"]["id"]
-        graphql('mutation { addUserToGroup(userId:"admin",groupId:%d) { ok } }' % group)
-        login = request("/_matrix/client/v3/login", {
-            "type": "m.login.password",
-            "identifier": {"type": "m.id.user", "user": "admin"},
-            "password": "matrix-test-password",
-        })
-        assert login["user_id"] == "@admin:nix2twink.gay"
+        login = {"access_token": registered["access_token"], "user_id": "@lucy:nix2twink.gay"}
+        assert registered["user_id"] == "@lucy:nix2twink.gay"
 
     with subtest("Element X password login supports native sliding sync"):
-        assert "m.login.password" in [flow["type"] for flow in request("/_matrix/client/v3/login")["flows"]]
         versions = request("/_matrix/client/versions")
         assert versions["unstable_features"]["org.matrix.simplified_msc3575"]
         sync_path = "/_matrix/client/unstable/org.matrix.simplified_msc3575/sync"
@@ -236,17 +253,6 @@ pkgs.testers.runNixOSTest {
             "timeout 10 ${pkgs.coturn}/bin/turnutils_uclient -y -c -m 1 -n 1 -u "
             + shlex.quote(turn["username"]) + " -w invalid-credential turn.nix2twink.gay"
         )
-
-    with subtest("a valid local password cannot bypass directory authentication"):
-        password_hash = machine.succeed(
-            "${guest.services.matrix-synapse.package}/bin/hash_password -c ${guest.services.matrix-synapse.configFile} -p local-only-password"
-        ).strip()
-        sql = "UPDATE users SET password_hash='%s' WHERE name='@admin:nix2twink.gay'" % password_hash
-        machine.succeed("sudo -u postgres psql -d matrix -v ON_ERROR_STOP=1 -c " + shlex.quote(sql))
-        # Clear Synapse's user cache so the inserted local hash is visible.
-        machine.succeed("systemctl restart matrix-synapse.service")
-        machine.wait_for_unit("matrix-synapse.service")
-        machine.succeed("curl --max-time 20 -sS -H 'Host: nix2twink.gay' -H 'Content-Type: application/json' --data '{\"type\":\"m.login.password\",\"identifier\":{\"type\":\"m.id.user\",\"user\":\"admin\"},\"password\":\"local-only-password\"}' http://127.0.0.1/_matrix/client/v3/login | grep M_FORBIDDEN")
 
     with subtest("database and signing identity survive restart"):
         before = request("/_matrix/key/v2/server")["verify_keys"]

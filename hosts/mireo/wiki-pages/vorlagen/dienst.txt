@@ -7,10 +7,10 @@ Diese Struktur in eine neue Seite kopieren und alle Platzhalter ersetzen. Keine 
 ^ Feld ^ Eintrag ^
 | Zweck | Was leistet die Anwendung? |
 | URL / Protokoll | verifizierter Einstieg, keine geratene URL |
-| Anmeldung | Gateway, natives LDAP, eigenes Konto oder Token |
+| Anmeldung | Gateway, natives OIDC, eigenes Konto oder Token |
 | Host / VM / IP | tatsächlicher Ausführungsort |
 | Daten | Host-Image und Gast-Mount |
-| Abhängigkeiten | DNS, LDAP, Datenbank, Mount, externe Weiterleitung |
+| Abhängigkeiten | DNS, SSO, Datenbank, Mount, externe Weiterleitung |
 | Quelle | maßgebliche Repository-Datei |
 
 ===== Bedienung =====

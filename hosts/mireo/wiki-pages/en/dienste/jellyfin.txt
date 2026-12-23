@@ -1,6 +1,6 @@
 ====== Jellyfin ======
 
-[[https://jellyfin.home.arpa/|Open Jellyfin]] · ''jellyfin'' VM, ''10.8.0.10:8096'', native LDAP sign-in.
+[[https://jellyfin.home.arpa/|Open Jellyfin]] · ''jellyfin'' VM, ''10.8.0.10:8096'', native SSO sign-in.
 
 **Current limitation:** The media collection is on offline host ''/data''. Mount-protection conditions skip the guest. This is deliberate; do not force it to run by removing the condition.
 

@@ -21,7 +21,7 @@ let
     // lib.optionalAttrs host.services.murmur.enable {
       Mumble = "mumble://${host.networking.hostName}.home.arpa:${toString host.services.murmur.port}/";
     };
-  ldapWeb = import ../data/network/ldap-web.nix;
+  web = import ../data/network/sso-web.nix;
   serviceNames = {
     music = "10.8.0.1";
     ntfy = "10.8.0.23";
@@ -31,16 +31,17 @@ let
   portalPage =
     pkgs.writeText "homelab-portal.html"
       host.environment.etc."homelab-portal/index.html".text;
-  portalTest = pkgs.writeText "ldap-portal-test.js" ''
+  portalTest = pkgs.writeText "sso-portal-test.js" ''
     const assert = require('node:assert/strict');
     const fs = require('node:fs');
     const html = fs.readFileSync(process.argv[2], 'utf8');
-    assert.match(html, /LLDAP/);
-    assert.doesNotMatch(html, /Pocket ID|Passkey|Login-Code|oauth2|Lokaler Login/);
+    assert.match(html, /SSO/);
+    assert.match(html, /Pocket ID/);
+    assert.doesNotMatch(html, /LLDAP|Passkey|Login-Code|Lokaler Login/);
     for (const app of ['uptime-kuma', 'sonarr', 'qbittorrent', 'grafana']) {
       assert.ok(html.includes('href="https://' + app + '.home.arpa/"'));
     }
-    console.log('LDAP-only portal verified');
+    console.log('SSO portal verified');
   '';
   atticFixture = pkgs.writeText "attic-smoke" "Public Attic integration-test fixture\n";
   ssoBackend = pkgs.writeText "sso-backend.py" ''
@@ -83,7 +84,8 @@ assert lib.all (volume: volume.image != "matrix-data.img") (vm "communication").
 assert lib.any (
   share: share.source == "/run/secrets/rendered/communication" && share.readOnly
 ) (vm "communication").microvm.shares;
-assert host.sops.templates ? "communication/lldap-bind-password";
+assert host.sops.templates ? "communication/matrix-oidc-secret";
+assert !(host.sops.templates ? "communication/lldap-bind-password");
 assert builtins.elem 8008 (vm "communication").networking.firewall.allowedTCPPorts;
 assert !(builtins.elem 8448 (vm "communication").networking.firewall.allowedTCPPorts);
 assert !(builtins.elem 8008 host.networking.firewall.interfaces."tailscale0".allowedTCPPorts);
@@ -281,7 +283,7 @@ assert (vm "remote").microvm.mem == 256;
 assert !(host.microvm.vms ? "i2p");
 # nixlfs dropped completely 2026-12-23 (NixLFS build VM no longer needed).
 assert !(host.microvm.vms ? "nixlfs");
-assert (vm "lldap").microvm.mem == 384;
+assert (vm "pocket-id").microvm.mem == 512;
 assert (vm "radius").microvm.mem == 256;
 # network-services is a retired empty stub: not imported (IP reserved).
 assert !(host.microvm.vms ? "network-services");
@@ -310,11 +312,13 @@ assert lib.all (name: lib.elem "enable-ksm.service" host.systemd.services."micro
 # plus devops 4096 (2026-12-23, Hydra/Woodpecker), minus RAM audit
 # round 4 trims (documents/communication/artifacts/wiki/dns, -896),
 # plus communication 768->1920 for the Matrix bridges (heisenbridge,
-# mautrix-whatsapp/-discord) (2026-12-23). Guards creep.
+# mautrix-whatsapp/-discord) (2026-12-23), plus SSO migration:
+# pocket-id VM (512) added; lldap VM (384) retained for smolkitten
+# POSIX/SSSD only. Guards creep.
 assert (
   lib.foldl' (acc: n: acc + (vm n).microvm.mem) 0 (
     lib.attrNames (lib.filterAttrs (_: v: v.autostart) host.microvm.vms)
-  ) == 17152
+  ) == 17664
 );
 assert !(host.services.uptime-kuma-sync.monitors ? network-services);
 assert !lib.any (p: p ? name && lib.hasPrefix "gpu-switch" p.name) host.environment.systemPackages; # gpu-switch dropped with the gaming guests
@@ -327,11 +331,34 @@ assert lib.hasInfix "# Mullvad relay: nl-ams-wg-004" host.systemd.services.mullv
 assert lib.hasInfix "se-sto-wg-001" host.systemd.services.mullvad-wg-conf.script;
 assert lib.elem "mullvad-lan-conf.service" host.systemd.services.wg-quick-wg-lan.partOf;
 assert !host.networking.nftables.flushRuleset;
-assert lib.elem "microvm@lldap.service" host.systemd.services.authelia-ldap.after;
-assert lib.elem "microvm@lldap.service" host.systemd.services.authelia-ldap.wants;
+# SSO migration: authelia-ldap service is gone; Pocket ID
+# (microvm.vms.pocket-id) is the OIDC issuer behind the oauth2-proxy gateway.
+# LLDAP VM stays ONLY as POSIX/SSSD directory for smolkitten (no app auth).
+assert host.microvm.vms ? lldap;
+assert host.sops.secrets ? "lldap/admin-password";
+assert !(host.systemd.services ? authelia-ldap);
+assert !(builtins.hasAttr "ldap" (host.services.authelia.instances or { }));
+assert host.microvm.vms ? pocket-id;
+assert (vm "pocket-id").services.pocket-id.enable;
+assert lib.any (name: lib.hasPrefix "oauth2-proxy" name) (lib.attrNames host.systemd.services);
+assert host.sops.secrets ? "sso/oauth2-proxy-client-secret";
+assert host.sops.secrets ? "pocket-id/static-api-key";
+assert host.sops.secrets ? "sso/users/lucy";
+assert host.sops.secrets."sso/users/lucy".key == "lldap/users/lucy";
+# Pocket ID vhost proxies to the guest on :1411 (retired 410 endpoint gone).
+assert lib.hasInfix "reverse_proxy 10.8.0.13:1411"
+  host.services.caddy.virtualHosts."https://pocket-id.home.arpa".extraConfig;
+assert
+  !lib.hasInfix "410" host.services.caddy.virtualHosts."https://pocket-id.home.arpa".extraConfig;
+assert lib.hasInfix "reverse_proxy 10.8.0.13:1411"
+  host.services.caddy.virtualHosts."http://id.helianthus.jetzt".extraConfig;
+# Jellyfin/Hydra browser access is gated by the SSO gateway.
+assert host.lucy.services.sso.protectedHosts ? "jellyfin.home.arpa";
+assert host.lucy.services.sso.protectedHosts ? "media.home.arpa";
+assert host.lucy.services.sso.protectedHosts ? "hydra.home.arpa";
 assert lib.all (
-  name: name == "music.home.arpa" || (ldapWeb.gateway.${name}.loginBypassNetworks or [ ]) == [ ]
-) (lib.attrNames ldapWeb.gateway);
+  name: name == "music.home.arpa" || (web.gateway.${name}.loginBypassNetworks or [ ]) == [ ]
+) (lib.attrNames web.gateway);
 assert lib.hasInfix ''ATTR{idVendor}=="08bb", ATTR{idProduct}=="2902"''
   host.services.udev.extraRules;
 assert builtins.elem "musicbox-usb-permissions.service"
@@ -410,19 +437,22 @@ assert host.services.jitsi-videobridge.nat.localAddress == "100.97.199.70";
 assert host.services.jitsi-videobridge.nat.publicAddress == "77.68.49.160";
 assert builtins.elem 10000 host.networking.firewall.interfaces."tailscale0".allowedUDPPorts;
 assert lib.elem "jitsi-meet-1.0.9365" host.nixpkgs.config.permittedInsecurePackages;
-# Cuddles: native LDAP login (Akkoma and OIDC retired).
+# Cuddles: native Pocket ID OIDC login (Akkoma retired, no LDAP patch).
 assert host.services.mastodon.enable;
 assert !host.services.akkoma.enable;
 assert host.services.mastodon.localDomain == "cuddles.jetzt";
 assert host.services.mastodon.package.pname == "mastodon-glitch";
 assert host.services.mastodon.extraConfig.MAX_TOOT_CHARS == "10000";
-assert host.services.mastodon.extraConfig.LDAP_ENABLED == "true";
-assert host.services.mastodon.extraConfig.LDAP_UID == "uid";
-assert host.services.mastodon.extraConfig.OIDC_ENABLED == "false";
-assert host.sops.templates ? "mastodon/ldap-env";
+assert host.services.mastodon.extraConfig.OIDC_ENABLED == "true";
+assert host.services.mastodon.extraConfig.OIDC_CLIENT_ID == "mastodon";
+assert host.services.mastodon.extraConfig.ONE_CLICK_SSO_LOGIN == "true";
+assert !(host.services.mastodon.extraConfig ? LDAP_ENABLED);
+assert lib.all (k: !lib.hasPrefix "LDAP_" k) (lib.attrNames host.services.mastodon.extraConfig);
+assert host.sops.templates ? "mastodon/oidc-env";
+assert !(host.sops.templates ? "mastodon/ldap-env");
 assert host.services.caddy.virtualHosts ? "http://cuddles.jetzt";
 assert builtins.elem 80 host.networking.firewall.interfaces."tailscale0".allowedTCPPorts;
-assert !(host.microvm.vms ? pocket-id);
+assert host.microvm.vms ? pocket-id;
 assert !(host.microvm.vms ? yammat);
 assert !(self.inputs ? yammat);
 assert !(host.lucy.services.sso.protectedHosts ? "yammat.home.arpa");
@@ -545,17 +575,18 @@ assert host.services.caddy.virtualHosts ? "https://sso.home.arpa";
 assert host.environment.etc ? "homelab-portal/index.html";
 assert host.services.caddy.virtualHosts ? "https://uptime-kuma.home.arpa";
 
-# LDAP is the only browser authentication source.
+# Pocket ID OIDC via the oauth2-proxy gateway is the only browser
+# authentication source (Grafana uses native generic_oauth).
 assert host.lucy.services.sso.enable;
-assert host.services.authelia.instances.ldap.enable;
-assert host.services.authelia.instances.ldap.settings.session.inactivity == "24h";
-assert host.services.authelia.instances.ldap.settings.session.expiration == "7d";
-assert !(host.services.authelia.instances.ldap.settings ? identity_providers);
-assert !lib.any (name: lib.hasPrefix "oauth2-proxy" name) (lib.attrNames host.systemd.services);
-assert !(host.sops.secrets ? "sso/oauth2-proxy-client-secret");
-assert !(host.sops.secrets ? "grafana/oidc-client-secret");
-assert (vm "grafana").services.grafana.settings.auth.disable_login;
-assert (vm "grafana").services.grafana.settings."auth.ldap".enabled;
+assert !(host.services.authelia.instances ? ldap);
+assert !(host.systemd.services ? authelia-ldap);
+assert lib.any (name: lib.hasPrefix "oauth2-proxy" name) (lib.attrNames host.systemd.services);
+assert host.sops.secrets ? "sso/oauth2-proxy-client-secret";
+assert host.sops.templates ? "grafana/oidc-client-secret";
+assert (vm "grafana").services.grafana.settings."auth.generic_oauth".enabled;
+assert (vm "grafana").services.grafana.settings."auth.generic_oauth".name == "Pocket ID";
+assert !((vm "grafana").services.grafana.settings ? "auth.ldap");
+assert !((vm "grafana").services.grafana.settings.auth.disable_login or false);
 assert !(vm "grafana").services.grafana.settings."auth.anonymous".enabled;
 assert lib.hasInfix "--disable-local-auth" host.systemd.services.uptime-kuma-sync.script;
 assert lib.any (r: lib.hasPrefix "auth.home.arpa," r) host.services.dnsmasq.settings.host-record;
@@ -589,13 +620,14 @@ assert lib.all
     "Mumble"
   ];
 assert dashboardTiles.Status.href == "https://uptime-kuma.home.arpa/status/homelab";
+assert dashboardTiles."Pocket ID".href == "https://id.helianthus.jetzt/";
+assert dashboardTiles."pocket-id.home.arpa".href == "https://pocket-id.home.arpa/";
 assert lib.all (name: !(builtins.hasAttr name dashboardTiles)) [
   "Nextcloud"
   "Syncthing"
   "Woodpecker"
   "Pocket-ID"
   "Yammat"
-  "pocket-id.home.arpa"
 ];
 # LAN inventory keeps reserved IPs, but only real WebUIs have links.
 assert lib.all (name: !(dashboardTiles."${name}.home.arpa" ? href)) [
@@ -605,12 +637,12 @@ assert lib.all (name: !(dashboardTiles."${name}.home.arpa" ? href)) [
   "woodpecker"
 ];
 assert lib.all (name: dashboardTiles.${name}.href == "https://${name}/") (
-  lib.attrNames (ldapWeb.gateway // ldapWeb.native)
+  lib.attrNames (web.gateway // web.native)
 );
 assert lib.all (
   tile:
   !lib.any (name: lib.hasPrefix "http://${name}" tile.href) (
-    lib.attrNames (ldapWeb.gateway // ldapWeb.native)
+    lib.attrNames (web.gateway // web.native)
   )
 ) dashboardLinks;
 assert
@@ -711,22 +743,6 @@ pkgs.testers.runNixOSTest {
         wantedBy = [ "multi-user.target" ];
         serviceConfig.ExecStart = "${pkgs.python3}/bin/python3 ${ssoBackend}";
       };
-      networking.interfaces.lo.ipv4.addresses = [
-        {
-          address = (import ../hosts/mireo/vm-ips.nix).lldap;
-          prefixLength = 32;
-        }
-      ];
-      systemd.services.test-ldap-wait = {
-        inherit (host.systemd.services.authelia-ldap) preStart;
-        serviceConfig = {
-          Type = "oneshot";
-          ExecStart = "${pkgs.coreutils}/bin/touch /run/test-ldap-started";
-          RemainAfterExit = true;
-        };
-      };
-      systemd.services.test-ldap-listener.serviceConfig.ExecStart =
-        "${pkgs.python3}/bin/python3 -m http.server 3890 --bind ${(import ../hosts/mireo/vm-ips.nix).lldap}";
       # Test-only signing key: exercise the legacy environment-variable migration
       # without reading or replacing any production credentials.
       systemd.services.test-attic-key = {
@@ -758,17 +774,8 @@ pkgs.testers.runNixOSTest {
         machine.wait_for_unit(unit)
     for port in [80, 631, 5000, 8082, 8097, 21116, 21117]:
         machine.wait_for_open_port(port)
-    with subtest("portal offers LDAP only"):
+    with subtest("portal offers SSO only"):
         machine.succeed("${pkgs.nodejs}/bin/node ${portalTest} ${portalPage}")
-    with subtest("Authelia waits for the LDAP socket after the guest starts"):
-        machine.succeed("systemctl start --no-block test-ldap-wait")
-        machine.wait_until_succeeds("systemctl show -p SubState --value test-ldap-wait | grep -Fx start-pre")
-        machine.fail("test -e /run/test-ldap-started")
-        machine.succeed("systemctl start test-ldap-listener")
-        machine.wait_for_unit("test-ldap-wait.service")
-        machine.succeed("test -e /run/test-ldap-started")
-
-
 
     with subtest("dashboard serves current navigation"):
         import json
@@ -786,11 +793,13 @@ pkgs.testers.runNixOSTest {
             if name in communication_links:
                 assert tiles[name]["href"] == communication_links[name]
         assert tiles["Status"]["href"] == "https://uptime-kuma.home.arpa/status/homelab"
+        assert tiles["Pocket ID"]["href"] == "https://id.helianthus.jetzt/"
+        assert tiles["pocket-id.home.arpa"]["href"] == "https://pocket-id.home.arpa/"
         assert not any(name in tiles for name in [
             "Nextcloud", "Syncthing", "Woodpecker",
-            "Pocket-ID", "Yammat", "pocket-id.home.arpa",
+            "Pocket-ID", "Yammat",
         ])
-        for host in ${builtins.toJSON (lib.attrNames (ldapWeb.gateway // ldapWeb.native))}:
+        for host in ${builtins.toJSON (lib.attrNames (web.gateway // web.native))}:
             assert tiles[host]["href"] == f"https://{host}/"
         for name in ["ntp", "nextcloud", "syncthing", "woodpecker"]:
             assert not tiles[f"{name}.home.arpa"].get("href")

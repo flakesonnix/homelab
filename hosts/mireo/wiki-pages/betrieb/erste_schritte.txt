@@ -5,7 +5,7 @@
   - Mit dem LAN beziehungsweise vorgesehenen WLAN verbinden.
   - Die öffentliche interne CA aus vertrauenswürdiger Quelle auf dem Gerät installieren.
   - [[https://start.home.arpa/|Dashboard]] öffnen.
-  - Mit LDAP-Benutzername und Passwort anmelden; für normale Dienste ist die Gruppe ''users'' erforderlich.
+  - Mit Pocket-ID-Konto und Passkey anmelden; für normale Dienste ist die Gruppe ''users'' erforderlich.
   - Im [[:dienste|Dienstekatalog]] die gewünschte Anwendung wählen.
 
 Firefox Sync behält das Mozilla-Konto. Die jeweilige Dienstseite beschreibt Abweichungen. Browserwarnungen nicht dauerhaft wegklicken und Passwörter nicht auf einer Seite mit unerwartetem Hostnamen eingeben.
@@ -28,4 +28,4 @@ Hosts und Dienste sind deklarativ konfiguriert; Anwendungsdaten liegen auf persi
 
 Weiter: [[:netzwerk:wlan|WLAN]] · [[:netzwerk:https|Zertifikate und Login]] · [[:betrieb:deployment|Erstes Deployment]].
 
-Quellen: ''flake/hosts.nix'', ''data/network/ldap-web.nix'', ''hosts/mireo/optional-data.nix''.
+Quellen: ''flake/hosts.nix'', ''modules/nixos/sso.nix'', ''hosts/mireo/pocket-id-microvm.nix'', ''hosts/mireo/optional-data.nix''.

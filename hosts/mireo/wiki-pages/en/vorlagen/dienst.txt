@@ -7,10 +7,10 @@ Copy this structure into a new page and replace every placeholder. Never include
 ^ Field ^ Entry ^
 | Purpose | what does the application provide? |
 | URL / protocol | verified entry point, not a guessed URL |
-| Authentication | gateway, native LDAP, separate account or token |
+| Authentication | gateway, native OIDC, separate account or token |
 | Host / VM / IP | actual execution location |
 | Data | host image and guest mount |
-| Dependencies | DNS, LDAP, database, mount, external forwarding |
+| Dependencies | DNS, SSO, database, mount, external forwarding |
 | Source | authoritative repository file |
 
 ===== Usage =====

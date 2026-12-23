@@ -1,7 +1,7 @@
 ====== HTTP- und Proxyfehler ======
 
 ^ Beobachtung ^ Bedeutung / Prüfung ^
-| 302/303 nach ''/ldap/'' | ohne gültige Sitzung normal |
+| 302/303 nach ''/sso/'' | ohne gültige Sitzung normal |
 | Zertifikatswarnung | CA, Hostname und Uhrzeit prüfen |
 | 401 | fehlende oder falsche Authentifizierung |
 | 403 | Quellnetz, Gruppe oder Anwendungsberechtigung prüfen |
@@ -21,8 +21,8 @@ curl -I --max-time 10 --resolve wiki.home.arpa:443:10.8.0.1 https://wiki.home.ar
 Auf mireo:
 
 <code bash>
-systemctl status caddy authelia-ldap microvm@wiki --no-pager
-journalctl -u caddy -u authelia-ldap -b -n 100 --no-pager
+systemctl status caddy oauth2-proxy microvm@wiki --no-pager
+journalctl -u caddy -u oauth2-proxy -b -n 100 --no-pager
 </code>
 
 Im Wiki-Gast:
@@ -40,4 +40,4 @@ Den zuerst defekten Dienst reparieren, danach seine abhängigen Dienste kontroll
 
 Weiter: [[:hilfe:wiki|Wiki-spezifische Fehler]] · [[:netzwerk:https|Proxykonzept]].
 
-Quellen: ''hosts/mireo/wiki-service.nix'', ''modules/nixos/sso.nix'', ''hosts/mireo/ldap-web-guard.nix''.
+Quellen: ''hosts/mireo/wiki-service.nix'', ''modules/nixos/sso.nix'', ''hosts/mireo/pocket-id-microvm.nix''.

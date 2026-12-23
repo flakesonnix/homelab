@@ -8,7 +8,7 @@ Find operating instructions, dependencies and help with outages here. The curren
 
 ^ I want to … ^ Go here ^
 | open a service | [[:en:dienste|Service catalogue]] · [[https://start.home.arpa/|Dashboard]] |
-| sign in or configure Wi-Fi | [[:en:betrieb:erste_schritte|Getting started]] · [[:en:netzwerk:wlan|LDAP Wi-Fi]] |
+| sign in or configure Wi-Fi | [[:en:betrieb:erste_schritte|Getting started]] · [[:en:netzwerk:wlan|Wi-Fi sign-in]] |
 | set up Ubuntu/Fedora or listen to music | [[:en:anleitungen:start|Practical guides]] · [[:en:anleitungen:musik|Playing music]] |
 | fix something | [[:en:hilfe:diagnose|Diagnostic process]] · [[:en:hilfe:notfall|Emergency help]] |
 | update a host | [[:en:betrieb:deployment|Build and deployment]] |
@@ -33,6 +33,6 @@ Find operating instructions, dependencies and help with outages here. The curren
 
 ===== Contributing =====
 
-Reading and editing require LDAP. Members of ''users'' may edit content and upload media; ''admins'' administers the wiki. Do not publish passwords, tokens, private keys or personal documents in pages or screenshots.
+Reading and editing require SSO. Members of ''users'' may edit content and upload media; ''admins'' administers the wiki. Do not publish passwords, tokens, private keys or personal documents in pages or screenshots.
 
 Sources: ''flake/hosts.nix'', ''hosts/mireo/default.nix'', ''hosts/mireo/optional-data.nix'', ''hosts/mireo/wiki-service.nix''.

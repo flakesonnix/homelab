@@ -1,6 +1,6 @@
 ====== Jellyfin ======
 
-[[https://jellyfin.home.arpa/|Jellyfin öffnen]] · VM ''jellyfin'', ''10.8.0.10:8096'', native LDAP-Anmeldung.
+[[https://jellyfin.home.arpa/|Jellyfin öffnen]] · VM ''jellyfin'', ''10.8.0.10:8096'', native SSO-Anmeldung.
 
 **Derzeitige Einschränkung:** Die Mediensammlung liegt auf dem offline Host-''/data''. Der Gast wird durch Mount-Schutzbedingungen übersprungen. Das ist beabsichtigt; den Gast nicht durch Entfernen der Bedingung erzwingen.
 

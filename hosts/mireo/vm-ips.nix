@@ -9,9 +9,9 @@
   uptime-kuma = "10.8.0.9";
   jellyfin = "10.8.0.10";
   ntp = "10.8.0.11";
-  lldap = "10.8.0.12";
+  lldap = "10.8.0.12"; # POSIX/SSSD for smolkitten only; no app auth (SSO = Pocket ID)
   pocket-id = "10.8.0.13";
-  identity = "10.8.0.29";
+  # .29 (identity stub, never deployed) is reserved/free.
   postgres = "10.8.0.28";
   dns = "10.8.0.30";
   nextcloud = "10.8.0.14";

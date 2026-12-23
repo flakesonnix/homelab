@@ -1,0 +1,44 @@
+====== SSO — Pocket ID, Passkeys und OIDC ======
+
+Pocket ID ist der Identitätsanbieter des Homelabs und die einzige Quelle für Web-Benutzerkonten und -Gruppen. Der Gast ''pocket-id'' verwendet ''10.8.0.13'' und Port 1411; die Oberfläche öffnet man im LAN unter [[https://pocket-id.home.arpa/|pocket-id.home.arpa]] und öffentlich unter [[https://id.helianthus.jetzt/|id.helianthus.jetzt]] (diese Adresse ist auch die OIDC-Issuer-URL).
+
+^ Begriff ^ Wert ^
+| Allgemeiner Zugang | Gruppe ''users'' |
+| Anwendungsadministration | Gruppe ''admins'', abhängig von der jeweiligen App |
+| Anmeldung | Passkey in Pocket ID; kein deklarativer Passwort-Seed im Repository |
+| Web-Gateway | Caddy mit oauth2-proxy auf mireo, Pfad ''/sso/'', Cookie ''_oauth2_proxy'' |
+| OIDC-Clients | ''homelab'' (Gateway), ''grafana'', ''mastodon'', ''matrix'' |
+
+===== Konten pflegen =====
+
+Benutzer und Gruppen werden in der Pocket-ID-Oberfläche angelegt und gepflegt; Passkeys sind die primäre Anmeldung. Es gibt keinen Seed, der UI-Änderungen beim nächsten Deploy zurücksetzen würde, und keine Passwörter in der Nix-Konfiguration. Client-Secrets der OIDC-Clients liegen in sops (zum Beispiel ''sso/oauth2-proxy-client-secret'' und ''pocket-id/static-api-key''), nie im Klartext im Repository.
+
+Ein neues Konto benötigt einen Pocket-ID-Benutzer mit Passkey und die passenden Gruppenmitgliedschaften. Adminrechte bewusst prüfen: Nicht jede Anwendung übersetzt ''admins'' identisch; beispielsweise richtet Paperless seinen Administrator gesondert ein.
+
+Pocket ID ist nur für Web-SSO zuständig, nicht für die Linux- oder SSH-Anmeldung auf Clients. Lokale Systemkonten bleiben lokale Konten. Auch die WLAN-Anmeldung nutzt Pocket ID nicht: FreeRADIUS prüft lokale RADIUS-Konten, siehe [[:netzwerk:wlan|WLAN mit WPA-Enterprise]].
+
+===== OIDC-Clients und Gateway =====
+
+Der zentrale Gateway läuft als oauth2-proxy hinter Caddy auf mireo. Geschützte Hosts leiten ohne Sitzung nach ''/sso/'' weiter; nach der Anmeldung bei Pocket ID setzt oauth2-proxy das Cookie ''_oauth2_proxy'' für genau diesen Host und leitet die Identität über die Header ''Remote-User'', ''Remote-Groups'', ''Remote-Email'' und ''Remote-Name'' an die Anwendung weiter. Vom Browser mitgebrachte Identitätsheader werden vorher entfernt.
+
+Der OIDC-Client ''homelab'' gehört zum Gateway (Redirect-URI ''https://<host>/sso/oauth2/callback'' je Host, Scopes ''openid'', ''email'', ''profile'', ''groups''). Grafana, Mastodon und Matrix melden ihre Benutzer nativ per OIDC bei Pocket ID an und haben eigene Clients und Redirect-URIs. Neue Clients werden in der Pocket-ID-Oberfläche unter den OIDC-Einstellungen angelegt; ihre Secrets kommen aus sops.
+
+===== Bei Loginfehlern =====
+
+  - Anmeldung mit dem richtigen Pocket-ID-Konto und Passkey durchführen.
+  - Mitgliedschaft in ''users'' beziehungsweise der für die App nötigen Gruppe prüfen.
+  - Zuerst Pocket ID selbst und danach den Gateway beziehungsweise die App prüfen.
+  - Bei Login-Schleifen das Cookie ''_oauth2_proxy'' für genau den betroffenen Host kontrollieren; ein privates Browserfenster hilft, Sitzungs- von allgemeinen Dienstfehlern zu trennen.
+
+<code bash>
+# Im Pocket-ID-Gast:
+systemctl status pocket-id --no-pager
+journalctl -u pocket-id -b -n 100 --no-pager
+df -h /var/lib/pocket-id
+</code>
+
+Die SQLite-Daten und der Laufzeitschlüssel liegen auf ''pocket-id-data.img'' unter ''/var/lib/pocket-id''. Der Encryption-Key wird beim ersten Start erzeugt und darf nicht rotiert werden, solange die Datenbank lebt.
+
+Weiter: [[:betrieb:secrets|Secrets]] · [[:netzwerk:https|Gateway]] · [[:hilfe:anmeldung|Anmeldehilfe]].
+
+Quellen: ''hosts/mireo/pocket-id-microvm.nix'', ''modules/nixos/sso.nix''.

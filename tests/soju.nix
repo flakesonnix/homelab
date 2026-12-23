@@ -44,7 +44,7 @@ let
         wait_for(b' ACK ')
         client.sendall(b'AUTHENTICATE PLAIN\r\n')
         wait_for(b'AUTHENTICATE +')
-        payload = base64.b64encode(b'\x00lucy\x00fixture-ldap-password')
+        payload = base64.b64encode(b'\x00lucy\x00fixture-sso-password')
         client.sendall(b'AUTHENTICATE ' + payload + b'\r\n')
         wait_for(b' 903 ')
         client.sendall(b'CAP END\r\n')
@@ -57,9 +57,18 @@ assert host.services.soju.hostName == "mireo.home.arpa";
 assert host.services.soju.messageStoreDriver == "db";
 assert lib.hasInfix "auth http http://127.0.0.1:18390/" host.services.soju.extraConfig;
 assert lib.hasInfix "enable-user-on-auth true" host.services.soju.extraConfig;
-assert host.systemd.services.soju-ldap-auth.environment.LDAP_HOST == "10.8.0.12";
-assert host.systemd.services.soju-ldap-auth.environment.LDAP_PORT == "3890";
-assert builtins.elem "soju-ldap-auth.service" host.systemd.services.soju.requires;
+# Local per-user password files are the only password authority.
+assert
+  host.systemd.services.soju-local-auth.environment.SOJU_PASSWORD_DIR
+  == "/run/credentials/soju-local-auth.service";
+assert builtins.elem "lucy:/run/secrets/sso/users/lucy"
+  host.systemd.services.soju-local-auth.serviceConfig.LoadCredential;
+assert builtins.elem "test:/run/secrets/sso/users/test"
+  host.systemd.services.soju-local-auth.serviceConfig.LoadCredential;
+assert lib.hasInfix "soju-local-auth.py"
+  host.systemd.services.soju-local-auth.serviceConfig.ExecStart;
+assert builtins.elem "soju-local-auth.service" host.systemd.services.soju.requires;
+assert !(host.systemd.services ? soju-ldap-auth);
 assert host.services.soju.tlsCertificateKey == "/run/credentials/soju.service/tls-key";
 assert builtins.elem 6697 host.networking.firewall.interfaces.tailscale0.allowedTCPPorts;
 assert !(builtins.elem 6697 host.networking.firewall.allowedTCPPorts);
@@ -69,7 +78,7 @@ pkgs.testers.runNixOSTest {
   name = "mireo-soju";
   nodes.machine = { ... }: {
     imports = [ ../hosts/mireo/soju.nix ];
-    # This fixture uses only a disposable test key; no production secrets.
+    # This fixture uses only disposable test credentials; no production secrets.
     options.sops.secrets = lib.mkOption {
       type = lib.types.attrs;
       default = { };
@@ -77,71 +86,15 @@ pkgs.testers.runNixOSTest {
     config = {
       services.soju.tlsCertificate = lib.mkForce "${cert}/cert.pem";
       systemd.services.soju.serviceConfig.LoadCredential = lib.mkForce [ "tls-key:${cert}/key.pem" ];
-      systemd.services.soju-ldap-auth.environment.LDAP_HOST = lib.mkForce "127.0.0.1";
-      services.lldap = {
-        enable = true;
-        silenceForceUserPassResetWarning = true;
-        settings = {
-          ldap_host = "127.0.0.1";
-          ldap_port = 3891;
-          ldap_base_dn = "dc=home,dc=arpa";
-          ldap_user_pass_file = toString (pkgs.writeText "lldap-fixture-password" "fixture-lldap-password");
-        };
-      };
-      systemd.services.fixture-soju-lldap = {
-        wantedBy = [ "multi-user.target" ];
-        environment = {
-          AUTH_PORT = "18391";
-          LDAP_HOST = "127.0.0.1";
-          LDAP_PORT = "3891";
-        };
-        serviceConfig.ExecStart = "${
-          pkgs.python3.withPackages (p: [ p.ldap3 ])
-        }/bin/python ${../hosts/mireo/soju-ldap-auth.py}";
-      };
-      services.openldap = {
-        enable = true;
-        urlList = [ "ldap://127.0.0.1:3890/" ];
-        settings.children = {
-          "cn=schema".includes = [
-            "${pkgs.openldap}/etc/schema/core.ldif"
-            "${pkgs.openldap}/etc/schema/cosine.ldif"
-            "${pkgs.openldap}/etc/schema/inetorgperson.ldif"
-          ];
-          "olcDatabase={1}mdb".attrs = {
-            objectClass = [
-              "olcDatabaseConfig"
-              "olcMdbConfig"
-            ];
-            olcDatabase = "{1}mdb";
-            olcDbDirectory = "/var/lib/openldap/db";
-            olcSuffix = "dc=home,dc=arpa";
-            olcRootDN = "cn=admin,dc=home,dc=arpa";
-            olcRootPW = "fixture-admin-password";
-          };
-        };
-        declarativeContents."dc=home,dc=arpa" = ''
-          dn: dc=home,dc=arpa
-          objectClass: domain
-          dc: home
-
-          dn: ou=people,dc=home,dc=arpa
-          objectClass: organizationalUnit
-          ou: people
-
-          dn: uid=lucy,ou=people,dc=home,dc=arpa
-          objectClass: inetOrgPerson
-          uid: lucy
-          cn: Lucy
-          sn: Fixture
-          userPassword: fixture-ldap-password
-
-          dn: uid=newuser,ou=people,dc=home,dc=arpa
-          objectClass: inetOrgPerson
-          uid: newuser
-          cn: New User
-          sn: Fixture
-          userPassword: fixture-new-password
+      systemd.services.fixture-soju-passwords = {
+        before = [ "soju-local-auth.service" ];
+        requiredBy = [ "soju-local-auth.service" ];
+        serviceConfig.Type = "oneshot";
+        script = ''
+          install -D -m0400 /dev/null /run/secrets/sso/users/lucy
+          printf '%s' fixture-sso-password > /run/secrets/sso/users/lucy
+          install -D -m0400 /dev/null /run/secrets/sso/users/test
+          printf '%s' fixture-test-password > /run/secrets/sso/users/test
         '';
       };
       environment.systemPackages = [
@@ -153,33 +106,33 @@ pkgs.testers.runNixOSTest {
   };
   testScript = ''
     machine.start()
-    machine.wait_for_unit("openldap.service")
-    machine.wait_for_open_port(3890)
-    machine.wait_for_unit("lldap.service")
-    machine.wait_for_open_port(3891)
-    machine.wait_for_unit("fixture-soju-lldap.service")
-    machine.wait_for_open_port(18391)
-    machine.succeed("test $(curl -s -o /dev/null -w '%{http_code}' -X POST -u admin:fixture-lldap-password http://127.0.0.1:18391/) = 200")
-    machine.succeed("test $(curl -s -o /dev/null -w '%{http_code}' -X POST -u admin:wrong http://127.0.0.1:18391/) = 403")
-    machine.wait_for_unit("soju-ldap-auth.service")
+    machine.wait_for_unit("soju-local-auth.service")
+    machine.wait_for_open_port(18390)
+    machine.succeed("test $(curl -s -o /dev/null -w '%{http_code}' -X POST -u lucy:fixture-sso-password http://127.0.0.1:18390/) = 200")
+    machine.succeed("test $(curl -s -o /dev/null -w '%{http_code}' -X POST -u test:fixture-test-password http://127.0.0.1:18390/) = 200")
+    machine.succeed("test $(curl -s -o /dev/null -w '%{http_code}' -X POST -u lucy:wrong http://127.0.0.1:18390/) = 403")
+    machine.succeed("test $(curl -s -o /dev/null -w '%{http_code}' -X POST -u unknown:fixture-sso-password http://127.0.0.1:18390/) = 403")
     machine.wait_for_unit("soju.service")
     machine.wait_for_open_port(6697)
-    # A legacy local password must never bypass LDAP, even for an existing user.
+    # A legacy local password must never bypass the password files, even
+    # for an existing user.
     machine.succeed("sojuctl user create -username lucy -password fixture-local-password")
     machine.succeed("python3 ${login} lucy fixture-local-password deny")
-    machine.succeed("python3 ${login} unknown fixture-ldap-password deny")
-    machine.succeed("python3 ${login} lucy fixture-ldap-password allow")
+    machine.succeed("python3 ${login} unknown fixture-sso-password deny")
+    machine.succeed("python3 ${login} lucy fixture-sso-password allow")
     machine.succeed("python3 ${saslLogin}")
-    machine.succeed("python3 ${login} newuser fixture-new-password allow")
-    machine.succeed("sojuctl user status newuser | grep -q newuser")
+    machine.succeed("python3 ${login} test fixture-test-password allow")
+    machine.succeed("sojuctl user status test | grep -q test")
     machine.succeed("echo | openssl s_client -connect 127.0.0.1:6697 -servername mireo.home.arpa -verify_hostname mireo.home.arpa -verify_return_error -CAfile ${cert}/cert.pem")
     machine.succeed("test -f /var/lib/soju/soju.db")
     machine.succeed("systemctl restart soju.service")
     machine.wait_for_unit("soju.service")
     machine.succeed("sojuctl user status lucy | grep -q lucy")
-    machine.succeed("python3 ${login} lucy fixture-ldap-password allow")
-    machine.succeed("systemctl stop openldap.service")
+    machine.succeed("python3 ${login} lucy fixture-sso-password allow")
+    # Kill (not stop) the hook: stopping it also stops soju (Requires),
+    # which would mask the fail-closed assertion below.
+    machine.succeed("systemctl kill soju-local-auth.service")
     machine.succeed("python3 ${login} lucy fixture-local-password deny")
-    machine.succeed("python3 ${login} lucy fixture-ldap-password deny")
+    machine.succeed("python3 ${login} lucy fixture-sso-password deny")
   '';
 }

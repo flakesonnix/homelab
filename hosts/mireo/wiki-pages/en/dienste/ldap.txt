@@ -1,5 +1,7 @@
 ====== LDAP — users and groups ======
 
+**Note:** Since the SSO migration, LLDAP is **only** the POSIX directory for smolkitten (SSSD, stable UIDs). All application browser/protocol logins use Pocket ID — see [[:dienste:sso|SSO]].
+
 LLDAP supplies passwords and group membership for the homelab. The ''lldap'' guest uses ''10.8.0.12'', LDAP port 3890 and internal HTTP port 17170; open its interface at [[https://lldap.home.arpa/|lldap.home.arpa]].
 
 ^ Term ^ Value ^

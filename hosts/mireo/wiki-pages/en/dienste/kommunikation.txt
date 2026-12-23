@@ -2,7 +2,7 @@
 
 ===== Matrix =====
 
-The active homeserver is ''nix2twink.gay''; user IDs follow ''@username:nix2twink.gay''. The ''communication'' VM at ''10.8.0.23'' runs Synapse, PostgreSQL and ntfy. Matrix uses LDAP passwords, not the DokuWiki gateway login.
+The active homeserver is ''nix2twink.gay''; user IDs follow ''@username:nix2twink.gay''. The ''communication'' VM at ''10.8.0.23'' runs Synapse, PostgreSQL and ntfy. Matrix signs users in natively via OIDC at Pocket ID, not via the DokuWiki gateway login.
 
 Public TLS/media paths partly run on gelbetasse. MatrixRTC uses ''rtc.nix2twink.gay'', TURN uses ''turn.nix2twink.gay''. Chat can work while calls fail because of TURN/LiveKit. For missing audio, check client, RTC JWT, LiveKit and TURN separately.
 
@@ -12,7 +12,7 @@ Public TLS/media paths partly run on gelbetasse. MatrixRTC uses ''rtc.nix2twink.
 
 mireo runs Murmur on TCP/UDP 64738. Use ''mireo.home.arpa'' on the LAN and ''gelbetasse.org'' publicly. The public SSH tunnel carries only TCP; “UDP unavailable” may be expected there.
 
-The configured server currently requires no general join password. Do not confuse this with LDAP-protected administration. Check ''systemctl status murmur mumble-gelbetasse-forward'' on the host.
+The configured server currently requires no general join password. Do not confuse this with SSO-protected administration. Check ''systemctl status murmur mumble-gelbetasse-forward'' on the host.
 
 ===== Jitsi =====
 
@@ -22,11 +22,11 @@ If a meeting loads without audio, do not just restart Caddy: check browser permi
 
 ===== IRC and XMPP =====
 
-soju provides an IRC bouncer at ''mireo.home.arpa:6697'' with TLS and LDAP. Remote access is intended through Tailscale. Persistent IRC history is stored with soju data.
+soju provides an IRC bouncer at ''mireo.home.arpa:6697'' with TLS and its own account authentication (no Pocket ID web sign-in). Remote access is intended through Tailscale. Persistent IRC history is stored with soju data.
 
 The ''communication'' VM additionally runs ''heisenbridge'': the same bouncer via Matrix. Each Matrix identity keeps its own IRC connections to freely chosen networks; management happens by direct message with the bridge bot, connecting directly to the upstream networks (not through soju). ''mautrix-discord'' mirrors Discord channels into Matrix as portal rooms — bot and relay mode only, no login with Discord user tokens (puppeting is excluded by permission); federation of portal rooms is disabled. Both bridges listen only locally inside the VM (no new firewall ports) and can be checked there with ''systemctl status heisenbridge mautrix-discord''. Their state lives on ''heisenbridge-data.img'' and ''mautrix-discord-data.img'' respectively and contains registration tokens, the bot login and webhooks — back it up like a secret and do not share it.
 
-A separate Prosody instance serves XMPP for ''nix2twink.gay'' and MUC name ''chat.nix2twink.gay''. It is separate from Jitsi's internal Prosody and checks the LDAP ''users'' group. Public access depends on VPS tunnels and certificate synchronisation.
+A separate Prosody instance serves XMPP for ''nix2twink.gay'' and MUC name ''chat.nix2twink.gay''. It is separate from Jitsi's internal Prosody and authenticates accounts in Prosody itself. Public access depends on VPS tunnels and certificate synchronisation.
 
 ===== Minecraft and telephony =====
 

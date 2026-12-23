@@ -228,7 +228,7 @@
     "olm-3.2.16"
   ];
 
-  # Retain the credential for the existing seeded LDAP account; the host
+  # Retain the credential for the existing seeded Jellyfin account; the host
   # Mopidy service is replaced by the musicbox VM.
   sops.secrets."mopidy/jellyfin-password" = { };
 
@@ -240,7 +240,7 @@
     apiUrl = "http://10.8.0.9:3001";
     username = "lucy";
     passwordFile = "/run/secrets/uptime-kuma/admin-password";
-    # Browser login is exclusively LDAP at Caddy. The technical API account
+    # Browser login is exclusively SSO at Caddy. The technical API account
     # remains for reconciliation; direct browser access is firewalled.
     disableLocalAuth = true;
     statusPage.enable = true; # /status/homelab, public via status.helianthus.jetzt
@@ -304,10 +304,10 @@
         tags.role = "network";
       };
       # Unprotected browser ports accept mireo only. Kuma checks the TLS
-      # entry/login pages rather than bypassing LDAP from another guest.
+      # entry/login pages rather than bypassing SSO from another guest.
       adguard = {
         type = "http";
-        target = "https://adguard.home.arpa/ldap/";
+        target = "https://adguard.home.arpa/";
         tags.role = "network";
       };
       adguard-dns-port = {
@@ -332,7 +332,7 @@
       # --- Platform: identity, observability, management, devops ---
       wiki = {
         type = "http";
-        target = "https://wiki.home.arpa/ldap/";
+        target = "https://wiki.home.arpa/";
         group = "Apps";
         tags.role = "documentation";
       };
@@ -350,9 +350,15 @@
       };
       prometheus = {
         type = "http";
-        target = "https://prometheus.home.arpa/ldap/";
+        target = "https://prometheus.home.arpa/";
         group = "Platform";
         tags.role = "metrics";
+      };
+      pocket-id = {
+        type = "http";
+        target = "https://pocket-id.home.arpa/";
+        group = "Platform";
+        tags.role = "identity";
       };
       lldap-ui = {
         type = "http";
@@ -360,10 +366,10 @@
         group = "Platform";
         tags.role = "identity";
       };
-      ldap-port = {
+      pocket-id-port = {
         type = "port";
-        target = "10.8.0.12";
-        port = 3890;
+        target = "10.8.0.13";
+        port = 1411;
         group = "Platform";
         tags.role = "identity";
       };
@@ -427,7 +433,7 @@
       };
       dash = {
         type = "http";
-        target = "https://dash.home.arpa/ldap/";
+        target = "https://dash.home.arpa/";
         group = "Apps";
         tags.role = "dashboard";
       };
@@ -475,19 +481,30 @@
     };
   };
   sops.secrets."uptime-kuma/admin-password" = { };
-  # LLDAP admin password -> shared read-only into the lldap guest; the
-  # guest-side staging unit (root) copies it to tmpfs, so host ownership
-  # stays default (no uid pinning needed). Key must exist in
-  # hosts/mireo/secrets.yaml (verified present).
+  # LLDAP retained ONLY as POSIX/SSSD directory for smolkitten (no app
+  # auth — browser/protocol SSO is Pocket ID below). Its secrets feed the
+  # lldap guest seed; sso/users/* aliases reuse the same encrypted keys as
+  # password source for the provisioned local accounts (XMPP/soju/RADIUS).
   sops.secrets."lldap/admin-password" = { };
-  # Per-user passwords for the declarative seed (lldap-microvm.nix).
   sops.secrets."lldap/users/lucy" = { };
   sops.secrets."lldap/users/test" = { };
-  # One password source: LLDAP. Apps without LDAP support use Caddy's
-  # LDAP-backed gateway; native clients use the same directory directly.
+  # SSO/OIDC secrets
+  sops.secrets."sso/oauth2-proxy-client-secret" = { };
+  sops.secrets."pocket-id/static-api-key" = { };
+  # Native-OIDC client secrets (created as OIDC clients in Pocket ID).
+  sops.secrets."grafana/oidc-client-secret" = { };
+  sops.secrets."mastodon/oidc-client-secret" = { };
+  sops.secrets."sso/users/lucy" = {
+    key = "lldap/users/lucy";
+  };
+  sops.secrets."sso/users/test" = {
+    key = "lldap/users/test";
+  };
+  # SSO via Pocket ID (OIDC): apps without native OIDC use Caddy's
+  # oauth2-proxy gateway; apps with native OIDC talk to Pocket ID directly.
   lucy.services.sso = {
     enable = true;
-    protectedHosts = (import ../../network/ldap-web.nix).gateway;
+    protectedHosts = (import ../../network/sso-web.nix).gateway;
   };
 
   # --- Cuddles (Mastodon GLITCH EDITION, cuddles.jetzt) ---
@@ -499,7 +516,8 @@
   #
   # VPS steps (outside this repo):
   #   cuddles.jetzt  -> <mireo tailnet IP>:80   (Host header unchanged)
-  # After the first LDAP login, promote that account with:
+  # After the first SSO login (Pocket ID OIDC, client `mastodon`), promote
+  # that account with:
   #   mastodon-tootctl accounts modify <user> --role Owner
   lucy.tailscale = {
     enable = true;
@@ -539,7 +557,7 @@
   # iPXE/QEMU clients never send a discover to 4011 (verified with
   # a VM boot test); it still never leases addresses. Without a
   # saved config.dat the service starts WebUI-only; open
-  # https://iventoy.home.arpa once (LDAP login, admins group; the
+  # https://iventoy.home.arpa once (SSO login, admins group; the
   # direct :26000 port is closed on br0), set server IP 10.8.0.1 + mode
   # ProxyNet (put at least one ISO in iso/ first), green start
   # button (saves data/config.dat), then `systemctl restart
@@ -552,10 +570,8 @@
 
   services.mastodon = {
     enable = true;
-    # LDAP failure must terminate authentication, not try a local password.
-    package = pkgs.mastodon-glitch.overrideAttrs (old: {
-      patches = (old.patches or [ ]) ++ [ ../../../patches/mastodon-ldap-only.patch ];
-    });
+    # Glitch Edition package (formerly patched LDAP-only; OIDC now native).
+    package = pkgs.mastodon-glitch;
     localDomain = "cuddles.jetzt";
     configureNginx = false; # Caddy on mireo owns :80; VPS terminates TLS
     enableUnixSocket = false; # web reachable via TCP from local Caddy
@@ -564,40 +580,30 @@
     webThreads = 5;
     streamingProcesses = 1;
     smtp.fromAddress = "mastodon@cuddles.jetzt";
-    extraEnvFiles = [ "/run/secrets/rendered/mastodon/ldap-env" ];
+    extraEnvFiles = [ "/run/secrets/rendered/mastodon/oidc-env" ];
     extraConfig = {
       BIND = "0.0.0.0";
       # Glitch Edition: 10k chars instead of Mastodon's 500/5000 default.
       MAX_TOOT_CHARS = "10000";
-      LDAP_ENABLED = "true";
-      LDAP_HOST = "10.8.0.12";
-      LDAP_PORT = "3890";
-      LDAP_METHOD = "plain";
-      LDAP_BASE = "ou=people,dc=home,dc=arpa";
-      LDAP_BIND_DN = "uid=admin,ou=people,dc=home,dc=arpa";
-      LDAP_UID = "uid";
-      LDAP_MAIL = "mail";
-      LDAP_SEARCH_FILTER = "(&(objectClass=person)(|(uid=%<email>s)(mail=%<email>s)))";
-      OIDC_ENABLED = "false";
-      ONE_CLICK_SSO_LOGIN = "false";
-      OMNIAUTH_ONLY = "false"; # LDAP uses the normal username/password form
+      # SSO via Pocket ID OIDC (client `mastodon`); secret in oidc-env above.
+      OIDC_ENABLED = "true";
+      OIDC_CLIENT_ID = "mastodon";
+      ONE_CLICK_SSO_LOGIN = "true";
+      OMNIAUTH_ONLY = "false"; # local password form stays available alongside SSO
       SINGLE_USER_MODE = "true"; # no public signups
     };
   };
 
   # ── Homelab platform secrets ──────────────────────
-  # LDAP
-  sops.secrets."ldap/replication-password" = { };
+  # Retired ldap/keycloak secret decls removed; their keys remain unused
+  # in the encrypted secrets.yaml.
   # PostgreSQL databases
-  sops.secrets."database/keycloak" = { };
   sops.secrets."database/nextcloud" = { };
   sops.secrets."database/immich" = { };
   sops.secrets."database/paperless" = { };
   sops.secrets."database/hydra" = { };
   sops.secrets."database/woodpecker" = { };
   sops.secrets."database/matrix" = { };
-  # Keycloak
-  sops.secrets."database/keycloak-admin" = { };
   # Devops
   sops.secrets."devops/woodpecker-secret" = { };
   sops.secrets."devops/woodpecker-agent-secret" = { };
@@ -605,7 +611,6 @@
   sops.secrets."devops/github-oauth-client-id" = { };
   sops.secrets."devops/github-oauth-client-secret" = { };
   sops.secrets."devops/hydra-secret" = { };
-  sops.secrets."devops/hydra-ldap-bindpw" = { }; # Wert = lldap/admin-password
   sops.secrets."devops/hydra-builder-key" = { }; # privater Builder-SSH-Key (p53)
   # Registry
   sops.secrets."registry/auth" = { };

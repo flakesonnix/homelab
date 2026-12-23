@@ -1,6 +1,6 @@
 ====== nixarr — Medienverwaltung ======
 
-Die VM ''nixarr'' unter ''10.8.0.33'' bündelt Prowlarr, Sonarr, Radarr, Bazarr und qBittorrent/qui. Browserzugang erfolgt über die einzelnen HTTPS-Namen im [[:dienste|Dienstekatalog]] und den LDAP-Gateway.
+Die VM ''nixarr'' unter ''10.8.0.33'' bündelt Prowlarr, Sonarr, Radarr, Bazarr und qBittorrent/qui. Browserzugang erfolgt über die einzelnen HTTPS-Namen im [[:dienste|Dienstekatalog]] und den SSO-Gateway.
 
 ===== Aufgaben und Speicher =====
 

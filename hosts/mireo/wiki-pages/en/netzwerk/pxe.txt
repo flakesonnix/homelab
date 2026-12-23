@@ -7,7 +7,7 @@ iVentoy runs on the mireo host and provides the ProxyDHCP/TFTP entry point for P
 iVentoy only stores its configuration after the first start via the web UI (''data/config.dat''). Until a configuration exists, the service only starts the web UI (no PXE). One-time setup:
 
   - Copy ISOs to ''/var/lib/iventoy/iso'' (file names without spaces or unicode; at least one must be present, otherwise start fails with ''noimg''). Once the data disk is back, the directory can be replaced by a symlink to ''/data/iso''.
-  - Open the web UI at ''https://iventoy.home.arpa'' (LDAP login, admins group; the direct port 26000 is closed), select server IP ''10.8.0.1'', set DHCP mode to ''ProxyNet'' and start/save with the green button.
+  - Open the web UI at ''https://iventoy.home.arpa'' (SSO login, admins group; the direct port 26000 is closed), select server IP ''10.8.0.1'', set DHCP mode to ''ProxyNet'' and start/save with the green button.
   - Afterwards the service runs in auto-run mode: ''systemctl restart iventoy''.
 
 ===== Using network boot =====

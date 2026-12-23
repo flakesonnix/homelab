@@ -6,7 +6,7 @@
 { lib, ... }:
 let
   vmIps = import ./vm-ips.nix;
-  web = import ../../data/network/ldap-web.nix;
+  web = import ../../data/network/sso-web.nix;
   loginHosts = lib.genAttrs (map (host: lib.removeSuffix ".home.arpa" host) (
     lib.attrNames (web.gateway // web.native)
   )) (_: "10.8.0.1");
@@ -75,7 +75,7 @@ in
         };
         users.groups.adguardhome = { };
         # Upstream unit uses DynamicUser+StateDirectory — collides with the
-        # mounted volume (exit 238, same trap as uptime-kuma/lldap/dash).
+        # mounted volume (exit 238, same trap as uptime-kuma/pocket-id/dash).
         systemd.services.adguardhome.serviceConfig = {
           DynamicUser = lib.mkForce false;
           User = "adguardhome";
@@ -97,10 +97,9 @@ in
               // {
                 mireo = "10.8.0.1";
                 auth = "10.8.0.1";
-                # Static lucy-ca apt repo (host Caddy vhost), not an LDAP app.
+                # Static lucy-ca apt repo (host Caddy vhost), not an SSO app.
                 apt = "10.8.0.1";
                 sso = "10.8.0.1";
-                pocket-id = "10.8.0.1"; # retired endpoint
               };
             namesFor =
               name:

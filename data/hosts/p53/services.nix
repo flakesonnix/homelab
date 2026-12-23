@@ -10,8 +10,9 @@
     sopsFile = ../../../hosts/p53/secrets.yaml;
   };
 
-  # Reuse Lucy's LLDAP password without placing plaintext in the Nix store.
-  sops.secrets."halloy/ldap-password" = {
+  # Lucy's local password for soju local auth (formerly her LLDAP
+  # password; sops key unchanged, only the secret name is new).
+  sops.secrets."halloy/sso-password" = {
     sopsFile = ../../../hosts/mireo/secrets.yaml;
     key = "lldap/users/lucy";
     owner = "lucy";

@@ -5,7 +5,7 @@
   - Connect to the LAN or intended Wi-Fi.
   - Install the public internal CA from a trusted source on the device.
   - Open the [[https://start.home.arpa/|dashboard]].
-  - Sign in with LDAP username and password; normal services require ''users'' membership.
+  - Sign in with a Pocket ID account and passkey; normal services require ''users'' membership.
   - Choose the desired application in the [[:en:dienste|service catalogue]].
 
 Firefox Sync retains the Mozilla account. Each service page explains exceptions. Do not permanently dismiss browser warnings or enter passwords at unexpected hostnames.
@@ -28,4 +28,4 @@ Hosts and services are configured declaratively; application data lives on persi
 
 Next: [[:en:netzwerk:wlan|Wi-Fi]] · [[:en:netzwerk:https|Certificates and sign-in]] · [[:en:betrieb:deployment|First deployment]].
 
-Sources: ''flake/hosts.nix'', ''data/network/ldap-web.nix'', ''hosts/mireo/optional-data.nix''.
+Sources: ''flake/hosts.nix'', ''modules/nixos/sso.nix'', ''hosts/mireo/pocket-id-microvm.nix'', ''hosts/mireo/optional-data.nix''.

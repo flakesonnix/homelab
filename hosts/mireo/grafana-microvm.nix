@@ -1,40 +1,5 @@
 { config, pkgs, ... }:
 let
-  ldapConfig = (pkgs.formats.toml { }).generate "grafana-ldap.toml" {
-    servers = [
-      {
-        host = "10.8.0.12";
-        port = 3890;
-        use_ssl = false;
-        start_tls = false;
-        bind_dn = "uid=admin,ou=people,dc=home,dc=arpa";
-        bind_password = "@LDAP_BIND_PASSWORD@";
-        search_filter = "(uid=%s)";
-        search_base_dns = [ "ou=people,dc=home,dc=arpa" ];
-        group_search_filter = "(member=%s)";
-        group_search_filter_user_attribute = "dn";
-        group_search_base_dns = [ "ou=groups,dc=home,dc=arpa" ];
-        attributes = {
-          name = "givenName";
-          surname = "sn";
-          username = "uid";
-          member_of = "memberOf";
-          email = "mail";
-        };
-        group_mappings = [
-          {
-            group_dn = "cn=admins,ou=groups,dc=home,dc=arpa";
-            org_role = "Admin";
-            grafana_admin = true;
-          }
-          {
-            group_dn = "cn=users,ou=groups,dc=home,dc=arpa";
-            org_role = "Viewer";
-          }
-        ];
-      }
-    ];
-  };
   inherit (import ../../lib/secret-keys.nix pkgs) mkKeyGenService;
   dashboard = builtins.toJSON {
     annotations.list = [ ];
@@ -560,8 +525,8 @@ let
   };
 in
 {
-  sops.templates."grafana/ldap-bind-password".content =
-    config.sops.placeholder."lldap/admin-password";
+  sops.templates."grafana/oidc-client-secret".content =
+    config.sops.placeholder."grafana/oidc-client-secret";
   imports = [
     (import ./mk-microvm.nix {
       name = "grafana";
@@ -593,7 +558,9 @@ in
         {
           tag = "grafana-secrets";
           source = "/run/secrets/rendered/grafana";
-          mountPoint = "/run/secrets/grafana";
+          # Share mounts here (not /run/secrets/grafana) so the staging
+          # service can copy into tmpfs at /run/secrets/grafana/*.
+          mountPoint = "/run/secrets-src/grafana";
           readOnly = true;
         }
       ];
@@ -615,9 +582,10 @@ in
             extraCommands = "chown grafana:grafana /var/lib/grafana/secret.key";
           })
         ];
-        # Render the LDAP bind password only at runtime, never in the store.
-        # (same EOPNOTSUPP-safe pattern as lldap-secrets-setup: guest root
-        # stages once, grafana only ever reads /run/grafana).
+        # Stage the OIDC client secret only at runtime, never in the store.
+        # (same EOPNOTSUPP-safe pattern as pocket-id-secrets-setup: guest root
+        # stages once from the virtiofs share, grafana only ever reads the
+        # tmpfs copy in /run/secrets/grafana).
         systemd.services.grafana-secrets-setup = {
           description = "Stage Grafana secrets from virtiofs share into tmpfs";
           before = [ "grafana.service" ];
@@ -629,19 +597,8 @@ in
           };
           script = ''
             set -eu
-            mkdir -p /run/grafana
-            umask 077
-            ${pkgs.python3}/bin/python3 - <<'PY'
-            import json
-            from pathlib import Path
-            password = Path("/run/secrets/grafana/ldap-bind-password").read_text().strip()
-            template = Path("${ldapConfig}").read_text()
-            Path("/run/grafana/ldap.toml").write_text(
-                template.replace('"@LDAP_BIND_PASSWORD@"', json.dumps(password))
-            )
-            PY
-            chown grafana:grafana /run/grafana/ldap.toml
-            chmod 0400 /run/grafana/ldap.toml
+            install -D -o grafana -g grafana -m0400 \
+              /run/secrets-src/grafana/oidc-client-secret /run/secrets/grafana/oidc-client-secret
           '';
         };
 
@@ -701,15 +658,22 @@ in
             "auth.anonymous" = {
               enabled = false;
             };
-            # disable_login disables Grafana's local password backend, not
-            # the LDAP client. Keep the form enabled for LDAP credentials.
-            auth.disable_login = true;
-            "auth.basic".enabled = false;
-            "auth.generic_oauth".enabled = false;
-            "auth.ldap" = {
+            # Keep the login form enabled (no disable_login_form, basic auth
+            # stays on): the local admin account is the break-glass login
+            # if Pocket ID/OIDC is unavailable.
+            "auth.generic_oauth" = {
               enabled = true;
+              name = "Pocket ID";
+              icon = "signin";
               allow_sign_up = true;
-              config_file = "/run/grafana/ldap.toml";
+              auto_login = false;
+              scopes = "openid email profile groups";
+              auth_url = "https://id.helianthus.jetzt/authorize";
+              token_url = "https://id.helianthus.jetzt/api/oidc/token";
+              api_url = "https://id.helianthus.jetzt/api/oidc/userinfo";
+              client_id = "grafana";
+              client_secret = "$__file{/run/secrets/grafana/oidc-client-secret}";
+              role_attribute_path = "contains(groups[*], 'admins') && 'Admin' || 'Viewer'";
             };
             security = {
               # File provider: key generated at activation (grafana-secret-key.service)

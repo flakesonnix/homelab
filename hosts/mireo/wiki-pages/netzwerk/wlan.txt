@@ -1,6 +1,6 @@
 ====== WLAN mit WPA-Enterprise ======
 
-Die RADIUS-VM heißt ''radius'' und nutzt ''10.8.0.37''. Der konfigurierte Aruba AP 515 hat ''10.8.0.141''. Die Anmeldung prüft das LDAP-Passwort durch Bind-as-User gegen LLDAP; nur Mitglieder der Gruppe ''users'' sind zugelassen.
+Die RADIUS-VM heißt ''radius'' und nutzt ''10.8.0.37''. Der konfigurierte Aruba AP 515 hat ''10.8.0.141''. Die Anmeldung prüft das Benutzerpasswort gegen die lokalen RADIUS-Konten in der VM; Pocket ID wird dafür nicht verwendet.
 
 **Stand:** Die Enterprise-SSID ''nix2twink'' ist auf dem AP eingerichtet und aktiv (''Per User''-Authentifizierung, WPA2-AES). Die bisherige PSK-SSID ''AP-solut Vodka'' bleibt parallel bestehen. Am AP sind der externe RADIUS-Server ''nix2twink-radius'' auf ''10.8.0.37'' und das dazugehörige ''wlan access-rule nix2twink'' konfiguriert.
 
@@ -11,8 +11,8 @@ Die RADIUS-VM heißt ''radius'' und nutzt ''10.8.0.37''. Der konfigurierte Aruba
 | Sicherheit | WPA2-Enterprise / 802.1X, AES/CCMP |
 | EAP-Methode | TTLS |
 | Innere Authentifizierung | PAP |
-| Benutzername | LDAP-Benutzername, zum Beispiel ''lucy'' |
-| Passwort | LDAP-Passwort, nicht das AP-Shared-Secret |
+| Benutzername | lokaler RADIUS-Benutzername, zum Beispiel ''lucy'' |
+| Passwort | Passwort des lokalen RADIUS-Kontos, nicht das AP-Shared-Secret |
 | Anonyme Identität | ''anonymous@nix2twink.gay'' |
 | RADIUS-Server | ''10.8.0.37'', UDP 1812 (Accounting optional 1813) |
 | Shared Secret | SOPS-Key ''radius/ap515-secret'' |
@@ -20,7 +20,7 @@ Die RADIUS-VM heißt ''radius'' und nutzt ''10.8.0.37''. Der konfigurierte Aruba
 | Erwarteter Servername | ''nix2twink.gay'' |
 | CA | System-CA-Speicher, kein eigenes RADIUS-CA-Zertifikat nötig |
 
-**CA- und Servernamenprüfung nicht deaktivieren.** PAP ist nur im validierten verschlüsselten TTLS-Tunnel vorgesehen. PEAP/MSCHAPv2 passt nicht zu den in LLDAP gespeicherten Passworthashes. ''lucy@nix2twink.gay'' als Benutzername funktioniert ohne zusätzliches Realm-Mapping nicht.
+**CA- und Servernamenprüfung nicht deaktivieren.** PAP ist nur im validierten verschlüsselten TTLS-Tunnel vorgesehen. PEAP/MSCHAPv2 passt nicht zu den gespeicherten Passworthashes der lokalen RADIUS-Konten. ''lucy@nix2twink.gay'' als Benutzername funktioniert ohne zusätzliches Realm-Mapping nicht.
 
 ===== Server bereitstellen =====
 
@@ -49,13 +49,13 @@ Die Einrichtung ist auf dem AP bereits erfolgt. Die following Werte sind aktiv; 
 
   - SSID: ''nix2twink'' (Profilname ''nix2twink'', ''Per User'', WPA2-AES).
   - Authentication server: ''nix2twink-radius'', Adresse ''10.8.0.37'', Port UDP ''1812'', Accounting UDP ''1813''.
-  - Shared secret: SOPS-Key ''radius/ap515-secret''. Nicht das LDAP-Benutzerpasswort verwenden.
+  - Shared secret: SOPS-Key ''radius/ap515-secret''. Nicht das RADIUS-Benutzerpasswort verwenden.
   - Access rule: ''nix2twink'' erlaubt den Datenverkehr.
   - EAP termination auf dem AP: deaktiviert. TTLS/PAP wird zwischen Client und FreeRADIUS ausgehandelt.
 
 Zum Nachschlagen der lokalen AP-Befehle: Im Instant-CLI (''admin''-Anmeldung, ''enable'') zeigen ''show running-config'', ''show network'' und ''show radius-servers'' den Zustand. Die Web-Oberfläche läuft auf ''https://10.8.0.141:4343''. Das Admin-Passwort liegt als ''radius/ap515-admin-pw'' in SOPS.
 
-Die alte PSK-SSID ''AP-solut Vodka'' ist absichtlich noch aktiv, damit Geräte während der Umstellung nicht ohne WLAN sind. Erst wenn Laptop und Alltagsgeräte über ''nix2twink'' funktionieren, sollte sie deaktiviert oder umgestellt werden. Der AP sendet RADIUS-Pakete von ''10.8.0.141''. Nutzt ein Controller oder Virtual Controller eine andere Quell-IP, muss diese zusätzlich als Client in ''modules/nixos/radius-ldap.nix'' eingetragen werden.
+Die alte PSK-SSID ''AP-solut Vodka'' ist absichtlich noch aktiv, damit Geräte während der Umstellung nicht ohne WLAN sind. Erst wenn Laptop und Alltagsgeräte über ''nix2twink'' funktionieren, sollte sie deaktiviert oder umgestellt werden. Der AP sendet RADIUS-Pakete von ''10.8.0.141''. Nutzt ein Controller oder Virtual Controller eine andere Quell-IP, muss diese zusätzlich als Client in der RADIUS-Konfiguration eingetragen werden.
 
 Das Admin-Passwort des APs liegt verschlüsselt als ''radius/ap515-admin-pw'' in ''hosts/mireo/secrets.yaml''. Es wird nur für die AP-Oberfläche benötigt; RADIUS nutzt ''radius/ap515-secret''. Beide Secrets nie in Tickets, Chat oder Shell-History kopieren. Das Shared Secret ist im Repository verschlüsselt und wird zur Laufzeit in den Gast gereicht.
 
@@ -78,7 +78,7 @@ nmcli connection add type wifi ifname '*' \
 nmcli --ask connection up nix2twink-home
 </code>
 
-Nach der Abfrage das LDAP-Passwort eingeben. ''password-flags 2'' bedeutet, dass NetworkManager das Passwort nicht dauerhaft speichert. Für ein dauerhaft genutztes Gerät kann stattdessen der System-Keyring verwendet werden; dann das Passwort einmalig im grafischen Netzwerkdialog eingeben.
+Nach der Abfrage das Passwort des lokalen RADIUS-Kontos eingeben. ''password-flags 2'' bedeutet, dass NetworkManager das Passwort nicht dauerhaft speichert. Für ein dauerhaft genutztes Gerät kann stattdessen der System-Keyring verwendet werden; dann das Passwort einmalig im grafischen Netzwerkdialog eingeben.
 
 Die Verbindung lässt sich später anzeigen und anpassen:
 
@@ -87,17 +87,17 @@ nmcli connection show nix2twink-home
 nmcli connection modify nix2twink-home 802-1x.identity lucy
 </code>
 
-Für Android, iOS und andere Clients gelten dieselben Werte: EAP-TTLS, inneres PAP, Benutzername ohne Domain, LDAP-Passwort, Servername ''nix2twink.gay'' und normale Systemzertifikate.
+Für Android, iOS und andere Clients gelten dieselben Werte: EAP-TTLS, inneres PAP, Benutzername ohne Domain, Passwort des lokalen RADIUS-Kontos, Servername ''nix2twink.gay'' und normale Systemzertifikate.
 
 ===== Fehler eingrenzen =====
 
   - Stimmen SSID, EAP TTLS und innen PAP?
   - Ist der Servername exakt ''nix2twink.gay'' und das Zertifikat gültig?
-  - Ist das Konto Mitglied von ''users'' und funktioniert sein LDAP-Login?
+  - Ist das lokale RADIUS-Konto eingetragen und funktioniert seine Anmeldung?
   - Sendet der AP von ''10.8.0.141'' an ''.37'' und nutzt er das passende Shared-Secret?
   - Ist ''radius-certificates.service'' erfolgreich und hat FreeRADIUS das Zertifikat geladen?
   - Auf mireo VM-Status und im Gast den FreeRADIUS-Dienst und seine Logs prüfen.
 
 Niemals Passwort-Testbefehle mit echten Zugangsdaten in Shell-History oder Tickets ablegen.
 
-Quellen: ''hosts/mireo/radius-microvm.nix'', ''modules/nixos/radius-ldap.nix'', ''tests/radius-ldap.nix'', ''hosts/mireo/lldap-microvm.nix''.
+Quellen: ''hosts/mireo/radius-microvm.nix''.

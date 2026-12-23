@@ -9,7 +9,7 @@ Die VM ''remote'' unter ''10.8.0.25'' betreibt RustDesk-Signal- und Relaydienste
   - Den öffentlichen Serverschlüssel über einen vertrauenswürdigen Administrationsweg beschaffen.
   - Eine Verbindung mit Zustimmung der Gegenstelle testen.
 
-RustDesk-Gerätepasswörter sind nicht automatisch LDAP-Passwörter. Für unbeaufsichtigten Zugang eigene, starke Zugangsdaten und bewusste Freigaben verwenden.
+RustDesk-Gerätepasswörter sind nicht automatisch die Pocket-ID-Anmeldedaten. Für unbeaufsichtigten Zugang eigene, starke Zugangsdaten und bewusste Freigaben verwenden.
 
 ===== Betrieb =====
 

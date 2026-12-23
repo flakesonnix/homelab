@@ -10,7 +10,8 @@ Die Gäste laufen mit QEMU auf mireo und sind über Taps mit ''br0'' verbunden. 
 | uptime-kuma | 10.8.0.9 | 512 | Erreichbarkeitsmonitore |
 | jellyfin | 10.8.0.10 | 2304 | benötigt Host-''/data'', derzeit bedingt übersprungen |
 | ntp | 10.8.0.11 | 256 | chrony / UDP 123 |
-| lldap | 10.8.0.12 | 384 | Verzeichnisdienst |
+| lldap | 10.8.0.12 | 384 | POSIX/SSSD-Verzeichnis (nur smolkitten) |
+| pocket-id | 10.8.0.13 | 512 | Pocket ID (OIDC/SSO) |
 | devops | 10.8.0.17 | 4096 | Woodpecker und Hydra (CI) |
 | artifacts | 10.8.0.20 | 384 | Attic-Cache |
 | documents | 10.8.0.22 | 1536 | Paperless-ngx |
@@ -22,7 +23,7 @@ Die Gäste laufen mit QEMU auf mireo und sind über Taps mit ''br0'' verbunden. 
 | nixarr | 10.8.0.33 | 1792 | Medienverwaltung im VPN-Namespace |
 | musicbox | 10.8.0.35 | 512 | mpv und Websteuerung, USB-Audio |
 | wiki | 10.8.0.36 | 256 | DokuWiki |
-| radius | 10.8.0.37 | 256 | FreeRADIUS / LDAP |
+| radius | 10.8.0.37 | 256 | FreeRADIUS (lokale Konten) |
 | openclaw | 10.8.0.38 | 2304 | Agent-Gateway (Token), Autostart aus (Sleep-Mode) |
 | nanobot | 10.8.0.39 | 1536 | Autostart aus (Sleep-Mode; ''systemctl start microvm@nanobot'') |
 

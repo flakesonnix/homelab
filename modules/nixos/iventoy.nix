@@ -74,8 +74,8 @@ in
     # 4011 with next-server/bootfile only (iPXE clients never send
     # a discover to 4011), plus TFTP 69 and boot files on TCP 16000.
     # The WebUI (26000) is deliberately NOT opened on br0: it is
-    # only reachable via loopback through Caddy's LDAP-gated
-    # https://iventoy.home.arpa (see ldap-web.nix gateway). br0 is
+    # only reachable via loopback through Caddy's SSO-gated
+    # https://iventoy.home.arpa (see sso-web.nix gateway). br0 is
     # a trusted interface, so the allowlist alone cannot enforce
     # this — drop the port explicitly before the firewall chain.
     networking.nftables.tables."iventoy-webui" = {

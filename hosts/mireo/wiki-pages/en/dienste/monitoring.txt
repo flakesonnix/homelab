@@ -1,9 +1,9 @@
 ====== Monitoring ======
 
-Monitoring combines measurements, dashboards and availability checks. A successful ping is not a full application test; an LDAP redirect can show HTTP reachability even while the backend is broken.
+Monitoring combines measurements, dashboards and availability checks. A successful ping is not a full application test; an SSO redirect can show HTTP reachability even while the backend is broken.
 
 ^ Tool ^ Access ^ Purpose ^
-| Grafana | [[https://grafana.home.arpa/|Grafana]] | dashboards, native LDAP |
+| Grafana | [[https://grafana.home.arpa/|Grafana]] | dashboards, native OIDC |
 | Prometheus | [[https://prometheus.home.arpa/|Prometheus]] | metrics and targets, gateway |
 | Uptime Kuma | [[https://uptime-kuma.home.arpa/|Kuma]] | ping/port/HTTP monitors, gateway |
 
