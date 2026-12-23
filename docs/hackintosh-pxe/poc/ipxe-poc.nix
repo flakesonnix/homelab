@@ -10,9 +10,12 @@ let
     shell
   '';
 in
-(pkgs.ipxe.override {
+pkgs.ipxe.override {
   inherit embedScript;
   enableDefaultPlatformTargets = false;
-  additionalTargets = { "bin/undionly.kpxe" = null; "bin-x86_64-efi/snp.efi" = null; };
+  additionalTargets = {
+    "bin/undionly.kpxe" = null;
+    "bin-x86_64-efi/snp.efi" = null;
+  };
   firmwareBinary = "snp.efi";
-})
+}
