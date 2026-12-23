@@ -34,7 +34,7 @@
     # ./media-microvm.nix # Immich dropped 2026-12-17; data volume retained on host
     # ./identity-microvm.nix
     # ./postgres-microvm.nix
-    # ./devops-microvm.nix
+    ./devops-microvm.nix
     # ./cloud-microvm.nix
     # ./sync-microvm.nix
     # ./maps-microvm.nix # Unimplemented maps stack; retain existing disk images.

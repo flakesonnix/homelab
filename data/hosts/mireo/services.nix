@@ -583,7 +583,9 @@
   sops.secrets."database/keycloak-admin" = { };
   # Devops
   sops.secrets."devops/woodpecker-secret" = { };
-  sops.secrets."devops/hydra-secret" = { };
+  sops.secrets."devops/hydra-secret" = {};
+  sops.secrets."devops/hydra-ldap-bindpw" = { }; # Wert = lldap/admin-password
+  sops.secrets."devops/hydra-builder-key" = { }; # privater Builder-SSH-Key (p53)
   # Registry
   sops.secrets."registry/auth" = { };
   # Matrix
