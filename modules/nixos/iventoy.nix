@@ -75,7 +75,19 @@ in
     # a discover to 4011), plus TFTP 69 and boot files on TCP 16000.
     # The WebUI (26000) is deliberately NOT opened on br0: it is
     # only reachable via loopback through Caddy's LDAP-gated
-    # https://iventoy.home.arpa (see ldap-web.nix gateway).
+    # https://iventoy.home.arpa (see ldap-web.nix gateway). br0 is
+    # a trusted interface, so the allowlist alone cannot enforce
+    # this — drop the port explicitly before the firewall chain.
+    networking.nftables."iventoy-webui" = {
+      ruleset = ''
+        table inet iventoy {
+          chain input {
+            type filter hook input priority -10; policy accept;
+            iifname "br0" tcp dport 26000 drop
+          }
+        }
+      '';
+    };
     networking.firewall.interfaces.br0 = {
       allowedTCPPorts = [
         16000
