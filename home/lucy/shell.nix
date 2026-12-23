@@ -25,7 +25,22 @@ let
     umc = "free -m";
     specs = "hyfetch";
     nix-clean = "nix-collect-garbage -d";
-    nix-update = "nix flake update";
+    # nix-output-monitor (`nom`, via core bundle): interactive wrappers
+    # for everything nom 2.x supports (`nom --help`). Plain `nix build`,
+    # `nix shell`, ... stay untouched: shadowing the `nix` binary would
+    # break stdout capture (e.g. `--print-out-paths`), and scripts,
+    # just recipes and CI never see shell aliases anyway. `rebuild` /
+    # `nix-rebuild` (sudo nixos-rebuild) and `nix-clean` deliberately
+    # stay plain: nom has no nixos-rebuild wrapper, and GC output is
+    # not a build log. `nix run` also has no nom wrapper.
+    nix-build = "nom-build";
+    nix-shell = "nom-shell";
+    nbuild = "nom build";
+    nshell = "nom shell";
+    ndevelop = "nom develop";
+    ncopy = "nom copy";
+    nflake = "nom flake";
+    nix-update = "nom flake update";
     nix-rebuild = "sudo nixos-rebuild switch --flake .#p53";
   };
   shellOptions = [

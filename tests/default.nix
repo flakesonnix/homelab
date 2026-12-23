@@ -471,6 +471,7 @@ let
     && checkMicrovmWait
     && checkEpg
     && checkOllama
+    && checkNomAliases
     && checkMireoOptionalData
     && checkMireoVoiceDisabled
     && checkIventoy;
@@ -509,6 +510,26 @@ let
       self.nixosConfigurations.mireo.config.services.ollama.enable
       && lib.hasInfix "-DCMAKE_CUDA_ARCHITECTURES='61'" self.nixosConfigurations.mireo.config.services.ollama.package.preBuild
     ) "ollama: CUDA on mireo GTX 1070 (sm_61)";
+
+  # Interactive shell only: scripts/just/CI keep plain nix so stdout
+  # capture (--print-out-paths etc.) stays intact.
+  checkNomAliases =
+    let
+      bashrc = ollamaCfg.homeEnv.lucy.files.".bashrc".text;
+      expected = [
+        "alias -- nix-build=nom-build"
+        "alias -- nix-shell=nom-shell"
+        "alias -- nbuild='nom build'"
+        "alias -- nshell='nom shell'"
+        "alias -- ndevelop='nom develop'"
+        "alias -- ncopy='nom copy'"
+        "alias -- nflake='nom flake'"
+        "alias -- nix-update='nom flake update'"
+      ];
+    in
+    forceB (lib.all (
+      s: lib.hasInfix s bashrc
+    ) expected) "shell: nom aliases cover build/shell/develop/copy/flake + legacy nix-build/nix-shell";
 
   mireoCfg = self.nixosConfigurations.mireo.config;
   mireoDataUnits = [
