@@ -13,17 +13,14 @@ let
   };
 in
 {
+  # alacritty/zathura/fzf/bat/vesktop/thunderbird are provided as wrappers
+  # via homeEnv (modules/nixos/home-env.nix) — bare duplicates removed here
+  # would collide in the per-user profile.
   basePackages = with pkgs; [
-    alacritty
     emacs-pgtk
-    zathura
-    fzf
-    bat
     mcp-nixos
-    vesktop
     vlc
     p7zip
-    thunderbird
     deskflow
     keepassxc
     nodejs_22

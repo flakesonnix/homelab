@@ -86,7 +86,6 @@ in
   dconf.enable = true;
 }
 // lib.optionalAttrs swayfxEnabled {
-  programs.fuzzel.enable = true;
   programs.i3status.enable = true;
   programs.swaylock.enable = true;
 

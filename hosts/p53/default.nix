@@ -25,7 +25,7 @@
   ];
 
   lucy.dwlScroll.terminalPackage = pkgs.callPackage ../../pkgs/st-wayland {
-    settings = config.home-manager.users.lucy.programs.alacritty.settings;
+    settings = config.homeEnv.lucy.alacrittySettings;
   };
   environment.systemPackages = [
     config.lucy.dwlScroll.terminalPackage

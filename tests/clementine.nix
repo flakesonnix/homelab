@@ -4,18 +4,34 @@
   self,
 }:
 let
-  home = self.nixosConfigurations.p53.config.home-manager.users.lucy;
-  unit = home.systemd.user.services.mprisence;
-  rpcConfig = home.xdg.configFile."mprisence/config.toml".source;
+  # homeEnv (modules/nixos/home-env.nix) is the aggregated replacement
+  # for the HM lucy user: packages/files/systemdUserServices below are
+  # its option surface (systemdUserServices carries unit names only).
+  homeEnv = self.nixosConfigurations.p53.config.homeEnv.lucy;
+  rpcConfig = homeEnv.files.".config/mprisence/config.toml".source;
+  clementineWrapped = lib.findFirst (p: lib.getName p == "clementine") null homeEnv.packages;
+  vesktopWrapped = lib.findFirst (p: lib.getName p == "vesktop") null homeEnv.packages;
+  # Unit text is not exposed by the homeEnv option, so assert it on the
+  # subsystem data homeEnv aggregated it from.
+  clementineData = import ../home/lucy/programs/clementine.nix {
+    inherit lib pkgs;
+    wrappers = self.inputs.wrappers;
+  };
+  unit = clementineData.systemdUserServices."mprisence.service";
 in
-assert lib.any (p: lib.getName p == "clementine") home.home.packages;
-assert lib.any (p: lib.getName p == "mprisence") home.home.packages;
-assert home.programs.vesktop.enable;
-assert unit.Service.ExecStart == [ (lib.getExe pkgs.mprisence) ];
-assert unit.Service.Restart == "on-failure" && unit.Service.RestartSec == 5;
-assert unit.Unit.After == [ "graphical-session.target" ];
-assert unit.Unit.PartOf == [ "graphical-session.target" ];
-assert unit.Install.WantedBy == [ "graphical-session.target" ];
+assert lib.any (p: lib.getName p == "clementine") homeEnv.packages;
+assert lib.any (p: lib.getName p == "mprisence") homeEnv.packages;
+assert clementineWrapped != null && clementineWrapped.outPath != pkgs.clementine.outPath;
+assert vesktopWrapped != null && vesktopWrapped.outPath != pkgs.vesktop.outPath;
+assert homeEnv.files ? ".config/mprisence/config.toml";
+assert homeEnv.files ? ".config/vesktop/settings.json";
+assert lib.elem "mprisence.service" homeEnv.systemdUserServices;
+assert lib.elem "ExecStart=${lib.getExe pkgs.mprisence}" (lib.splitString "\n" unit.text);
+assert lib.hasInfix "Restart=on-failure" unit.text && lib.hasInfix "RestartSec=5" unit.text;
+assert lib.hasInfix "After=graphical-session.target" unit.text;
+assert lib.hasInfix "PartOf=graphical-session.target" unit.text;
+assert lib.hasInfix "WantedBy=graphical-session.target" unit.text;
+assert unit.wantedBy == [ "graphical-session.target" ];
 pkgs.runCommand "clementine-rpc-check" { nativeBuildInputs = [ pkgs.python3 ]; } ''
   export HOME="$TMPDIR/home"
   export XDG_CONFIG_HOME="$HOME/.config"
@@ -47,7 +63,9 @@ pkgs.runCommand "clementine-rpc-check" { nativeBuildInputs = [ pkgs.python3 ]; }
   }, values
   PY
   ${lib.getExe pkgs.mprisence} --version
-  test -x ${lib.getExe pkgs.clementine}
-  test -f ${pkgs.clementine}/share/applications/org.clementine_player.Clementine.desktop
+  test -x ${lib.getExe clementineWrapped}
+  test -f ${clementineWrapped}/share/applications/org.clementine_player.Clementine.desktop
+  test -x ${lib.getExe vesktopWrapped}
+  test -f ${vesktopWrapped}/share/applications/vesktop.desktop
   touch "$out"
 ''

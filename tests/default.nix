@@ -502,8 +502,8 @@ let
       cfg.loadModels == [ ] && !cfg.syncModels
     ) "ollama: no implicit model downloads or deletions"
     && forceB (
-      ollamaCfg.home-manager.users.lucy.home.sessionVariables.OLLAMA_HOST == "http://10.8.0.1:11434"
-      && lib.hasInfix ".nix-profile/etc/profile.d/hm-session-vars.sh" ollamaCfg.home-manager.users.lucy.programs.bash.initExtra
+      ollamaCfg.homeEnv.lucy.sessionVariables.OLLAMA_HOST == "http://10.8.0.1:11434"
+      && lib.hasInfix ".local/state/home-env/session-vars.sh" ollamaCfg.homeEnv.lucy.files.".bashrc".text
     ) "ollama: p53 client defaults to mireo (LAN br0), also in non-login bash"
     && forceB (
       self.nixosConfigurations.mireo.config.services.ollama.enable

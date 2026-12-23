@@ -1,13 +1,16 @@
 {
   lib,
-  config,
   pkgs,
+  wrappers,
+  osConfig,
+  toggles,
+  stylixColors,
   frameworkLib,
   ...
 }:
 let
   projectLib = frameworkLib;
-  theme = projectLib.theme.fromStylix config;
+  theme = projectLib.theme.fromStylix { lib.stylix.colors.withHashtag = stylixColors; };
   inherit (theme) colors gradient;
   waybarFramework = projectLib.framework.waybar;
   renderCss = projectLib.render.css.renderSheet;
@@ -275,13 +278,13 @@ let
     cpu = {
       format = "  {usage}%";
       tooltip = false;
-      on-click = "${config.home.sessionVariables.TERMINAL} -e btop";
+      on-click = "${lib.getExe osConfig.lucy.dwlScroll.terminalPackage} -e btop";
     };
 
     memory = {
       format = "󰍛  {}%";
       tooltip = false;
-      on-click = "${config.home.sessionVariables.TERMINAL} -e btop";
+      on-click = "${lib.getExe osConfig.lucy.dwlScroll.terminalPackage} -e btop";
     };
 
     "custom/notifications" = {
@@ -300,20 +303,19 @@ let
       on-click = "wlogout";
     };
   };
-in
-{
-  config = lib.mkIf config.programs.waybar.enable {
-    home.packages = [
-      pkgs.siji
-      pkgs.libnotify
-      pkgs.curl
-    ];
-    programs.waybar = {
+  waybarWrapped =
+    (wrappers.wrapperModules.waybar.apply {
+      inherit pkgs;
       package = pkgs.waybar;
       settings = [ mainBar ];
-    };
-    xdg.configFile."waybar/style.css" = lib.mkForce {
-      source = pkgs.writeText "waybar-style.css" waybarStyle;
-    };
-  };
+      "style.css".content = waybarStyle;
+    }).wrapper;
+in
+lib.optionalAttrs (toggles.waybar.enable or false) {
+  packages = [
+    waybarWrapped
+    pkgs.siji
+    pkgs.libnotify
+    pkgs.curl
+  ];
 }

@@ -15,7 +15,7 @@ let
   package = pkgs.callPackage ../pkgs/dwl-scroll {
     settings = filled;
   };
-  niri = import ../pkgs/dwl-scroll/niri-keybinds.nix { inherit pkgs; };
+  niri = import ../pkgs/dwl-scroll/keybinds.nix { inherit pkgs; };
   niriSettings = lib.recursiveUpdate defaults niri;
   bar = import ../pkgs/dwl-scroll/bar.nix {
     inherit pkgs;

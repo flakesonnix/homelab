@@ -1,11 +1,22 @@
-{ lib, pkgs, ... }:
 {
-  home.packages = [
-    pkgs.clementine
+  lib,
+  pkgs,
+  wrappers,
+  ...
+}:
+let
+  clementineWrapped = wrappers.lib.wrapPackage {
+    inherit pkgs;
+    package = pkgs.clementine;
+  };
+in
+{
+  packages = [
+    clementineWrapped
     pkgs.mprisence
   ];
 
-  xdg.configFile."mprisence/config.toml".source =
+  files.".config/mprisence/config.toml".source =
     (pkgs.formats.toml { }).generate "mprisence-config.toml"
       {
         allowed_players = [ "player:clementine" ];
@@ -14,17 +25,21 @@
         cover.provider.provider = [ ];
       };
 
-  systemd.user.services.mprisence = {
-    Unit = {
-      Description = "Discord Rich Presence for Clementine";
-      After = [ "graphical-session.target" ];
-      PartOf = [ "graphical-session.target" ];
-    };
-    Service = {
-      ExecStart = lib.getExe pkgs.mprisence;
-      Restart = "on-failure";
-      RestartSec = 5;
-    };
-    Install.WantedBy = [ "graphical-session.target" ];
+  systemdUserServices."mprisence.service" = {
+    text = ''
+      [Unit]
+      Description=Discord Rich Presence for Clementine
+      After=graphical-session.target
+      PartOf=graphical-session.target
+
+      [Service]
+      ExecStart=${lib.getExe pkgs.mprisence}
+      Restart=on-failure
+      RestartSec=5
+
+      [Install]
+      WantedBy=graphical-session.target
+    '';
+    wantedBy = [ "graphical-session.target" ];
   };
 }

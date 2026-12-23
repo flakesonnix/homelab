@@ -34,7 +34,7 @@
   # Match the supported Niri shortcuts, but use Super instead of Alt in dwl.
   lucy.dwlScroll.settings =
     lib.recursiveUpdate
-      (import ../../../pkgs/dwl-scroll/niri-keybinds.nix {
+      (import ../../../pkgs/dwl-scroll/keybinds.nix {
         inherit pkgs;
         # Let the module use the host's themed terminal package.
         terminal = null;
@@ -125,12 +125,6 @@
   # (Linux microVM .38 and Windows VM .40, see hosts/mireo/wiki-pages/
   # dienste/gaming.txt).
   environment.systemPackages = [ pkgs.moonlight-qt ];
-
-  # Home Manager activation must never abort the whole switch because
-  # a stale .hm-backup already exists (p53, 2026-12-17: gtkrc-2.0
-  # clobber failed home-manager-lucy.service). Move conflicts aside
-  # with a timestamp suffix instead of the fixed .hm-backup name.
-  home-manager.backupCommand = "mv $HOME/$1 $HOME/$1.hm-backup-$(date +%Y%m%d%H%M%S)";
 
   # Podman rootless für lucy; Container können sich per Namen auflösen.
   virtualisation.podman = {

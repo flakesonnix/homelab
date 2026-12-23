@@ -1,5 +1,5 @@
-# p53's Niri shortcuts, with Alt replaced by Super. Only supported dwl actions
-# are bound; this does not add Niri's overview/dynamic workspace/layout features.
+# p53's dwl-scroll shortcuts (Super instead of Alt). Only supported dwl actions
+# are bound; this does not add overview/dynamic workspace/layout features.
 {
   pkgs,
   terminal ? pkgs.callPackage ../st-wayland { },

@@ -24,7 +24,6 @@ let
   frameworkWebui = import ./framework/webui.nix;
   frameworkHost = import ./framework/host.nix;
   frameworkHome = import ./framework/home.nix;
-  frameworkNiri = import ./framework/niri.nix;
   frameworkWaybar = import ./framework/waybar.nix;
 
   compat = {
@@ -82,7 +81,6 @@ in
     webui = frameworkWebui;
     host = frameworkHost;
     home = frameworkHome;
-    niri = frameworkNiri;
     waybar = frameworkWaybar;
   };
 }

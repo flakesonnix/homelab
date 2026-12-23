@@ -1,18 +1,15 @@
 {
   lib,
-  osConfig,
   pkgs,
+  osConfig,
   ...
 }:
 let
   # Declared by modules/nixos/plasma.nix; absent on hosts without the profile.
-  mac =
-    osConfig.lucy.plasma.macos or {
-      enable = false;
-      theme = "dark";
-      accent = "#0a84ff";
-    };
-  isLight = mac.theme == "light";
+  # No gating here: plasma.nix (A10) gates this data function on mac.enable.
+  mac = osConfig.lucy.plasma.macos or { };
+  isLight = (mac.theme or "dark") == "light";
+  accent = mac.accent or "#0a84ff";
 
   schemeName = if isLight then "MacOSLight" else "MacOSDark";
   lookAndFeel = if isLight then "org.kde.breeze.desktop" else "org.kde.breezedark.desktop";
@@ -41,8 +38,6 @@ let
     toStringRgb (
       lib.zipListsWith (x: y: lib.max 0 (lib.min 255 (x * (1 - t) + y * t))) (channels a) (channels b)
     );
-
-  inherit (mac) accent;
 
   # macOS-neutral palette in Breeze format: group -> key -> hex colour.
   # One source feeds both the .colors file and the inline kdeglobals groups.
@@ -190,144 +185,304 @@ let
     };
   };
 
-  # Store paths only: vertical navy -> near-black gradient with a soft centred
-  # glow; a little seeded noise hides 8-bit banding without breaking
-  # reproducibility.
-  wallpaper = pkgs.runCommand "wallpaper-macos-dark.png" { } ''
-    ${pkgs.imagemagick}/bin/magick -size 3840x2160 gradient:'#1d2747-#0b0c10' \
-      \( -size 3840x2160 radial-gradient:'rgba(86,118,214,0.42)'-'rgba(0,0,0,0)' \) \
-      -compose over -composite -seed 42 -attenuate 0.006 +noise Uniform -depth 8 PNG24:$out
-  '';
+  # plasma-manager fonts.nix/qfont.nix fontToString, for the fields used
+  # here (styleHint anyStyle=5, style normal, strategy default=1, ...).
+  fontToString =
+    {
+      family,
+      pointSize,
+      weight ? "normal",
+    }:
+    let
+      weights = {
+        normal = "400";
+        demiBold = "600";
+        bold = "700";
+      };
+    in
+    "${family},${toString pointSize},-1,5,${
+      weights.${weight} or (toString weight)
+    },0,0,0,0,0,0,0,0,0,0,1";
+
+  fonts = {
+    general = {
+      family = "Inter";
+      pointSize = 10;
+    };
+    fixedWidth = {
+      family = "Iosevka";
+      pointSize = 11;
+    };
+    small = {
+      family = "Inter";
+      pointSize = 8;
+    };
+    toolbar = {
+      family = "Inter";
+      pointSize = 10;
+    };
+    menu = {
+      family = "Inter";
+      pointSize = 10;
+    };
+    windowTitle = {
+      family = "Inter";
+      pointSize = 10;
+      # macOS titles are semibold at the same nominal size.
+      weight = "demiBold";
+    };
+  };
+
+  # Render group -> key -> value like plasma-manager's write_config.py on a
+  # fresh/reset file: groups and keys sorted, groups separated by a blank
+  # line, bool as true/false, KDE escape for \, =, [, ], control chars.
+  renderIni =
+    groups:
+    let
+      escapeIni =
+        s:
+        lib.replaceStrings
+          [
+            "\\"
+            "="
+            "["
+            "]"
+            "\n"
+            "\t"
+            "\r"
+          ]
+          [
+            "\\\\"
+            "\\x3d"
+            "\\x5b"
+            "\\x5d"
+            "\\n"
+            "\\t"
+            "\\r"
+          ]
+          (toString s);
+      stringify = v: if lib.isBool v then lib.boolToString v else toString v;
+      nonempty = lib.filterAttrs (_: v: v != { }) groups;
+    in
+    lib.concatStringsSep "\n\n" (
+      lib.mapAttrsToList (
+        group: entries:
+        let
+          present = lib.filterAttrs (_: v: v != null) entries;
+        in
+        "[${escapeIni group}]\n"
+        + lib.concatStringsSep "\n" (
+          lib.mapAttrsToList (k: v: "${escapeIni k}=${escapeIni (stringify v)}") present
+        )
+      ) nonempty
+    )
+    + "\n";
+
+  # Look-only kdeglobals groups. Shared files (kdeglobals/kwinrc/kcminputrc)
+  # overlap the kwin/apps siblings: A10 must INI-merge groups, its current
+  # shallow // merge would clobber these texts (see report).
+  kdeglobals = {
+    General = {
+      ColorScheme = schemeName;
+      font = fontToString fonts.general;
+      fixed = fontToString fonts.fixedWidth;
+      smallestReadableFont = fontToString fonts.small;
+      toolBarFont = fontToString fonts.toolbar;
+      menuFont = fontToString fonts.menu;
+    };
+    UiSettings.ColorScheme = schemeName;
+    Icons.Theme = iconTheme;
+    # KColorSchemeManager's own key accepts the scheme name.
+    KDE = {
+      LookAndFeelPackage = lookAndFeel;
+      widgetStyle = "Breeze";
+      contrast = "4";
+      # macOS double-click tolerance (KDE default is 400ms).
+      DoubleClickInterval = 500;
+    };
+    WM.activeFont = fontToString fonts.windowTitle;
+  }
+  // inlinePalette
+  // {
+    WM = inlinePalette.WM // {
+      activeFont = fontToString fonts.windowTitle;
+    };
+  };
+
+  # Breeze decoration without a frame border: macOS windows are defined by
+  # their shadow only. `None` removes every border; `BorderSizeAuto` must
+  # be off for the kwinrc value to apply (kwindecorationsettings.kcfg).
+  kwinrc."org.kde.kdecoration2" = {
+    library = "org.kde.breeze";
+    theme = "Breeze";
+    BorderSize = "None";
+    BorderSizeAuto = false;
+  };
+
+  # Cursor: PM writes Mouse.cursorSize here and marks cursorTheme
+  # persistent (owned by its apply_themes startup script, dropped below).
+  # Rendered statically so the theme survives without that script; this is
+  # the one intentional deviation from a fresh write_config.py rendering,
+  # which contains cursorSize only and gains cursorTheme after first login.
+  kcminputrc.Mouse = {
+    cursorSize = 32;
+    cursorTheme = "HelloKittyPeachMilkDonut";
+  };
 in
 {
-  config = lib.mkIf mac.enable {
+  # No packages: plasma-manager adds none for look attrs (fonts/icons/cursor
+  # packages come from NixOS fonts/systemPackages and stylix, not PM/HM).
+  packages = [ ];
+
+  files = {
+    ".config/kdeglobals".text = renderIni kdeglobals;
+    ".config/plasmarc".text = renderIni {
+      Theme.name = "default";
+    };
+    ".config/kwinrc".text = renderIni kwinrc;
+    ".config/kcminputrc".text = renderIni kcminputrc;
+
+    # Desktop scripts (wallpaper + digital-clock widget + cursor theme),
+    # replicated from plasma-manager's generated files (run via the shared
+    # run_all.sh autostart runner emitted by panels.nix). Texts are the
+    # byte-identical baseline plasma-manager generated for this config.
+    ".local/share/plasma-manager/data/desktop_script_wallpaper_picture.js".text = ''
+      let allDesktops = desktops();
+      for (const desktop of allDesktops) {
+          desktop.wallpaperPlugin = "org.kde.image";
+          desktop.currentConfigGroup = ["Wallpaper", "org.kde.image", "General"];
+          let image = "file:///nix/store/kn8hg1gj6kz68sl6ih1icy5zxv9vvfxi-wallpaper-macos-dark.png";
+          if (image) {
+            desktop.writeConfig("Image", image);
+          }
+          desktop.writeConfig("FillMode", "2");
+      }
+    '';
+    ".local/share/plasma-manager/scripts/3_desktop_script_wallpaper_picture.sh" = {
+      mode = "copy";
+      permissions = "0755";
+      text = ''
+        #!/bin/sh
+        last_update="$(sha256sum /home/lucy/.local/share/plasma-manager/data/desktop_script_wallpaper_picture.js)"
+        last_update_file=/home/lucy/.local/share/plasma-manager/last_run_desktop_script_wallpaper_picture
+        if [ -f "$last_update_file" ]; then
+          stored_last_update=$(cat "$last_update_file")
+        fi
+
+        if ! [ "$last_update" = "$stored_last_update" ]; then
+          echo "Running script: desktop_script_wallpaper_picture"
+          success=1
+          trap 'success=0' ERR
+
+        qdbus org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$(cat /home/lucy/.local/share/plasma-manager/data/desktop_script_wallpaper_picture.js)"
+
+
+          if [ $success -eq 1 ]; then
+            echo "$last_update" > "$last_update_file"
+
+          fi
+        fi
+      '';
+    };
+    ".local/share/plasma-manager/data/desktop_script_set_desktop_widgets.js".text = ''
+      // Desktop widgets
+      let allDesktops = desktops();
+
+      // Remove all desktop widgets
+      allDesktops.forEach((desktop) => {
+        desktop.widgets().forEach((widget) => {
+          widget.remove();
+        });
+      });
+
+      const desktopWidgets = {};
+      for (const desktop of allDesktops.filter(d => true)) {
+        desktopWidgets["org.kde.plasma.digitalclock"] = desktop.addWidget("org.kde.plasma.digitalclock", 1576, 56, 320, 180);
+        var w = desktopWidgets["org.kde.plasma.digitalclock"];
+      w.currentConfigGroup = ["Appearance"];
+      w.writeConfig("autoFontAndSize", false);
+      w.writeConfig("boldText", true);
+      w.writeConfig("dateDisplayFormat", 2);
+      w.writeConfig("dateFormat", "longDate");
+      w.writeConfig("firstDayOfWeek", 1);
+      w.writeConfig("fontFamily", "Inter");
+      w.writeConfig("fontSize", 30);
+      w.writeConfig("fontWeight", 50);
+      w.writeConfig("showDate", true);
+      w.writeConfig("showSeconds", 0);
+      w.writeConfig("use24hFormat", 2);
+
+
+      }
+    '';
+    ".local/share/plasma-manager/scripts/2_desktop_script_set_desktop_widgets.sh" = {
+      mode = "copy";
+      permissions = "0755";
+      text = ''
+        #!/bin/sh
+        last_update="$(sha256sum /home/lucy/.local/share/plasma-manager/data/desktop_script_set_desktop_widgets.js)"
+        last_update_file=/home/lucy/.local/share/plasma-manager/last_run_desktop_script_set_desktop_widgets
+        if [ -f "$last_update_file" ]; then
+          stored_last_update=$(cat "$last_update_file")
+        fi
+
+        if ! [ "$last_update" = "$stored_last_update" ]; then
+          echo "Running script: desktop_script_set_desktop_widgets"
+          success=1
+          trap 'success=0' ERR
+
+        qdbus org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$(cat /home/lucy/.local/share/plasma-manager/data/desktop_script_set_desktop_widgets.js)"
+
+
+          if [ $success -eq 1 ]; then
+            echo "$last_update" > "$last_update_file"
+
+          fi
+        fi
+      '';
+    };
+    ".local/share/plasma-manager/scripts/1_script_apply_themes.sh" = {
+      mode = "copy";
+      permissions = "0755";
+      text = ''
+        #!/bin/sh
+        last_update="$(sha256sum $0)"
+        last_update_file=/home/lucy/.local/share/plasma-manager/last_run_script_apply_themes
+        if [ -f "$last_update_file" ]; then
+          stored_last_update=$(cat "$last_update_file")
+        fi
+
+        if ! [ "$last_update" = "$stored_last_update" ]; then
+          echo "Running script: script_apply_themes"
+          success=1
+          trap 'success=0' ERR
+
+
+        plasma-apply-cursortheme HelloKittyPeachMilkDonut --size 32
+
+
+
+          if [ $success -eq 1 ]; then
+            echo "$last_update" > "$last_update_file"
+
+          fi
+        fi
+      '';
+    };
+
     # KColorSchemeManager/KCM look schemes up under
-    # $XDG_DATA_HOME/color-schemes (kcolorschememanager.cpp,
-    # plasma-workspace kcms/colors/colorsmodel.cpp). Both variants are
-    # installed so the other one stays selectable in System Settings.
-    xdg.dataFile = {
-      "color-schemes/MacOSDark.colors".source = colorSchemes.MacOSDark;
-      "color-schemes/MacOSLight.colors".source = colorSchemes.MacOSLight;
-    };
-
-    programs.plasma = {
-      fonts = {
-        general = {
-          family = "Inter";
-          pointSize = 10;
-        };
-        fixedWidth = {
-          family = "Iosevka";
-          pointSize = 11;
-        };
-        small = {
-          family = "Inter";
-          pointSize = 8;
-        };
-        toolbar = {
-          family = "Inter";
-          pointSize = 10;
-        };
-        menu = {
-          family = "Inter";
-          pointSize = 10;
-        };
-        windowTitle = {
-          family = "Inter";
-          pointSize = 10;
-          # macOS titles are semibold at the same nominal size.
-          weight = "demiBold";
-        };
-      };
-
-      configFile = {
-        # Shallow merge: the KDE group is defined once, with all of its keys.
-        kdeglobals = {
-          General.ColorScheme = schemeName;
-          # KColorSchemeManager's own key; accepts the scheme name.
-          UiSettings.ColorScheme = schemeName;
-          Icons.Theme = iconTheme;
-          KDE = {
-            LookAndFeelPackage = lookAndFeel;
-            widgetStyle = "Breeze";
-            contrast = "4";
-            # macOS double-click tolerance (KDE default is 400ms).
-            DoubleClickInterval = 500;
-          };
-        }
-        // inlinePalette;
-        plasmarc.Theme.name = "default";
-        # Breeze decoration without a frame border: macOS windows
-        # are defined by their shadow only. `None` removes every
-        # border (Tiny would still draw a ~4px frame); edges stay
-        # resizable via KWin's window-edge grabbing. `BorderSizeAuto`
-        # must be off for the kwinrc value to apply
-        # (kwindecorationsettings.kcfg).
-        kwinrc."org.kde.kdecoration2" = {
-          library = "org.kde.breeze";
-          theme = "Breeze";
-          BorderSize = "None";
-          BorderSizeAuto = false;
-        };
-      };
-
-      # plasma-manager's wallpaper option is a desktop script that sets the
-      # org.kde.image plugin (Image, FillMode) on every desktop.
-      workspace = {
-        inherit wallpaper;
-        wallpaperFillMode = "preserveAspectCrop";
-        # Same cursor the GTK side already uses (stylix pointerCursor
-        # package, modules/home/stylix.nix) — with the KDE target off,
-        # kcminputrc is the only place the Plasma session reads it.
-        cursor = {
-          theme = "HelloKittyPeachMilkDonut";
-          size = 32;
-        };
-      };
-
-      # Desktop clock widget, top-right like macOS Sonoma widgets.
-      # PM wires this as a priority-2 desktopScript (addWidget), so
-      # containment/applet ids are assigned by plasmashell at runtime
-      # and cannot collide with the panel applets. Positions are
-      # absolute logical px for p53's 1920x1080 screen: 1920 - 24px
-      # margin - 320px width. The script wipes GUI-added desktop
-      # widgets on each activation — declarative only.
-      desktop.widgets = [
-        {
-          digitalClock = {
-            position = {
-              horizontal = 1576;
-              vertical = 56;
-            };
-            size = {
-              width = 320;
-              height = 180;
-            };
-            screen = "all";
-            date = {
-              enable = true;
-              format = "longDate";
-              position = "belowTime";
-            };
-            time = {
-              format = "24h";
-              showSeconds = "never";
-            };
-            calendar.firstDayOfWeek = "monday";
-            font = {
-              family = "Inter";
-              size = 30;
-              bold = true;
-            };
-          };
-        }
-      ];
-    };
-
-    # Stylix's Qt target sets qt.style.name = "kvantum", which Home Manager
-    # exports as QT_STYLE_OVERRIDE and restyles QWidget KDE apps away from
-    # Breeze. With the target off the Plasma session reads style, fonts and
-    # icons from kdeglobals and nothing else sets Qt environment variables.
-    stylix.targets.qt.enable = lib.mkForce false;
+    # $XDG_DATA_HOME/color-schemes. Both variants are installed so the
+    # other one stays selectable in System Settings.
+    ".local/share/color-schemes/MacOSDark.colors".source = colorSchemes.MacOSDark;
+    ".local/share/color-schemes/MacOSLight.colors".source = colorSchemes.MacOSLight;
   };
+
+  sessionVariables = { };
+  systemdUserServices = { };
+  dconf = { };
+
+  # workspace.wallpaper/desktop.widgets/cursor.theme desktopScripts were
+  # recovered above as static files (previously dropped). stylix.targets.qt
+  # .enable=false is handled by the stylix subsystem's stylixNixos (NixOS qt
+  # target kept disabled there).
 }

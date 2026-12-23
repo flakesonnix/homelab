@@ -5,11 +5,28 @@
 }:
 let
   host = self.nixosConfigurations.p53.config;
-  home = host.home-manager.users.lucy;
-  conf = home.xdg.configFile."halloy/config.toml".source;
+  home = host.homeEnv.lucy;
+  halloyPkg = lib.head (builtins.filter (p: lib.getName p == "halloy") home.packages);
+  conf = halloyPkg.passthru.configuration."config.toml".path;
+  settings = halloyPkg.passthru.configuration.settings;
   secret = host.sops.secrets."halloy/sso-password";
 in
-assert lib.any (p: lib.getName p == "halloy") home.home.packages;
+assert lib.any (p: lib.getName p == "halloy") home.packages;
+assert
+  settings == {
+    servers.mireo = {
+      server = "mireo.home.arpa";
+      port = 6697;
+      use_tls = true;
+      root_cert_path = "/etc/ssl/certs/lucy-ca.crt";
+      nickname = "lucy";
+      sasl.plain = {
+        username = "lucy";
+        password_file = "/run/secrets/halloy/sso-password";
+      };
+    };
+    buffer.chathistory.infinite_scroll = true;
+  };
 assert secret.key == "lldap/users/lucy";
 assert secret.owner == "lucy" && secret.mode == "0400";
 assert secret.path == "/run/secrets/halloy/sso-password";
@@ -38,7 +55,7 @@ pkgs.runCommand "halloy-soju-check"
     assert config["buffer"]["chathistory"]["infinite_scroll"] is True
     PY
     openssl verify -CAfile ${../pkgs/lucy-ca/root.crt} -verify_hostname mireo.home.arpa ${../pkgs/lucy-ca/wildcard.crt}
-    ${lib.getExe pkgs.halloy} --version
-    test -f ${pkgs.halloy}/share/applications/org.squidowl.halloy.desktop
+    ${lib.getExe halloyPkg} --version
+    test -f ${halloyPkg}/share/applications/org.squidowl.halloy.desktop
     touch "$out"
   ''

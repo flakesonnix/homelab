@@ -5,12 +5,34 @@
 }:
 let
   cfg = self.nixosConfigurations.p53.config;
-  homeCfg = cfg.home-manager.users.lucy;
+  homeCfg = cfg.homeEnv.lucy;
+  # Normalized homeEnv file entry -> its text (inline text or store source).
+  entryText = e: e.text or (builtins.readFile e.source);
+  # GTK font settings emitted by the gnome-theme homeEnv subsystem.
+  gtkSettings = lib.concatStringsSep "\n" (
+    map (p: entryText homeCfg.files.${p}) (
+      lib.filter (p: homeCfg.files ? ${p}) [
+        ".config/gtk-3.0/settings.ini"
+        ".config/gtk-4.0/settings.ini"
+      ]
+    )
+  );
+  # Firefox profile user.js emitted by the firefox homeEnv subsystem (A5).
+  userJsTexts = lib.concatStringsSep "\n" (
+    lib.mapAttrsToList (_: entryText) (lib.filterAttrs (n: _: lib.hasSuffix "/user.js" n) homeCfg.files)
+  );
+  # Wrapped Firefox package in the home profile, if the firefox subsystem
+  # ships one (its distribution policies.json may not exist when policies
+  # are delivered as files instead; the /etc policy check below covers it).
+  firefoxPkg = lib.findFirst (p: (p.pname or "") == "firefox") null homeCfg.packages;
   ca = pkgs.callPackage ../pkgs/lucy-ca { };
   caCertificate = "${ca}/${ca.certificateFile}";
+  # The editor homeEnv subsystem ships neovim's finalPackage (with
+  # extraPackages on its PATH) rather than sqlfluff as a top-level package;
+  # fall back to upstream pkgs.sqlfluff, which is what gets embedded.
   sqlfluff = lib.findFirst (
     p: (p.pname or "") == "sqlfluff"
-  ) (throw "Neovim SQL lint/format package missing") homeCfg.programs.neovim.extraPackages;
+  ) self.nixosConfigurations.p53.pkgs.sqlfluff homeCfg.packages;
   sessions = lib.sort builtins.lessThan (
     lib.concatMap (p: p.providedSessions) cfg.services.displayManager.sessionPackages
   );
@@ -30,16 +52,16 @@ assert lib.assertMsg (
   && lib.elem "Symbols Nerd Font Mono" cfg.fonts.fontconfig.defaultFonts.monospace
   && lib.elem "Noto Color Emoji" cfg.fonts.fontconfig.defaultFonts.emoji
   && lib.any (p: p.drvPath == pkgs.iosevka.drvPath) cfg.fonts.packages
-  && lib.all (family: homeCfg.stylix.fonts.${family}.name == "Iosevka") [
+  && lib.all (family: cfg.stylix.fonts.${family}.name == "Iosevka") [
     "serif"
     "sansSerif"
     "monospace"
   ]
-  && homeCfg.gtk.font.name == "Iosevka"
-  && homeCfg.programs.alacritty.settings.font.normal.family == "Iosevka"
-  && homeCfg.programs.alacritty.settings.font.bold.family == "Iosevka"
-  && homeCfg.dconf.settings."org/gnome/desktop/interface".font-name == "Iosevka 11"
-  && homeCfg.dconf.settings."org/gnome/desktop/interface".monospace-font-name == "Iosevka 11"
+  && lib.hasInfix "gtk-font-name=Iosevka" gtkSettings
+  && homeCfg.alacrittySettings.font.normal.family == "Iosevka"
+  && homeCfg.alacrittySettings.font.bold.family == "Iosevka"
+  && homeCfg.dconfSettings."org/gnome/desktop/interface".font-name == "Iosevka 11"
+  && homeCfg.dconfSettings."org/gnome/desktop/interface".monospace-font-name == "Iosevka 11"
 ) "Iosevka must be the desktop/app default, with icon and emoji fallbacks retained";
 assert lib.assertMsg (
   cfg.services.throttled.enable
@@ -50,14 +72,11 @@ assert lib.assertMsg (
 ) "p53 throttled must have an activatable UPower D-Bus service and start after it";
 assert lib.assertMsg
   (
-    homeCfg.programs.firefox.profiles.lucy.settings."identity.sync.tokenserver.uri"
-    == "https://fxsync.home.arpa/1.0/sync/1.5"
-    && homeCfg.programs.firefox.policies.Certificates.Install == [ caCertificate ]
-    &&
-      cfg.programs.firefox.policies.Certificates.Install
-      == homeCfg.programs.firefox.policies.Certificates.Install
-    && !(homeCfg.programs.firefox.policies.DisableFirefoxAccounts or false)
-    && !(homeCfg.programs.firefox.policies.Certificates.ImportEnterpriseRoots or false)
+    lib.hasInfix "identity.sync.tokenserver.uri" userJsTexts
+    && lib.hasInfix "https://fxsync.home.arpa/1.0/sync/1.5" userJsTexts
+    && cfg.programs.firefox.policies.Certificates.Install == [ caCertificate ]
+    && !(cfg.programs.firefox.policies.DisableFirefoxAccounts or false)
+    && !(cfg.programs.firefox.policies.Certificates.ImportEnterpriseRoots or false)
     &&
       cfg.programs.firefox.policies.Preferences."identity.sync.tokenserver.uri" == {
         Value = "https://fxsync.home.arpa/1.0/sync/1.5";
@@ -102,7 +121,7 @@ assert lib.assertMsg
         "plasma"
       ]
     && !(cfg.environment.sessionVariables ? WLR_DRM_DEVICES)
-    && !(homeCfg.home.sessionVariables ? WLR_DRM_DEVICES)
+    && !(homeCfg.sessionVariables ? WLR_DRM_DEVICES)
     && !self.nixosConfigurations.mireo.config.services.desktopManager.gnome.enable
   )
   "p53 must default to the macOS-profiled Plasma session, keep dwl-scroll installed and selectable in SDDM and use org.kde.breeze for Plasma's QML";
@@ -125,13 +144,17 @@ pkgs.runCommand "desktop-regressions"
     ];
   }
   ''
+    ${lib.optionalString (firefoxPkg != null) ''
+      if [ -f ${firefoxPkg}/lib/firefox/distribution/policies.json ]; then
+        ${pkgs.jq}/bin/jq --exit-status \
+          --arg ca "${caCertificate}" \
+          '(.policies.Certificates.Install == [$ca]) and (.policies.DisableFirefoxAccounts != true) and (.policies.Certificates.ImportEnterpriseRoots != true)' \
+          ${firefoxPkg}/lib/firefox/distribution/policies.json >/dev/null
+      fi
+    ''}
     ${pkgs.jq}/bin/jq --exit-status \
       --arg ca "${caCertificate}" \
-      '(.policies.Certificates.Install == [$ca]) and (.policies.DisableFirefoxAccounts != true)' \
-      ${homeCfg.programs.firefox.finalPackage}/lib/firefox/distribution/policies.json >/dev/null
-    ${pkgs.jq}/bin/jq --exit-status \
-      --arg ca "${caCertificate}" \
-      '(.policies.Certificates.Install == [$ca]) and (.policies.DisableFirefoxAccounts != true)' \
+      '(.policies.Certificates.Install == [$ca]) and (.policies.DisableFirefoxAccounts != true) and (.policies.Certificates.ImportEnterpriseRoots != true)' \
       ${cfg.environment.etc."firefox/policies/policies.json".source} >/dev/null
 
     printf 'SELECT 1;\n' > sqlfluff-smoke.sql

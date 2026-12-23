@@ -1,59 +1,61 @@
 {
-  config,
   lib,
   pkgs,
-  frameworkLib,
+  wrappers,
+  toggles,
+  stylixColors,
   ...
 }:
 let
-  colors = config.lib.stylix.colors.withHashtag;
-in
-{
-  config = lib.mkIf config.programs.zathura.enable {
-    programs.zathura = {
-      extraConfig = ''
-        set default-zoom fit-width
-        set adjust-open best-fit
-        set font "Iosevka 12"
-        set recolor false
-        set scroll-page-aware true
-        set selection-clipboard clipboard
-        set window-title-basename true
-        set synctex true
-        set page-padding 12
-        set scroll-wrap true
-        set advance-presentation-wrap true
-        set zoom-center true
-        set highlight-color "${colors.base0D}66"
-        set highlight-active-color "${colors.base0A}66"
-        set search-hilight-color "${colors.base0A}66"
-        set search-hilight-active-color "${colors.base0D}66"
-        set link-color "${colors.base0C}"
-        set link-active-color "${colors.base0B}"
-        set form-field-background "${colors.base01}"
-        set form-field-border-color "${colors.base02}"
-        set statusbar-fg "${colors.base05}"
-        set statusbar-bg "${colors.base00}"
-        set inputbar-fg "${colors.base05}"
-        set inputbar-bg "${colors.base01}"
-        set notification-fg "${colors.base05}"
-        set notification-bg "${colors.base00}"
-        set notification-error-fg "${colors.base08}"
-        set notification-error-bg "${colors.base00}"
-        set index-fg "${colors.base05}"
-        set index-bg "${colors.base00}"
-        set index-active-fg "${colors.base00}"
-        set index-active-bg "${colors.base0D}"
-        set completion-fg "${colors.base05}"
-        set completion-bg "${colors.base01}"
-        set completion-highlight-fg "${colors.base00}"
-        set completion-highlight-bg "${colors.base0D}"
-      '';
+  colors = stylixColors;
+  zathuraWrapped =
+    (wrappers.wrapperModules.zathura.apply {
+      inherit pkgs;
+      settings = {
+        default-zoom = "fit-width";
+        adjust-open = "best-fit";
+        font = "Iosevka 12";
+        recolor = false;
+        scroll-page-aware = true;
+        selection-clipboard = "clipboard";
+        window-title-basename = true;
+        synctex = true;
+        page-padding = 12;
+        scroll-wrap = true;
+        advance-presentation-wrap = true;
+        zoom-center = true;
+        highlight-color = "${colors.base0D}66";
+        highlight-active-color = "${colors.base0A}66";
+        search-hilight-color = "${colors.base0A}66";
+        search-hilight-active-color = "${colors.base0D}66";
+        link-color = "${colors.base0C}";
+        link-active-color = "${colors.base0B}";
+        form-field-background = "${colors.base01}";
+        form-field-border-color = "${colors.base02}";
+        statusbar-fg = "${colors.base05}";
+        statusbar-bg = "${colors.base00}";
+        inputbar-fg = "${colors.base05}";
+        inputbar-bg = "${colors.base01}";
+        notification-fg = "${colors.base05}";
+        notification-bg = "${colors.base00}";
+        notification-error-fg = "${colors.base08}";
+        notification-error-bg = "${colors.base00}";
+        index-fg = "${colors.base05}";
+        index-bg = "${colors.base00}";
+        index-active-fg = "${colors.base00}";
+        index-active-bg = "${colors.base0D}";
+        completion-fg = "${colors.base05}";
+        completion-bg = "${colors.base01}";
+        completion-highlight-fg = "${colors.base00}";
+        completion-highlight-bg = "${colors.base0D}";
+      };
       mappings = {
         D = "toggle_page_mode";
         i = "recolor";
         r = "reload";
       };
-    };
-  };
+    }).wrapper;
+in
+lib.optionalAttrs (toggles.zathura.enable or false) {
+  packages = [ zathuraWrapped ];
 }
