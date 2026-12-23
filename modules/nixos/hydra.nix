@@ -165,8 +165,6 @@ in
     ]
     # Declarative baseline; hydra-secrets-setup re-creates this after the
     # volume mount in case tmpfiles ran before it (see there).
-    ++ lib.optional (cfg.postgresHost == null) (
-      "d ${cfg.dataDir}/postgresql 0700 postgres postgres - -"
-    );
+    ++ lib.optional (cfg.postgresHost == null) "d ${cfg.dataDir}/postgresql 0700 postgres postgres - -";
   };
 }
