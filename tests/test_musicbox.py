@@ -8,12 +8,93 @@ from http.server import ThreadingHTTPServer
 from pathlib import Path
 from unittest.mock import Mock, patch
 from urllib.error import HTTPError
-from urllib.parse import urlencode
+from urllib.parse import parse_qs, urlencode, urlsplit
 from urllib.request import Request, urlopen
 
 spec = importlib.util.spec_from_file_location("musicbox", sys.argv.pop(1))
 musicbox = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(musicbox)
+
+BANDCAMP_SEARCH_HTML = """
+<html><head><title>Search results</title></head><body>
+<div class="searchresult">
+  <a href="https://artistone.bandcamp.com/track/first-song">First</a>
+  <div class="heading">First Song</div>
+  <div class="subhead">by Artist One</div>
+  <img src="https://f4.bcbits.com/img/a1_5.jpg" alt="">
+</div>
+<div class="searchresult">
+  <a href="https://artistone.bandcamp.com/track/first-song?from=search">First dup query</a>
+  <div class="heading">First Song Duplicate</div>
+  <div class="subhead">by Artist One</div>
+  <img src="https://f4.bcbits.com/img/a1_dup.jpg" alt="">
+</div>
+<div class="searchresult">
+  <a href="https://artistone.bandcamp.com/track/first-song/">First dup slash</a>
+  <div class="heading">First Song Again</div>
+  <div class="subhead">by Artist One</div>
+  <img src="https://f4.bcbits.com/img/a1_again.jpg" alt="">
+</div>
+<div class="searchresult">
+  <a href="https://artisttwo.bandcamp.com/track/no-title-here">No title</a>
+  <div class="subhead">by Artist Two</div>
+  <img src="https://f4.bcbits.com/img/a2_notitle.jpg" alt="">
+</div>
+<div class="searchresult">
+  <a href="https://evilbandcamp.com/track/fake-song">Fake</a>
+  <div class="heading">Fake Song</div>
+  <div class="subhead">by Evil</div>
+  <img src="https://f4.bcbits.com/img/a3_fake.jpg" alt="">
+</div>
+<div class="searchresult">
+  <a href="https://artisttwo.bandcamp.com/album/second-album">Second</a>
+  <div class="heading">Second Album</div>
+  <div class="subhead">by Artist Two</div>
+  <img src="https://f4.bcbits.com/img/a2_10.jpg" alt="">
+</div>
+<div class="searchresult">
+  <a href="https://artistthree.bandcamp.com/track/third-song">Third</a>
+  <div class="heading">Third Song</div>
+  <div class="subhead">by Artist Three</div>
+  <img src="https://f4.bcbits.com/img/a3_5.jpg" alt="">
+</div>
+</body></html>
+"""
+
+BANDCAMP_SEARCH_RESULTS = [
+    {"url": "https://artistone.bandcamp.com/track/first-song", "title": "First Song",
+     "author": "Artist One", "thumbnail": "https://f4.bcbits.com/img/a1_5.jpg", "duration": None},
+    {"url": "https://artisttwo.bandcamp.com/album/second-album", "title": "Second Album",
+     "author": "Artist Two", "thumbnail": "https://f4.bcbits.com/img/a2_10.jpg", "duration": None},
+    {"url": "https://artistthree.bandcamp.com/track/third-song", "title": "Third Song",
+     "author": "Artist Three", "thumbnail": "https://f4.bcbits.com/img/a3_5.jpg", "duration": None},
+]
+
+
+class _FakeBytesResponse:
+    def __init__(self, payload):
+        self.payload = payload
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_args):
+        pass
+
+    def read(self, size=-1):
+        return self.payload if size is None or size < 0 else self.payload[:size]
+
+
+class _FakeOpener:
+    """Records (request, timeout) calls and serves a fixed payload like an opener."""
+
+    def __init__(self, payload):
+        self.payload = payload
+        self.calls = []
+
+    def open(self, request, timeout=None):
+        self.calls.append((request, timeout))
+        return _FakeBytesResponse(self.payload)
 
 
 class FakePlayer:
@@ -835,6 +916,199 @@ class MusicboxTest(unittest.TestCase):
             with self.subTest(url=url):
                 info = musicbox.video_info(url)
                 self.assertEqual(none_video if info is None else info, none_video)
+
+    def test_bandcamp_valid_url_track_url_video_info_and_fallback(self):
+        for url in (
+            "https://artist.bandcamp.com/track/my-song",
+            "https://artist.bandcamp.com/album/my-album",
+            "https://bandcamp.com/track/my-song",
+            "https://www.bandcamp.com/track/my-song",
+            "https://artist.bandcamp.com/track/my-song?from=search",
+        ):
+            with self.subTest(url=url):
+                self.assertTrue(musicbox.valid_url(url))
+        for url in (
+            "https://evilbandcamp.com/track/my-song",
+            "https://bandcamp.com.evil.test/track/my-song",
+            "https://artist.bandcamp.com/discover",
+            "https://artist.bandcamp.com/",
+            "https://bandcamp.com/",
+            "https://artist.bandcamp.com/track/a/b",
+            "https://artist.bandcamp.com/track/",
+            "http://artist.bandcamp.com/track/my-song",
+        ):
+            with self.subTest(url=url):
+                self.assertFalse(musicbox.valid_url(url))
+                self.assertIsNone(musicbox.track_url(url))
+        for url, expected in (
+            ("https://artist.bandcamp.com/track/my-song", "https://artist.bandcamp.com/track/my-song"),
+            ("https://artist.bandcamp.com/album/my-album?from=search", "https://artist.bandcamp.com/album/my-album"),
+            ("https://bandcamp.com/track/my-song?si=x", "https://bandcamp.com/track/my-song"),
+            ("https://www.bandcamp.com/track/my-song", "https://www.bandcamp.com/track/my-song"),
+            ("https://artist.bandcamp.com/track/my-song?from=search", "https://artist.bandcamp.com/track/my-song"),
+        ):
+            with self.subTest(url=url):
+                self.assertEqual(musicbox.track_url(url), expected)
+        none_video = {"source": None, "video_id": None, "url": None, "thumbnail": None}
+        for url, canonical in (
+            ("https://artist.bandcamp.com/track/my-song", "https://artist.bandcamp.com/track/my-song"),
+            ("https://artist.bandcamp.com/album/my-album?from=search", "https://artist.bandcamp.com/album/my-album"),
+            ("https://www.bandcamp.com/track/my-song", "https://www.bandcamp.com/track/my-song"),
+            ("https://bandcamp.com/track/my-song", "https://bandcamp.com/track/my-song"),
+        ):
+            with self.subTest(url=url):
+                self.assertEqual(musicbox.video_info(url),
+                                 {"source": "bandcamp", "video_id": None, "url": canonical, "thumbnail": None})
+        for url in (
+            "https://evilbandcamp.com/track/my-song",
+            "https://bandcamp.com.evil.test/track/my-song",
+            "https://artist.bandcamp.com/discover",
+            "https://artist.bandcamp.com/",
+            "https://artist.bandcamp.com/track/a/b",
+            "http://artist.bandcamp.com/track/my-song",
+        ):
+            with self.subTest(url=url):
+                self.assertEqual(musicbox.video_info(url), none_video)
+        self.assertEqual(musicbox.fallback_title("https://artist.bandcamp.com/track/my-cool-song"),
+                         "Bandcamp · artist – my cool song")
+        self.assertEqual(musicbox.fallback_title("https://artist.bandcamp.com/album/great-album?from=search"),
+                         "Bandcamp · artist – great album")
+        self.assertEqual(musicbox.fallback_title("https://bandcamp.com/track/my-cool-song"),
+                         "Bandcamp · my cool song")
+        self.assertEqual(musicbox.fallback_title("https://www.bandcamp.com/track/my-cool-song"),
+                         "Bandcamp · my cool song")
+
+    def test_bandcamp_thumbnail_host(self):
+        self.assertIn("bcbits.com", musicbox.IMAGE_HOSTS)
+        self.assertTrue(musicbox.valid_thumbnail("https://f4.bcbits.com/img/a1_5.jpg"))
+        self.assertTrue(musicbox.valid_thumbnail("https://bcbits.com/img/a1_5.jpg"))
+        for url in (
+            "https://evil-bcbits.com/img/a1_5.jpg",
+            "https://bcbits.com.evil.test/img/a1_5.jpg",
+            "http://f4.bcbits.com/img/a1_5.jpg",
+        ):
+            with self.subTest(url=url):
+                self.assertFalse(musicbox.valid_thumbnail(url))
+
+    def test_bandcamp_results_parsing_dedupe_and_limits(self):
+        self.assertEqual(musicbox.Search.bandcamp_results(BANDCAMP_SEARCH_HTML), BANDCAMP_SEARCH_RESULTS)
+        self.assertEqual(musicbox.Search.bandcamp_results(BANDCAMP_SEARCH_HTML, 2), BANDCAMP_SEARCH_RESULTS[:2])
+        self.assertEqual(musicbox.Search.bandcamp_results(BANDCAMP_SEARCH_HTML, 1), BANDCAMP_SEARCH_RESULTS[:1])
+        with self.assertRaises(ValueError):
+            musicbox.Search.bandcamp_results(
+                '<html><head><title>Client Challenge</title></head><body><div class="searchresult"></div></body></html>')
+        with self.assertRaises(ValueError):
+            musicbox.Search.bandcamp_results("<html><body>No results found</body></html>")
+
+    def test_bandcamp_search_uses_http_search_and_cache(self):
+        self.assertIn("bandcamp", musicbox.SEARCH_SOURCES)
+        search = musicbox.Search()
+        opener = _FakeOpener(BANDCAMP_SEARCH_HTML.encode())
+        search.opener = opener
+        with patch.object(musicbox.subprocess, "run") as run:
+            self.assertEqual(search.search("bandcamp", " artist & song "), BANDCAMP_SEARCH_RESULTS)
+            self.assertEqual(search.search("bandcamp", "artist & song"), BANDCAMP_SEARCH_RESULTS)
+            run.assert_not_called()
+        self.assertEqual(len(opener.calls), 1)
+        request, timeout = opener.calls[0]
+        self.assertEqual(timeout, 10)
+        self.assertEqual(request.get_header("User-agent"), "musicbox/1.0")
+        parts = urlsplit(request.full_url)
+        self.assertEqual((parts.scheme, parts.netloc, parts.path), ("https", "bandcamp.com", "/search"))
+        self.assertEqual(parse_qs(parts.query), {"item_type": ["t"], "q": ["artist & song"]})
+        with patch.object(musicbox.subprocess, "run") as run:
+            self.assertEqual(search.search("bandcamp", "artist & song", 2), BANDCAMP_SEARCH_RESULTS[:2])
+            run.assert_not_called()
+        self.assertEqual(len(opener.calls), 2)
+        self.assertEqual(opener.calls[1][1], 10)
+
+    def test_bandcamp_title_resolver_parses_track_page(self):
+        html = b"""<html><head>
+<meta property="og:title" content="Song, by Artist">
+<meta property="og:image" content="https://f4.bcbits.com/img/a1_5.jpg">
+</head><body><iframe src="https://bandcamp.com/EmbeddedPlayer/v=2/track=331836143/"></iframe></body></html>"""
+        resolver = musicbox.TitleResolver()
+        opener = _FakeOpener(html)
+        resolver.opener = opener
+        url = "https://artist.bandcamp.com/track/song"
+        self.assertIsNone(resolver.metadata(url))
+        resolver.executor.shutdown(wait=True)
+        self.assertEqual(resolver.metadata(url),
+                         {"title": "Song", "thumbnail": "https://f4.bcbits.com/img/a1_5.jpg",
+                          "embed": "track=331836143"})
+        self.assertEqual(resolver.title(url), "Song")
+        self.assertEqual(len(opener.calls), 1)
+        request, timeout = opener.calls[0]
+        self.assertEqual(request.full_url, url)
+        self.assertEqual(timeout, 4)
+
+    def test_bandcamp_results_provider_match(self):
+        bandcamp = {"url": "https://artist.bandcamp.com/track/my-song", "title": "BC Song",
+                    "uploader": "Artist", "thumbnail": "https://f4.bcbits.com/img/a1_5.jpg", "duration": None}
+        soundcloud = {"url": "https://soundcloud.com/artist/track", "title": "SC Song", "uploader": "Artist"}
+        youtube = {"url": "https://www.youtube.com/watch?v=abc", "title": "YT Song", "uploader": "Artist"}
+        entries = [bandcamp, soundcloud, youtube]
+        bc_results = musicbox.Search.results("bandcamp", entries)
+        self.assertEqual([result["url"] for result in bc_results],
+                         ["https://artist.bandcamp.com/track/my-song"])
+        self.assertEqual(bc_results[0]["title"], "BC Song")
+        self.assertEqual(bc_results[0]["thumbnail"], "https://f4.bcbits.com/img/a1_5.jpg")
+        self.assertEqual([result["url"] for result in musicbox.Search.results("youtube", entries)],
+                         ["https://www.youtube.com/watch?v=abc"])
+        self.assertEqual([result["url"] for result in musicbox.Search.results("soundcloud", entries)],
+                         ["https://soundcloud.com/artist/track"])
+
+    def test_bandcamp_autoplay_searches_bandcamp(self):
+        entry = {"id": 6, "filename": "https://artist.bandcamp.com/track/last-song"}
+        search = Mock()
+        search.search.return_value = [{"title": "Suggested", "url": "https://other.bandcamp.com/track/follow-up?si=xyz"}]
+        autoplay = musicbox.Autoplay("unused", threading.Lock(), search)
+        autoplay.enabled = True
+        autoplay.finished = (6, entry["filename"], "Artist - Last song")
+        props = {"playlist": [entry], "idle-active": True, "pause": False}
+        with patch.object(autoplay, "player", side_effect=lambda *cmd: props.get(cmd[1])) as player:
+            autoplay.continue_after(autoplay.finished)
+            search.search.assert_called_once_with("bandcamp", "Artist")
+            loads = [cmd.args for cmd in player.call_args_list if cmd.args[0] == "loadfile"]
+            self.assertEqual(loads, [("loadfile", "https://other.bandcamp.com/track/follow-up", "append-play")])
+            self.assertIsNone(autoplay.finished)
+
+    def test_bandcamp_status_video_uses_resolver_metadata(self):
+        player = FakePlayer()
+        player.playlist = [{"id": 1, "filename": "https://artist.bandcamp.com/track/my-song?from=search",
+                            "current": True}]
+        server = ThreadingHTTPServer(("127.0.0.1", 0), musicbox.make_handler("unused", b"musicbox"))
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        base = f"http://127.0.0.1:{server.server_port}"
+
+        def status():
+            with urlopen(base + "/api/status") as response:
+                return json.load(response)
+
+        try:
+            with patch.object(musicbox, "mpv_command", player), \
+                    patch.object(musicbox.TitleResolver, "title", return_value=None), \
+                    patch.object(musicbox.TitleResolver, "metadata",
+                                 return_value={"title": "My Song",
+                                               "thumbnail": "https://f4.bcbits.com/img/a1_5.jpg",
+                                               "embed": "track=123"}) as metadata:
+                self.assertEqual(status()["video"],
+                                 {"source": "bandcamp", "video_id": "track=123",
+                                  "url": "https://artist.bandcamp.com/track/my-song",
+                                  "thumbnail": "https://f4.bcbits.com/img/a1_5.jpg"})
+                self.assertTrue(any("https://artist.bandcamp.com/track/my-song" in str(call)
+                                    for call in metadata.call_args_list))
+            with patch.object(musicbox, "mpv_command", player), \
+                    patch.object(musicbox.TitleResolver, "title", return_value=None), \
+                    patch.object(musicbox.TitleResolver, "metadata", return_value=None):
+                self.assertEqual(status()["video"],
+                                 {"source": "bandcamp", "video_id": None,
+                                  "url": "https://artist.bandcamp.com/track/my-song", "thumbnail": None})
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join()
 
 
 if __name__ == "__main__":

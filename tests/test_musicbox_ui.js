@@ -409,6 +409,17 @@ async function main() {
   interval();
   await new Promise(setImmediate);
   assert.equal(elements['video-pane'].hidden, true, 'no video source hides the pane again');
+  state.video = {source: 'bandcamp', video_id: 'track=331836143', url: 'https://boisha.bandcamp.com/track/double-glazed', thumbnail: 'https://f4.bcbits.com/img/a3870145329_5.jpg'};
+  interval();
+  await new Promise(setImmediate);
+  await new Promise(setImmediate);
+  assert.equal(elements['video-pane'].hidden, false, 'a Bandcamp track shows the video pane');
+  assert.equal(elements['video-frame'].children.length, 0, 'Bandcamp must not build an iframe (artwork fallback instead)');
+  assert.equal(elements['video-fallback'].src, 'https://f4.bcbits.com/img/a3870145329_5.jpg', 'Bandcamp pane shows the thumbnail artwork');
+  state.video = null;
+  interval();
+  await new Promise(setImmediate);
+  assert.equal(elements['video-pane'].hidden, true, 'no video source hides the Bandcamp pane again');
   assert.equal(elements['queue-list'].children[1].children.length, 3, 'login restores authenticated queue controls');
   state.permissions = undefined;
   interval();

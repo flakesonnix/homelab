@@ -13,6 +13,7 @@ import threading
 import time
 from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
+from html import unescape as html_unescape
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlencode, urlsplit
@@ -24,8 +25,8 @@ ALLOWED_HOSTS = {
     "m.soundcloud.com", "on.soundcloud.com",
 }
 MAX_BODY = 8192
-SEARCH_SOURCES = {"youtube": "ytsearch10", "soundcloud": "scsearch10"}
-IMAGE_HOSTS = ("ytimg.com", "sndcdn.com")
+SEARCH_SOURCES = {"youtube": "ytsearch10", "soundcloud": "scsearch10", "bandcamp": "bcsearch10"}
+IMAGE_HOSTS = ("ytimg.com", "sndcdn.com", "bcbits.com")
 STATIC_ASSETS = {
     "/manifest.webmanifest": (
         "application/manifest+json; charset=utf-8",
@@ -169,6 +170,21 @@ def valid_thumbnail(value):
         return False
 
 
+def _source_matches(source, hostname):
+    if not hostname:
+        return False
+    if source == "youtube":
+        return hostname in {
+            "youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com",
+            "youtu.be", "www.youtu.be",
+        }
+    if source == "soundcloud":
+        return hostname.endswith("soundcloud.com")
+    if source == "bandcamp":
+        return hostname == "bandcamp.com" or hostname.endswith(".bandcamp.com")
+    return False
+
+
 class Search:
     """Bounded, cached provider searches using the existing yt-dlp extractor."""
 
@@ -176,6 +192,9 @@ class Search:
         self.lock = threading.Lock()
         self.slots = threading.BoundedSemaphore(2)
         self.cache = OrderedDict()
+        self.opener = build_opener(NoRedirect())
+
+    _source_matches = staticmethod(_source_matches)
 
     def search(self, source, query, limit=10):
         if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 25:
@@ -196,26 +215,35 @@ class Search:
         if not self.slots.acquire(blocking=False):
             raise RuntimeError("Die Suche ist ausgelastet. Bitte gleich erneut versuchen.")
         try:
-            # Flat extraction avoids resolving/downloading every stream. Keep
-            # subprocess output off the web process's heap and cap JSON reads.
-            with tempfile.TemporaryFile() as output:
-                subprocess.run(
-                    [
-                        "yt-dlp", "--ignore-config", "--no-cache-dir", "--flat-playlist",
-                        "--dump-single-json", "--skip-download", "--no-warnings",
-                        "--socket-timeout", "8", "--retries", "1", "--extractor-retries", "1",
-                        "--", SEARCH_SOURCES[source].rstrip("0123456789") + str(limit) + ":" + query,
-                    ],
-                    stdout=output, stderr=subprocess.DEVNULL, timeout=25, check=True,
-                )
-                output.seek(0)
-                data = output.read(2 * 1024 * 1024 + 1)
-            if len(data) > 2 * 1024 * 1024:
-                raise ValueError("Search response too large")
-            entries = json.loads(data).get("entries")
-            if not isinstance(entries, list):
-                raise ValueError("Invalid search response")
-            items = self.results(source, entries, limit)
+            if source == "bandcamp":
+                search_url = "https://bandcamp.com/search?" + urlencode({"q": query, "item_type": "t"})
+                request = Request(search_url, headers={"User-Agent": "musicbox/1.0"})
+                with self.opener.open(request, timeout=10) as response:
+                    data = response.read(2 * 1024 * 1024 + 1)
+                if len(data) > 2 * 1024 * 1024:
+                    raise ValueError("Search response too large")
+                items = self.bandcamp_results(data.decode("utf-8", "replace"), limit)
+            else:
+                # Flat extraction avoids resolving/downloading every stream. Keep
+                # subprocess output off the web process's heap and cap JSON reads.
+                with tempfile.TemporaryFile() as output:
+                    subprocess.run(
+                        [
+                            "yt-dlp", "--ignore-config", "--no-cache-dir", "--flat-playlist",
+                            "--dump-single-json", "--skip-download", "--no-warnings",
+                            "--socket-timeout", "8", "--retries", "1", "--extractor-retries", "1",
+                            "--", SEARCH_SOURCES[source].rstrip("0123456789") + str(limit) + ":" + query,
+                        ],
+                        stdout=output, stderr=subprocess.DEVNULL, timeout=25, check=True,
+                    )
+                    output.seek(0)
+                    data = output.read(2 * 1024 * 1024 + 1)
+                if len(data) > 2 * 1024 * 1024:
+                    raise ValueError("Search response too large")
+                entries = json.loads(data).get("entries")
+                if not isinstance(entries, list):
+                    raise ValueError("Invalid search response")
+                items = self.results(source, entries, limit)
         except (OSError, ValueError, AttributeError, subprocess.SubprocessError) as error:
             raise RuntimeError("Suche momentan nicht verfügbar. Bitte später erneut versuchen oder einen Link einfügen.") from error
         finally:
@@ -228,6 +256,46 @@ class Search:
         return items
 
     @staticmethod
+    def bandcamp_results(html_text, limit=10):
+        if "<title>Client Challenge</title>" in html_text or "searchresult" not in html_text:
+            raise ValueError("Invalid Bandcamp search response")
+        items = []
+        seen = set()
+        for chunk in html_text.split("searchresult"):
+            if len(items) >= limit:
+                break
+            href = re.search(r'href="(https://[a-z0-9.-]+\.bandcamp\.com/(?:track|album)/[^"?#\s]+)"', chunk)
+            if not href:
+                continue
+            url = track_url(href.group(1))
+            if not url or url in seen:
+                continue
+            heading = re.search(r'class="heading">(.*?)</div>', chunk)
+            if not heading:
+                continue
+            title = " ".join(html_unescape(re.sub(r"<[^>]+>", "", heading.group(1))).split())[:300]
+            if not title:
+                continue
+            author = ""
+            subhead = re.search(r'class="subhead">(.*?)</div>', chunk)
+            if subhead:
+                text = " ".join(html_unescape(re.sub(r"<[^>]+>", "", subhead.group(1))).split())
+                if text.startswith("by "):
+                    text = text[3:]
+                author = text[:200]
+            thumb = re.search(r'<img[^>]+src="(https://[^"]*bcbits\.com[^"]*)"', chunk)
+            thumbnail = thumb.group(1) if thumb and valid_thumbnail(thumb.group(1)) else None
+            items.append({
+                "url": url,
+                "title": title,
+                "author": author,
+                "thumbnail": thumbnail,
+                "duration": None,
+            })
+            seen.add(url)
+        return items
+
+    @staticmethod
     def results(source, entries, limit=10):
         items = []
         seen = set()
@@ -235,7 +303,7 @@ class Search:
             if not isinstance(entry, dict):
                 continue
             url = next((entry.get(key) for key in ("webpage_url", "original_url", "url") if valid_url(entry.get(key))), None)
-            if not url or url in seen or ("soundcloud.com" in urlsplit(url).hostname) != (source == "soundcloud"):
+            if not url or url in seen or not _source_matches(source, urlsplit(url).hostname):
                 continue
             title = entry.get("title")
             if not isinstance(title, str) or not title.strip():
@@ -267,6 +335,16 @@ def fallback_title(url):
             return f"YouTube · {video}" if video else "YouTube-Titel"
         if parts.hostname in {"youtu.be", "www.youtu.be"}:
             return f"YouTube · {parts.path.strip('/')}"
+        if parts.hostname and (parts.hostname == "bandcamp.com" or parts.hostname.endswith(".bandcamp.com")):
+            segments = [segment for segment in parts.path.split("/") if segment]
+            if segments:
+                label = unquote(segments[-1]).replace("-", " ")
+                subdomain = parts.hostname[: -len(".bandcamp.com")] if parts.hostname.endswith(".bandcamp.com") else ""
+                if subdomain == "www":
+                    subdomain = ""
+                if label.strip():
+                    return f"Bandcamp · {subdomain} – {label}" if subdomain else f"Bandcamp · {label}"
+            return "Bandcamp · Titel"
         if parts.hostname and parts.hostname.endswith("soundcloud.com"):
             path = unquote(parts.path.strip("/"))
             return "SoundCloud · " + (path.replace("/", " – ").replace("-", " ") or "Titel")
@@ -290,7 +368,7 @@ class TitleResolver:
         self.executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="musicbox-title")
         self.opener = build_opener(NoRedirect())
 
-    def title(self, url):
+    def metadata(self, url):
         if not valid_url(url):
             return None
         now = time.monotonic()
@@ -298,30 +376,54 @@ class TitleResolver:
             cached = self.cache.get(url)
             if cached and cached[0] > now:
                 self.cache.move_to_end(url)
-                return cached[1]
+                return dict(cached[1])
             if url not in self.pending and len(self.pending) < 32:
                 self.pending.add(url)
                 self.executor.submit(self.resolve, url)
         return None
 
+    def title(self, url):
+        meta = self.metadata(url)
+        return meta["title"] if meta is not None else None
+
     def resolve(self, url):
-        title = None
+        meta = {"title": None, "thumbnail": None, "embed": None}
         try:
             host = urlsplit(url).hostname
-            endpoint = "https://soundcloud.com/oembed" if host.endswith("soundcloud.com") else "https://www.youtube.com/oembed"
-            request = Request(endpoint + "?" + urlencode({"url": url, "format": "json"}), headers={"User-Agent": "musicbox/1.0"})
-            with self.opener.open(request, timeout=4) as response:
-                data = response.read(65537)
-            if len(data) <= 65536:
-                value = json.loads(data).get("title")
-                if isinstance(value, str):
-                    title = " ".join(value.split())[:300] or None
+            if host and (host == "bandcamp.com" or host.endswith(".bandcamp.com")):
+                request = Request(url, headers={"User-Agent": "musicbox/1.0"})
+                with self.opener.open(request, timeout=4) as response:
+                    data = response.read(1024 * 1024 + 1)
+                if len(data) <= 1024 * 1024:
+                    text = data.decode("utf-8", "replace")
+                    og_title = re.search(r'property="og:title" content="([^"]*)"', text)
+                    if og_title:
+                        value = " ".join(html_unescape(og_title.group(1)).split())
+                        value = re.sub(r",\s*by(?:\s+.*)?$", "", value)
+                        meta["title"] = value[:300] or None
+                    og_image = re.search(r'property="og:image" content="([^"]*)"', text)
+                    if og_image:
+                        thumbnail = html_unescape(og_image.group(1))
+                        if valid_thumbnail(thumbnail):
+                            meta["thumbnail"] = thumbnail
+                    embed = re.search(r"EmbeddedPlayer/(?:v=2/)?(track|album)=([0-9]+)", text)
+                    if embed:
+                        meta["embed"] = f"{embed.group(1)}={embed.group(2)}"
+            else:
+                endpoint = "https://soundcloud.com/oembed" if host.endswith("soundcloud.com") else "https://www.youtube.com/oembed"
+                request = Request(endpoint + "?" + urlencode({"url": url, "format": "json"}), headers={"User-Agent": "musicbox/1.0"})
+                with self.opener.open(request, timeout=4) as response:
+                    data = response.read(65537)
+                if len(data) <= 65536:
+                    value = json.loads(data).get("title")
+                    if isinstance(value, str):
+                        meta["title"] = " ".join(value.split())[:300] or None
         except (OSError, ValueError, UnicodeError, AttributeError):
             pass
         finally:
             with self.lock:
                 self.pending.discard(url)
-                self.cache[url] = (time.monotonic() + (3600 if title else 120), title)
+                self.cache[url] = (time.monotonic() + (3600 if meta["title"] else 120), meta)
                 self.cache.move_to_end(url)
                 while len(self.cache) > 200:
                     self.cache.popitem(last=False)
@@ -334,12 +436,17 @@ def valid_url(value):
         return False
     try:
         url = urlsplit(value)
+        is_bandcamp = bool(url.hostname) and (url.hostname == "bandcamp.com" or url.hostname.endswith(".bandcamp.com"))
+        if is_bandcamp:
+            segments = [segment for segment in url.path.split("/") if segment]
+            if len(segments) != 2 or segments[0] not in {"track", "album"} or not segments[1]:
+                return False
         if url.hostname in {"youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com"}:
             if url.path not in {"/watch", "/playlist"} and not url.path.startswith(("/shorts/", "/live/", "/embed/")):
                 return False
         return (
             url.scheme == "https"
-            and url.hostname in ALLOWED_HOSTS
+            and (url.hostname in ALLOWED_HOSTS or is_bandcamp)
             and url.port in (None, 443)
             and url.username is None
             and url.password is None
@@ -354,6 +461,11 @@ def track_url(value):
     if not valid_url(value):
         return None
     parts = urlsplit(value)
+    if parts.hostname and (parts.hostname == "bandcamp.com" or parts.hostname.endswith(".bandcamp.com")):
+        segments = [segment for segment in parts.path.split("/") if segment]
+        if len(segments) == 2 and segments[0] in {"track", "album"} and segments[1]:
+            return f"https://{parts.hostname}/{segments[0]}/{segments[1]}"
+        return None
     path = parts.path.strip("/").split("/")
     if parts.hostname in {"youtu.be", "www.youtu.be"}:
         video = path[0] if len(path) == 1 else ""
@@ -390,6 +502,8 @@ def video_info(url):
             "url": canonical,
             "thumbnail": f"https://i.ytimg.com/vi/{video_id}/hqdefault.jpg",
         }
+    if hostname == "bandcamp.com" or hostname.endswith(".bandcamp.com"):
+        return {"source": "bandcamp", "video_id": None, "url": canonical, "thumbnail": None}
     if hostname.endswith("soundcloud.com"):
         return {"source": "soundcloud", "video_id": None, "url": canonical, "thumbnail": None}
     return empty
@@ -701,7 +815,8 @@ class Autoplay:
             with self.lock:
                 if self.finished is not finished or not self.exhausted_playlist(entry_id):
                     return
-            source = "soundcloud" if urlsplit(url).hostname.endswith("soundcloud.com") else "youtube"
+            hostname = urlsplit(url).hostname or ""
+            source = "bandcamp" if _source_matches("bandcamp", hostname) else "soundcloud" if _source_matches("soundcloud", hostname) else "youtube"
             # Prefer the artist when the player title has the usual Artist - Track form.
             query = " ".join("".join(c if ord(c) >= 32 else " " for c in title).split())
             results = self.search.search(source, (query.split(" - ", 1)[0] or query)[:200])
@@ -767,7 +882,7 @@ def make_handler(socket_path, html, live_html=None, *, monitor_player=False, eq_
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
-            self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline' https://www.youtube.com https://w.soundcloud.com; style-src 'unsafe-inline'; connect-src 'self'; img-src https://*.ytimg.com https://*.sndcdn.com; base-uri 'none'; frame-ancestors 'none'; frame-src https://www.youtube-nocookie.com https://www.youtube.com https://w.soundcloud.com")
+            self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline' https://www.youtube.com https://w.soundcloud.com; style-src 'unsafe-inline'; connect-src 'self'; img-src https://*.ytimg.com https://*.sndcdn.com https://*.bcbits.com; base-uri 'none'; frame-ancestors 'none'; frame-src https://www.youtube-nocookie.com https://www.youtube.com https://w.soundcloud.com")
             self.send_header("Referrer-Policy", "no-referrer")
             self.end_headers()
             self.wfile.write(body)
@@ -813,6 +928,13 @@ def make_handler(socket_path, html, live_html=None, *, monitor_player=False, eq_
                         if current >= 0 and not idle
                         else {"source": None, "video_id": None, "url": None, "thumbnail": None}
                     )
+                    if video.get("source") == "bandcamp" and video.get("url"):
+                        meta = titles.metadata(video["url"])
+                        if meta:
+                            if meta.get("thumbnail"):
+                                video["thumbnail"] = meta["thumbnail"]
+                            if meta.get("embed"):
+                                video["video_id"] = meta["embed"]
                     state = {
                         "user": self.user(),
                         "permissions": {"queue": True, "control": self.user() is not None},

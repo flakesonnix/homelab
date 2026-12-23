@@ -253,7 +253,7 @@
       <button type="button" id="tab-search" class="mode" aria-pressed="false">SUCHE</button>
     </nav>
     <div class="led-readout" aria-hidden="true"><span class="led-title" id="led-title">—</span><span class="led-state" id="led-state">Standby</span></div>
-    <div class="account"><span id="account-label">Gastmodus</span><a id="sign-in" href="/ldap-login">LDAP-Login</a><a href="/">Standard-UI</a></div>
+    <div class="account"><span id="account-label">Gastmodus</span><a id="sign-in" href="/ldap-login?next=/live">LDAP-Login</a><a href="/">Standard-UI</a></div>
   </header>
   <div class="work">
     <main class="stage">
@@ -291,7 +291,7 @@
         <ol id="strips" class="strips" aria-label="Aktueller und nächste Titel"></ol>
         <p id="queue-empty" class="hint">Deine nächsten Titel erscheinen hier.</p>
         <p id="control-hint" class="control-hint">Als Gast kannst du Titel hinzufügen. Für Pause, Skip und weitere Steuerungen bitte mit LDAP anmelden.</p>
-        <div class="feedback"><p id="message" role="status"></p><p id="login" hidden><a href="/ldap-login">Neu anmelden</a></p></div>
+        <div class="feedback"><p id="message" role="status"></p><p id="login" hidden><a href="/ldap-login?next=/live">Neu anmelden</a></p></div>
       </section>
       <section id="view-eq" hidden aria-labelledby="eq-title">
         <div class="eq-head"><h2 id="eq-title">EDIT · Hauptkanal (Stereo)</h2><button id="eq-reset" type="button" disabled>↺ Zurücksetzen</button></div>
@@ -332,7 +332,7 @@
           <h2 id="search-title">Musik suchen</h2><p>Finde Titel auf YouTube oder SoundCloud und füge sie direkt hinzu.</p>
           <form id="search-form" class="search-form">
             <label class="sr-only" for="search-source">Plattform</label>
-            <select id="search-source"><option value="youtube">YouTube</option><option value="soundcloud">SoundCloud</option></select>
+            <select id="search-source"><option value="youtube">YouTube</option><option value="soundcloud">SoundCloud</option><option value="bandcamp">Bandcamp</option></select>
             <label class="sr-only" for="search-query">Titel oder Künstler</label>
             <input id="search-query" type="search" placeholder="Titel oder Künstler …" maxlength="200" required>
             <button id="search-clear" type="button" hidden aria-label="Suche löschen">×</button>
@@ -588,7 +588,7 @@
       const cover = document.createElement('div');
       cover.className = 'search-cover';
       cover.setAttribute('aria-hidden', 'true');
-      if (typeof item.thumbnail === 'string' && /^https:\/\/(?:[a-z0-9-]+\.)*(?:ytimg|sndcdn)\.com\//i.test(item.thumbnail)) {
+      if (typeof item.thumbnail === 'string' && /^https:\/\/(?:[a-z0-9-]+\.)*(?:ytimg|sndcdn|bcbits)\.com\//i.test(item.thumbnail)) {
         const image = document.createElement('img');
         image.src = item.thumbnail;
         image.alt = '';
@@ -942,7 +942,7 @@
   let ytApiPromise = null;
   let scApiPromise = null;
   function validVideoThumb(url) {
-    return typeof url === 'string' && /^https:\/\/(?:[a-z0-9-]+\.)*(?:ytimg|sndcdn)\.com\//i.test(url);
+    return typeof url === 'string' && /^https:\/\/(?:[a-z0-9-]+\.)*(?:ytimg|sndcdn|bcbits)\.com\//i.test(url);
   }
   function setVideoHint(text) {
     const hint = $('video-hint');
@@ -1149,7 +1149,7 @@
   }
   function syncVideo(state) {
     const video = !state || state.idle || !state.video || typeof state.video !== 'object' ? null : state.video;
-    const source = video && (video.source === 'youtube' || video.source === 'soundcloud') ? video.source : null;
+    const source = video && (video.source === 'youtube' || video.source === 'soundcloud' || video.source === 'bandcamp') ? video.source : null;
     if (!source) { hideVideo(); return; }
     const youtubeId = source === 'youtube' && typeof video.video_id === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(video.video_id) ? video.video_id : '';
     let soundcloudUrl = '';
@@ -1184,6 +1184,7 @@
     }
     if (source === 'youtube' && youtubeId) buildYouTubeVideo(youtubeId, key);
     else if (source === 'soundcloud' && soundcloudUrl) buildSoundCloudVideo(soundcloudUrl, key);
+    else if (source === 'bandcamp') showVideoFallback('Bandcamp-Titel – der Ton läuft im Raum weiter.');
     else showVideoFallback('');
   }
   async function refresh() {

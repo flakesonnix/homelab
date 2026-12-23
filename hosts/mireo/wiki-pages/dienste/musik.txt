@@ -25,6 +25,8 @@ Beide Weboberflächen betten das aktuell gespielte YouTube-Video beziehungsweise
 
 Die Suche läuft live beim Tippen (mit Debounce); die Trefferzahl ist mit 10 oder 25 wählbar (''/api/search?limit=…'', serverseitig auf 1..25 validiert). „Zuletzt gesucht“-Chips liegen nur lokal im Browser (''localStorage''); ''/'' fokussiert die Suche, ''Esc''/''×'' löscht die Eingabe.
 
+Bandcamp-Links (Track- und Albumseiten der Form ''<künstler>.bandcamp.com/track|album/<slug>'') lassen sich wie YouTube/SoundCloud suchen, einfügen und abspielen; mpv/yt-dlp spielt den Audiostream. Titel und Artwork kommen aus den Metadaten der Bandcamp-Seite; die Video-Anzeige zeigt für Bandcamp das Artwork (kein eingebetteter Player, kein Doppelton), die Synchronisation läuft über die Trackidentität statt über Bildbewegung. Die Bandcamp-Suche ist Best-Effort: Schützt Bandcamp die Suchseite mit einer Bot-Challenge, zeigt die Oberfläche „Suche momentan nicht verfügbar“ — dann einfach den Track-Link einfügen.
+
 ===== Kein Ton =====
 
 <code bash>

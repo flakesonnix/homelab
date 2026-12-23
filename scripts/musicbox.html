@@ -213,7 +213,7 @@
         <h2 id="search-title">Musik suchen</h2><p>Finde Titel auf YouTube oder SoundCloud und füge sie direkt hinzu.</p>
         <form id="search-form" class="search-form">
           <label class="sr-only" for="search-source">Plattform</label>
-          <select id="search-source"><option value="youtube">YouTube</option><option value="soundcloud">SoundCloud</option></select>
+          <select id="search-source"><option value="youtube">YouTube</option><option value="soundcloud">SoundCloud</option><option value="bandcamp">Bandcamp</option></select>
           <label class="sr-only" for="search-query">Titel oder Künstler</label>
           <input id="search-query" type="search" placeholder="Titel oder Künstler …" maxlength="200" required>
           <button id="search-clear" type="button" aria-label="Suche löschen" hidden><span aria-hidden="true">×</span></button>
@@ -287,7 +287,7 @@
       const cover = document.createElement('div');
       cover.className = 'search-cover';
       cover.setAttribute('aria-hidden', 'true');
-      if (typeof item.thumbnail === 'string' && /^https:\/\/(?:[a-z0-9-]+\.)*(?:ytimg|sndcdn)\.com\//i.test(item.thumbnail)) {
+      if (typeof item.thumbnail === 'string' && /^https:\/\/(?:[a-z0-9-]+\.)*(?:ytimg|sndcdn|bcbits)\.com\//i.test(item.thumbnail)) {
         const image = document.createElement('img');
         image.src = item.thumbnail;
         image.alt = '';
@@ -709,6 +709,10 @@
       if (events.ERROR && typeof scWidget.bind === 'function') scWidget.bind(events.ERROR, () => { if (generation === videoGeneration) showVideoFallback(VIDEO_FALLBACK_TEXT); });
     } catch (_) { if (generation === videoGeneration) showVideoFallback(VIDEO_FALLBACK_TEXT); }
   }
+  function buildBandcampVideo(video, generation) {
+    videoFallbackMessage = 'Bandcamp-Titel – der Ton läuft im Raum weiter.';
+    showVideoFallback(videoFallbackMessage);
+  }
   function hideVideoPane() {
     $('video-pane').hidden = true;
     pauseVideoWidget();
@@ -716,9 +720,9 @@
   function updateVideoPane(state) {
     lastVideoState = state || null;
     const video = state && !state.idle ? state.video : null;
-    const valid = video && ((video.source === 'youtube' && typeof video.video_id === 'string' && video.video_id) || (video.source === 'soundcloud' && typeof video.url === 'string' && video.url));
+    const valid = video && ((video.source === 'youtube' && typeof video.video_id === 'string' && video.video_id) || (video.source === 'soundcloud' && typeof video.url === 'string' && video.url) || (video.source === 'bandcamp' && typeof video.url === 'string' && video.url));
     if (!valid) { hideVideoPane(); return; }
-    videoThumbnail = typeof video.thumbnail === 'string' && /^https:\/\//i.test(video.thumbnail) ? video.thumbnail : null;
+    videoThumbnail = typeof video.thumbnail === 'string' && /^https:\/\/(?:[a-z0-9-]+\.)*(?:ytimg|sndcdn|bcbits)\.com\//i.test(video.thumbnail) ? video.thumbnail : null;
     $('video-pane').classList.toggle('is-soundcloud', video.source === 'soundcloud');
     $('video-pane').hidden = false;
     const key = video.source + '|' + (video.video_id || '') + '|' + (video.url || '');
@@ -738,6 +742,7 @@
     $('video-frame').replaceChildren();
     showVideoLoading();
     if (video.source === 'youtube') buildYouTubeVideo(video, generation);
+    else if (video.source === 'bandcamp') buildBandcampVideo(video, generation);
     else buildSoundCloudVideo(video, generation);
   }
   async function refresh() {

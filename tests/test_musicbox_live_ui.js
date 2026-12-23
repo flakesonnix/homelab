@@ -340,6 +340,20 @@ async function main() {
   interval();
   await tick();
   assert.equal(elements['video-pane'].hidden, true, 'no video source hides the pane again');
+  state.video = {source: 'bandcamp', video_id: 'track=331836143', url: 'https://boisha.bandcamp.com/track/double-glazed', thumbnail: 'https://f4.bcbits.com/img/a3870145329_5.jpg'};
+  interval();
+  await tick();
+  assert.equal(elements['video-pane'].hidden, false, 'a Bandcamp track shows the video pane');
+  // Live #video-fallback sits inside #video-frame in the HTML, but the harness
+  // stubs are flat (frame children hold only script-appended nodes), so the
+  // invariant is: no IFRAME child, and any child present is the fallback image.
+  assert.equal(elements['video-frame'].children.some(child => child.tagName === 'IFRAME'), false, 'Bandcamp must not build an iframe (artwork fallback instead)');
+  assert.ok(elements['video-frame'].children.every(child => child === elements['video-fallback']), 'only the fallback image may be in the frame');
+  assert.equal(elements['video-fallback'].src, 'https://f4.bcbits.com/img/a3870145329_5.jpg', 'Bandcamp pane shows the thumbnail artwork');
+  state.video = null;
+  interval();
+  await tick();
+  assert.equal(elements['video-pane'].hidden, true, 'no video source hides the Bandcamp pane again');
 
   for (const request of requests) {
     assert.equal(request.options.headers.Accept, 'application/json');
