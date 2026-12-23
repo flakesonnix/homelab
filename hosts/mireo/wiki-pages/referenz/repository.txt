@@ -17,7 +17,7 @@ Die Flake wird in ''flake.nix'' zusammengesetzt; einzelne Outputbereiche liegen 
 | ''tests/'' | Evaluations-, Inhalts- und VM-Tests |
 | ''hosts/mireo/wiki-pages/'' | auslieferbare DokuWiki-Artikel |
 | ''pkgs/dokuwiki-cyberdeck/'' | eigenes Wiki-Theme |
-| ''docs/'', ''wiki/'' | ergänzende LaTeX-Bücher |
+| ''docs/topology/'' | generierte Topologie-Diagramme (nix-topology) |
 
 ===== Rollen, Bundles und Presets =====
 

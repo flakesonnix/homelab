@@ -17,7 +17,7 @@
 | ''tests/'' | evaluation, content and VM tests |
 | ''hosts/mireo/wiki-pages/'' | distributable DokuWiki articles |
 | ''pkgs/dokuwiki-cyberdeck/'' | custom wiki theme |
-| ''docs/'', ''wiki/'' | supplementary LaTeX books |
+| ''docs/topology/'' | generated topology diagrams (nix-topology) |
 
 ===== Roles, bundles and presets =====
 

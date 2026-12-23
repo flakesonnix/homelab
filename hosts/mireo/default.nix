@@ -21,7 +21,6 @@
     ./communication-microvm.nix
     ./remote-microvm.nix
     ./dash-microvm.nix
-    ./i2p-microvm.nix
     ./musicbox-microvm.nix
     ./gpu.nix
     ./gaming-microvm.nix

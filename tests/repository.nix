@@ -34,12 +34,10 @@ let
     "check-light"
     "deploy-mireo"
     "deploy-p53"
-    "docs-pdf"
     "menu"
     "rebuild"
     "setup-sops"
     "update"
-    "wiki-pdf"
   ];
 in
 assert

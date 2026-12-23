@@ -18,8 +18,7 @@ Guests run with QEMU on mireo and connect to ''br0'' through taps. VM name, DNS 
 | dns | 10.8.0.30 | 384 | AdGuard Home |
 | fxsync | 10.8.0.31 | 512 | Firefox Sync and MariaDB |
 | dash | 10.8.0.32 | 512 | Homepage |
-| nixarr | 10.8.0.33 | 3072 | media management in a VPN namespace |
-| i2p | 10.8.0.34 | 384 | i2pd |
+| nixarr | 10.8.0.33 | 1792 | media management in a VPN namespace |
 | musicbox | 10.8.0.35 | 512 | mpv and web controls, USB audio |
 | wiki | 10.8.0.36 | 384 | DokuWiki |
 | radius | 10.8.0.37 | 256 | FreeRADIUS / LDAP |

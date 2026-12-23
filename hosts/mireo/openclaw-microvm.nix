@@ -183,7 +183,7 @@ in
 
   # The shared base expects host-provisioned SSH keys. Create only this
   # guest's keys, idempotently and before virtiofsd opens its source
-  # directory (same pattern as i2p/wiki/gaming).
+  # directory (same pattern as wiki/gaming).
   systemd.services.openclaw-host-keys = {
     description = "Provision stable SSH host keys for the OpenClaw guest";
     requiredBy = [ "microvm-virtiofsd@openclaw.service" ];

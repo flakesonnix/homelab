@@ -263,7 +263,7 @@ assert host.zramSwap.enable && host.zramSwap.memoryPercent == 25;
 assert
   host.boot.kernel.sysctl."vm.swappiness" == 100 && host.boot.kernel.sysctl."vm.page-cluster" == 0;
 assert host.lucy.services.minecraft.memory == "4G";
-assert (vm "nixarr").microvm.mem == 3072;
+assert (vm "nixarr").microvm.mem == 1792;
 assert (vm "communication").microvm.mem == 1024;
 # RAM audit round 2 (live guest `used`, 2026-12-14): ~3.5G less QEMU
 # allocation across 13 VMs (see per-spec comments in hosts/mireo/).
@@ -275,7 +275,8 @@ assert (vm "fxsync").microvm.mem == 512;
 assert (vm "wiki").microvm.mem == 384;
 assert (vm "cups").microvm.mem == 384;
 assert (vm "remote").microvm.mem == 256;
-assert (vm "i2p").microvm.mem == 384;
+# i2p dropped completely 2026-12-23 (VM, DNS reservation, tests, wiki).
+assert !(host.microvm.vms ? "i2p");
 assert (vm "lldap").microvm.mem == 384;
 assert (vm "radius").microvm.mem == 256;
 # network-services is a retired empty stub: not imported (IP reserved).
@@ -301,12 +302,13 @@ assert lib.all (name: lib.elem "enable-ksm.service" host.systemd.services."micro
 # Autostart RAM budget (declared MiB, jellyfin spec included though
 # /data-gated): round-3 total after V6 reverts, minus media/Immich
 # (dropped 2026-12-17), plus nixlfs 4G->8G (2026-12-23, glibc
-# testsuite OOM at 4G; balloon makes it a ceiling, not a reservation).
+# testsuite OOM at 4G; balloon makes it a ceiling, not a reservation),
+# minus i2p dropped and nixarr 3072->1792 (both 2026-12-23 RAM trim).
 # Guards creep.
 assert (
   lib.foldl' (acc: n: acc + (vm n).microvm.mem) 0 (
     lib.attrNames (lib.filterAttrs (_: v: v.autostart) host.microvm.vms)
-  ) == 22656
+  ) == 20992
 );
 assert !(host.services.uptime-kuma-sync.monitors ? network-services);
 assert builtins.any (

@@ -46,34 +46,6 @@ let
     name = "update";
     text = "nix flake update";
   };
-  # LaTeX books: docs/ and wiki/ compile their own PDFs (latexmk, pdflatex).
-  tex = pkgs.texliveSmall.withPackages (
-    ps: with ps; [
-      latexmk
-      listings
-      lm
-      geometry
-      xcolor
-      hyperref
-      etoolbox
-      booktabs
-      amsfonts
-    ]
-  );
-  mkPdf =
-    book:
-    pkgs.writeShellApplication {
-      name = "${book}-pdf";
-      runtimeInputs = [
-        tex
-        pkgs.git
-      ];
-      text = ''
-        cd "$(git rev-parse --show-toplevel)"
-        cd ${book}
-        exec latexmk -pdf -interaction=nonstopmode -halt-on-error main.tex
-      '';
-    };
   # Labels for the existing interactive launcher, not a second command registry.
   menuEntries = {
     rebuild = "Rebuild local p53 via nh";
@@ -85,8 +57,6 @@ let
     update = "Update flake inputs";
     setup-sops = "Generate sops-nix age key pair";
     topology = "Build network/host topology SVGs";
-    docs-pdf = "Build docs LaTeX book PDF";
-    wiki-pdf = "Build wiki LaTeX book PDF";
   };
   menu = pkgs.writeShellApplication {
     name = "menu";
@@ -113,7 +83,5 @@ in
   setup-sops =
     mkApp "Generate sops-nix age key pair" (dotfilesLib.mkSetupSops "setup-sops")
       "setup-sops";
-  docs-pdf = mkApp "Build the docs LaTeX book (PDF)" (mkPdf "docs") "docs-pdf";
-  wiki-pdf = mkApp "Build the wiki LaTeX book (PDF)" (mkPdf "wiki") "wiki-pdf";
   menu = mkApp "Interactive command launcher (fzf)" menu "menu";
 }
