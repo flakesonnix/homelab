@@ -21,6 +21,10 @@
           group = "woodpecker";
         }
         {
+          # microvm.nix only creates/truncates missing images — an existing
+          # hydra-data.img keeps its creation size. When growing this,
+          # also truncate the existing image on mireo and resize2fs in
+          # the guest, or /data/hydra stays below Hydra's minimumDiskFree.
           image = "hydra-data.img";
           mountPoint = "/data/hydra";
           size = 16384;
