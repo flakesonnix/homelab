@@ -1,6 +1,8 @@
-# Communication microVM: ntfy + a fresh nix2twink.gay Matrix homeserver.
+# Communication microVM: ntfy + a fresh nix2twink.gay Matrix homeserver
+# + heisenbridge (IRC bouncer via Matrix) and mautrix-discord (bot+relay
+# only, no Discord user-token puppeting), both loopback appservices.
 # The retired matrix-data.img is deliberately never mounted or reused.
-{ config, pkgs, ... }: {
+{ config, lib, pkgs, ... }: {
   sops.templates."communication/lldap-bind-password".content =
     config.sops.placeholder."lldap/admin-password";
   sops.secrets."matrix/turn_shared_secret" = { };
@@ -68,7 +70,7 @@
       ip = (import ./vm-ips.nix).matrix;
       # interface id must stay <=15 chars (Linux IFNAMSIZ)
       interfaceId = "vm-comm";
-      mem = 1920; # 768 was Synapse+Postgres+ntfy only (~545M used); two Go bridges + media conversion need headroom (not 2048: QEMU hangs at exactly 2GiB)
+      mem = 1920; # 768 was Synapse+Postgres+ntfy only (~545M used); two Go bridges + heisenbridge + media conversion need headroom (not 2048: QEMU hangs at exactly 2GiB)
       vcpu = 2;
       tcpPorts = [
         22
@@ -106,6 +108,17 @@
           size = 4096;
           user = "mautrix-whatsapp";
           group = "mautrix-whatsapp";
+        }
+        # Heisenbridge state incl. generated appservice tokens:
+        # secret-bearing, back up like the Matrix volumes. Images are
+        # host-provisioned under /var/lib/microvms/communication/
+        # (qemu-img, first boot formats) following the *-data.img pattern.
+        {
+          image = "heisenbridge-data.img";
+          mountPoint = "/var/lib/heisenbridge";
+          size = 1024;
+          user = "heisenbridge";
+          group = "heisenbridge";
         }
         {
           image = "mautrix-discord-data.img";
@@ -151,9 +164,11 @@
             ];
             turn_user_lifetime = "1h";
             turn_allow_guests = false;
+            # mautrix-discord appends its own registration (registerToSynapse).
             app_service_config_files = [
               "/run/credentials/matrix-synapse.service/rtc-registration.yaml"
               "/run/credentials/matrix-synapse.service/whatsapp-doublepuppet-registration.yaml"
+              "/var/lib/heisenbridge/registration.yml"
             ];
             experimental_features = {
               msc3266_enabled = true;
@@ -210,6 +225,30 @@
         lucy.services.ntfy = {
           enable = true;
           dataDir = "/data/ntfy";
+        };
+        # IRC bouncer via Matrix: each Matrix user keeps their own IRC
+        # connections (managed via DM with the bridge bot) directly to
+        # upstream networks; soju on the host stays untouched for native
+        # IRC clients. Registration is generated on the volume at
+        # /var/lib/heisenbridge/registration.yml (unit runs before Synapse).
+        services.heisenbridge = {
+          enable = true;
+          homeserver = "http://127.0.0.1:8008";
+          owner = "@lucy:nix2twink.gay";
+        };
+        # Matrix <-> Discord portals. The bridge itself (enable,
+        # homeserver, credentials, encryption) comes from
+        # lucy.services.matrixBridges.discord (matrix-bridges.nix);
+        # only the permission model is overridden here: bot+relay only,
+        # "*" stays "relay", only @lucy may administer (incl. one-time
+        # `login-token bot`); user-token puppeting is deliberately not
+        # granted ("user" from the module defaults is forced away).
+        services.mautrix-discord.settings.bridge = {
+          federate_rooms = false;
+          permissions = lib.mkForce {
+            "*" = "relay";
+            "@lucy:nix2twink.gay" = "admin";
+          };
         };
         # Add pci-setup script to satisfy ConditionPathExists in microvm-pci-devices@.service
         systemd.services."pci-setup-communication" = {

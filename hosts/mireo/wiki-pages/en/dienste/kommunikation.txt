@@ -24,6 +24,8 @@ If a meeting loads without audio, do not just restart Caddy: check browser permi
 
 soju provides an IRC bouncer at ''mireo.home.arpa:6697'' with TLS and LDAP. Remote access is intended through Tailscale. Persistent IRC history is stored with soju data.
 
+The ''communication'' VM additionally runs ''heisenbridge'': the same bouncer via Matrix. Each Matrix identity keeps its own IRC connections to freely chosen networks; management happens by direct message with the bridge bot, connecting directly to the upstream networks (not through soju). ''mautrix-discord'' mirrors Discord channels into Matrix as portal rooms — bot and relay mode only, no login with Discord user tokens (puppeting is excluded by permission); federation of portal rooms is disabled. Both bridges listen only locally inside the VM (no new firewall ports) and can be checked there with ''systemctl status heisenbridge mautrix-discord''. Their state lives on ''heisenbridge-data.img'' and ''mautrix-discord-data.img'' respectively and contains registration tokens, the bot login and webhooks — back it up like a secret and do not share it.
+
 A separate Prosody instance serves XMPP for ''nix2twink.gay'' and MUC name ''chat.nix2twink.gay''. It is separate from Jitsi's internal Prosody and checks the LDAP ''users'' group. Public access depends on VPS tunnels and certificate synchronisation.
 
 ===== Minecraft and telephony =====
