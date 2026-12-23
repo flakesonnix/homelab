@@ -20,7 +20,11 @@ let
   scriptText = guest.systemd.services.freeradius.preStart or "";
   moduleText = builtins.readFile ../modules/nixos/radius-ldap.nix;
   loadCreds = lib.concatStringsSep "\n" (map toString (service.LoadCredential or [ ]));
-  clients = guest.sops.templates."radius/clients.conf".content or "";
+  # The clients template and its secrets are rendered on the HOST and
+  # shared/staged into the guest (guests never decrypt sops themselves).
+  clients = host.sops.templates."radius/clients.conf".content or "";
+  stagingText = guest.systemd.services.radius-secrets-setup.script or "";
+  sharesText = builtins.toJSON (guest.microvm.shares or [ ]);
   ap = "aruba-ap515";
   radiusEnabled =
     guest.lucy.services.radius.enable or (guest.lucy.services.radiusLdap.enable or false);
@@ -29,7 +33,7 @@ let
     lib.hasInfix "ipaddr = 10.8.0.141" clients
     && lib.hasInfix "client ${ap}" clients
     && lib.hasInfix "radius/ap515-secret" (
-      toString (guest.sops.secrets."radius/ap515-secret".key or "")
+      toString (host.sops.secrets."radius/ap515-secret".key or "")
     )
     && builtins.elem 1812 guest.networking.firewall.allowedUDPPorts
     && builtins.elem 1813 guest.networking.firewall.allowedUDPPorts
@@ -47,6 +51,11 @@ let
     && lib.hasInfix "checkhost nix2twink.gay" scriptText
     && lib.hasInfix "clients.conf" scriptText
     && lib.hasInfix "mods/always" scriptText
+    # Host-rendered secrets staged into the guest tmpfs.
+    && lib.hasInfix "/run/radius-secrets/clients.conf" stagingText
+    && lib.hasInfix "/run/radius-secrets/lucy-password" loadCreds
+    && lib.hasInfix "/run/secrets/rendered/radius" sharesText
+    && lib.hasInfix "/run/secrets/sso/users" sharesText
     && lib.hasInfix "radiusd" scriptText
     && lib.hasInfix "-C -d" scriptText
     && scriptText != ""
@@ -79,6 +88,9 @@ pkgs.runCommand "radius-check" { inherit checkAll; } ''
   grep -q "checkhost nix2twink.gay" "$scriptText"
   grep -q "clients.conf" "$scriptText"
   grep -q "mods/always" "$scriptText"
+  stagingText=${pkgs.writeText "radius-staging.txt" stagingText}
+  grep -q "/run/radius-secrets/clients.conf" "$stagingText"
+  grep -q "/run/secrets/sso/users/lucy" "$stagingText"
   grep -q -- "-C -d" "$scriptText"
   grep -q "tlscache" "$scriptText"
   grep -q "lifetime = 8" "$moduleText"

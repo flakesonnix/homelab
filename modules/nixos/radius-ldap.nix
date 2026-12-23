@@ -2,9 +2,10 @@
 # self-contained configDir.
 #
 # Protocol logins cannot do OIDC, so users authenticate with local
-# accounts provisioned from per-user password files
-# (/run/secrets/sso/users/<id>, sops keys lldap/users/<id>): the
-# freeradius ExecStartPre renders them into a FreeRADIUS `users` file
+# accounts provisioned from per-user password files (host sops keys
+# lldap/users/<id>, staged into the guest at
+# /run/radius-secrets/<id>-password): the freeradius preStart renders
+# them into a FreeRADIUS `users` file
 # (/run/radius/users, Cleartext-Password) consumed by rlm_files, and the
 # stored cleartext is checked by rlm_pap inside the encrypted EAP tunnel
 # (TTLS/PAP, never PEAP/MSCHAPv2 and never plain PAP off-LAN).
@@ -23,9 +24,9 @@ let
   cfg = config.lucy.services.radius;
   stateDir = "/var/lib/freeradius";
   configDir = "${stateDir}/raddb";
-  # Local accounts provisioned from sops password files (guest secret
-  # paths, declared by the importing microVM). Credential names in the
-  # freeradius unit are "<user>-password".
+  # Local accounts provisioned from host-rendered password files staged
+  # at /run/radius-secrets/<user>-password (see radius-microvm.nix).
+  # Credential names in the freeradius unit are "<user>-password".
   provisionedUsers = [
     "lucy"
     "test"
@@ -264,23 +265,11 @@ in
   };
 
   config = lib.mkIf cfg.enable {
-    sops.templates."radius/clients.conf" = {
-      content = ''
-        client localhost {
-          ipaddr = 127.0.0.1
-          secret = ${config.sops.placeholder."radius/local-secret"}
-        }
-        client aruba-ap515 {
-          ipaddr = 10.8.0.141
-          secret = ${config.sops.placeholder."radius/ap515-secret"}
-        }
-        # Explicit lookups keep both placeholders registered even when the
-        # template is consumed before secret declarations are merged.
-        placeholder-check = "${config.sops.placeholder."radius/ap515-secret"}"
-        placeholder-check-local = "${config.sops.placeholder."radius/local-secret"}"
-      '';
-      mode = "0440";
-    };
+    # The clients.conf template (with the AP/localhost RADIUS secrets) is
+    # rendered on the HOST (hosts/mireo/radius-microvm.nix) and staged
+    # into the guest at /run/radius-secrets/clients.conf together with
+    # the per-user password files; guests never decrypt sops themselves
+    # (no age key in the microVM).
 
     users.users.radius = {
       isSystemUser = true;
@@ -405,9 +394,9 @@ in
       '';
       serviceConfig = {
         LoadCredential = [
-          "lucy-password:/run/secrets/sso/users/lucy"
-          "test-password:/run/secrets/sso/users/test"
-          "clients.conf:/run/secrets/rendered/radius/clients.conf"
+          "lucy-password:/run/radius-secrets/lucy-password"
+          "test-password:/run/radius-secrets/test-password"
+          "clients.conf:/run/radius-secrets/clients.conf"
         ];
         RuntimeDirectory = "radius";
         StateDirectory = "freeradius";
