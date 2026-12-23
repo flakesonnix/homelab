@@ -571,6 +571,47 @@
   # lucy-ca apt repo is served separately via Caddy at https://apt.home.arpa/.
   lucy.services.aptCache.enable = true;
 
+  # --- Aruba AP515 declarative management (modules/nixos/ap515.nix) ---
+  # Desired Instant config (RADIUS profile, SSIDs, ARM radio) declared
+  # here; ap515-apply (boot + 30min timer) renders and pushes it to the
+  # AP. Prerequisite: sops key radius/ap515-admin-pw must match the AP
+  # admin password (currently rejected by the device -- set a known
+  # password on the AP once and store it there).
+  lucy.services.ap515 = {
+    enable = true;
+    ipAddress = "10.8.0.141";
+    radiusServer = {
+      name = "nix2twink-radius";
+      host = "10.8.0.37";
+      port = 1812;
+      acctPort = 1813;
+    };
+    ssids = [
+      {
+        profile = "nix2twink";
+        essid = "nix2twink";
+        type = "enterprise";
+        authServer = "nix2twink-radius";
+      }
+      {
+        profile = "AP-solut Vodka";
+        essid = "AP-solut Vodka";
+        type = "encrypted";
+        # passphraseSopsKey stays null until the current PSK is stored
+        # in sops (radius/ap515-psk-passphrase); null keeps the
+        # AP-side passphrase untouched.
+      }
+    ];
+    radio = {
+      gChannels = [ 1 ];
+      aChannels = [ 149 ];
+      wideBands = [ "5ghz" ];
+      support80mhz = true;
+      support160mhz = false;
+      bandSteering = "prefer-5ghz";
+    };
+  };
+
   # --- iVentoy PXE on the host (ProxyDHCP, replaces Pixiecore) ---
   # dnsmasq stays the DHCP authority; iVentoy only contributes
   # next-server/bootfile and serves ISOs from /var/lib/iventoy/iso.

@@ -1342,6 +1342,7 @@ in
   lldap = import ./lldap.nix { inherit pkgs lib self; };
   sso-login = import ./sso-login.nix { inherit pkgs lib self; };
   radius = import ./radius.nix { inherit pkgs lib self; };
+  ap515 = import ./ap515.nix { inherit pkgs lib self; };
   mastodon-proxy = import ./mastodon-proxy.nix { inherit pkgs lib self; };
   mireo-optional-data-vm = import ./mireo-optional-data.nix {
     inherit pkgs;

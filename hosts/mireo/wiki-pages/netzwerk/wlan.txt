@@ -124,20 +124,25 @@ Das Zertifikat muss auf ''nix2twink.gay'' passen, von Let’s Encrypt stammen un
 
 ===== Aruba AP515 einrichten (Admin) =====
 
-Die Einrichtung ist auf dem AP bereits erfolgt. Die folgenden Werte sind aktiv; sie lassen sich im Aruba-Interface unter ''Configuration → Networks'' und im CLI mit ''show network'' beziehungsweise ''show radius-servers'' prüfen:
+Der AP515 wird komplett deklarativ aus Nix verwaltet: Der Soll-Zustand (RADIUS-Profil, SSID-Profile, ARM-Funkwerte) steht als typisierte Optionen in ''lucy.services.ap515'' (Modul ''modules/nixos/ap515.nix'', konkrete Werte in ''data/hosts/mireo/services.nix''). Das Modul rendert daraus die Instant-CLI-Konfiguration; der Dienst ''ap515-apply'' auf mireo spielt sie beim Boot und alle 30 Minuten per Instant-Web-API auf den AP (Drift auf dem Gerät wird korrigiert) und prüft danach die SSIDs per ''show network''.
 
-  - SSID: ''nix2twink'' (Profilname ''nix2twink'', ''Per User'', WPA2-AES).
-  - Authentication server: ''nix2twink-radius'', Adresse ''10.8.0.37'', Port UDP ''1812'', Accounting UDP ''1813''.
-  - Shared secret: SOPS-Key ''radius/ap515-secret''. Nicht das RADIUS-Benutzerpasswort verwenden.
-  - Access rule: ''nix2twink'' erlaubt den Datenverkehr.
-  - EAP termination auf dem AP: deaktiviert. TTLS/PAP wird zwischen Client und FreeRADIUS ausgehandelt.
+Zum Nachschlagen der lokalen AP-Befehle: Im Instant-CLI (''admin''-Anmeldung, ''enable'') zeigen ''show running-config'', ''show network'' und ''show radius-servers'' den Zustand. Die Web-Oberfläche läuft auf ''https://10.8.0.141:4343''.
 
-Zum Nachschlagen der lokalen AP-Befehle: Im Instant-CLI (''admin''-Anmeldung, ''enable'') zeigen ''show running-config'', ''show network'' und ''show radius-servers'' den Zustand. Die Web-Oberfläche läuft auf ''https://10.8.0.141:4343''. Das Admin-Passwort liegt als ''radius/ap515-admin-pw'' in SOPS.
+Deklarierter Soll-Zustand:
+
+  - RADIUS-Profil ''nix2twink-radius'': ''10.8.0.37'', UDP ''1812''/Accounting ''1813'', Shared Secret aus SOPS (''radius/ap515-secret''; wird erst zur Laufzeit in den Push eingesetzt und nie geloggt). EAP-Terminierung auf dem AP bleibt aus; TTLS/PAP wird zwischen Client und FreeRADIUS ausgehandelt.
+  - SSID ''nix2twink'': WPA2-AES-Enterprise (''opmode wpa2-aes''), 802.11k/v aktiv, 802.11r deaktiviert (per Option einschaltbar).
+  - SSID ''AP-solut Vodka'': WPA2-PSK-Übergang; die Passphrase bleibt vorerst auf dem AP, bis sie als ''radius/ap515-psk-passphrase'' in SOPS liegt und per Option referenziert wird.
+  - Funk (ARM): 2,4 GHz nur Kanal ''1'', 5 GHz nur Kanal ''149'' mit 80 MHz (''a-channels 149'', ''wide-bands 5ghz'', kein 160 MHz), Band-Steering ''prefer-5ghz'', Airtime-Fairness aktiv, Sendeleistung 12–20 dBm.
+
+Ändern: Werte in ''data/hosts/mireo/services.nix'' anpassen und ''nix run .#deploy-mireo'' ausführen – der Rest passiert automatisch. Vorschau ohne den AP zu berühren: ''lucy.services.ap515.dryRun = true'' setzen (der Dienst druckt dann nur die generierte Konfiguration mit Platzhaltern statt Secrets) oder die generierte Datei aus dem Unit-Skript lesen (''systemctl cat ap515-apply'').
+
+Voraussetzung für den Push: Das in SOPS hinterlegte Admin-Passwort (''radius/ap515-admin-pw'') muss zum AP passen. Stand 2026-12-23 wird es vom AP abgelehnt (vermutlich nie gesetzt oder veraltet); dann schlägt ''ap515-apply'' sichtbar fehl. Einmal am AP ein bekanntes Admin-Passwort setzen und denselben Wert in SOPS ablegen – danach läuft alles deklarativ. Die Access-Rules auf dem AP verwaltet das Modul nicht (SSIDs werden in-place editiert, bestehende Regeln bleiben).
 
 Nutzt ein Controller oder Virtual Controller eine andere Quell-IP als ''10.8.0.141'', muss diese zusätzlich als Client in der RADIUS-Konfiguration eingetragen werden.
 
-Das Admin-Passwort des APs liegt verschlüsselt als ''radius/ap515-admin-pw'' in ''hosts/mireo/secrets.yaml''. Es wird nur für die AP-Oberfläche benötigt; RADIUS nutzt ''radius/ap515-secret''. Beide Secrets nie in Tickets, Chat oder Shell-History kopieren. Das Shared Secret ist im Repository verschlüsselt und wird zur Laufzeit in den Gast gereicht.
+Beide Secrets (Admin-Passwort, RADIUS-Secret) nie in Tickets, Chat oder Shell-History kopieren.
 
-Hinweis (Stand 2026-12-23): Das hinterlegte AP-Admin-Passwort wurde vom AP per SSH und Web-Oberfläche abgelehnt – es passt nicht zum Gerät (vermutlich nie auf dem AP gesetzt oder veraltet). Radio-Optimierungen am AP (Kanal, Sendeleistung, Fast Roaming) stehen daher aus, bis auf dem AP ein gültiges Admin-Passwort gesetzt und der SOPS-Wert aktualisiert ist. Außerdem war der FreeRADIUS-Dienst im Gast bis 2026-12-23 gar nicht gestartet (defekte Unit-Konfiguration); das ist behoben (preStart-Skript mit Store-Dateien, fehlende Module ergänzt, abgelehnte Option entfernt, Fast Reconnect aktiviert). Die Enterprise-Association von p53 ist damit noch nicht abschließend verifiziert; bis AP-Admin-Passwort und Association geklärt sind, bleibt die PSK-SSID die Arbeits-SSID.
+Am 2026-12-23 außerdem behoben: Der FreeRADIUS-Dienst startete wegen defekter Unit-Konfiguration gar nicht (mehrzeiliges ExecStartPre, fehlende Module, von FreeRADIUS 3.2.11 abgelehnte Option); zudem bekam die Gast-VM nie ihre Secrets (Gäste entschlüsseln kein SOPS – der Host rendert sie jetzt und teilt sie per virtiofs-Share in den Gast, ein Staging-Dienst kopiert sie nach tmpfs). Fast Reconnect (TLS-Session-Resumption, 8 h) ist aktiviert.
 
-Quellen: ''hosts/mireo/radius-microvm.nix'', ''modules/nixos/radius-ldap.nix''.
+Quellen: ''hosts/mireo/radius-microvm.nix'', ''modules/nixos/radius-ldap.nix'', ''modules/nixos/ap515.nix''.

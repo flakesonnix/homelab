@@ -34,5 +34,6 @@
     ./minecraft.nix
     ./mopidy.nix
     ./osm.nix
+    ./ap515.nix
   ];
 }

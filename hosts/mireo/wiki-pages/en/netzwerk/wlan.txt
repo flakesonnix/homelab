@@ -124,20 +124,25 @@ The certificate must match ''nix2twink.gay'', be issued by Let's Encrypt and sti
 
 ===== Configure the Aruba AP515 (admin) =====
 
-Setup on the AP is already done. The following values are active; verify them in the Aruba interface under ''Configuration → Networks'' or with ''show network'' and ''show radius-servers'' on the CLI:
+The AP515 is managed completely declaratively from Nix: the desired state (RADIUS profile, SSID profiles, ARM radio values) lives as typed options in ''lucy.services.ap515'' (module ''modules/nixos/ap515.nix'', concrete values in ''data/hosts/mireo/services.nix''). The module renders the Instant CLI configuration from the options; the ''ap515-apply'' service on mireo pushes it to the AP over the Instant web API at boot and every 30 minutes (correcting drift on the device) and then verifies the SSIDs via ''show network''.
 
-  - SSID: ''nix2twink'' (profile name ''nix2twink'', ''Per User'', WPA2-AES).
-  - Authentication server: ''nix2twink-radius'', address ''10.8.0.37'', port UDP ''1812'', accounting UDP ''1813''.
-  - Shared secret: sops key ''radius/ap515-secret''. Do not use the RADIUS user password.
-  - Access rule: ''nix2twink'' permits traffic.
-  - EAP termination on the AP: disabled. TTLS/PAP is negotiated between the client and FreeRADIUS.
+To inspect the local AP state: in the Instant CLI (login as ''admin'', then ''enable'') use ''show running-config'', ''show network'' and ''show radius-servers''. The web interface runs at ''https://10.8.0.141:4343''.
 
-To inspect the local AP state: in the Instant CLI (login as ''admin'', then ''enable'') use ''show running-config'', ''show network'' and ''show radius-servers''. The web interface runs at ''https://10.8.0.141:4343''. The AP admin password is stored encrypted as ''radius/ap515-admin-pw'' in sops.
+Declared desired state:
+
+  - RADIUS profile ''nix2twink-radius'': ''10.8.0.37'', UDP ''1812''/accounting ''1813'', shared secret from sops (''radius/ap515-secret''; substituted into the push only at apply time, never logged). EAP termination on the AP stays off; TTLS/PAP is negotiated between the client and FreeRADIUS.
+  - SSID ''nix2twink'': WPA2-AES-Enterprise (''opmode wpa2-aes''), 802.11k/v on, 802.11r off (enable via option).
+  - SSID ''AP-solut Vodka'': WPA2-PSK transition; the passphrase stays on the AP for now until it is stored in sops as ''radius/ap515-psk-passphrase'' and referenced via option.
+  - Radio (ARM): 2.4 GHz channel ''1'' only, 5 GHz channel ''149'' only at 80 MHz (''a-channels 149'', ''wide-bands 5ghz'', no 160 MHz), band steering ''prefer-5ghz'', airtime fairness on, transmit power 12–20 dBm.
+
+To change anything: edit the values in ''data/hosts/mireo/services.nix'' and run ''nix run .#deploy-mireo'' – the rest happens automatically. Preview without touching the AP: set ''lucy.services.ap515.dryRun = true'' (the service then only prints the generated configuration with placeholders instead of secrets) or read the generated file from the unit script (''systemctl cat ap515-apply'').
+
+Prerequisite for the push: the admin password stored in sops (''radius/ap515-admin-pw'') must match the AP. As of 2026-12-23 the AP rejects it (presumably never set or outdated); then ''ap515-apply'' fails visibly. Set a known admin password on the AP once and store the same value in sops – after that everything is declarative. Access rules on the AP are not managed by the module (SSIDs are edited in place, existing rules stay).
 
 If a controller or virtual controller uses a source IP other than ''10.8.0.141'', add it as another client in the RADIUS configuration.
 
-The AP admin password is stored encrypted as ''radius/ap515-admin-pw'' in ''hosts/mireo/secrets.yaml''. It is only needed to log into the AP interface; RADIUS uses ''radius/ap515-secret'' instead. Never copy either secret into tickets, chat or shell history.
+Never copy either secret (admin password, RADIUS secret) into tickets, chat or shell history.
 
-Note (as of 2026-12-23): the stored AP admin password was rejected by the AP over SSH and the web interface – it does not match the device (presumably never set on the AP or outdated). Radio optimizations on the AP (channel, transmit power, fast roaming) are therefore pending until a valid admin password is set on the AP and the sops value is updated. Also, the FreeRADIUS service in the guest was not starting at all until 2026-12-23 (broken unit configuration); that is fixed (preStart script with store files, missing modules added, rejected option removed, fast reconnect enabled). Enterprise association from p53 is not yet fully verified; until the AP admin password and association are resolved, the PSK SSID remains the working SSID.
+Also fixed on 2026-12-23: the FreeRADIUS service did not start at all due to a broken unit configuration (multi-line ExecStartPre, missing modules, an option rejected by FreeRADIUS 3.2.11); the guest VM also never received its secrets (guests do not decrypt sops – the host now renders them and shares them into the guest over virtiofs, a staging service copies them to tmpfs). Fast reconnect (TLS session resumption, 8 hours) is enabled.
 
-Sources: ''hosts/mireo/radius-microvm.nix'', ''modules/nixos/radius-ldap.nix''.
+Sources: ''hosts/mireo/radius-microvm.nix'', ''modules/nixos/radius-ldap.nix'', ''modules/nixos/ap515.nix''.
