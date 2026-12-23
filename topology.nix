@@ -60,12 +60,12 @@
     };
   };
 
-  # --- NanoClaw agent microVM: manual service ---
-  nodes.nanoclaw = {
+  # --- OpenClaw agent microVM: manual service ---
+  nodes.openclaw = {
     deviceType = "nixos";
-    services.nanoclaw = {
-      name = "NanoClaw agent";
-      info = "10.8.0.38 · Docker agents · Mullvad egress · host Ollama";
+    services.openclaw = {
+      name = "OpenClaw agent";
+      info = "10.8.0.38 · gateway :18789 · host Ollama (GTX 1070)";
     };
   };
 

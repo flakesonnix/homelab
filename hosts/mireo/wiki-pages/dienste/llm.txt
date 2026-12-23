@@ -1,4 +1,4 @@
-====== LLM auf mireo (Host-Ollama + nanobot + NanoClaw) ======
+====== LLM auf mireo (Host-Ollama + nanobot + OpenClaw) ======
 
 Die GTX 1070 (Pascal) dient **ausschließlich der LLM-Inferenz**: Host-Ollama (''legacy_580'' + CUDA 12.9/sm_61, ''hosts/mireo/gpu.nix'') auf ''10.8.0.1:11434'' (nur br0/LAN). Die beiden Gaming-Gäste (Linux-microVM .38 und Windows-VM .40) wurden am 2026-12-23 gedroppt — damit entfallen ''gpu-switch'', VFIO-Passthrough und die IOMMU-Parameter; die Karte bleibt permanent beim NVIDIA-Treiber.
 
@@ -6,7 +6,7 @@ Zwei schlanke Agenten-Gäste sprechen mit dem Host-Ollama:
 
 ^ Gast ^ Adresse ^ Zweck ^ Start ^
 | ''nanobot'' microVM | 10.8.0.39 | HKUDS/nanobot (Python, ein Gateway-Prozess, WebUI :8765 mit Token) | ''systemctl start microvm@nanobot'' |
-| ''nanoclaw'' microVM | 10.8.0.38 | nanocoai/nanoClaw-Host + Docker-Agentencontainer, Terminal-only | ''systemctl start microvm@nanoclaw'' |
+| ''openclaw'' microVM | 10.8.0.38 | Upstream-OpenClaw-Gateway (Token), TUI/CLI | ''systemctl start microvm@openclaw'' |
 
 Beide autostart=frei (Sleep-Mode, Start bei Bedarf). Gemeinsames Modell: ''qwen2.5-coder:7b-instruct-q4_K_M'' (einziges gezogenes Host-Modell, Kontexte 16k).
 
@@ -14,19 +14,15 @@ Beide autostart=frei (Sleep-Mode, Start bei Bedarf). Gemeinsames Modell: ''qwen2
 
 Leichter OpenClaw-inspirierter Agent (''pkgs/nanobot/default.nix'', PyPI-sdist inkl. WebUI-Assets; relaxte Versionspins gegen nixpkgs-Stand). Ersetzt die frühere OpenClaw-VM (upstream-Gateway ~1,3–1,8 GiB RSS): 1536 MiB/2 vCPU genügen. Konfiguration (''hosts/mireo/nanobot-microvm.nix''): Ollama OpenAI-kompatibel ''http://10.8.0.1:11434/v1'', WebSocket/WebUI auf :8765 mit Token aus dem First-Boot-Secret (''/var/lib/nanobot/.nanobot/secret.env''), keine Chat-Kanäle. Smoke-testiert 2026-12-23 (''nanobot agent'' gegen GPU-Ollama).
 
-===== NanoClaw =====
+===== OpenClaw =====
 
-Container-isolierte Agenten (ein Docker-Container pro Agent, Claude-Code-Harness). Lokal ohne API-Kosten über Ollama: Der Agent zeigt per ''ANTHROPIC_BASE_URL'' auf ''http://10.8.0.1:11434'' (Anthropic-kompatibler Endpunkt, ''docs/ollama.md'' im Upstream), ''api.anthropic.com'' ist per ''blockedHosts'' blockiert. Das Setup läuft beim ersten Boot im Gast (''nanoclaw-setup.service'': Quellkopie aus dem Store, ''pnpm install'', Build, ''setup:auto'' mit ''NANOCLAW_SKIP=channel,auth,gateway,timezone,verify,first-chat'', Terminal-Agent + Container-Image-Build; Log: ''/var/lib/nanoclaw/setup.log'').
-
-  * **Mullvad:** Der Gast fährt einen Full-Tunnel (eigene WireGuard-Keypair, host-provisioniert wie bei nixarr, ''mullvad-wg.nix'' → ''/var/lib/microvms/nanoclaw/wg''). LAN-Ziele (Ollama, LLDAP, SSH-Rückweg) bleiben per spezifischer Route direkt; übriger Egress der Agentencontainer läuft über Mullvad. DNS im Tunnel: 10.64.0.1.
-  * **LDAP:** Gast-Logins per SSSD gegen LLDAP (''ldap://10.8.0.12:3890'', Base ''dc=home,dc=arpa'', nur Gruppe ''linux-users''; Bind-Passwort als Env-Substitution aus dem Host-gerenderten Secret-Share). SSH als LLDAP-Nutzer oder root (stabile Host-Keys) möglich.
-  * **OpenCode-Go-Abo:** Der Subscription-Key liegt als sops-Secret ''nanoclaw/opencode-go-key'' in ''hosts/mireo/secrets.yaml'' (Host-Render-Service kopiert ihn in den Gast-Share ''/run/secrets/nanoclaw/opencode-go.key''; Setup legt ihn als ''/var/lib/nanoclaw/opencode-go.key'' ab). Key eintragen: ''sops hosts/mireo/secrets.yaml'' → unter ''nanoclaw:'' den Schlüssel ''opencode-go-key'' mit dem OpenCode-Go-Key füllen, speichern, mireo deployen. Der OpenCode-Harness im NanoClaw aktiviert sich darüber per ''ncl'' im Gast (Terminal-Agent selbst nutzt bis dahin Ollama).
+Upstream-Agent-Gateway (''openclaw/openclaw'', Token-Auth) — bewusst einfach statt Container-/VPN-Sonderwege. Ersetzt den verworfenen NanoClaw-Ansatz (Docker-in-VM + Mullvad + Wizard-Setup). Konfiguration (''hosts/mireo/openclaw-microvm.nix''): Gateway ''gateway run'' auf :18789 (LAN-Bind, Token aus dem First-Boot-Secret im Datenvolumen), Modell-Host-Ollama nativ (''http://10.8.0.1:11434'', ''qwen2.5-coder:7b-instruct-q4_K_M'', 16k Kontext), keine Chat-Kanäle (Control-UI/TUI/CLI), 2304 MiB/2 vCPU, Sleep-Mode (Start per ''systemctl start microvm@openclaw''). Bekanntes Problem (2026-12-14 verifiziert): Control-UI liefert 503 („Stale Control UI assets“) — TUI/CLI (''openclaw agent'', ''openclaw infer'') funktionieren.
 
 ===== Betrieb =====
 
   * Inferenz prüfen: ''curl 10.8.0.1:11434/api/ps'' (GPU-Auslastung) bzw. ''nvidia-smi'' auf mireo.
   * nanobot WebUI: ''http://nanobot.home.arpa:8765'' (Token-Flow über ''/auth/token'').
-  * NanoClaw Terminal-Agent: per SSH in den Gast (root oder LLDAP-User), dann ''ncl''.
+  * OpenClaw: per SSH in den Gast, dann ''openclaw agent'' / ''openclaw tui'' (Gateway läuft als eigener Dienst).
   * Modellwechsel = Host-Ollama ''ollama pull <modell>'' + Config in beiden Gästen anpassen (''modelPresets''/ollamaModel).
 
-Quellen: ''hosts/mireo/gpu.nix'', ''hosts/mireo/nanobot-microvm.nix'', ''hosts/mireo/nanoclaw-microvm.nix'', ''pkgs/nanobot/default.nix''.
+Quellen: ''hosts/mireo/gpu.nix'', ''hosts/mireo/nanobot-microvm.nix'', ''hosts/mireo/openclaw-microvm.nix'', ''pkgs/nanobot/default.nix''.

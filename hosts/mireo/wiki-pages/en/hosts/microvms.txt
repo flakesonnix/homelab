@@ -23,7 +23,7 @@ Guests run with QEMU on mireo and connect to ''br0'' through taps. VM name, DNS 
 | musicbox | 10.8.0.35 | 512 | mpv and web controls, USB audio |
 | wiki | 10.8.0.36 | 256 | DokuWiki |
 | radius | 10.8.0.37 | 256 | FreeRADIUS / LDAP |
-| nanoclaw | 10.8.0.38 | 4096 | Docker agents, Mullvad egress, LDAP login; autostart off |
+| openclaw | 10.8.0.38 | 2304 | agent gateway (token), autostart off (sleep mode) |
 | nanobot | 10.8.0.39 | 1536 | autostart off (sleep mode; ''systemctl start microvm@nanobot'') |
 
 ===== Persistence and addressing =====

@@ -189,7 +189,7 @@ assert !(host.microvm.vms ? windows-gaming);
 assert !lib.any (p: p ? name && lib.hasPrefix "gpu-switch" p.name) host.environment.systemPackages;
 assert !(host.systemd.services ? pixiecore); # disabled (iVentoy): no dangling unit without ExecStart
 # nanobot guest (replaces openclaw): lightweight gateway, sleep mode.
-assert !host.microvm.vms.nanobot.autostart && !host.microvm.vms.nanoclaw.autostart;
+assert !host.microvm.vms.nanobot.autostart && !host.microvm.vms.openclaw.autostart;
 assert (vm "nanobot").microvm.mem == 1536 && (vm "nanobot").microvm.vcpu == 2;
 assert (vm "nanobot").users.users.nanobot.isSystemUser;
 assert lib.any (
@@ -197,18 +197,13 @@ assert lib.any (
 ) (vm "nanobot").microvm.volumes;
 assert lib.any (p: lib.hasPrefix "nanobot-ai" (p.name or ""))
   (vm "nanobot").environment.systemPackages;
-# NanoClaw guest (.38, former gaming slot): Docker agents, Mullvad
-# full tunnel with LAN bypass, SSSD/LDAP logins, Ollama env patching.
-assert (vm "nanoclaw").microvm.mem == 4096 && (vm "nanoclaw").microvm.vcpu == 2;
-assert (vm "nanoclaw").virtualisation.docker.enable;
-assert
-  (vm "nanoclaw").networking.wg-quick.interfaces.nanoclawwan.configFile == "/run/mullvad/wg.conf";
-assert lib.hasInfix "ldap://10.8.0.12:3890" (vm "nanoclaw").services.sssd.config;
-assert lib.hasInfix "linux-users" (vm "nanoclaw").services.sssd.config;
-assert lib.hasInfix "ANTHROPIC_BASE_URL" (vm "nanoclaw").systemd.services.nanoclaw-setup.script;
-assert lib.hasInfix "NANOCLAW_SKIP=channel" (vm "nanoclaw").systemd.services.nanoclaw-setup.script;
-assert host.systemd.services ? mullvad-nanoclaw-conf;
-assert host.sops.secrets ? "nanoclaw/opencode-go-key";
+# OpenClaw guest (.38, former gaming slot): upstream gateway, sleep mode.
+assert !host.microvm.vms.openclaw.autostart;
+assert (vm "openclaw").microvm.mem == 2304 && (vm "openclaw").microvm.vcpu == 2;
+assert (vm "openclaw").users.users.openclaw.isSystemUser;
+assert lib.any (
+  v: v.image == "openclaw-data.img" && v.mountPoint == "/var/lib/openclaw" && v.size == 4096
+) (vm "openclaw").microvm.volumes;
 assert host.services.ollama.enable;
 assert lib.hasInfix "-DCMAKE_CUDA_ARCHITECTURES='61'" host.services.ollama.package.preBuild;
 assert lib.hasInfix "-DOLLAMA_LLAMA_BACKENDS=cuda_v12" host.services.ollama.package.preBuild;
@@ -246,7 +241,7 @@ assert (vm "radius").microvm.mem == 256;
 # network-services is a retired empty stub: not imported (IP reserved).
 assert !(host.microvm.vms ? "network-services");
 # nanobot/nanoclaw sleep until manually started (no channels configured).
-assert !host.microvm.vms.nanobot.autostart && !host.microvm.vms.nanoclaw.autostart;
+assert !host.microvm.vms.nanobot.autostart && !host.microvm.vms.openclaw.autostart;
 # Guests: systemd-resolved enabled — networkd hands it the DNS servers
 # and resolved owns /etc/resolv.conf; without it guests get a
 # nameserver-less resolv.conf (glibc falls back to 127.0.0.1, silently

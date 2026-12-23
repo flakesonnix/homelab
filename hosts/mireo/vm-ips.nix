@@ -37,8 +37,8 @@
   wiki = "10.8.0.36";
   # FreeRADIUS (WPA-Enterprise for the Aruba AP).
   radius = "10.8.0.37";
-  # .38 reused 2026-12-23 by nanoclaw (former gaming microVM slot);
+  # .38 reused 2026-12-23 by openclaw (former gaming microVM slot);
   # .40 (former windows-gaming) stays freed.
-  nanoclaw = "10.8.0.38";
+  openclaw = "10.8.0.38";
   nanobot = "10.8.0.39";
 }

@@ -41,7 +41,7 @@ These web interfaces run in the ''nixarr'' VM and use the LDAP gateway. API keys
   * [[:en:dienste:sync|Firefox Sync and ntfy]] — browser data and notifications.
   * [[:en:dienste:remote|RustDesk]] — remote desktop server.
   * [[:en:dienste:cache|Attic and Nix caches]] — [[https://attic.home.arpa/|Attic endpoint]], token authentication.
-  * [[:en:dienste:llm|LLM (host Ollama + nanobot + NanoClaw)]] — GTX 1070 for inference only, agents in microVMs.
+  * [[:en:dienste:llm|LLM (host Ollama + nanobot + OpenClaw)]] — GTX 1070 for inference only, agents in microVMs.
 
 ===== Reservations are not running services =====
 

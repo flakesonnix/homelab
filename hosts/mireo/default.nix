@@ -6,6 +6,7 @@
     ./microvm-wait.nix
     ./microvm-packages.nix
     ./optional-data.nix
+    ./merrick-g.nix
     ./soju.nix
     ./xmpp.nix
     ./cups-microvm.nix
@@ -38,7 +39,7 @@
     # ./maps-microvm.nix # Unimplemented maps stack; retain existing disk images.
     ./fxsync-microvm.nix
     ./nanobot-microvm.nix
-    ./nanoclaw-microvm.nix
+    ./openclaw-microvm.nix
   ];
 
   # All microvm tap interfaces join the LAN bridge.

@@ -41,7 +41,7 @@ Alle folgenden Weboberflächen liegen in der VM ''nixarr'' und benutzen den LDAP
   * [[:dienste:sync|Firefox Sync und ntfy]] — Browserdaten und Benachrichtigungen.
   * [[:dienste:remote|RustDesk]] — Fernwartungsserver.
   * [[:dienste:cache|Attic und Nix-Caches]] — [[https://attic.home.arpa/|Attic-Endpunkt]], Token-Anmeldung.
-  * [[:dienste:llm|LLM (Host-Ollama + nanobot + NanoClaw)]] — GTX 1070 nur für Inferenz, Agenten in microVMs.
+  * [[:dienste:llm|LLM (Host-Ollama + nanobot + OpenClaw)]] — GTX 1070 nur für Inferenz, Agenten in microVMs.
 
 ===== Nicht mit laufenden Diensten verwechseln =====
 
