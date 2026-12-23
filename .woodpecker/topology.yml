@@ -1,0 +1,32 @@
+# Replaces GitHub Actions job topology (push to master only).
+# Secret: github_token — Woodpecker repo secret holding a GitHub PAT
+# (fine-grained, contents:write on this repo only) used to push the
+# regenerated diagrams back. "[skip ci]" prevents a commit loop.
+when:
+  event: push
+  branch: master
+steps:
+  - name: build
+    image: bash
+    commands:
+      - nix build .#topology
+      - |
+        mkdir -p docs/topology
+        cp result/main.svg docs/topology/main.svg
+        cp result/network.svg docs/topology/network.svg
+
+  - name: commit
+    image: bash
+    depends_on: [build]
+    environment:
+      GITHUB_TOKEN:
+        from_secret: github_token
+    commands:
+      - |
+        git config user.name "woodpecker[bot]"
+        git config user.email "woodpecker[bot]@users.noreply.github.com"
+        git add docs/topology/
+        if ! git diff --cached --quiet; then
+          git commit -m "chore: update topology diagrams [skip ci]"
+          git push "https://x-access-token:${GITHUB_TOKEN}@github.com/flakesonnix/homelab.git" HEAD:master
+        fi

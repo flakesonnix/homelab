@@ -1,0 +1,27 @@
+# Replaces GitHub Actions jobs check-light, eval, check-full
+# (formerly .github/workflows/ci.yml). Runs on the local (host) agent in
+# the mireo devops VM; steps are sequential via depends_on (fast checks
+# first, full build last). Heavy builds use p53 as remote nix builder.
+when:
+  event: [push, pull_request, manual]
+steps:
+  - name: check-light
+    image: bash
+    commands:
+      - nix eval .#formatter.x86_64-linux.drvPath --raw
+      - nix eval .#devShells.x86_64-linux.default.drvPath --raw
+      - nix eval .#apps.x86_64-linux.rebuild.type --raw
+      - nix build .#checks.x86_64-linux.formatting .#checks.x86_64-linux.repository --no-link
+
+  - name: eval
+    image: bash
+    depends_on: [check-light]
+    commands:
+      - nix eval .#nixosConfigurations.p53.config.system.build.toplevel.outPath --raw
+      - nix eval .#nixosConfigurations.mireo.config.system.build.toplevel.outPath --raw
+
+  - name: check-full
+    image: bash
+    depends_on: [check-light, eval]
+    commands:
+      - nix build .#full-ci-checks --fallback

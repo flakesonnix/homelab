@@ -59,6 +59,11 @@
           databaseUser = "woodpecker";
           databasePasswordSecret = "database/woodpecker";
           secretSecret = "devops/woodpecker-secret";
+          # Public URL for GitHub OAuth callback + webhooks (TLS on the
+          # gelbetasse VPS, proxied over Tailscale to mireo Caddy).
+          host = "https://ci.gelbetasse.org";
+          adminUser = "flakesonnix";
+          agent.enable = true;
         };
         lucy.services.hydra = {
           enable = true;
