@@ -8,6 +8,18 @@
       mem = 1536; # 512 OOM-killed deno (yt-dlp JS runtime, ~250MB RSS) during mpv ytdl_hook bursts on 2026-12-23 — YouTube playback failed outright; host has ample free RAM
       vcpu = 2;
       tcpPorts = [ 22 ];
+      # The guest root is ephemeral, so the web controller's queue state
+      # (/var/lib/musicbox/queue.json) needs its own volume to survive a
+      # guest/host reboot and resume the unfinished queue.
+      volumes = [
+        {
+          image = "musicbox-data.img";
+          mountPoint = "/var/lib/musicbox";
+          size = 256;
+          user = "musicbox";
+          group = "musicbox";
+        }
+      ];
       config = {
         imports = [ (import ./musicbox-service.nix { }) ];
         networking.firewall.extraCommands = ''

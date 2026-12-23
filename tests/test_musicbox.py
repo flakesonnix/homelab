@@ -1,9 +1,11 @@
 import importlib.util
 import json
 import sys
+import tempfile
 import threading
 import unittest
 from http.server import ThreadingHTTPServer
+from pathlib import Path
 from unittest.mock import Mock, patch
 from urllib.error import HTTPError
 from urllib.parse import urlencode
@@ -12,6 +14,63 @@ from urllib.request import Request, urlopen
 spec = importlib.util.spec_from_file_location("musicbox", sys.argv.pop(1))
 musicbox = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(musicbox)
+
+
+class FakePlayer:
+    """Stateful stand-in for mpv_command, modelling playlist/loadfile/pause."""
+
+    def __init__(self):
+        self.playlist = []
+        self.pause = False
+        self.time_pos = 0
+        self.duration = 120
+        self.duration_errors = 0  # get_property duration fails this often first (stream resolving)
+        self.next_id = 1
+        self.commands = []
+
+    def __call__(self, _socket, command):
+        self.commands.append(list(command))
+        head = command[0]
+        if head == "get_property":
+            name = command[1]
+            if name == "playlist":
+                return [dict(item) for item in self.playlist]
+            if name == "idle-active":
+                return not any(item.get("current") for item in self.playlist)
+            if name == "pause":
+                return self.pause
+            if name == "time-pos":
+                return self.time_pos
+            if name == "duration":
+                if self.duration_errors > 0:
+                    self.duration_errors -= 1
+                    raise ValueError("not available")
+                if any(item.get("current") for item in self.playlist):
+                    return self.duration
+                raise ValueError("not available")
+            raise ValueError(name)
+        if head == "loadfile":
+            entry = {"id": self.next_id, "filename": command[1]}
+            self.next_id += 1
+            if command[2] == "replace":
+                entry["current"] = True
+                self.playlist = [entry]
+            else:
+                if not any(item.get("current") for item in self.playlist):
+                    entry["current"] = True
+                self.playlist.append(entry)
+            return None
+        if head == "set_property":
+            if command[1] == "pause":
+                self.pause = command[2]
+            elif command[1] == "time-pos":
+                self.time_pos = command[2]
+            return None
+        if head == "stop":
+            for item in self.playlist:
+                item.pop("current", None)
+            return None
+        raise ValueError(command)
 
 
 class MusicboxTest(unittest.TestCase):
@@ -111,6 +170,133 @@ class MusicboxTest(unittest.TestCase):
                     loads = [cmd.args for cmd in player.call_args_list if cmd.args[0] == "loadfile"]
                     self.assertEqual(loads, [("loadfile", "https://soundcloud.com/artist/follow-up", "append-play")] if change == "continue" else [])
                     self.assertIsNone(autoplay.finished)
+
+    def test_queue_snapshot_saves_unfinished_queue_and_clears_when_finished(self):
+        first, second, third = ("https://youtu.be/first", "https://youtu.be/second",
+                                "https://soundcloud.com/artist/third")
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "queue.json"
+            player = FakePlayer()
+            player.playlist = [{"id": 1, "filename": first},
+                               {"id": 2, "filename": second, "current": True},
+                               {"id": 3, "filename": third}]
+            player.time_pos = 42
+            store = musicbox.QueueStore(path, "unused")
+            with patch.object(musicbox, "mpv_command", player):
+                store.snapshot(True)
+            saved = json.loads(path.read_text())
+            self.assertEqual(saved["items"], [second, third])  # played entry is dropped
+            self.assertEqual(saved["position"], 42)
+            self.assertFalse(saved["paused"])
+            self.assertTrue(saved["autoplay"])
+            player.pause = True
+            player.playlist[1].pop("current")
+            player.playlist[0]["current"] = True
+            with patch.object(musicbox, "mpv_command", player):
+                store.snapshot(False)
+            saved = json.loads(path.read_text())
+            self.assertEqual(saved["items"], [first, second, third])
+            self.assertTrue(saved["paused"])
+            self.assertFalse(saved["autoplay"])
+            for item in player.playlist:
+                item.pop("current", None)
+            with patch.object(musicbox, "mpv_command", player):
+                store.snapshot(False)
+            self.assertEqual(json.loads(path.read_text())["items"], [])  # finished queue
+
+    def test_queue_snapshot_never_overwrites_saved_queue_for_pristine_player(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "queue.json"
+            sentinel = b'{"version":1,"items":["https://youtu.be/saved"],"position":7,"paused":false,"autoplay":false}\n'
+            path.write_bytes(sentinel)
+            store = musicbox.QueueStore(path, "unused")
+            with patch.object(musicbox, "mpv_command", FakePlayer()):
+                store.snapshot(True)  # boot window: empty playlist must not wipe the file
+            self.assertEqual(path.read_bytes(), sentinel)
+            with patch.object(musicbox, "mpv_command", side_effect=OSError("player down")):
+                store.snapshot(True)
+            self.assertEqual(path.read_bytes(), sentinel)
+
+    def test_queue_restore_reloads_seeks_pauses_and_resnapshots(self):
+        first, second = "https://youtu.be/first", "https://soundcloud.com/artist/second"
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "queue.json"
+            path.write_text(json.dumps({"version": 1, "items": [first, second], "position": 30,
+                                         "paused": True, "autoplay": True}))
+            player = FakePlayer()
+            player.duration_errors = 2  # seek must wait out stream resolution, not abort
+            store = musicbox.QueueStore(path, "unused")
+            autoplay = musicbox.Autoplay("unused", threading.Lock(), Mock())
+            with patch.object(musicbox, "mpv_command", player):
+                thread = store.restore(autoplay, autoplay.lock)
+                self.assertIsNotNone(thread)
+                thread.join(timeout=10)
+            self.assertFalse(thread.is_alive())
+            self.assertEqual([c for c in player.commands if c[0] == "loadfile"],
+                             [["loadfile", first, "replace"], ["loadfile", second, "append"]])
+            self.assertIn(["set_property", "pause", True], player.commands)
+            self.assertIn(["set_property", "time-pos", 30], player.commands)
+            self.assertTrue(autoplay.enabled)
+            saved = json.loads(path.read_text())  # the finished restore re-snapshots reality
+            self.assertEqual(saved["items"], [first, second])
+            self.assertEqual(saved["position"], 30)
+            self.assertTrue(saved["paused"])
+
+    def test_queue_restore_ignores_corrupt_state_and_busy_player(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "queue.json"
+            store = musicbox.QueueStore(path, "unused")
+            autoplay = musicbox.Autoplay("unused", threading.Lock(), Mock())
+            player = FakePlayer()
+            with patch.object(musicbox, "mpv_command", player):
+                self.assertIsNone(store.restore(autoplay, autoplay.lock))  # no file yet
+                path.write_text("not json")
+                self.assertIsNone(store.restore(autoplay, autoplay.lock))
+                path.write_text(json.dumps({"items": ["https://example.com/nope"], "position": None,
+                                            "paused": False, "autoplay": False}))
+                self.assertIsNone(store.restore(autoplay, autoplay.lock))
+                path.write_text(json.dumps({"items": [], "position": None,
+                                            "paused": False, "autoplay": False}))
+                self.assertIsNone(store.restore(autoplay, autoplay.lock))
+                path.write_text(json.dumps({"items": ["https://youtu.be/saved"], "position": -5,
+                                            "paused": False, "autoplay": False}))
+                self.assertIsNone(store.restore(autoplay, autoplay.lock))
+                path.write_text(json.dumps({"items": ["https://youtu.be/saved"], "position": None,
+                                            "paused": False, "autoplay": False}))
+                player.playlist.append({"id": 1, "filename": "https://youtu.be/busy", "current": True})
+                self.assertIsNone(store.restore(autoplay, autoplay.lock))
+            self.assertEqual([c for c in player.commands if c[0] == "loadfile"], [])
+            self.assertFalse(autoplay.enabled)
+
+    def test_queue_actions_persist_and_stop_clears(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "queue.json"
+            player = FakePlayer()
+            handler = musicbox.make_handler("unused", b"musicbox", state_path=path)
+            server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            base = f"http://127.0.0.1:{server.server_port}"
+            headers = {"Content-Type": "application/json", "X-Musicbox": "1", "Remote-User": "lucy"}
+
+            def post(data):
+                request = Request(base + "/api/control", data=json.dumps(data).encode(), headers=headers)
+                with urlopen(request) as response:
+                    self.assertEqual(response.status, 200)
+
+            try:
+                with patch.object(musicbox, "mpv_command", player):
+                    post({"action": "play", "url": "https://youtu.be/first"})
+                    self.assertEqual(json.loads(path.read_text())["items"], ["https://youtu.be/first"])
+                    post({"action": "queue", "url": "https://youtu.be/second"})
+                    self.assertEqual(json.loads(path.read_text())["items"],
+                                     ["https://youtu.be/first", "https://youtu.be/second"])
+                    post({"action": "stop"})
+                    self.assertEqual(json.loads(path.read_text())["items"], [])
+            finally:
+                server.shutdown()
+                server.server_close()
+                thread.join()
 
     def test_title_lookup_is_background_cached_and_bounded(self):
         class FakeResponse:

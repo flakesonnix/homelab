@@ -120,6 +120,11 @@ in
       ProtectSystem = "strict";
       ProtectHome = true;
       PrivateTmp = true;
+      # Queue state lives here; in the microVM this is the persistent
+      # musicbox-data volume (musicbox-microvm.nix), on a plain NixOS host
+      # just the guest root disk. StateDirectory keeps it writable under
+      # ProtectSystem=strict.
+      StateDirectory = "musicbox";
       ExecStart = utils.escapeSystemdExecArgs [
         (lib.getExe pkgs.python3)
         "${../../scripts/musicbox.py}"
@@ -130,6 +135,7 @@ in
         "--live-html"
         "${liveHtml}"
         "--eq-defaults=${eqDefaultsArg}"
+        "--state-file=/var/lib/musicbox/queue.json"
       ];
     };
   };

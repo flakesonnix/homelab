@@ -4,6 +4,7 @@
 import argparse
 import json
 import math
+import os
 import re
 import socket
 import subprocess
@@ -388,16 +389,221 @@ def mpv_command(socket_path, command):
     raise OSError("mpv disconnected")
 
 
+def queue_seconds(value):
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value < 0:
+        return None
+    return float(value)
+
+
+QUEUE_SAVE_INTERVAL = 10  # seconds between position/pause snapshots while playing
+QUEUE_RESTORE_TIMEOUT = 120  # seconds to wait for the restored track to load before seeking
+QUEUE_MAX_ITEMS = 10000
+QUEUE_MAX_BYTES = 8 * 1024 * 1024
+
+
+class QueueStore:
+    """Persist the unfinished queue so a reboot or player restart resumes it.
+
+    snapshot() must be called with the player lock held (consistent playlist
+    and properties) and never raises: persistence must not break playback
+    control. Saved items run from the current entry onward, so already-played
+    entries never resurrect. A pristine player (empty playlist, nothing
+    current) never overwrites the file: that is exactly the boot/restart
+    window in which restore() still has to read it. While a restore seeks its
+    first track, snapshots stay suppressed and the pre-restore file remains
+    intact, so a crash in that window simply restores again next boot.
+    """
+
+    def __init__(self, path, socket_path):
+        self.path = Path(path)
+        self.socket_path = socket_path
+        self.restoring = False
+        self.thread = None
+
+    def player(self, *command):
+        return mpv_command(self.socket_path, list(command))
+
+    def _write(self, data):
+        tmp = None
+        try:
+            parent = self.path.parent
+            parent.mkdir(parents=True, exist_ok=True)
+            fd, tmp = tempfile.mkstemp(dir=str(parent), prefix=".queue-", suffix=".tmp")
+            with os.fdopen(fd, "w", encoding="utf-8") as stream:
+                json.dump(data, stream)
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(tmp, self.path)
+            tmp = None  # the rename consumed it; nothing left to clean up
+            try:
+                dir_fd = os.open(str(parent), os.O_RDONLY)
+                try:
+                    os.fsync(dir_fd)
+                finally:
+                    os.close(dir_fd)
+            except OSError:
+                pass
+        except OSError:
+            if tmp is not None:
+                try:
+                    os.unlink(tmp)
+                except OSError:
+                    pass
+
+    def snapshot(self, autoplay_enabled):
+        if self.restoring:
+            return
+        try:
+            playlist = self.player("get_property", "playlist") or []
+            current = next((i for i, item in enumerate(playlist) if item.get("current")), -1)
+            if current < 0:
+                if playlist:
+                    # Played entries are retained after EOF/stop: queue finished.
+                    self._write({"version": 1, "items": [], "position": None,
+                                 "paused": False, "autoplay": bool(autoplay_enabled)})
+                return
+            items = []
+            position = None
+            for offset, item in enumerate(playlist[current:]):
+                if not valid_url(url := item.get("filename")):
+                    continue
+                items.append(url)
+                if offset == 0:  # the position belongs to the current track only
+                    try:
+                        position = queue_seconds(self.player("get_property", "time-pos"))
+                    except ValueError:
+                        position = None
+            try:
+                paused = self.player("get_property", "pause") is True
+            except ValueError:
+                paused = False
+            self._write({"version": 1, "items": items, "position": position,
+                         "paused": paused, "autoplay": bool(autoplay_enabled)})
+        except (OSError, ValueError, AttributeError, TypeError):
+            pass
+
+    def clear(self, autoplay_enabled):
+        self._write({"version": 1, "items": [], "position": None,
+                     "paused": False, "autoplay": bool(autoplay_enabled)})
+
+    def load(self):
+        try:
+            with self.path.open("rb") as stream:
+                raw = stream.read(QUEUE_MAX_BYTES + 1)
+            if len(raw) > QUEUE_MAX_BYTES:
+                return None
+            data = json.loads(raw)
+        except (OSError, ValueError):
+            return None
+        if not isinstance(data, dict):
+            return None
+        items = data.get("items")
+        if not isinstance(items, list) or len(items) > QUEUE_MAX_ITEMS or not all(valid_url(url) for url in items):
+            return None
+        position = data.get("position")
+        if position is not None:
+            position = queue_seconds(position)
+            if position is None:
+                return None
+        paused, autoplay = data.get("paused", False), data.get("autoplay", False)
+        if not isinstance(paused, bool) or not isinstance(autoplay, bool):
+            return None
+        return {"items": items, "position": position, "paused": paused, "autoplay": autoplay}
+
+    def restore(self, autoplay, lock):
+        """Reload a saved unfinished queue into a pristine player.
+
+        Returns the seek/pause thread (None when nothing was restored). The
+        load phase runs under the player lock; seeking and pausing happen in
+        the thread so a slow stream (yt-dlp) never blocks playback controls.
+        """
+        if self.restoring:
+            return None
+        saved = self.load()
+        if saved is None or not saved["items"]:
+            return None
+        with lock:
+            try:
+                playlist = self.player("get_property", "playlist") or []
+                idle = self.player("get_property", "idle-active")
+            except (OSError, ValueError):
+                return None
+            if playlist or idle is not True:
+                return None  # player already has a queue; never clobber it
+            self.restoring = True
+            try:
+                self.player("loadfile", saved["items"][0], "replace")
+                for url in saved["items"][1:]:
+                    self.player("loadfile", url, "append")
+            except (OSError, ValueError):
+                self.restoring = False
+                return None
+            autoplay.enabled = saved["autoplay"]
+        self.thread = threading.Thread(
+            target=self._finish_restore, args=(saved, autoplay, lock),
+            name="musicbox-queue-restore", daemon=True,
+        )
+        self.thread.start()
+        return self.thread
+
+    def _finish_restore(self, saved, autoplay, lock):
+        try:
+            expected = saved["items"][0]
+            position = saved["position"]
+            seeked = position is None or position == 0
+            paused_applied = not saved["paused"]
+            matched = False
+            deadline = time.monotonic() + QUEUE_RESTORE_TIMEOUT
+            while time.monotonic() < deadline:
+                try:
+                    playlist = self.player("get_property", "playlist") or []
+                    current = next((i for i, item in enumerate(playlist) if item.get("current")), -1)
+                    if current < 0:
+                        if matched:
+                            break  # playback stopped or moved on during restore
+                    elif playlist[current].get("filename") == expected:
+                        matched = True
+                        if not paused_applied:
+                            self.player("set_property", "pause", True)
+                            paused_applied = True
+                        if not seeked:
+                            try:
+                                duration = self.player("get_property", "duration")
+                            except ValueError:
+                                duration = None  # stream still resolving; keep polling
+                            if isinstance(duration, (int, float)) and math.isfinite(duration):
+                                self.player("set_property", "time-pos", position)
+                                seeked = True
+                        if paused_applied and seeked:
+                            break
+                    elif matched:
+                        break  # the user already skipped to another track
+                except (OSError, ValueError):
+                    break
+                time.sleep(0.25)
+        finally:
+            self.restoring = False
+            with lock:
+                self.snapshot(autoplay.enabled)
+
+
 class Autoplay:
     """Continue after a natural EOF, independently of connected web clients."""
 
-    def __init__(self, socket_path, player_lock, search):
+    def __init__(self, socket_path, player_lock, search, queue_store=None):
         self.socket_path = socket_path
         self.lock = player_lock
         self.search = search
+        self.queue_store = queue_store
+        self.on_connect = None
         self.enabled = False
         self.track = None
         self.finished = None
+
+    def _snapshot(self):
+        # Callers hold the player lock; snapshot() reads a consistent playlist.
+        if self.queue_store is not None:
+            self.queue_store.snapshot(self.enabled)
 
     def player(self, *command):
         return mpv_command(self.socket_path, list(command))
@@ -408,6 +614,13 @@ class Autoplay:
                 with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as conn:
                     conn.connect(self.socket_path)
                     conn.sendall(b'{"command":["observe_property",1,"idle-active"]}\n')
+                    if self.on_connect is not None:
+                        # Fresh player (boot or restart): reload the saved queue
+                        # before events start snapshotting over it.
+                        try:
+                            self.on_connect()
+                        except (OSError, ValueError):
+                            pass
                     with conn.makefile("rb") as stream:
                         for event in mpv_messages(stream):
                             self.handle_event(event)
@@ -422,6 +635,7 @@ class Autoplay:
         if kind == "property-change" and event.get("name") == "idle-active" and event.get("data") is True:
             with self.lock:
                 finished = self.finished
+                self._snapshot()  # exhausted queue: retained playlist, no current
             if finished is not None:
                 self.continue_after(finished)
             return
@@ -429,6 +643,7 @@ class Autoplay:
         with self.lock:
             if kind == "start-file":
                 self.track = self.finished = None
+                self._snapshot()  # natural track change: persist from the new current on
             elif kind == "file-loaded":
                 playlist = self.player("get_property", "playlist") or []
                 entry = next((item for item in playlist if item.get("current")), None)
@@ -471,6 +686,7 @@ class Autoplay:
                     candidate = track_url(item["url"])
                     if candidate and candidate not in played and item["title"].casefold() != title.casefold():
                         self.player("loadfile", candidate, "append-play")
+                        self._snapshot()
                         break
         except (RuntimeError, ValueError):
             pass  # A failed search or no playable results leaves mpv idle.
@@ -480,17 +696,30 @@ class Autoplay:
                     self.finished = None
 
 
-def make_handler(socket_path, html, live_html=None, *, monitor_player=False, eq_defaults=None):
+def make_handler(socket_path, html, live_html=None, *, monitor_player=False, eq_defaults=None, state_path=None):
     player_lock = threading.Lock()
     titles = TitleResolver()
     search = Search()
-    autoplay = Autoplay(socket_path, player_lock, search)
+    queue_store = QueueStore(state_path, socket_path) if state_path else None
+    autoplay = Autoplay(socket_path, player_lock, search, queue_store=queue_store)
+    if queue_store is not None:
+        autoplay.on_connect = lambda: queue_store.restore(autoplay, player_lock)
     # Runtime EQ lives only in the player; a player restart reloads the Nix
     # defaults, so the restart action resets this back to initial_eq below.
     initial_eq = dict(eq_defaults) if eq_defaults is not None else dict(EQ_DEFAULTS)
     eq_state = {"gains": dict(initial_eq)}
     if monitor_player:
         threading.Thread(target=autoplay.monitor, name="musicbox-autoplay", daemon=True).start()
+        if queue_store is not None:
+            def save_queue_periodically():
+                # Position/pause drift between events and control actions, so a
+                # crash or power loss resumes near where playback actually was.
+                while True:
+                    time.sleep(QUEUE_SAVE_INTERVAL)
+                    with player_lock:
+                        queue_store.snapshot(autoplay.enabled)
+
+            threading.Thread(target=save_queue_periodically, name="musicbox-queue-saver", daemon=True).start()
 
     class Handler(BaseHTTPRequestHandler):
         def user(self):
@@ -633,6 +862,9 @@ def make_handler(socket_path, html, live_html=None, *, monitor_player=False, eq_
                 else:
                     raise ValueError("Unbekannte Aktion")
                 if action == "restart":
+                    if queue_store is not None:
+                        with player_lock:
+                            queue_store.snapshot(autoplay.enabled)
                     try:
                         subprocess.run(
                             ["systemctl", "restart", "musicbox-player.service"],
@@ -643,6 +875,10 @@ def make_handler(socket_path, html, live_html=None, *, monitor_player=False, eq_
                     with player_lock:
                         autoplay.track = autoplay.finished = None
                     eq_state["gains"] = dict(initial_eq)  # player reloads the Nix --af defaults
+                    if queue_store is not None:
+                        # The monitor's reconnect hook retries this if the fresh
+                        # player's socket is not up yet.
+                        queue_store.restore(autoplay, player_lock)
                     return self.respond(200, {"ok": True})
                 with player_lock:
                     if action == "autoplay":
@@ -706,6 +942,11 @@ def make_handler(socket_path, html, live_html=None, *, monitor_player=False, eq_
                     # mpv retains pause when playback is started explicitly.
                     if action in ("play", "play-item", "previous") or was_idle:
                         mpv_command(socket_path, ["set_property", "pause", False])
+                    if queue_store is not None:
+                        if action == "stop":
+                            queue_store.clear(autoplay.enabled)  # explicit stop ends the session
+                        else:
+                            queue_store.snapshot(autoplay.enabled)
                 return self.respond(200, {"ok": True})
             except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as error:
                 return self.respond(400, {"error": str(error)})
@@ -723,6 +964,7 @@ def main():
     parser.add_argument("--html", required=True)
     parser.add_argument("--live-html", required=True)
     parser.add_argument("--eq-defaults")
+    parser.add_argument("--state-file")
     args = parser.parse_args()
     try:
         eq_defaults = parse_eq_defaults(args.eq_defaults) if args.eq_defaults else None
@@ -731,7 +973,7 @@ def main():
     handler = make_handler(
         args.socket, Path(args.html).read_bytes(),
         live_html=Path(args.live_html).read_bytes(),
-        monitor_player=True, eq_defaults=eq_defaults,
+        monitor_player=True, eq_defaults=eq_defaults, state_path=args.state_file,
     )
     ThreadingHTTPServer((args.listen, args.port), handler).serve_forever()
 

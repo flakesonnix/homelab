@@ -226,7 +226,12 @@ assert
     "-device"
     "usb-host,bus=musicbox-usb.0,vendorid=0x08bb,productid=0x2902"
   ];
-assert (vm "musicbox").microvm.volumes == [ ];
+assert builtins.any (
+  v: v.image == "musicbox-data.img" && v.mountPoint == "/var/lib/musicbox"
+) (vm "musicbox").microvm.volumes;
+assert lib.hasInfix "--state-file=/var/lib/musicbox/queue.json"
+  (vm "musicbox").systemd.services.musicbox-web.serviceConfig.ExecStart;
+assert (vm "musicbox").systemd.services.musicbox-web.serviceConfig.StateDirectory == "musicbox";
 assert lib.all (share: !(lib.hasPrefix "/data/" share.source)) (vm "musicbox").microvm.shares;
 assert !(builtins.elem 8095 (vm "musicbox").networking.firewall.allowedTCPPorts);
 assert lib.hasInfix "-s 10.8.0.1 --dport 8095" (vm "musicbox").networking.firewall.extraCommands;
