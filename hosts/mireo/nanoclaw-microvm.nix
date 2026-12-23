@@ -144,6 +144,17 @@ in
             "nanoclaw.service"
             "sssd.service"
           ];
+          path = with pkgs; [
+            nodejs_22
+            pnpm_10
+            git
+            jq
+            docker
+            coreutils
+            findutils
+            gnugrep
+            gnused
+          ];
           serviceConfig = {
             Type = "oneshot";
             RemainAfterExit = true;
