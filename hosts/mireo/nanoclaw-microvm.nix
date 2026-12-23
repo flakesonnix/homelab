@@ -108,11 +108,13 @@ in
           enable = true;
           daemon.settings = {
             data-root = "/var/lib/nanoclaw/docker";
-            # Containers/builds resolve via Mullvad DNS inside the
-            # tunnel. LAN AdGuard (10.8.0.30) does not answer DNS
-            # queries from this guest/docker subnets (verified live:
-            # UDP timeout, TCP refused), which starved apt builds.
-            dns = [ "10.64.0.1" ];
+            # Containers use Docker's embedded resolver (127.0.0.11
+            # explicitly): it forwards to the guest stub resolver,
+            # whose only uplink is Mullvad DNS (networking.nameservers
+            # + UseDNS=false above). Direct container -> 10.64.0.1 UDP
+            # times out in the guest forward path (verified live), and
+            # LAN AdGuard (10.8.0.30) does not answer DNS here at all.
+            dns = [ "127.0.0.11" ];
             ipv6 = true;
             fixed-cidr-v6 = "fd00:cafe:42::/64";
           };
