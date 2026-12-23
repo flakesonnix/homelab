@@ -148,24 +148,6 @@ in
 {
   sops.templates."lldap/mopidy-password".content = config.sops.placeholder."mopidy/jellyfin-password";
 
-  # QEMU being active does not mean the LDAP listener inside the guest is
-  # ready. During a deploy both units can restart, and Authelia's initial LDAP
-  # timeout would fail the activation before the guest finishes booting.
-  systemd.services.authelia-ldap = {
-    wants = [ "microvm@lldap.service" ];
-    after = [ "microvm@lldap.service" ];
-    preStart = ''
-      for attempt in {1..30}; do
-        if ${pkgs.netcat-openbsd}/bin/nc -z -w 1 ${ip} 3890; then
-          exit 0
-        fi
-        sleep 1
-      done
-      echo "LLDAP did not start listening on ${ip}:3890" >&2
-      exit 1
-    '';
-  };
-
   imports = [
     (import ./mk-microvm.nix {
       name = "lldap";

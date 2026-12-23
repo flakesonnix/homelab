@@ -2,30 +2,30 @@
 
 ===== Choose the correct authentication path =====
 
-Wiki/Paperless/dashboard use the central gateway. Grafana/Jellyfin use native LDAP. Firefox uses a Mozilla account. Trying the LDAP password everywhere is not safe troubleshooting.
+Wiki/Paperless/dashboard use the central gateway. Grafana signs users in natively via OIDC, Jellyfin and the gateway services via SSO. Firefox uses a Mozilla account. Trying passwords or passkeys everywhere is not safe troubleshooting.
 
 ===== Checklist =====
 
   - Is the hostname correct and certificate trusted?
   - Is the clock correct?
-  - Is the LDAP username spelled correctly?
+  - Is the Pocket ID username spelled correctly?
   - Does the account belong to ''users'' where required?
-  - Is one app affected or every LDAP-backed service?
+  - Is one app affected or every SSO-backed service?
   - Did a password or secret file recently change?
   - Is the application perhaps restricted to the LAN?
 
-For login loops, check cookies for the specific host and its ''/ldap/'' path. A private window can help distinguish a session problem from a general service failure. Do not enter passwords on HTTP pages or unexpected redirect destinations.
+For login loops, check the ''_oauth2_proxy'' cookie for the specific host and its ''/sso/'' path. A private window can help distinguish a session problem from a general service failure. Do not enter passwords on HTTP pages or unexpected redirect destinations.
 
 ===== Administrative checks =====
 
-Check LLDAP guest status, secret staging and seed logs. Then check the gateway or the individual application's LDAP integration. ''admins'' does not automatically grant the same permissions in every app.
+Check the Pocket ID guest status and the Pocket ID and oauth2-proxy logs. Then check the gateway or the individual application's OIDC integration. ''admins'' does not automatically grant the same permissions in every app.
 
-The LLDAP web interface is not the sole source for declaratively managed fields. Group changes lost after seeding belong in the repository.
+Users and groups are maintained in Pocket ID; check missing group memberships there instead of looking for a declarative seed file.
 
 ===== Do not =====
 
 Do not enable replacement local passwords, trust browser-supplied identity headers or disable certificate checks. Do not publish logs containing cookies or real passwords.
 
-Next: [[:en:dienste:ldap|LLDAP]] · [[:en:netzwerk:https|Gateway]] · [[:en:netzwerk:wlan|Wi-Fi authentication]].
+Next: [[:en:dienste:sso|Pocket ID]] · [[:en:netzwerk:https|Gateway]] · [[:en:netzwerk:wlan|Wi-Fi authentication]].
 
-Sources: ''data/network/ldap-web.nix'', ''hosts/mireo/lldap-microvm.nix'', ''hosts/mireo/documents-microvm.nix''.
+Sources: ''modules/nixos/sso.nix'', ''hosts/mireo/pocket-id-microvm.nix'', ''hosts/mireo/documents-microvm.nix''.

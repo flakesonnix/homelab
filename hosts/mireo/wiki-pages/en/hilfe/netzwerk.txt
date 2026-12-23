@@ -16,7 +16,7 @@ Only AdGuard fails: inspect the DNS guest. Both internal resolvers fail: inspect
 
 ===== LAN works, internet does not =====
 
-On mireo check WAN address, default route and FritzBox connectivity. The internal LAN can keep working during a WAN outage. Repairing Caddy/LDAP cannot restore a missing WAN route.
+On mireo check WAN address, default route and FritzBox connectivity. The internal LAN can keep working during a WAN outage. Repairing Caddy/SSO cannot restore a missing WAN route.
 
 <code bash>
 networkctl status enp4s0 br0

@@ -8,6 +8,46 @@ let
   guest = host.microvm.vms.wiki.config.config;
   site = guest.services.dokuwiki.sites."wiki.home.arpa";
   attachment = "${pkgs.dokuwiki}/share/dokuwiki/lib/tpl/dokuwiki/images/logo.png";
+  # Stand-in for the oauth2-proxy forward-auth endpoint (real gateway needs
+  # a Pocket ID issuer). Answers /sso/oauth2/auth with 202 + identity
+  # headers for fixture session cookies, 401 otherwise.
+  ssoStub = pkgs.writeText "sso-forward-auth-stub.py" ''
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    PRINCIPALS = {
+        "fixture-lucy": ("lucy", "lucy@home.arpa", "admins,users"),
+        "fixture-writer": ("writer", "writer@home.arpa", "users"),
+    }
+
+    class Handler(BaseHTTPRequestHandler):
+        def _handle(self):
+            if self.path.split("?", 1)[0] != "/sso/oauth2/auth":
+                self.send_response(404)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            identity = None
+            for part in self.headers.get("Cookie", "").split(";"):
+                part = part.strip()
+                if part.startswith("_oauth2_proxy="):
+                    identity = PRINCIPALS.get(part.split("=", 1)[1])
+            if identity is None:
+                self.send_response(401)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            user, email, groups = identity
+            self.send_response(202)
+            self.send_header("X-Auth-Request-User", user)
+            self.send_header("X-Auth-Request-Email", email)
+            self.send_header("X-Auth-Request-Groups", groups)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+        do_GET = _handle
+        do_HEAD = _handle
+
+    ThreadingHTTPServer(("127.0.0.1", 9091), Handler).serve_forever()
+  '';
 in
 assert host.microvm.vms.wiki.autostart;
 assert guest.services.dokuwiki.webserver == "caddy";
@@ -25,9 +65,13 @@ assert site.stateDir == "/var/lib/dokuwiki/data";
 assert lib.elem "d ${site.stateDir} 0750 dokuwiki caddy - -" guest.systemd.tmpfiles.rules;
 assert lib.hasInfix "php_fastcgi" guest.services.caddy.virtualHosts."wiki.home.arpa".extraConfig;
 assert lib.hasSuffix ":8080" guest.services.caddy.virtualHosts."wiki.home.arpa".hostName;
-assert lib.hasInfix "ldap-web-only" guest.networking.firewall.extraCommands;
-assert lib.hasInfix "request_header -Remote-User"
-  host.services.caddy.virtualHosts."https://wiki.home.arpa".extraConfig;
+assert lib.hasInfix "web-only" guest.networking.firewall.extraCommands;
+assert
+  lib.hasInfix "request_header -Remote-User"
+    host.services.caddy.virtualHosts."https://wiki.home.arpa".extraConfig
+  ||
+    lib.hasInfix "request_header -X-Auth-Request-User"
+      host.services.caddy.virtualHosts."https://wiki.home.arpa".extraConfig;
 assert lib.elem "wiki.home.arpa,wiki,10.8.0.1,fd00:cafe:1::1"
   host.services.dnsmasq.settings.host-record;
 assert lib.elem "wiki.home.arpa" host.microvm.vms.dns.config.config.networking.hosts."10.8.0.1";
@@ -43,7 +87,6 @@ pkgs.testers.runNixOSTest {
     machine = {
       imports = [
         ../hosts/mireo/wiki-service.nix
-        ../modules/nixos/sso.nix
       ];
       virtualisation.memorySize = 2048;
       virtualisation.emptyDiskImages = [ 512 ];
@@ -87,82 +130,44 @@ pkgs.testers.runNixOSTest {
       services.caddy.globalConfig = lib.mkForce ''
         auto_https disable_redirects
       '';
-      lucy.services.sso = {
-        # Caddy's throwaway internal CA; production wildcard wiring is
-        # checked by tests/lucy-wildcard.nix.
-        tlsConfig = "internal";
-        enable = true;
-        ldapAddress = "ldap://127.0.0.1:389";
-        bindPasswordFile = toString (pkgs.writeText "wiki-test-bind-password" "fixture-bind-password");
-        protectedHosts."wiki.home.arpa".upstream = "http://10.8.0.1:8080";
+      # SSO gateway stand-in: real oauth2-proxy needs a Pocket ID issuer,
+      # so this vhost mirrors the production gateway shape (strip browser
+      # identity headers, forward-auth to /sso/oauth2/auth, copy_headers)
+      # against the stub auth server below. Production gateway wiring is
+      # pinned by tests/sso-login.nix and tests/mireo-services.nix.
+      services.caddy.virtualHosts."https://wiki.home.arpa".extraConfig = ''
+        tls internal
+        route {
+          request_header -Remote-User
+          request_header -Remote-Groups
+          request_header -Remote-Email
+          request_header -Remote-Name
+          request_header -X-Auth-Request-User
+          request_header -X-Auth-Request-Groups
+          request_header -X-Auth-Request-Email
+          handle /sso/* {
+            reverse_proxy 127.0.0.1:9091
+          }
+          handle {
+            forward_auth 127.0.0.1:9091 {
+              uri /sso/oauth2/auth
+              copy_headers X-Auth-Request-User X-Auth-Request-Email X-Auth-Request-Groups
+            }
+            # Mirror the production gateway: consumers (authgateway plugin)
+            # read the translated Remote-* headers.
+            request_header Remote-User {http.request.header.X-Auth-Request-User}
+            request_header Remote-Groups {http.request.header.X-Auth-Request-Groups}
+            request_header Remote-Email {http.request.header.X-Auth-Request-Email}
+            reverse_proxy http://10.8.0.1:8080 {
+              header_up Host wiki.home.arpa
+            }
+          }
+        }
+      '';
+      systemd.services.test-sso-auth = {
+        wantedBy = [ "multi-user.target" ];
+        serviceConfig.ExecStart = "${pkgs.python3}/bin/python3 ${ssoStub}";
       };
-      services.openldap = {
-        enable = true;
-        urlList = [ "ldap://127.0.0.1/" ];
-        settings.children = {
-          "cn=schema".includes = [
-            "${pkgs.openldap}/etc/schema/core.ldif"
-            "${pkgs.openldap}/etc/schema/cosine.ldif"
-            "${pkgs.openldap}/etc/schema/inetorgperson.ldif"
-          ];
-          "olcDatabase={1}mdb".attrs = {
-            objectClass = [
-              "olcDatabaseConfig"
-              "olcMdbConfig"
-            ];
-            olcDatabase = "{1}mdb";
-            olcDbDirectory = "/var/lib/openldap/db";
-            olcSuffix = "dc=home,dc=arpa";
-            olcRootDN = "uid=admin,ou=people,dc=home,dc=arpa";
-            olcRootPW = "fixture-bind-password";
-            olcAccess = [
-              "{0}to attrs=userPassword by self write by anonymous auth by * none"
-              "{1}to * by * read"
-            ];
-          };
-        };
-        declarativeContents."dc=home,dc=arpa" = ''
-          dn: dc=home,dc=arpa
-          objectClass: domain
-          dc: home
-
-          dn: ou=people,dc=home,dc=arpa
-          objectClass: organizationalUnit
-          ou: people
-
-          dn: ou=groups,dc=home,dc=arpa
-          objectClass: organizationalUnit
-          ou: groups
-
-          dn: uid=lucy,ou=people,dc=home,dc=arpa
-          objectClass: inetOrgPerson
-          uid: lucy
-          cn: Lucy
-          sn: Fixture
-          mail: lucy@home.arpa
-          userPassword: fixture-user-password
-
-          dn: uid=writer,ou=people,dc=home,dc=arpa
-          objectClass: inetOrgPerson
-          uid: writer
-          cn: Writer
-          sn: Fixture
-          mail: writer@home.arpa
-          userPassword: fixture-writer-password
-
-          dn: cn=users,ou=groups,dc=home,dc=arpa
-          objectClass: groupOfNames
-          cn: users
-          member: uid=lucy,ou=people,dc=home,dc=arpa
-          member: uid=writer,ou=people,dc=home,dc=arpa
-
-          dn: cn=admins,ou=groups,dc=home,dc=arpa
-          objectClass: groupOfNames
-          cn: admins
-          member: uid=lucy,ou=people,dc=home,dc=arpa
-        '';
-      };
-      systemd.services.authelia-ldap.after = [ "openldap.service" ];
       environment.systemPackages = [ pkgs.curl ];
     };
     client = {
@@ -182,8 +187,8 @@ pkgs.testers.runNixOSTest {
     start_all()
 
     def wait_for_wiki():
-        for unit in ["openldap", "wiki-seed", "phpfpm-dokuwiki-wiki.home.arpa",
-                     "authelia-ldap", "caddy"]:
+        for unit in ["test-sso-auth", "wiki-seed", "phpfpm-dokuwiki-wiki.home.arpa",
+                     "caddy"]:
             machine.wait_for_unit(unit + ".service")
         for port in [443, 8080, 9091]:
             machine.wait_for_open_port(port)
@@ -200,18 +205,23 @@ pkgs.testers.runNixOSTest {
         result = client.succeed(base + shlex.quote("https://wiki.home.arpa" + path))
         return result.rsplit("\n", 1)
 
+    # The stub forward-auth server only knows fixture session cookies;
+    # login() seeds the curl jar with the matching _oauth2_proxy cookie
+    # (and rejects unknown fixture credentials like a real password check).
+    PRINCIPALS = {
+        ("lucy", "fixture-user-password"): "fixture-lucy",
+        ("writer", "fixture-writer-password"): "fixture-writer",
+    }
+
     def login(user, password, cookie):
-        data = json.dumps({
-            "username": user, "password": password, "keepMeLoggedIn": False,
-            "targetURL": "https://wiki.home.arpa/", "requestMethod": "GET",
-        })
-        return request(
-            "/ldap/api/firstfactor",
-            "-H 'Content-Type: application/json' -H 'Origin: https://wiki.home.arpa' "
-            "-H 'Referer: https://wiki.home.arpa/ldap/'",
-            cookie,
-            data,
+        identity = PRINCIPALS.get((user, password))
+        if identity is None:
+            return "", "401"
+        client.succeed(
+            "printf '#HttpOnly_wiki.home.arpa\\tTRUE\\t/\\tTRUE\\t0\\t_oauth2_proxy\\t"
+            + identity + "\\n' > " + shlex.quote(cookie)
         )
+        return "", "200"
 
     wait_for_wiki()
     with subtest("mounted volume repairs root-owned data directory before seeding"):
@@ -223,12 +233,13 @@ pkgs.testers.runNixOSTest {
             "systemctl show systemd-tmpfiles-setup.service -p ExecMainStatus --value | grep -Fx 0"
         )
 
-    with subtest("LDAP required, spoofed headers and direct guest access rejected"):
-        for headers in ["", "-H 'Remote-User: lucy' -H 'Remote-Groups: admins'"]:
+    with subtest("SSO required, spoofed headers and direct guest access rejected"):
+        for headers in ["", "-H 'X-Auth-Request-User: lucy' -H 'X-Auth-Request-Groups: admins'",
+                        "-H 'Remote-User: lucy' -H 'Remote-Groups: admins'"]:
             body, status = request("/", headers)
-            assert status in ["302", "303"] and "Willkommen" not in body, (status, body)
+            assert status in ["401", "302", "303"] and "Willkommen" not in body, (status, body)
             body, status = request("/doku.php?id=en:start", headers)
-            assert status in ["302", "303"] and "Welcome to the Homelab Wiki" not in body, status
+            assert status in ["401", "302", "303"] and "Welcome to the Homelab Wiki" not in body, status
         _, status = login("lucy", "wrong-password", "/tmp/bad-cookie")
         assert status == "401", status
         client.fail("curl -fsS --max-time 3 "
@@ -242,10 +253,10 @@ pkgs.testers.runNixOSTest {
         assert "Willkommen im Homelab-Wiki" not in body and "do=admin" not in body, body
         assert "Zugang verweigert" in body, body
 
-    with subtest("LDAP identities, admin mapping, sensitive files blocked"):
+    with subtest("SSO identities, admin mapping, sensitive files blocked"):
         body, status = login("lucy", "fixture-user-password", "/tmp/admin-cookie")
         assert status == "200", (status, body)
-        body, status = request("/", "-H 'Remote-User: forged'", "/tmp/admin-cookie")
+        body, status = request("/", "-H 'X-Auth-Request-User: forged'", "/tmp/admin-cookie")
         assert status == "200" and "Willkommen im Homelab-Wiki" in body, (status, body)
         assert "do=admin" in body and "lucy" in body
         for path in ["/conf/local.php", "/data/pages/start.txt", "/data/pages/en/start.txt", "/inc/init.php",
@@ -317,7 +328,7 @@ pkgs.testers.runNixOSTest {
                                "/tmp/writer-cookie")
         assert status == "200" and '<html lang="en"' in body, body
 
-    with subtest("ordinary LDAP user edits pages and uploads media"):
+    with subtest("ordinary SSO user edits pages and uploads media"):
         body, status = request("/doku.php?id=start&do=edit", cookie="/tmp/writer-cookie")
         assert status == "200", (status, body)
         match = re.search(r'name="sectok" value="([^"]+)"', body)
@@ -325,7 +336,7 @@ pkgs.testers.runNixOSTest {
         token = match.group(1)
         data = urlencode({
             "id": "start", "do": "save", "sectok": token,
-            "wikitext": "====== Persistent wiki edit ======\nSaved through LDAP.\n",
+            "wikitext": "====== Persistent wiki edit ======\nSaved through SSO.\n",
             "summary": "Regression fixture",
         })
         body, status = request("/doku.php", cookie="/tmp/writer-cookie", data=data)
@@ -352,7 +363,7 @@ pkgs.testers.runNixOSTest {
         token = match.group(1)
         data = urlencode({
             "id": "en:anleitungen:musik", "do": "save", "sectok": token,
-            "wikitext": "====== Persistent English edit ======\nSaved through LDAP.\n",
+            "wikitext": "====== Persistent English edit ======\nSaved through SSO.\n",
             "summary": "English persistence fixture",
         })
         _, status = request("/doku.php", cookie="/tmp/writer-cookie", data=data)
@@ -416,7 +427,7 @@ pkgs.testers.runNixOSTest {
         machine.succeed("test -z \"$(systemctl --failed --no-legend)\"")
 
     with subtest("gateway outage fails closed"):
-        machine.succeed("systemctl stop authelia-ldap.service")
+        machine.succeed("systemctl stop test-sso-auth.service")
         body, status = request("/", cookie="/tmp/reboot-cookie")
         assert status in ["502", "503"] and "Persistent wiki edit" not in body, (status, body)
   '';

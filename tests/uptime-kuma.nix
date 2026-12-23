@@ -28,7 +28,7 @@ let
                 "name": "Homelab", "weight": 1,
                 "monitorList": [{"id": monitor["monitorID"]}],
             }])
-        # Match production: the LDAP-protected admin backend has no local auth.
+        # Match production: the SSO-protected admin backend has no local auth.
         settings = api.get_settings()
         settings["disableAuth"] = True
         api._call("setSettings", (settings, "fixture-password"))

@@ -1,4 +1,4 @@
-====== HTTPS and the LDAP gateway ======
+====== HTTPS and the SSO gateway ======
 
 Internal web services use ''home.arpa'' service names and a wildcard certificate from the private CA. Install the CA's public trust anchor on clients from a trusted source; private CA keys must never go onto clients or into the wiki.
 
@@ -7,9 +7,9 @@ Step by step: [[:en:anleitungen:zertifikate|Obtain and verify the CA]] · [[:en:
 ===== Authentication methods =====
 
 ^ Method ^ Examples ^ Behaviour ^
-| Central gateway | Wiki, Paperless, dashboard, AdGuard, Prometheus, nixarr, Kuma | Caddy validates through Authelia/LDAP and forwards identity |
-| LAN exception | Musicbox | guests may append tracks; optional LDAP sign-in unlocks controls; Authelia/LDAP remains required elsewhere |
-| Native LDAP | Grafana, Jellyfin, LLDAP UI | application displays its own sign-in |
+| Central gateway | Wiki, Paperless, dashboard, AdGuard, Prometheus, nixarr, Kuma | Caddy/oauth2-proxy validates the Pocket ID session and forwards identity |
+| LAN exception | Musicbox | guests may append tracks; optional SSO sign-in unlocks controls; SSO remains required elsewhere |
+| Native OIDC | Grafana, Pocket ID UI | application displays its own sign-in or redirects to Pocket ID |
 | Application's own protocol | Attic, Firefox Sync | separate accounts or tokens; no blanket browser gateway in front |
 
 ===== Safe diagnostics =====
@@ -20,7 +20,7 @@ curl -I --resolve wiki.home.arpa:443:10.8.0.1 https://wiki.home.arpa/
 openssl s_client -connect 10.8.0.1:443 -servername wiki.home.arpa </dev/null
 </code>
 
-A redirect to ''/ldap/'' without a session is correct. The second curl command tests the proxy without depending on DNS while retaining hostname and certificate verification. ''curl -k'' is not a permanent fix.
+A redirect to ''/sso/'' without a session is correct. The second curl command tests the proxy without depending on DNS while retaining hostname and certificate verification. ''curl -k'' is not a permanent fix.
 
 ===== Backend port protection =====
 
@@ -28,4 +28,4 @@ The gateway strips client-supplied identity headers and replaces them after auth
 
 HTTP 502 can mean either the gateway or backend has failed. [[:en:hilfe:webdienste|Isolating HTTP failures]] explains the layers.
 
-Sources: ''data/network/ldap-web.nix'', ''modules/nixos/sso.nix'', ''hosts/mireo/ldap-web-guard.nix'', ''lib/certs.nix'', ''hosts/mireo/media-microvm.nix''.
+Sources: ''modules/nixos/sso.nix'', ''hosts/mireo/pocket-id-microvm.nix'', ''lib/certs.nix'', ''hosts/mireo/media-microvm.nix''.

@@ -10,7 +10,7 @@
 
 ===== Host responsibilities =====
 
-dnsmasq assigns LAN addresses, answers local DNS queries and sends IPv6 router advertisements. Caddy terminates HTTPS; the LDAP gateway also runs on the host. Pixiecore provides PXE entry. Minecraft, Mumble and Jitsi are host services; most applications run in [[:en:hosts:microvms|MicroVMs]].
+dnsmasq assigns LAN addresses, answers local DNS queries and sends IPv6 router advertisements. Caddy terminates HTTPS; the SSO gateway also runs on the host. Pixiecore provides PXE entry. Minecraft, Mumble and Jitsi are host services; most applications run in [[:en:hosts:microvms|MicroVMs]].
 
 ===== Daily diagnostics =====
 
@@ -19,7 +19,7 @@ Run these commands on mireo:
 <code bash>
 systemctl --failed
 systemctl list-units 'microvm@*' --no-pager
-systemctl status dnsmasq caddy authelia-ldap --no-pager
+systemctl status dnsmasq caddy oauth2-proxy --no-pager
 networkctl status br0 enp4s0
 ip route
 ip -6 route

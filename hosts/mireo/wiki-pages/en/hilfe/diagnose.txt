@@ -30,7 +30,7 @@ On mireo:
 
 <code bash>
 systemctl --failed
-systemctl status caddy authelia-ldap microvm@wiki --no-pager
+systemctl status caddy oauth2-proxy microvm@wiki --no-pager
 df -h /
 </code>
 

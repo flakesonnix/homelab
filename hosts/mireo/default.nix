@@ -15,7 +15,8 @@
     ./jellyfin-microvm.nix
     ./nixarr-microvm.nix
     ./ntp-microvm.nix
-    ./lldap-microvm.nix
+    ./lldap-microvm.nix # POSIX/SSSD directory for smolkitten only (no app auth)
+    ./pocket-id-microvm.nix
     ./radius-microvm.nix
     ./dns-microvm.nix
     ./artifacts-microvm.nix

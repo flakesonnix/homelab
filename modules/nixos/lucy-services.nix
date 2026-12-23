@@ -37,35 +37,6 @@
       );
     };
 
-    identity = lib.mkOption {
-      type = lib.types.submodule (
-        { config, ... }: {
-          options = {
-            enable = lib.mkOption {
-              type = lib.types.bool;
-              default = false;
-            };
-            domain = lib.mkOption {
-              type = lib.types.nonEmptyStr;
-              default = "home.arpa";
-            };
-            baseDN = lib.mkOption {
-              type = lib.types.str;
-              default = "dc=home,dc=arpa";
-            };
-            ldapAdminPasswordSecret = lib.mkOption {
-              type = lib.types.nonEmptyStr;
-              default = "ldap/admin-password";
-            };
-            keycloakAdminPasswordSecret = lib.mkOption {
-              type = lib.types.nonEmptyStr;
-              default = "database/keycloak";
-            };
-          };
-        }
-      );
-    };
-
     dns = lib.mkOption {
       type = lib.types.submodule (
         { config, ... }: {

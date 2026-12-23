@@ -1,6 +1,6 @@
 # Dashboard microVM (br0, behind Caddy on mireo).
 # Homepage (gethomepage.dev): declarative tiles/widgets as YAML in the store.
-# Reachable at https://dash.home.arpa and https://start.home.arpa (LDAP).
+# Reachable at https://dash.home.arpa and https://start.home.arpa (SSO).
 { config, lib, ... }:
 let
   matrix = config.microvm.vms.communication.config.config.services.matrix-synapse;
@@ -8,7 +8,7 @@ let
   # Same reserved-address source as dnsmasq,
   # so the "LAN addresses" tiles always match the current DNS/IP plan.
   lanAddresses = (import ../../data/network/devices.nix { inherit lib; }).addresses;
-  web = import ../../data/network/ldap-web.nix;
+  web = import ../../data/network/sso-web.nix;
   lanWebLinks =
     lib.genAttrs (lib.attrNames (web.gateway // web.native)) (host: "https://${host}/")
     // {
@@ -16,9 +16,9 @@ let
       "sshkeys.home.arpa" = "http://sshkeys.home.arpa/";
       "ntfy.home.arpa" = "http://ntfy.home.arpa/";
       "attic.home.arpa" = "https://attic.home.arpa/";
+      "pocket-id.home.arpa" = "https://pocket-id.home.arpa/";
     };
   # Reservations without a WebUI are inventory, not guessed HTTP links.
-  # Keep the retired Pocket ID reservation in DNS, but not on the dashboard.
   lanTiles = lib.mapAttrsToList (_: addr: {
     "${addr.dns_name}" = {
       description = "${addr.ip} / fd00:cafe:1::${lib.last (lib.splitString "." addr.ip)}";
@@ -26,7 +26,7 @@ let
     // lib.optionalAttrs (builtins.hasAttr addr.dns_name lanWebLinks) {
       href = lanWebLinks.${addr.dns_name};
     };
-  }) (builtins.removeAttrs lanAddresses [ "pocket-id" ]);
+  }) lanAddresses;
 in
 {
   imports = [
@@ -56,8 +56,8 @@ in
         };
         users.groups.dash = { };
         # Upstream uses DynamicUser + StateDirectory, which conflicts with
-        # the mounted volume (exit 238, same trap as uptime-kuma/lldap).
-        # Use a static user like in lldap-microvm.nix.
+        # the mounted volume (exit 238, same trap as uptime-kuma).
+        # Use a static user instead.
         systemd.services.homepage-dashboard.serviceConfig = {
           DynamicUser = lib.mkForce false;
           User = "dash";
@@ -113,14 +113,14 @@ in
                   Wiki = {
                     icon = "mdi-book-open-page-variant-outline";
                     href = "https://wiki.home.arpa/";
-                    description = "Homelab documentation · LDAP login";
+                    description = "Homelab documentation · SSO login";
                   };
                 }
                 {
                   Paperless = {
                     icon = "paperless-ngx";
                     href = "https://paperless.home.arpa/";
-                    description = "Documents · German/English OCR · LDAP login";
+                    description = "Documents · German/English OCR · SSO login";
                   };
                 }
               ];
@@ -227,7 +227,7 @@ in
                   "LAN-VPN" = {
                     icon = "mdi-vpn";
                     href = "https://vpn.home.arpa/";
-                    description = "Mullvad per device · LDAP admin";
+                    description = "Mullvad per device · SSO admin";
                   };
                 }
                 {
@@ -242,17 +242,10 @@ in
             {
               Identity = [
                 {
-                  LLDAP = {
-                    icon = "lldap";
-                    href = "https://lldap.home.arpa/";
-                    description = "LDAP directory";
-                  };
-                }
-                {
-                  LDAP-Login = {
-                    icon = "lldap";
-                    href = "https://helianthus.jetzt/";
-                    description = "LDAP-only app logins";
+                  "Pocket ID" = {
+                    icon = "pocket-id";
+                    href = "https://id.helianthus.jetzt/";
+                    description = "OIDC identity provider · passkeys";
                   };
                 }
               ];
@@ -263,7 +256,7 @@ in
                   Mastodon = {
                     icon = "mastodon";
                     href = "https://cuddles.jetzt/";
-                    description = "Cuddles · LDAP login";
+                    description = "Cuddles · OIDC login";
                   };
                 }
                 {
@@ -285,7 +278,7 @@ in
                 Matrix = {
                   icon = "matrix";
                   href = matrix.settings.public_baseurl;
-                  description = "${matrix.settings.server_name} · LDAP homeserver";
+                  description = "${matrix.settings.server_name} · OIDC homeserver";
                 };
               }
               ++ lib.optional mumble.enable {

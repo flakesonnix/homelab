@@ -16,7 +16,7 @@ Nur AdGuard betroffen: DNS-Gast untersuchen. Beide internen Resolver betroffen: 
 
 ===== LAN funktioniert, Internet nicht =====
 
-Auf mireo WAN-Adresse, Default-Route und FritzBox-Zugang prüfen. Das interne LAN kann trotz WAN-Ausfall weiterarbeiten. Eine Caddy-/LDAP-Reparatur behebt keine fehlende WAN-Route.
+Auf mireo WAN-Adresse, Default-Route und FritzBox-Zugang prüfen. Das interne LAN kann trotz WAN-Ausfall weiterarbeiten. Eine Caddy-/SSO-Reparatur behebt keine fehlende WAN-Route.
 
 <code bash>
 networkctl status enp4s0 br0

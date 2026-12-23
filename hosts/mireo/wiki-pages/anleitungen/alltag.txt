@@ -2,7 +2,7 @@
 
 ===== Einen Scan ablegen =====
 
-  - [[https://paperless.home.arpa/|Paperless]] öffnen und LDAP anmelden.
+  - [[https://paperless.home.arpa/|Paperless]] öffnen und mit SSO anmelden.
   - Scan/PDF hochladen, Verarbeitung abwarten.
   - OCR, Datum, Korrespondent, Typ und Tags prüfen.
   - Besitzer/Freigaben bewusst wählen.
@@ -29,7 +29,7 @@ Das große Host-''/data'' und seine NFS-Verbraucher sind derzeit offline. Alte M
 
   * CA systemweit und im verwendeten Firefox-Profil korrekt?
   * Wiki und Musicbox ohne Zertifikatswarnung?
-  * LDAP-Anmeldung erfolgreich?
+  * SSO-Anmeldung erfolgreich?
   * Testdruck bei Bedarf erfolgreich?
   * Sync nur nach bewusstem Einrichten aktiviert?
   * Wichtige Dateien weiterhin unabhängig gesichert?

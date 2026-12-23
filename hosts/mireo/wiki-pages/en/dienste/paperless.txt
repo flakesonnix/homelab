@@ -1,6 +1,6 @@
 ====== Paperless-ngx ======
 
-[[https://paperless.home.arpa/|Open Paperless]] · ''documents'' VM, ''10.8.0.22:28981'', LDAP gateway.
+[[https://paperless.home.arpa/|Open Paperless]] · ''documents'' VM, ''10.8.0.22:28981'', SSO gateway.
 
 Paperless archives documents and makes them searchable through OCR. Configured OCR handles German and English. One worker with two threads limits resource usage.
 
@@ -16,7 +16,7 @@ Do not delete originals from the scanner or computer until processing and an ind
 
 ===== Data and permissions =====
 
-SQLite database, index, originals and archives live on the 16-GiB ''paperless-data.img'', mounted at ''/data/paperless'' in the guest. This is independent of offline host ''/data''. The ''lucy'' user is separately provisioned as an administrator; LDAP administrative membership alone is not a blanket promise of Paperless superuser access.
+SQLite database, index, originals and archives live on the 16-GiB ''paperless-data.img'', mounted at ''/data/paperless'' in the guest. This is independent of offline host ''/data''. The ''lucy'' user is separately provisioned as an administrator; SSO administrative membership alone is not a blanket promise of Paperless superuser access.
 
 Regular local password login is disabled. Native API calls must use their intended authentication; an HTML login page is not an API response.
 

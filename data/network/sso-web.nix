@@ -1,5 +1,7 @@
 # Browser entry points. DNS (both resolvers) sends these names to Caddy,
-# never straight to guests. Protocol/API endpoints keep their own tokens.
+# never straight to guests. The `gateway` set is SSO-protected via Pocket ID
+# (oauth2-proxy, modules/nixos/sso.nix); protocol/API endpoints keep their
+# own tokens. `native` hosts terminate TLS on mireo and use native auth.
 let
   ips = import ../../hosts/mireo/vm-ips.nix;
 in
@@ -44,11 +46,13 @@ in
         "/manifest.json"
       ];
     };
+    "jellyfin.home.arpa".upstream = "http://${ips.jellyfin}:8096";
+    "media.home.arpa".upstream = "http://${ips.jellyfin}:8096";
+    "hydra.home.arpa".upstream = "http://${ips.woodpecker}:3000";
   };
   native = {
     "grafana.home.arpa".upstream = "http://${ips.grafana}:3000";
-    "jellyfin.home.arpa".upstream = "http://${ips.jellyfin}:8096";
-    "media.home.arpa".upstream = "http://${ips.jellyfin}:8096";
+    # LLDAP UI only; the directory itself (3890/6360) is for smolkitten SSSD.
     "lldap.home.arpa".upstream = "http://${ips.lldap}:17170";
   };
 }

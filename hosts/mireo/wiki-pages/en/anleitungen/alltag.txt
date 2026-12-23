@@ -2,7 +2,7 @@
 
 ===== Filing a scan =====
 
-  - Open [[https://paperless.home.arpa/|Paperless]] and sign in with LDAP.
+  - Open [[https://paperless.home.arpa/|Paperless]] and sign in with SSO.
   - Upload the scan/PDF and wait for processing.
   - Review OCR, date, correspondent, type and tags.
   - Choose owner/sharing deliberately.
@@ -29,7 +29,7 @@ The large host ''/data'' and its NFS consumers are currently offline. Do not tre
 
   * Correct CA installed system-wide and in the active Firefox profile?
   * Wiki and Musicbox open without certificate warnings?
-  * LDAP sign-in succeeds?
+  * SSO sign-in succeeds?
   * Test print succeeds where needed?
   * Sync enabled only after deliberate setup?
   * Important files still independently backed up?

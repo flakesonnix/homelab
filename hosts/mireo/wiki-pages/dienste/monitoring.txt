@@ -1,9 +1,9 @@
 ====== Monitoring ======
 
-Das Monitoring kombiniert Messwerte, Dashboards und Erreichbarkeitsprüfungen. Ein grüner Ping ist kein vollständiger Anwendungstest; eine LDAP-Weiterleitung kann HTTP-Erreichbarkeit anzeigen, obwohl das Backend noch defekt ist.
+Das Monitoring kombiniert Messwerte, Dashboards und Erreichbarkeitsprüfungen. Ein grüner Ping ist kein vollständiger Anwendungstest; eine SSO-Weiterleitung kann HTTP-Erreichbarkeit anzeigen, obwohl das Backend noch defekt ist.
 
 ^ Werkzeug ^ Zugang ^ Aufgabe ^
-| Grafana | [[https://grafana.home.arpa/|Grafana]] | Dashboards, natives LDAP |
+| Grafana | [[https://grafana.home.arpa/|Grafana]] | Dashboards, natives OIDC |
 | Prometheus | [[https://prometheus.home.arpa/|Prometheus]] | Metriken und Targets, Gateway |
 | Uptime Kuma | [[https://uptime-kuma.home.arpa/|Kuma]] | Ping/Port/HTTP-Monitore, Gateway |
 

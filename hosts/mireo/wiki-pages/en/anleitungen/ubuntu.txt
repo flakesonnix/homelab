@@ -25,7 +25,7 @@ sudo update-ca-certificates
 curl -I --max-time 10 https://wiki.home.arpa/
 </code>
 
-The ''.crt'' extension matters for ''update-ca-certificates''; the file should contain exactly the public PEM certificate. A 302 redirect to LDAP sign-in is a valid result.
+The ''.crt'' extension matters for ''update-ca-certificates''; the file should contain exactly the public PEM certificate. A 302 redirect to SSO sign-in is a valid result.
 
 ===== Alternative: package from the local apt repo =====
 
@@ -45,7 +45,7 @@ Manual and package installation are **alternatives**, not two required steps. Ch
 
 Completely close and reopen Firefox. If curl works but Firefox still warns, [[:en:anleitungen:firefox|import the CA directly into Firefox]]. This particularly matters for separately managed profiles or sandboxed packages such as Ubuntu's common Firefox Snap.
 
-Then open the [[https://start.home.arpa/|dashboard]] and sign in with LDAP. Next: [[:en:anleitungen:musik|Music]] · [[:en:anleitungen:drucken|Printing]] · [[:en:anleitungen:sync|Firefox Sync]].
+Then open the [[https://start.home.arpa/|dashboard]] and sign in with SSO. Next: [[:en:anleitungen:musik|Music]] · [[:en:anleitungen:drucken|Printing]] · [[:en:anleitungen:sync|Firefox Sync]].
 
 ===== Deliberate certificate removal =====
 

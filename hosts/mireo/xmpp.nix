@@ -1,20 +1,12 @@
 { pkgs, ... }:
 let
-  prosody = pkgs.prosody.override { withExtraLuaPackages = p: [ p.lualdap ]; };
+  inherit (pkgs) prosody;
   configFile = pkgs.writeText "prosody-xmpp.cfg.lua" ''
     pidfile = "/run/prosody-xmpp/prosody.pid"
     data_path = "/var/lib/prosody-xmpp"
     log = "*syslog"
     admins = { "lucy@nix2twink.gay" }
-    authentication = "ldap"
-    ldap_server = "ldap://10.8.0.12:3890"
-    ldap_base = "ou=people,dc=home,dc=arpa"
-    ldap_rootdn = "uid=admin,ou=people,dc=home,dc=arpa"
-    ldap_filter = "(&(uid=$user)(memberOf=cn=users,ou=groups,dc=home,dc=arpa))"
-    ldap_mode = "bind"
-    local ldap_secret = assert(io.open("/run/credentials/prosody-xmpp.service/ldap-bind-password", "r"))
-    ldap_password = ldap_secret:read("*a"):gsub("[\r\n]+$", "")
-    ldap_secret:close()
+    authentication = "internal_hashed"
     allow_registration = false
     c2s_require_encryption = true
     s2s_require_encryption = true
@@ -46,8 +38,10 @@ in
   # The existing apex and chat DNS records point to gelbetasse; without XMPP
   # SRV records clients/servers use ports 5222/5269 on those names. The VPS
   # needs GatewayPorts clientspecified and both ports open at its provider.
-  # Accounts in the LLDAP users group use their directory password. The bind
-  # credential is delivered by systemd, never written to the Nix store.
+  # Protocol logins cannot do OIDC: local accounts (lucy, test) are
+  # provisioned from per-user password files (/run/secrets/sso/users/<id>,
+  # declared host-wide) by prosody-provision.service; passwords are hashed
+  # with internal_hashed and only arrive via systemd credentials.
   # Back up /var/lib/prosody-xmpp; uploaded files are not configured.
   environment.etc."prosody-xmpp.cfg.lua".source = configFile;
 
@@ -105,16 +99,64 @@ in
     };
   };
 
+  # Idempotent local-account provisioning: register lucy + test on the
+  # prosody domain unless the account already exists. prosodyctl (13.x) has
+  # no "user list" command and "register" would silently overwrite an
+  # existing password, so existence is checked via the account data file
+  # (<data_path>/<host with '.' as %2e>/accounts/<user>.dat) before
+  # registering. Rotating a password in sops therefore does not touch an
+  # existing account; use `prosodyctl passwd` for that.
+  systemd.services.prosody-provision = {
+    description = "Provision local XMPP accounts (lucy, test) from sops password files";
+    wantedBy = [ "multi-user.target" ];
+    before = [ "prosody-xmpp.service" ];
+    path = [
+      pkgs.coreutils
+      prosody
+    ];
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+      User = "prosody";
+      Group = "prosody";
+      StateDirectory = "prosody-xmpp";
+      Environment = "PROSODY_CONFIG=/etc/prosody-xmpp.cfg.lua";
+      LoadCredential = [
+        "lucy-password:/run/secrets/sso/users/lucy"
+        "test-password:/run/secrets/sso/users/test"
+      ];
+      UMask = "0077";
+    };
+    script = ''
+      set -eu
+      domain="nix2twink.gay"
+      host_esc=''${domain//./%2e}
+      for user in lucy test; do
+        account_file="/var/lib/prosody-xmpp/$host_esc/accounts/$user.dat"
+        if [ -e "$account_file" ]; then
+          echo "prosody user $user@$domain exists, skipping"
+          continue
+        fi
+        password=$(cat "/run/credentials/prosody-provision.service/$user-password")
+        test -n "$password"
+        ${prosody}/bin/prosodyctl register "$user" "$domain" "$password"
+        echo "prosody user $user@$domain created"
+      done
+    '';
+  };
+
   systemd.services.prosody-xmpp = {
     description = "Federated XMPP server for nix2twink.gay";
     wantedBy = [ "multi-user.target" ];
     wants = [
       "network-online.target"
       "prosody-xmpp-certificates.service"
+      "prosody-provision.service"
     ];
     after = [
       "network-online.target"
       "prosody-xmpp-certificates.service"
+      "prosody-provision.service"
     ];
     restartTriggers = [ configFile ];
     serviceConfig = {
@@ -124,7 +166,6 @@ in
       RuntimeDirectory = "prosody-xmpp";
       StateDirectory = "prosody-xmpp";
       Environment = "PROSODY_CONFIG=/etc/prosody-xmpp.cfg.lua";
-      LoadCredential = [ "ldap-bind-password:/run/secrets/lldap/admin-password" ];
       ExecStart = "${prosody}/bin/prosody -F";
       Restart = "on-failure";
       RestartSec = "30s";

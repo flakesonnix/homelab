@@ -1,6 +1,6 @@
 ====== Firefox Sync auf Ubuntu und Fedora ======
 
-Das Homelab stellt eigenen Firefox-Sync-Speicher bereit. **Das Firefox-Konto bleibt ein Mozilla-Konto**, kein LDAP-Konto. Die Servereinstellung muss auf allen gewünschten Clients konsistent sein.
+Das Homelab stellt eigenen Firefox-Sync-Speicher bereit. **Das Firefox-Konto bleibt ein Mozilla-Konto**, kein SSO-Konto. Die Servereinstellung muss auf allen gewünschten Clients konsistent sein.
 
 ===== Vorbereitungen =====
 

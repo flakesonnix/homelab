@@ -27,7 +27,7 @@ Eine stabile Struktur zuerst an der vorgesehenen Datenstelle erweitern, statt f�
 
 ===== Quelle statt Erinnerung =====
 
-Für den aktuellen VM-Bestand die importierte Hostkonfiguration prüfen; für Adressen ''vm-ips.nix''; für Browserauthentifizierung ''ldap-web.nix''. Kommentare, alte Bücher und DNS-Reservierungen können älter sein als die wirksame Konfiguration.
+Für den aktuellen VM-Bestand die importierte Hostkonfiguration prüfen; für Adressen ''vm-ips.nix''; für Browserauthentifizierung ''modules/nixos/sso.nix''. Kommentare, alte Bücher und DNS-Reservierungen können älter sein als die wirksame Konfiguration.
 
 Der frühere Purr-DSL-Weg wurde entfernt. Keine alten Generator-Hooks oder generierten Nix-Dateien wieder als aktuelle Quelle behandeln.
 

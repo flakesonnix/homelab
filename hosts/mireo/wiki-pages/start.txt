@@ -8,7 +8,7 @@ Hier stehen Bedienung, Abhängigkeiten und Hilfe bei Ausfällen. Grundlage ist d
 
 ^ Ich möchte … ^ Hier geht es weiter ^
 | einen Dienst öffnen | [[:dienste|Dienstekatalog]] · [[https://start.home.arpa/|Dashboard]] |
-| mich anmelden oder WLAN einrichten | [[:betrieb:erste_schritte|Erste Schritte]] · [[:netzwerk:wlan|WLAN mit LDAP]] |
+| mich anmelden oder WLAN einrichten | [[:betrieb:erste_schritte|Erste Schritte]] · [[:netzwerk:wlan|WLAN-Anmeldung]] |
 | Ubuntu/Fedora einrichten oder Musik hören | [[:anleitungen:start|Praktische Guides]] · [[:anleitungen:musik|Musik abspielen]] |
 | etwas reparieren | [[:hilfe:diagnose|Diagnoseweg]] · [[:hilfe:notfall|Notfallhilfe]] |
 | einen Host aktualisieren | [[:betrieb:deployment|Build und Deployment]] |
@@ -33,6 +33,6 @@ Hier stehen Bedienung, Abhängigkeiten und Hilfe bei Ausfällen. Grundlage ist d
 
 ===== Gemeinsam pflegen =====
 
-Lesen und Bearbeiten erfordern LDAP. Die Gruppe ''users'' darf Inhalte bearbeiten und Medien hochladen; ''admins'' verwaltet das Wiki. Keine Passwörter, Tokens, privaten Schlüssel oder personenbezogenen Dokumente in Seiten oder Screenshots veröffentlichen.
+Lesen und Bearbeiten erfordern SSO. Die Gruppe ''users'' darf Inhalte bearbeiten und Medien hochladen; ''admins'' verwaltet das Wiki. Keine Passwörter, Tokens, privaten Schlüssel oder personenbezogenen Dokumente in Seiten oder Screenshots veröffentlichen.
 
 Quellen: ''flake/hosts.nix'', ''hosts/mireo/default.nix'', ''hosts/mireo/optional-data.nix'', ''hosts/mireo/wiki-service.nix''.

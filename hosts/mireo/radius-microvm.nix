@@ -1,6 +1,6 @@
 # FreeRADIUS microVM for the Aruba AP 515 (10.8.0.141).
-# EAP-TTLS/PAP against the LLDAP VM: users authenticate with their directory
-# password; only members of cn=users,ou=groups are accepted.
+# EAP-TTLS/PAP against local accounts provisioned from the staged
+# sso/users/* password files (sops keys lldap/users/<id>).
 { inputs, ... }:
 let
   vmIps = import ./vm-ips.nix;
@@ -21,12 +21,17 @@ in
         sops.age.keyFile = "/etc/sops/age/keys.txt";
         sops.secrets."radius/local-secret" = { };
         sops.secrets."radius/ap515-secret" = { };
-        sops.secrets."lldap/admin-password" = { };
+        sops.secrets."sso/users/lucy" = {
+          key = "lldap/users/lucy";
+        };
+        sops.secrets."sso/users/test" = {
+          key = "lldap/users/test";
+        };
         imports = [
           inputs.sops-nix.nixosModules.sops
           ../../modules/nixos/radius-ldap.nix
         ];
-        lucy.services.radiusLdap.enable = true;
+        lucy.services.radius.enable = true;
       };
     })
   ];

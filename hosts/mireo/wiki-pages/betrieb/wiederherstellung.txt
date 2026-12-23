@@ -20,8 +20,8 @@ Die Wiederanlaufreihenfolge orientiert sich an Abhängigkeiten:
   - Host, Datenträger und Zeit.
   - Bridge, WAN, Routing, DNS/DHCP.
   - benötigte sops-/age-Schlüssel und Secretbereitstellung.
-  - LLDAP.
-  - Caddy und LDAP-Gateway.
+  - Pocket ID.
+  - Caddy und SSO-Gateway (oauth2-proxy).
   - Anwendungs-Gäste mit ihren vorhandenen Volumes.
   - Monitoring, danach Benutzertests.
 
@@ -39,4 +39,4 @@ Ein Restore ist erst abgeschlossen, wenn Anmeldung, Lesen/Schreiben und Persiste
 
 Weiter: [[:hilfe:notfall|Notfallhilfe]] · [[:vorlagen:stoerung|Störungsprotokoll]].
 
-Quellen: ''hosts/mireo/optional-data.nix'', ''hosts/mireo/wiki-microvm.nix'', ''hosts/mireo/lldap-microvm.nix''.
+Quellen: ''hosts/mireo/optional-data.nix'', ''hosts/mireo/wiki-microvm.nix'', ''hosts/mireo/pocket-id-microvm.nix''.

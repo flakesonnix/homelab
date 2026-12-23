@@ -18,7 +18,7 @@ mireo WAN enp4s0 (192.168.178.25)
 mireo br0 (10.8.0.1 / fd00:cafe:1::1)
            +-- LAN-Geräte und WLAN-Access-Point
            +-- QEMU-Taps / MicroVMs
-           +-- Caddy HTTPS -> Anwendung oder LDAP-Gateway
+           +-- Caddy HTTPS -> Anwendung oder SSO-Gateway
 </code>
 
 Die drei physischen LAN-Ports ''enp9s0'', ''enp3s0f0'' und ''enp3s0f1'' gehören zu ''br0''. Internetzugang erfolgt über IPv4-NAT beziehungsweise IPv6-NAT66; eine delegierte IPv6-Präfixroute ist zusätzlich vorbereitet.

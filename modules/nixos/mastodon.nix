@@ -1,13 +1,14 @@
-# Mastodon Glitch Edition (cuddles.jetzt) LDAP credential and Caddy integration.
-# The bind password stays in sops and is rendered into an env file that
+# Mastodon Glitch Edition (cuddles.jetzt) Pocket ID OIDC credential and Caddy integration.
+# The OIDC client secret stays in sops and is rendered into an env file that
 # services.mastodon.extraEnvFiles consumes — never in the Nix store.
 { config, lib, ... }:
 lib.mkIf config.services.mastodon.enable {
-  sops.templates."mastodon/ldap-env" = {
-    # Mastodon services drop to the `mastodon` user and read this env file.
+  sops.templates."mastodon/oidc-env" = {
+    # Mastodon services drop to the `mastodon` user and read this env file
+    # (/run/secrets/rendered/mastodon/oidc-env).
     owner = "mastodon";
     mode = "0400";
-    content = "LDAP_PASSWORD=${config.sops.placeholder."lldap/admin-password"}\n";
+    content = "OIDC_CLIENT_SECRET=${config.sops.placeholder."mastodon/oidc-client-secret"}\n";
   };
 
   services.caddy.virtualHosts."http://${config.services.mastodon.localDomain}".extraConfig =

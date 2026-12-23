@@ -24,7 +24,7 @@ sudo update-ca-trust extract
 curl -I --max-time 10 https://wiki.home.arpa/
 </code>
 
-Ein erfolgreicher TLS-Aufbau mit anschließender LDAP-Weiterleitung ist richtig. Die Datei enthält ausschließlich den öffentlichen Vertrauensanker, keinen privaten Schlüssel.
+Ein erfolgreicher TLS-Aufbau mit anschließender SSO-Weiterleitung ist richtig. Die Datei enthält ausschließlich den öffentlichen Vertrauensanker, keinen privaten Schlüssel.
 
 ===== Alternative: vorhandenes RPM-Paket =====
 

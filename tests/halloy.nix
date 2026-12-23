@@ -7,12 +7,12 @@ let
   host = self.nixosConfigurations.p53.config;
   home = host.home-manager.users.lucy;
   conf = home.xdg.configFile."halloy/config.toml".source;
-  secret = host.sops.secrets."halloy/ldap-password";
+  secret = host.sops.secrets."halloy/sso-password";
 in
 assert lib.any (p: lib.getName p == "halloy") home.home.packages;
 assert secret.key == "lldap/users/lucy";
 assert secret.owner == "lucy" && secret.mode == "0400";
-assert secret.path == "/run/secrets/halloy/ldap-password";
+assert secret.path == "/run/secrets/halloy/sso-password";
 assert toString secret.sopsFile == toString ../hosts/mireo/secrets.yaml;
 pkgs.runCommand "halloy-soju-check"
   {
@@ -32,7 +32,7 @@ pkgs.runCommand "halloy-soju-check"
     assert server["root_cert_path"] == "/etc/ssl/certs/lucy-ca.crt"
     assert server["nickname"] == "lucy"
     assert server["sasl"]["plain"] == {
-        "username": "lucy", "password_file": "/run/secrets/halloy/ldap-password"
+        "username": "lucy", "password_file": "/run/secrets/halloy/sso-password"
     }
     assert "password" not in server
     assert config["buffer"]["chathistory"]["infinite_scroll"] is True

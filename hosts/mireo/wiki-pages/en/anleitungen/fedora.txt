@@ -24,7 +24,7 @@ sudo update-ca-trust extract
 curl -I --max-time 10 https://wiki.home.arpa/
 </code>
 
-A successful TLS connection followed by an LDAP redirect is correct. The file contains only the public trust anchor, never a private key.
+A successful TLS connection followed by an SSO redirect is correct. The file contains only the public trust anchor, never a private key.
 
 ===== Alternative: existing RPM package =====
 

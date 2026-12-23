@@ -1,5 +1,7 @@
 ====== LDAP — Benutzer und Gruppen ======
 
+**Hinweis:** Seit der SSO-Migration ist LLDAP **nur noch** das POSIX-Verzeichnis für smolkitten (SSSD, feste UIDs). Browser- und Protokoll-Anmeldungen aller Anwendungen laufen über Pocket ID — siehe [[:dienste:sso|SSO]].
+
 LLDAP ist die Passwort- und Gruppenquelle des Homelabs. Der Gast ''lldap'' verwendet ''10.8.0.12'', LDAP-Port 3890 und intern HTTP-Port 17170; die Oberfläche öffnet man unter [[https://lldap.home.arpa/|lldap.home.arpa]].
 
 ^ Begriff ^ Wert ^

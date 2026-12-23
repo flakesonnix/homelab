@@ -1,6 +1,6 @@
 ====== Nix caches ======
 
-Attic runs in ''artifacts'' at ''10.8.0.20'' and is reachable through [[https://attic.home.arpa/|attic.home.arpa]]. The configured cache is ''homelab''. Uploads use a scoped token, not LDAP browser sign-in.
+Attic runs in ''artifacts'' at ''10.8.0.20'' and is reachable through [[https://attic.home.arpa/|attic.home.arpa]]. The configured cache is ''homelab''. Uploads use a scoped token, not SSO browser sign-in.
 
 ===== Usage =====
 

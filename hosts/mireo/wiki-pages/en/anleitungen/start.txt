@@ -7,7 +7,7 @@ These guides are for homelab users. You do not need to learn Nix or administer t
   - [[:en:anleitungen:zertifikate|Obtain the public CA certificate and check its fingerprint]].
   - [[:en:anleitungen:ubuntu|Set up Ubuntu / Debian / Linux Mint]] or [[:en:anleitungen:fedora|Fedora Workstation]].
   - [[:en:anleitungen:firefox|Configure Firefox trust]], including Snap and Flatpak.
-  - Open the [[https://start.home.arpa/|dashboard]] and sign in with LDAP.
+  - Open the [[https://start.home.arpa/|dashboard]] and sign in with SSO.
 
 ===== Getting things done =====
 

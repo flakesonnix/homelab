@@ -1,4 +1,4 @@
-"""Device selection for the LAN router; reachable only via Caddy's LDAP vhost."""
+"""Device selection for the LAN router; reachable only via Caddy's SSO vhost."""
 
 import fcntl
 import os

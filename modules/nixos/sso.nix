@@ -1,6 +1,13 @@
-# LDAP-only browser authentication. Caddy is the only reverse proxy;
-# Authelia verifies passwords against LLDAP, without OIDC, passkeys or codes.
-# Each home.arpa host needs its own cookie domain (home.arpa is a public suffix).
+# Pocket ID OIDC browser authentication. Caddy is the only reverse proxy;
+# oauth2-proxy verifies sessions against Pocket ID in forward-auth mode,
+# without LDAP. One oauth2-proxy instance serves each distinct
+# allowedGroups set (the nixpkgs oauth2-proxy module is a singleton, so
+# instances are plain systemd services named oauth2-proxy-sso-<index>;
+# index follows the sorted group-set keys, instance address port is
+# cfg.port + index). Each home.arpa host needs its own cookie domain
+# (home.arpa is a public suffix); all instances share one cookie secret,
+# so a session issued on one host is accepted on another host whose
+# instance allows the user's groups.
 {
   config,
   lib,
@@ -11,12 +18,68 @@ let
   cfg = config.lucy.services.sso;
   certs = import ../../lib/certs.nix;
   hosts = lib.attrNames cfg.protectedHosts;
-  keyDir = "/var/lib/ldap-login/secrets";
-  address = "127.0.0.1:${toString cfg.port}";
+  keyDir = "/var/lib/sso/secrets";
   defaultGroups = [
     "admins"
     "users"
   ];
+
+  normalizeGroups = groups: lib.sort (a: b: a < b) groups;
+  groupKey = groups: lib.concatStringsSep "," (normalizeGroups groups);
+  # Hosts grouped by normalized allowedGroups set; attrNames is sorted,
+  # which fixes the deterministic instance index (and thus port) order.
+  groupedHosts = lib.groupBy (host: groupKey cfg.protectedHosts.${host}.allowedGroups) hosts;
+  instanceKeys = lib.attrNames groupedHosts;
+  instances = lib.imap0 (index: key: {
+    name = "sso-${toString index}";
+    unit = "oauth2-proxy-sso-${toString index}";
+    inherit index key;
+    groups = normalizeGroups cfg.protectedHosts.${lib.head groupedHosts.${key}}.allowedGroups;
+    groupHosts = groupedHosts.${key};
+    port = cfg.port + index;
+    address = "127.0.0.1:${toString (cfg.port + index)}";
+  }) instanceKeys;
+  instanceForHost =
+    host:
+    let
+      key = groupKey cfg.protectedHosts.${host}.allowedGroups;
+    in
+    lib.findFirst (inst: inst.key == key) null instances;
+
+  # oauth2-proxy flags. --redirect-url is deliberately omitted: in
+  # reverse-proxy mode oauth2-proxy derives the per-host callback
+  # https://<host>/sso/oauth2/callback from the request (proxy-prefix
+  # /sso/oauth2), so the Pocket ID client needs that redirect URI
+  # registered for every protected host. --upstream=static://202 because
+  # Caddy is the real upstream; instances only serve the auth endpoints
+  # (forward-auth returns 202 on success). --set-xauthrequest makes the
+  # /auth response carry X-Auth-Request-User/-Email/-Preferred-Username/
+  # -Groups, which Caddy copies onto the upstream request.
+  oauth2Flags =
+    inst:
+    lib.concatStringsSep " " (
+      [
+        "--provider='oidc'"
+        "--oidc-issuer-url='${cfg.oidcIssuerUrl}'"
+        "--client-id='${cfg.clientId}'"
+        "--client-secret-file=%d/client-secret"
+        "--cookie-secret-file=%d/cookie-secret"
+        "--cookie-secure=true"
+        "--email-domain='*'"
+        "--scope='openid email profile groups'"
+        "--oidc-groups-claim='groups'"
+        "--http-address='${inst.address}'"
+        "--proxy-prefix='/sso/oauth2'"
+        "--reverse-proxy=true"
+        "--trusted-proxy-ip='127.0.0.1'"
+        "--trusted-proxy-ip='::1'"
+        "--set-xauthrequest=true"
+        "--upstream='static://202'"
+      ]
+      ++ map (group: "--allowed-group='${group}'") inst.groups
+      ++ map (host: "--whitelist-domain='${host}'") inst.groupHosts
+    );
+
   upstreamBlock = hc: ''
     reverse_proxy ${hc.upstream} {
       header_up Host ${hc.upstreamHost}
@@ -24,6 +87,9 @@ let
   '';
   mkVhost =
     host: hc:
+    let
+      inherit (instanceForHost host) address;
+    in
     lib.nameValuePair "https://${host}" {
       extraConfig = ''
         tls ${cfg.tlsConfig}
@@ -35,31 +101,40 @@ let
           request_header -Remote-Name
           request_header -X-Forwarded-User
           request_header -X-Auth-Request-User
-          handle /ldap/* {
-            reverse_proxy ${address}
+          request_header -X-Auth-Request-Email
+          request_header -X-Auth-Request-Preferred-Username
+          request_header -X-Auth-Request-Groups
+          handle /sso/* {
+            reverse_proxy ${address} {
+              header_up X-Real-IP {remote_host}
+              header_up X-Forwarded-Uri {uri}
+            }
           }
           ${lib.optionalString (hc.loginBypassNetworks != [ ]) ''
             # Match the direct peer, never browser-supplied forwarding headers.
             @local remote_ip ${lib.concatStringsSep " " hc.loginBypassNetworks}
             handle @local {
-              # Guests do not depend on LDAP. If a session is present, resolve
+              # Guests do not depend on SSO. If a session is present, resolve
               # its identity without turning an expired cookie into a login wall.
-              @session header Cookie *ldap_session=*
+              @session header Cookie *_oauth2_proxy=*
               reverse_proxy @session ${address} {
                 method GET
-                rewrite /ldap/api/authz/forward-auth
+                rewrite /sso/oauth2/auth
+                header_up X-Real-IP {remote_host}
                 header_up X-Forwarded-Method {method}
                 header_up X-Forwarded-Uri {uri}
-                header_up Accept application/json
                 @authenticated status 2xx
                 handle_response @authenticated {
-                  request_header Remote-User {rp.header.Remote-User}
-                  request_header Remote-Groups {rp.header.Remote-Groups}
-                  request_header Remote-Email {rp.header.Remote-Email}
-                  request_header Remote-Name {rp.header.Remote-Name}
+                  request_header Remote-User {http.reverse_proxy.header.X-Auth-Request-User}
+                  request_header Remote-Groups {http.reverse_proxy.header.X-Auth-Request-Groups}
+                  request_header Remote-Email {http.reverse_proxy.header.X-Auth-Request-Email}
+                  request_header Remote-Name {http.reverse_proxy.header.X-Auth-Request-Preferred-Username}
                 }
                 handle_response {
                   request_header -Remote-User
+                  request_header -Remote-Groups
+                  request_header -Remote-Email
+                  request_header -Remote-Name
                 }
               }
               ${upstreamBlock hc}
@@ -76,9 +151,18 @@ let
           ''}
           handle {
             forward_auth ${address} {
-              uri /ldap/api/authz/forward-auth
-              copy_headers Remote-User Remote-Groups Remote-Email Remote-Name
+              uri /sso/oauth2/auth
+              header_up X-Real-IP {remote_host}
+              copy_headers X-Auth-Request-User X-Auth-Request-Email X-Auth-Request-Preferred-Username X-Auth-Request-Groups
+              @error status 401
+              handle_response @error {
+                redir * /sso/oauth2/sign_in?rd={scheme}://{host}{uri}
+              }
             }
+            request_header Remote-User {http.request.header.X-Auth-Request-User}
+            request_header Remote-Groups {http.request.header.X-Auth-Request-Groups}
+            request_header Remote-Email {http.request.header.X-Auth-Request-Email}
+            request_header Remote-Name {http.request.header.X-Auth-Request-Preferred-Username}
             ${upstreamBlock hc}
           }
         }
@@ -87,27 +171,24 @@ let
 in
 {
   options.lucy.services.sso = {
-    enable = lib.mkEnableOption "LDAP-only login through Caddy and Authelia";
-    ldapAddress = lib.mkOption {
+    enable = lib.mkEnableOption "Pocket ID OIDC login through Caddy and oauth2-proxy";
+    oidcIssuerUrl = lib.mkOption {
       type = lib.types.str;
-      default = "ldap://10.8.0.12:3890";
+      default = "https://id.helianthus.jetzt";
     };
-    baseDN = lib.mkOption {
+    clientId = lib.mkOption {
       type = lib.types.str;
-      default = "dc=home,dc=arpa";
+      default = "homelab";
     };
-    bindDN = lib.mkOption {
+    clientSecretFile = lib.mkOption {
       type = lib.types.str;
-      default = "uid=admin,ou=people,dc=home,dc=arpa";
-    };
-    bindPasswordFile = lib.mkOption {
-      type = lib.types.str;
-      default = "/run/secrets/lldap/admin-password";
+      default = "/run/secrets/sso/oauth2-proxy-client-secret";
       description = "Runtime credential; never evaluated or copied into the store.";
     };
     port = lib.mkOption {
       type = lib.types.port;
       default = 9091;
+      description = "Base port; each oauth2-proxy-sso-<index> instance listens on port + index over the sorted distinct allowedGroups sets.";
     };
     tlsConfig = lib.mkOption {
       type = lib.types.str;
@@ -130,7 +211,7 @@ in
               allowedGroups = lib.mkOption {
                 type = lib.types.nonEmptyListOf lib.types.str;
                 default = defaultGroups;
-                description = "LDAP groups allowed to sign in to this host.";
+                description = "Pocket ID groups allowed to sign in to this host.";
               };
               publicPaths = lib.mkOption {
                 type = lib.types.listOf lib.types.str;
@@ -140,7 +221,7 @@ in
               loginBypassNetworks = lib.mkOption {
                 type = lib.types.listOf lib.types.str;
                 default = [ ];
-                description = "Direct client IP ranges allowed as guests, with optional LDAP session identity; forwarded headers are never trusted.";
+                description = "Direct client IP ranges allowed as guests, with optional SSO session identity; forwarded headers are never trusted.";
               };
             };
           }
@@ -153,91 +234,70 @@ in
     assertions = [
       {
         assertion = hosts != [ ];
-        message = "LDAP login needs at least one protected host.";
+        message = "SSO login needs at least one protected host.";
       }
     ];
 
-    systemd.services.ldap-login-keys = {
-      description = "Create persistent LDAP login encryption keys";
-      wantedBy = [ "multi-user.target" ];
-      before = [ "authelia-ldap.service" ];
-      requiredBy = [ "authelia-ldap.service" ];
-      serviceConfig = {
-        Type = "oneshot";
-        RemainAfterExit = true;
-        StateDirectory = "ldap-login";
-        StateDirectoryMode = "0700";
-        UMask = "0077";
-      };
-      path = [
-        pkgs.coreutils
-        pkgs.openssl
-      ];
-      script = ''
-        install -d -m0700 ${keyDir}
-        for key in session storage; do
-          if [ ! -s ${keyDir}/"$key" ]; then
-            openssl rand -hex 32 > ${keyDir}/"$key"
-          fi
-        done
-      '';
+    users.users.oauth2-proxy = {
+      description = "OAuth2 Proxy";
+      isSystemUser = true;
+      group = "oauth2-proxy";
     };
+    users.groups.oauth2-proxy = { };
 
-    services.authelia.instances.ldap = {
-      enable = true;
-      secrets = {
-        # Password reset is disabled; there is deliberately no reset JWT/OIDC key.
-        manual = true;
-        sessionSecretFile = "${keyDir}/session";
-        storageEncryptionKeyFile = "${keyDir}/storage";
+    systemd.services = {
+      sso-keys = {
+        description = "Create persistent SSO cookie secret";
+        wantedBy = [ "multi-user.target" ];
+        before = map (inst: "${inst.unit}.service") instances;
+        requiredBy = map (inst: "${inst.unit}.service") instances;
+        serviceConfig = {
+          Type = "oneshot";
+          RemainAfterExit = true;
+          StateDirectory = "sso";
+          StateDirectoryMode = "0700";
+          UMask = "0077";
+        };
+        path = [
+          pkgs.coreutils
+          pkgs.openssl
+        ];
+        # oauth2-proxy requires the secret to base64-decode to 16/24/32
+        # bytes; a 64-char hex string would be taken raw and rejected.
+        # Emit base64url (no padding/newline) of 32 random bytes instead.
+        script = ''
+          install -d -m0700 ${keyDir}
+          if [ ! -s ${keyDir}/cookie-secret ]; then
+            openssl rand 32 | base64 | tr '+/' '-_' | tr -d '\n=' > ${keyDir}/cookie-secret
+          fi
+        '';
       };
-      environmentVariables.AUTHELIA_AUTHENTICATION_BACKEND_LDAP_PASSWORD_FILE = "%d/ldap-password";
-      settings = {
-        theme = "dark";
-        log.level = "info";
-        server.address = "tcp://${address}/ldap";
-        authentication_backend = {
-          password_reset.disable = true;
-          password_change.disable = true;
-          ldap = {
-            implementation = "lldap";
-            address = cfg.ldapAddress;
-            base_dn = cfg.baseDN;
-            user = cfg.bindDN;
-            groups_filter = "(&(member={dn})(objectClass=groupOfNames))";
+    }
+    // lib.listToAttrs (
+      map (inst: {
+        name = inst.unit;
+        value = {
+          description = "oauth2-proxy SSO instance ${inst.name} for groups ${inst.key}";
+          wantedBy = [ "multi-user.target" ];
+          wants = [ "network-online.target" ];
+          after = [
+            "network-online.target"
+            "sso-keys.service"
+          ];
+          requires = [ "sso-keys.service" ];
+          serviceConfig = {
+            User = "oauth2-proxy";
+            Group = "oauth2-proxy";
+            Restart = "always";
+            ExecStart = "${lib.getExe pkgs.oauth2-proxy} ${oauth2Flags inst}";
+            LoadCredential = [
+              "client-secret:${cfg.clientSecretFile}"
+              "cookie-secret:${keyDir}/cookie-secret"
+            ];
           };
         };
-        # No other normal login methods, nor enrollment for extra factors.
-        totp.disable = true;
-        webauthn.disable = true;
-        access_control = {
-          default_policy = "deny";
-          rules = map (host: {
-            domain = host;
-            policy = "one_factor";
-            subject = map (group: "group:${group}") cfg.protectedHosts.${host}.allowedGroups;
-          }) hosts;
-        };
-        session = {
-          name = "ldap_session";
-          same_site = "lax";
-          inactivity = "24h";
-          expiration = "7d";
-          cookies = map (host: {
-            domain = host;
-            authelia_url = "https://${host}/ldap/";
-            default_redirection_url = "https://${host}/";
-          }) hosts;
-        };
-        storage.local.path = "/var/lib/authelia-ldap/db.sqlite3";
-        notifier.filesystem.filename = "/var/lib/authelia-ldap/notifications.txt";
-      };
-    };
-    systemd.services.authelia-ldap = {
-      serviceConfig.LoadCredential = [ "ldap-password:${cfg.bindPasswordFile}" ];
-      after = [ "ldap-login-keys.service" ];
-      requires = [ "ldap-login-keys.service" ];
-    };
+      }) instances
+    );
 
     services.caddy.virtualHosts = lib.mkMerge [
       (lib.mapAttrs' mkVhost cfg.protectedHosts)

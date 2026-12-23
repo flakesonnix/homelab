@@ -9,7 +9,7 @@ The ''remote'' VM at ''10.8.0.25'' runs RustDesk signalling and relay services. 
   - Obtain the public server key through a trusted administrative channel.
   - Test a connection with the other party's consent.
 
-RustDesk device passwords are not automatically LDAP passwords. Use dedicated strong credentials and deliberate permissions for unattended access.
+RustDesk device passwords are not automatically your Pocket ID credentials. Use dedicated strong credentials and deliberate permissions for unattended access.
 
 ===== Operations =====
 

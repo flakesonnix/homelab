@@ -1,4 +1,4 @@
-# File-backed homelab wiki; TLS and LDAP stay on mireo's existing gateway.
+# File-backed homelab wiki; TLS and SSO stay on mireo's existing gateway.
 { pkgs, ... }:
 {
   imports = [

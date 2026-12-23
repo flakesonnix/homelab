@@ -7,37 +7,29 @@ let
 in
 {
   services = {
-    ldap = {
-      name = "ldap";
-      ip = "10.8.0.29";
-      ports = [ 636 ];
+    # Retained ONLY as POSIX/SSSD directory for smolkitten (no app auth).
+    lldap = {
+      name = "lldap";
+      ip = "10.8.0.12";
+      ports = [ 3890 ];
       public = false;
       vpnOnly = false;
       dependencies = [ ];
       dataDirs = [ ];
       databases = [ ];
-      sopsSecrets = [ "ldap/admin-password" ];
+      sopsSecrets = [ "lldap/admin-password" ];
     };
 
-    keycloak = {
-      name = "keycloak";
-      ip = "10.8.0.29";
-      ports = [ 443 ];
+    pocket-id = {
+      name = "pocket-id";
+      ip = "10.8.0.13";
+      ports = [ 1411 ];
       public = false;
-      vpnOnly = true;
-      dependencies = [
-        "ldap"
-        "postgres"
-      ];
+      vpnOnly = false;
+      dependencies = [ ];
       dataDirs = [ ];
-      databases = [
-        {
-          name = "keycloak";
-          owner = "keycloak";
-          passwordSecret = "database/keycloak";
-        }
-      ];
-      sopsSecrets = [ "database/keycloak" ];
+      databases = [ ];
+      sopsSecrets = [ "pocket-id/static-api-key" ];
     };
 
     postgres = {
@@ -59,7 +51,7 @@ in
       vpnOnly = false;
       dependencies = [
         "postgres"
-        "ldap"
+        "pocket-id"
       ];
       dataDirs = [
         {

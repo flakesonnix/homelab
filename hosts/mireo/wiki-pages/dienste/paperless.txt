@@ -1,6 +1,6 @@
 ====== Paperless-ngx ======
 
-[[https://paperless.home.arpa/|Paperless öffnen]] · VM ''documents'', ''10.8.0.22:28981'', LDAP-Gateway.
+[[https://paperless.home.arpa/|Paperless öffnen]] · VM ''documents'', ''10.8.0.22:28981'', SSO-Gateway.
 
 Paperless archiviert Dokumente und macht sie per OCR durchsuchbar. Die konfigurierte OCR verarbeitet Deutsch und Englisch. Ein Arbeitsprozess mit zwei Threads begrenzt den Ressourcenbedarf.
 
@@ -16,7 +16,7 @@ Originale nicht auf dem Scanner oder Rechner löschen, bevor Verarbeitung und ei
 
 ===== Daten und Rechte =====
 
-SQLite-Datenbank, Index, Originale und Archive liegen auf dem 16-GiB-Volume ''paperless-data.img'', im Gast unter ''/data/paperless''. Dies ist unabhängig vom offline Host-''/data''. Der Benutzer ''lucy'' wird gesondert als Administrator bereitgestellt; LDAP-Adminmitgliedschaft allein ist keine pauschale Paperless-Superuser-Zusage.
+SQLite-Datenbank, Index, Originale und Archive liegen auf dem 16-GiB-Volume ''paperless-data.img'', im Gast unter ''/data/paperless''. Dies ist unabhängig vom offline Host-''/data''. Der Benutzer ''lucy'' wird gesondert als Administrator bereitgestellt; SSO-Adminmitgliedschaft allein ist keine pauschale Paperless-Superuser-Zusage.
 
 Regulärer lokaler Passwort-Login ist abgeschaltet. Native API-Aufrufe müssen die vorgesehene Authentifizierung berücksichtigen; eine HTML-Anmeldeseite ist keine API-Antwort.
 

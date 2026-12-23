@@ -16,7 +16,6 @@ Das aktive Gastinventar mit RAM und VM-Namen steht unter [[:hosts:microvms|Micro
 ===== Reservierungen ohne eigene aktive Anwendung =====
 
 ^ Reservierung ^ IP ^ Einordnung ^
-| pocket-id | 10.8.0.13 | Altreservierung; kein aktueller Loginweg |
 | nextcloud | 10.8.0.14 | reserviert, Cloud-Gast deaktiviert |
 | librenms | 10.8.0.15 | stillgelegt (management-VM entfernt); ''.15'' bleibt reserviert, ''.16'' frei |
 | woodpecker | 10.8.0.17 | DevOps-Gast deaktiviert |
@@ -38,7 +37,7 @@ Das aktive Gastinventar mit RAM und VM-Namen steht unter [[:hosts:microvms|Micro
 | NTP | UDP 123 | ''.11'' |
 | IPP/CUPS | TCP 631 | ''.6'' |
 | apt-cache | TCP 3142 | ''10.8.0.1'', nur LAN, HTTP-Proxy |
-| LDAP | TCP 3890 | ''.12'', nicht öffentlicher LDAPS-Endpunkt |
+| Pocket ID | TCP 1411 | ''.13'', OIDC/SSO; UI über ''pocket-id.home.arpa'' und ''id.helianthus.jetzt'' |
 | RADIUS | UDP 1812/1813 | ''.37'', AP-Client |
 | Mumble | TCP/UDP 64738 | öffentlicher SSH-Weg nur TCP |
 | Minecraft | TCP 25565 | Hostdienst / Reverse-Tunnel |

@@ -7,7 +7,7 @@ Diese Anleitungen richten sich an Benutzer im Homelab. Du musst weder Nix lernen
   - [[:anleitungen:zertifikate|Öffentliches CA-Zertifikat beschaffen und Fingerprint prüfen]].
   - [[:anleitungen:ubuntu|Ubuntu / Debian / Linux Mint einrichten]] oder [[:anleitungen:fedora|Fedora Workstation einrichten]].
   - [[:anleitungen:firefox|Firefox vertrauen lassen]], auch bei Snap und Flatpak.
-  - [[https://start.home.arpa/|Dashboard]] öffnen und mit LDAP anmelden.
+  - [[https://start.home.arpa/|Dashboard]] öffnen und mit SSO anmelden.
 
 ===== Etwas tun =====
 

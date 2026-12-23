@@ -1,6 +1,6 @@
 ====== Dashboard ======
 
-[[https://start.home.arpa/|start.home.arpa]] und [[https://dash.home.arpa/|dash.home.arpa]] öffnen dieselbe Homepage-Anwendung. Sie läuft in ''dash'' auf ''10.8.0.32:8082'' und verwendet den LDAP-Gateway.
+[[https://start.home.arpa/|start.home.arpa]] und [[https://dash.home.arpa/|dash.home.arpa]] öffnen dieselbe Homepage-Anwendung. Sie läuft in ''dash'' auf ''10.8.0.32:8082'' und verwendet den SSO-Gateway.
 
 ===== Wofür das Dashboard da ist =====
 
@@ -11,7 +11,7 @@ Die Kacheln sind deklarativ in ''dash-microvm.nix'' definiert. Änderungen an Ti
 ===== Link oder Login funktioniert nicht =====
 
   - Beide Aliasnamen müssen auf den Proxy zeigen.
-  - Ohne Sitzung ist die LDAP-Weiterleitung normal.
+  - Ohne Sitzung ist die SSO-Weiterleitung normal.
   - Ein 502 für beide Namen deutet eher auf Backend/Gateway als auf einen einzelnen Link.
   - Veraltete Beschreibung einer Kachel anhand des verlinkten Diensthandbuchs und seiner Nix-Konfiguration prüfen.
 

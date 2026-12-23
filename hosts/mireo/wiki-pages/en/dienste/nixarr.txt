@@ -1,6 +1,6 @@
 ====== nixarr — media management ======
 
-The ''nixarr'' VM at ''10.8.0.33'' combines Prowlarr, Sonarr, Radarr, Bazarr and qBittorrent/qui. Browser access uses their separate HTTPS names in the [[:en:dienste|catalogue]] and the LDAP gateway.
+The ''nixarr'' VM at ''10.8.0.33'' combines Prowlarr, Sonarr, Radarr, Bazarr and qBittorrent/qui. Browser access uses their separate HTTPS names in the [[:en:dienste|catalogue]] and the SSO gateway.
 
 ===== Roles and storage =====
 
