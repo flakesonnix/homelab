@@ -131,6 +131,10 @@ in
             ip route add 10.8.0.0/24 via 10.8.0.1 dev "$gw" || true
             ip -6 route add fd00:cafe:1::/64 dev "$gw" || true
             ip route add 10.64.0.1 dev nanoclawwan || true
+            # Prefer the tunnel over the DHCP LAN default for forwarded
+            # container traffic (ECMP between the two defaults made
+            # container egress flaky; tunnel egress is the intent).
+            ip route add default dev nanoclawwan metric 512 || true
           '';
         };
         systemd.services.docker.after = [ "wg-quick-nanoclawwan.service" ];
@@ -203,9 +207,8 @@ in
                 cd "$app"
                 # apt in the image build: force IPv4 (AAAA-first stalls
                 # in container netns; verified live).
-                awk '/^FROM /{print; print "RUN echo '\''Acquire::ForceIPv4 \"true\";'\'' > /etc/apt/apt.conf.d/99force-ipv4"; next}1' \
-                  container/Dockerfile > container/Dockerfile.tmp \
-                  && mv container/Dockerfile.tmp container/Dockerfile
+                sed -i "/^FROM /a RUN echo 'Acquire::ForceIPv4 \"true\";' > /etc/apt/apt.conf.d/99force-ipv4" \
+                  container/Dockerfile
                 export HOME=/var/lib/nanoclaw
                 pnpm install --frozen-lockfile
                 pnpm exec tsc
