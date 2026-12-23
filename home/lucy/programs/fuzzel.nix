@@ -1,18 +1,20 @@
 {
-  config,
+  lib,
   pkgs,
-  frameworkLib,
   wrappers,
+  osConfig,
+  stylixColors,
   ...
 }:
 let
-  theme = frameworkLib.theme.fromStylix config;
-  inherit (theme) colors stripHash;
+  colors = stylixColors;
+  stripHash = lib.removePrefix "#";
+  terminal = lib.getExe osConfig.lucy.dwlScroll.terminalPackage;
   fuzzelWrapped = wrappers.wrapperModules.fuzzel.apply {
     inherit pkgs;
     settings = {
       main = {
-        terminal = "${config.home.sessionVariables.TERMINAL} -e";
+        terminal = "${terminal} -e";
         layer = "overlay";
         font = "Iosevka:size=13";
         icon-theme = "Papirus-Dark";
@@ -46,7 +48,7 @@ let
   };
 in
 {
-  home.packages = [
+  packages = [
     pkgs.iosevka
     fuzzelWrapped.wrapper
   ];
@@ -54,5 +56,5 @@ in
   # Absolute-path invocations (`lib.getExe pkgs.fuzzel` in niri/settings
   # configs) bypass the wrapper's --config flag; mirror the same generated
   # ini at the default XDG path so both invocation styles see this config.
-  xdg.configFile."fuzzel/fuzzel.ini".source = fuzzelWrapped."fuzzel.ini".path;
+  files.".config/fuzzel/fuzzel.ini".source = fuzzelWrapped."fuzzel.ini".path;
 }

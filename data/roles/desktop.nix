@@ -18,7 +18,6 @@
   host = {
     moduleFlags = {
       lucy.fonts.inter = true;
-      programs.niri.enable = false;
       lucy.waybar.installFonts = true;
     };
 

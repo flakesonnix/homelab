@@ -61,13 +61,13 @@ let
     name: value: "${name}=${if lib.isBool value then (if value then "1" else "0") else toString value}";
 in
 {
-  home.packages = [
+  packages = [
     (wrappers.lib.wrapPackage {
       inherit pkgs;
       package = pkgs.htop;
     })
   ];
 
-  xdg.configFile."htop/htoprc".text =
+  files.".config/htop/htoprc".text =
     lib.concatStringsSep "\n" (lib.mapAttrsToList formatOption settings) + "\n";
 }

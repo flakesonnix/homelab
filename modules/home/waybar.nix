@@ -1,14 +1,16 @@
 {
   lib,
-  config,
   pkgs,
   wrappers,
+  osConfig,
+  toggles,
+  stylixColors,
   frameworkLib,
   ...
 }:
 let
   projectLib = frameworkLib;
-  theme = projectLib.theme.fromStylix config;
+  theme = projectLib.theme.fromStylix { lib.stylix.colors.withHashtag = stylixColors; };
   inherit (theme) colors gradient;
   waybarFramework = projectLib.framework.waybar;
   renderCss = projectLib.render.css.renderSheet;
@@ -276,13 +278,13 @@ let
     cpu = {
       format = "  {usage}%";
       tooltip = false;
-      on-click = "${config.home.sessionVariables.TERMINAL} -e btop";
+      on-click = "${lib.getExe osConfig.lucy.dwlScroll.terminalPackage} -e btop";
     };
 
     memory = {
       format = "󰍛  {}%";
       tooltip = false;
-      on-click = "${config.home.sessionVariables.TERMINAL} -e btop";
+      on-click = "${lib.getExe osConfig.lucy.dwlScroll.terminalPackage} -e btop";
     };
 
     "custom/notifications" = {
@@ -309,16 +311,11 @@ let
       "style.css".content = waybarStyle;
     }).wrapper;
 in
-{
-  config = lib.mkIf config.programs.waybar.enable {
-    # HM installs cfg.package; routing the wrapper through it avoids a plain
-    # pkgs.waybar duplicate in the profile when the toggle is on.
-    programs.waybar.package = waybarWrapped;
-
-    home.packages = [
-      pkgs.siji
-      pkgs.libnotify
-      pkgs.curl
-    ];
-  };
+lib.optionalAttrs (toggles.waybar.enable or false) {
+  packages = [
+    waybarWrapped
+    pkgs.siji
+    pkgs.libnotify
+    pkgs.curl
+  ];
 }

@@ -16,7 +16,8 @@
     ../../modules/nixos/sops.nix
     ../../modules/nixos/waybar.nix
     inputs.sops-nix.nixosModules.sops
-    inputs.home-manager.nixosModules.home-manager
+    inputs.stylix.nixosModules.stylix
+    inputs.nix-flatpak.nixosModules.nix-flatpak
     inputs.lanzaboote.nixosModules.lanzaboote
     ({ lib, ... }: {
       boot.loader.systemd-boot.enable = lib.mkForce false;
@@ -29,7 +30,7 @@
         configurationLimit = 3;
       };
     })
-    ../../modules/nixos/hm-base.nix
+    ../../modules/nixos/home-env.nix
     ../../modules/nixos/deskflow.nix
     ../../modules/nixos/waydroid.nix
     inputs.run0-sudo-shim.nixosModules.default

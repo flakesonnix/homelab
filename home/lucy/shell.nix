@@ -1,11 +1,70 @@
 {
-  config,
-  pkgs,
   lib,
-  frameworkLib,
+  pkgs,
+  toggles,
+  osConfig,
   ...
 }:
 let
+  bashEnabled = (toggles.bash or { }).enable or false;
+  starshipEnabled = (toggles.starship or { }).enable or false;
+
+  # Option values from the pre-conversion programs.bash config, plus the
+  # HM defaults for options it did not set (shellOptions). Generation below
+  # replicates modules/programs/bash.nix of the HM checkout byte-for-byte
+  # in behavior.
+  shellAliases = {
+    # neofetch ist upstream entfernt; hyfetch liefert neowofetch als Nachfolger mit.
+    neofetch = "neowofetch";
+    ls = "ls --color=auto -F";
+    ll = "ls -lah";
+    la = "ls -A";
+    grep = "grep --color=auto";
+    rebuild = "sudo nixos-rebuild switch --flake ~/Documents/dotfiles#p53";
+    uds = "df -h";
+    umc = "free -m";
+    specs = "hyfetch";
+    nix-clean = "nix-collect-garbage -d";
+    nix-update = "nix flake update";
+    nix-rebuild = "sudo nixos-rebuild switch --flake .#p53";
+  };
+  shellOptions = [
+    "histappend"
+    "extglob"
+    "globstar"
+    "checkjobs"
+  ];
+  historyFileSize = 50000;
+  historySize = 10000;
+  historyControl = [
+    "ignoreboth"
+    "erasedups"
+  ];
+
+  aliasesStr = lib.concatStringsSep "\n" (
+    lib.mapAttrsToList (k: v: "alias -- ${k}=${lib.escapeShellArg v}") shellAliases
+  );
+
+  shoptsStr =
+    let
+      switch = v: if lib.hasPrefix "-" v then "-u" else "-s";
+    in
+    lib.concatStringsSep "\n" (map (v: "shopt ${switch v} ${lib.removePrefix "-" v}") shellOptions);
+
+  historyControlStr = lib.concatStringsSep "\n" (
+    lib.mapAttrsToList (n: v: "${n}=${v}") (
+      lib.optionalAttrs (historyFileSize != null) {
+        HISTFILESIZE = toString historyFileSize;
+      }
+      // lib.optionalAttrs (historySize != null) {
+        HISTSIZE = toString historySize;
+      }
+      // lib.optionalAttrs (historyControl != [ ]) {
+        HISTCONTROL = lib.concatStringsSep ":" historyControl;
+      }
+    )
+  );
+
   bashPrompt = ''
     __lucy_git_branch() {
       local branch
@@ -31,63 +90,96 @@ let
 
     PROMPT_COMMAND=__lucy_prompt
   '';
+
+  # HM merged programs.bash.initExtra by mkOrder: bash-completion at order
+  # 100 (enableCompletion = true), this config's initExtra at the default
+  # order, starship's bash integration at order 1900.
+  completionInit = ''
+    if [[ ! -v BASH_COMPLETION_VERSINFO ]]; then
+      . "${pkgs.bash-completion}/etc/profile.d/bash_completion.sh"
+    fi
+  '';
+
+  userInitExtra = ''
+    # Session vars (OLLAMA_HOST etc.) also in non-login interactive
+    # shells; login shells already get them via ~/.profile.
+    [ -r "$HOME/.local/state/home-env/session-vars.sh" ] \
+      && . "$HOME/.local/state/home-env/session-vars.sh"
+    shopt -s autocd checkwinsize cmdhist globstar histappend
+    bind 'set completion-ignore-case on'
+    bind 'set show-all-if-ambiguous on'
+    ${bashPrompt}
+  '';
+
+  starshipInit = lib.optionalString starshipEnabled ''
+    if [[ "$TERM" != "dumb" && "$TERM" != "linux" ]]; then
+      eval "$(${lib.getExe pkgs.starship} init bash --print-full-init)"
+    fi
+  '';
+
+  initExtra = lib.concatStringsSep "\n" (
+    lib.filter (s: s != "") [
+      completionInit
+      userInitExtra
+      starshipInit
+    ]
+  );
 in
-{
-  # Stays HM, no faithful wrappers conversion: programs.bash.* is rendered
-  # by HM into ~/.bashrc/~/.profile, initExtra sources the HM-generated
-  # hm-session-vars.sh, home.sessionVariables feeds that machinery, and
-  # programs.zsh.enable=mkDefault false is an HM priority guard. Upstream
-  # wrappers has no bash module (only zsh, disabled here); wrapping
-  # bashInteractive with no flags/env is a no-op exec shim and SHELL below
-  # already points at bashInteractive directly.
-  config = lib.mkIf config.programs.bash.enable {
-    programs.bash = {
-      enableCompletion = true;
-      historyControl = [
-        "ignoreboth"
-        "erasedups"
-      ];
-      historyFileSize = 50000;
-      historySize = 10000;
-      shellAliases = {
-        # neofetch ist upstream entfernt; hyfetch liefert neowofetch als Nachfolger mit.
-        neofetch = "neowofetch";
-        ls = "ls --color=auto -F";
-        ll = "ls -lah";
-        la = "ls -A";
-        grep = "grep --color=auto";
-        rebuild = "sudo nixos-rebuild switch --flake ~/Documents/dotfiles#p53";
-        uds = "df -h";
-        umc = "free -m";
-        specs = "hyfetch";
-        nix-clean = "nix-collect-garbage -d";
-        nix-update = "nix flake update";
-        nix-rebuild = "sudo nixos-rebuild switch --flake .#p53";
-      };
-      initExtra = ''
-        # Session vars (OLLAMA_HOST etc.) also in non-login interactive
-        # shells; login shells already get them via ~/.profile.
-        [ -r "$HOME/.nix-profile/etc/profile.d/hm-session-vars.sh" ] \
-          && . "$HOME/.nix-profile/etc/profile.d/hm-session-vars.sh"
-        shopt -s autocd checkwinsize cmdhist globstar histappend
-        bind 'set completion-ignore-case on'
-        bind 'set show-all-if-ambiguous on'
-        ${bashPrompt}
-      '';
-    };
+lib.optionalAttrs bashEnabled {
+  # HM programs.bash installed cfg.package (default bashInteractive);
+  # HM programs.starship added pkgs.starship.
+  packages = [ pkgs.bashInteractive ] ++ lib.optional starshipEnabled pkgs.starship;
 
-    programs.zsh.enable = lib.mkDefault false;
+  files.".bash_profile".text = ''
+    # include .profile if it exists
+    [[ -f ~/.profile ]] && . ~/.profile
 
-    home.sessionVariables = {
-      SHELL = "${pkgs.bashInteractive}/bin/bash";
-      EDITOR = lib.mkForce "${pkgs.neovim}/bin/nvim";
-      VISUAL = lib.mkForce "${pkgs.neovim}/bin/nvim";
-      # Ollama client on p53 talks to mireo's GPU daemon (GTX 1070,
-      # LAN-only br0:11434, see hosts/mireo/gpu.nix) instead of the
-      # local p53 service, which stays on 127.0.0.1:11434 — unset
-      # OLLAMA_HOST (or set it to 127.0.0.1:11434) to use that again,
-      # e.g. when away from the home LAN.
-      OLLAMA_HOST = "http://10.8.0.1:11434";
-    };
+    # include .bashrc if it exists
+    [[ -f ~/.bashrc ]] && . ~/.bashrc
+  '';
+
+  sessionVariables = {
+    SHELL = "${pkgs.bashInteractive}/bin/bash";
+    EDITOR = "${pkgs.neovim}/bin/nvim";
+    VISUAL = "${pkgs.neovim}/bin/nvim";
+    # Ollama client on p53 talks to mireo's GPU daemon (GTX 1070,
+    # LAN-only br0:11434, see hosts/mireo/gpu.nix) instead of the
+    # local p53 service, which stays on 127.0.0.1:11434 — unset
+    # OLLAMA_HOST (or set it to 127.0.0.1:11434) to use that again,
+    # e.g. when away from the home LAN.
+    OLLAMA_HOST = "http://10.8.0.1:11434";
+  }
+  # HM programs.starship exported STARSHIP_CONFIG unconditionally when
+  # enabled (no config file is generated: no settings/presets configured).
+  // lib.optionalAttrs starshipEnabled {
+    STARSHIP_CONFIG = "${
+      lib.attrByPath [ "users" "users" "lucy" "home" ] "/home/lucy" osConfig
+    }/.config/starship.toml";
   };
+
+  # HM ~/.bashrc: bashrcExtra (empty here; the aggregator appends other
+  # subsystems' fragments after this text), interactive guard, history,
+  # shopt, aliases, then the ordered initExtra.
+  bashrcBase = ''
+    # Commands that should be applied only for interactive shells.
+    [[ $- == *i* ]] || return
+
+    ${historyControlStr}
+
+    ${shoptsStr}
+
+    ${aliasesStr}
+
+    ${initExtra}
+  '';
+
+  # HM ~/.profile sourced hm-session-vars.sh from the session-variables
+  # package, followed by programs.bash.sessionVariables (unset) and
+  # profileExtra (unset).
+  profileBase = ''
+    . "$HOME/.local/state/home-env/session-vars.sh"
+  '';
+
+  bashrcExtra = "";
+  profileExtra = "";
 }

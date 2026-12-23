@@ -138,7 +138,7 @@ in
         # Only one greeter; do not enable Niri against an explicit host choice.
         services.displayManager.gdm.enable = lib.mkForce false;
         services.greetd.enable = lib.mkForce false;
-        services.displayManager.defaultSession = if config.programs.niri.enable then "niri" else "plasma";
+        services.displayManager.defaultSession = "plasma";
       })
     ]
   );

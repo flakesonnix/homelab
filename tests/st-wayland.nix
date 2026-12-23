@@ -7,7 +7,7 @@ let
   compositor = pkgs.callPackage ../pkgs/dwl-scroll {
     inherit terminal;
     enableXWayland = false;
-    settings = import ../pkgs/dwl-scroll/niri-keybinds.nix {
+    settings = import ../pkgs/dwl-scroll/keybinds.nix {
       inherit pkgs;
       terminal = null;
     };

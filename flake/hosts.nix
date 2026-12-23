@@ -8,7 +8,6 @@ let
     nixos-hardware
     nixGaming
     ewm
-    plasma-manager
     ;
   frameworkLib = import ../lib/framework;
   mkHost =
@@ -42,7 +41,6 @@ let
       nixGaming
       frameworkLib
       ewm
-      plasma-manager
       ;
   };
   mireoSpecialArgs = {

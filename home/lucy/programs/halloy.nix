@@ -4,7 +4,7 @@
   ...
 }:
 {
-  home.packages = [
+  packages = [
     (wrappers.wrapperModules.halloy.apply {
       inherit pkgs;
       settings = {

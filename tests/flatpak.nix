@@ -2,7 +2,9 @@
 let
   inherit (pkgs) lib;
   p53 = self.nixosConfigurations.p53.config;
-  home = p53.home-manager.users.lucy.services.flatpak;
+  # nix-flatpak is a NixOS module now (was services.flatpak in Home Manager);
+  # homeEnv forwards the merged data services.flatpak block to it.
+  flatpakCfg = p53.services.flatpak;
   flatpak = p53.services.flatpak.package;
   mireo = self.nixosConfigurations.mireo.config;
 in
@@ -10,12 +12,15 @@ assert p53.services.flatpak.enable;
 assert lib.elem flatpak p53.environment.systemPackages;
 assert lib.elem flatpak p53.services.dbus.packages;
 assert p53.xdg.portal.enable;
-assert home.enable;
+assert flatpakCfg.enable;
 assert lib.any (
   remote:
   remote.name == "flathub" && remote.location == "https://dl.flathub.org/repo/flathub.flatpakrepo"
-) home.remotes;
-assert lib.any (package: package.appId == "com.teamspeak.TeamSpeak") home.packages;
+) flatpakCfg.remotes;
+assert lib.any (
+  package:
+  (if builtins.isString package then package else package.appId or "") == "com.teamspeak.TeamSpeak"
+) flatpakCfg.packages;
 assert !mireo.services.flatpak.enable;
 pkgs.runCommand "p53-flatpak-check" { } ''
   touch "$out"

@@ -12,7 +12,6 @@
     firefox.enable = true;
     gnomeTheme.enable = true;
     gnomeShell.enable = false;
-    niri.enable = false;
     rofi.enable = false;
     starship.enable = true;
     thunderbird.enable = true;

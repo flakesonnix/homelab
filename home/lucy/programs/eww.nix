@@ -1,14 +1,16 @@
 {
-  config,
   lib,
   pkgs,
   wrappers,
+  osConfig,
+  stylixColors,
   frameworkLib,
+  toggles,
   ...
 }:
 let
   inherit (frameworkLib.render) css;
-  theme = frameworkLib.theme.fromStylix config;
+  theme = frameworkLib.theme.fromStylix { lib.stylix.colors.withHashtag = stylixColors; };
   inherit (theme) colors gradient;
   rules = [
     {
@@ -275,17 +277,18 @@ let
     }
   ];
 in
-{
-  config = lib.mkIf config.programs.eww.enable {
-    home.packages = [
-      (wrappers.lib.wrapPackage {
-        inherit pkgs;
-        package = pkgs.eww;
-      })
-      pkgs.curl
-    ];
+# HEAD behavior: gated by programs.eww.enable (bundle desktop sets false).
+lib.optionalAttrs (toggles.eww.enable or false) {
+  packages = [
+    (wrappers.lib.wrapPackage {
+      inherit pkgs;
+      package = pkgs.eww;
+    })
+    pkgs.curl
+  ];
 
-    xdg.configFile."eww/eww.yuck".text = ''
+  files = {
+    ".config/eww/eww.yuck".text = ''
       (defpoll clock_time :interval "1s" "date +'%H:%M'")
       (defpoll clock_date :interval "30s" "date +'%A, %b %d'")
       (defpoll ram_usage :interval "5s" "sh -lc \"free | awk '/Mem:/ {printf \\\"%.0f%%%%\\\", $3/$2 * 100}'\"")
@@ -312,7 +315,7 @@ in
             :halign "start"
             :hexpand true
             (button :class "launch-btn" :onclick "fuzzel" "󰍉")
-            (button :class "launch-btn" :onclick "${config.home.sessionVariables.TERMINAL}" "")
+            (button :class "launch-btn" :onclick "${lib.getExe osConfig.lucy.dwlScroll.terminalPackage}" "")
             (button :class "launch-btn" :onclick "firefox" "󰈹")
             (box :class "cluster row"
               (label :class "metric" :text "")
@@ -424,6 +427,6 @@ in
       )
     '';
 
-    xdg.configFile."eww/eww.scss".text = css.renderSheet rules;
+    ".config/eww/eww.scss".text = css.renderSheet rules;
   };
 }

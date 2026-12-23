@@ -26,9 +26,21 @@ let
     systemArgs // { systemPackageRegistry = registry; }
   );
   fallbackModule = import ../modules/nixos/packages.nix systemArgs;
-  homeModule = import ../home/lucy/programs/packages.nix registry {
-    inherit lib pkgs frameworkLib;
-    config.lucy.programs.fixture = true;
+  # Registry collection now lives in modules/nixos/home-env.nix
+  # (merged.lucy.programs -> collectTargetPackages); exercise the same
+  # framework call here with the fixture registry.
+  homeModule = {
+    options.lucy.programs.fixture = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+    };
+    config.home.packages = frameworkLib.framework.package.collectTargetPackages {
+      enabledAttrs = {
+        fixture = true;
+      };
+      inherit registry;
+      target = "home";
+    };
   };
   hostArgs = {
     inherit lib pkgs;

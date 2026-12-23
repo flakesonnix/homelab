@@ -1,26 +1,35 @@
 {
-  config,
   lib,
   pkgs,
-  frameworkLib,
   wrappers,
+  toggles,
+  stylixColors,
+  frameworkLib,
   ...
 }:
 let
-  theme = frameworkLib.theme.fromStylix config;
+  # homeEnv stylixColors carries the same "#rrggbb" values HM exposed as
+  # config.lib.stylix.colors.withHashtag; adapt through the same helper
+  # the pre-conversion file used (cf. modules/home/waybar.nix).
+  theme = frameworkLib.theme.fromStylix { lib.stylix.colors.withHashtag = stylixColors; };
   inherit (theme) colors gradient;
 in
-{
-  config = lib.mkIf config.programs.thunderbird.enable {
-    # No flags/env to preserve (none existed); wrapPackage is a no-op
-    # seam. HM installs programs.thunderbird.finalPackage itself, so
-    # the package must not also be listed in home.packages.
-    programs.thunderbird.package = wrappers.lib.wrapPackage {
+lib.optionalAttrs (toggles.thunderbird.enable or false) {
+  # No flags/env to preserve (none existed); wrapPackage is a no-op
+  # seam, kept identical to the pre-conversion expression.
+  packages = [
+    (wrappers.lib.wrapPackage {
       inherit pkgs;
       package = pkgs.thunderbird;
-    };
+    })
+  ];
 
-    xdg.configFile."thunderbird/userChrome.css".text = ''
+  # Pre-conversion this was xdg.configFile."thunderbird/userChrome.css"
+  # (not a profile userChrome: profiles were empty, so HM installed no
+  # profile dir/profiles.ini; live path ~/.config/thunderbird/userChrome.css).
+  # Content verbatim.
+  files = {
+    ".config/thunderbird/userChrome.css".text = ''
       /* Thunderbird userChrome.css */
       @namespace url("http://www.mozilla.org/keymaster/gatekeeper/there.is.only.xul");
 
@@ -62,4 +71,8 @@ in
       }
     '';
   };
+
+  sessionVariables = { };
+  systemdUserServices = { };
+  dconf = { };
 }

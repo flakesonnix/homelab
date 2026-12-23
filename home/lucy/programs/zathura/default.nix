@@ -1,12 +1,13 @@
 {
-  config,
   lib,
   pkgs,
   wrappers,
+  toggles,
+  stylixColors,
   ...
 }:
 let
-  colors = config.lib.stylix.colors.withHashtag;
+  colors = stylixColors;
   zathuraWrapped =
     (wrappers.wrapperModules.zathura.apply {
       inherit pkgs;
@@ -55,10 +56,6 @@ let
       };
     }).wrapper;
 in
-{
-  config = lib.mkIf config.programs.zathura.enable {
-    # HM installs cfg.package when enabled; route the wrapper through it so
-    # the bare pkgs.zathura does not also land in the profile.
-    programs.zathura.package = zathuraWrapped;
-  };
+lib.optionalAttrs (toggles.zathura.enable or false) {
+  packages = [ zathuraWrapped ];
 }

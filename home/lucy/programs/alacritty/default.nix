@@ -1,12 +1,11 @@
 {
-  config,
-  lib,
   pkgs,
   wrappers,
+  stylixColors,
   ...
 }:
 let
-  colors = config.lib.stylix.colors.withHashtag;
+  colors = stylixColors;
 
   settings = {
     env.TERM = "xterm-256color";
@@ -102,19 +101,11 @@ let
   };
 in
 {
-  options.lucy.alacrittySettings = lib.mkOption {
-    type = lib.types.attrs;
-    default = { };
-    description = "Alacritty settings, shared with NixOS consumers (e.g. st-wayland).";
-  };
+  packages = [
+    (wrappers.wrapperModules.alacritty.apply {
+      inherit pkgs settings;
+    }).wrapper
+  ];
 
-  config = {
-    lucy.alacrittySettings = settings;
-
-    home.packages = [
-      (wrappers.wrapperModules.alacritty.apply {
-        inherit pkgs settings;
-      }).wrapper
-    ];
-  };
+  alacrittySettings = settings;
 }

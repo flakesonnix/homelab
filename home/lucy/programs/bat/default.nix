@@ -1,15 +1,16 @@
 {
-  config,
   lib,
   pkgs,
   wrappers,
+  toggles,
   ...
 }:
 let
   batWrapped =
     (wrappers.wrapperModules.bat.apply {
       inherit pkgs;
-      # base16-stylix theme file is provided by stylix.targets.bat (XDG themes dir).
+      # base16-stylix theme file is provided by the stylix subsystem as a
+      # homeEnv file (XDG themes dir).
       "bat-config".content = ''
         --pager='less -FR'
         --style=numbers,changes,header,grid
@@ -19,11 +20,5 @@ let
     }).wrapper;
 in
 {
-  config = lib.mkIf config.programs.bat.enable {
-    # HM installs cfg.package and would write its own XDG config; the wrapper
-    # (BAT_CONFIG_PATH) is the single config writer. programs.bat.enable stays
-    # the toggle because the stylix bat target keys off it for the theme file.
-    programs.bat.package = batWrapped;
-    xdg.configFile."bat/config".enable = lib.mkForce false;
-  };
+  packages = lib.optional (toggles.bat.enable or false) batWrapped;
 }

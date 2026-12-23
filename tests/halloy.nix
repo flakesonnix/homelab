@@ -5,13 +5,13 @@
 }:
 let
   host = self.nixosConfigurations.p53.config;
-  home = host.home-manager.users.lucy;
-  halloyPkg = lib.head (builtins.filter (p: lib.getName p == "halloy") home.home.packages);
+  home = host.homeEnv.lucy;
+  halloyPkg = lib.head (builtins.filter (p: lib.getName p == "halloy") home.packages);
   conf = halloyPkg.passthru.configuration."config.toml".path;
   settings = halloyPkg.passthru.configuration.settings;
   secret = host.sops.secrets."halloy/sso-password";
 in
-assert lib.any (p: lib.getName p == "halloy") home.home.packages;
+assert lib.any (p: lib.getName p == "halloy") home.packages;
 assert
   settings == {
     servers.mireo = {
