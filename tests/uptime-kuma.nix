@@ -39,7 +39,10 @@ assert host.services.uptime-kuma-sync.statusPage.enable;
 assert lib.hasInfix "status.helianthus.jetzt" (builtins.readFile ../hosts/gelbetasse/status.caddy);
 pkgs.testers.runNixOSTest {
   name = "uptime-kuma-status";
-  globalTimeout = 300;
+  # 300s was too small on slow builders under parallel check load:
+  # the guest was still booting (systemd-logind not up) when the
+  # driver SIGTERM'd it (exit 143), although nothing had failed.
+  globalTimeout = 900;
   nodes.machine = {
     virtualisation.memorySize = 2048;
     environment.systemPackages = [ pkgs.curl ];
