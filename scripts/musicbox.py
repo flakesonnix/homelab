@@ -185,14 +185,46 @@ def _source_matches(source, hostname):
     return False
 
 
+def bandcamp_headers(cookie_file):
+    """Headers for bandcamp.com fetches, with an optional user-exported cookie.
+
+    The file (written by the user on the VM, never committed) holds the
+    Cookie header value on line 1 and an optional matching User-Agent on
+    line 2, exported from a browser that passed bandcamp's JS challenge.
+    Anything unreadable or malformed falls back to no cookie, so a stale
+    export can never break the link-based flow.
+    """
+    headers = {"User-Agent": "musicbox/1.0"}
+    if not cookie_file:
+        return headers
+    try:
+        with open(cookie_file, "rb") as stream:
+            raw = stream.read(16385)
+    except OSError:
+        return headers
+    if len(raw) > 16384:
+        return headers
+    lines = [line.strip() for line in raw.decode("utf-8", "replace").splitlines() if line.strip()]
+    if not 1 <= len(lines) <= 2:
+        return headers
+    cookie = lines[0]
+    if len(cookie) > 8192 or "=" not in cookie or any(not 32 <= ord(c) < 127 for c in cookie):
+        return headers
+    headers["Cookie"] = cookie
+    if len(lines) == 2 and len(lines[1]) <= 512 and all(32 <= ord(c) < 127 for c in lines[1]):
+        headers["User-Agent"] = lines[1]
+    return headers
+
+
 class Search:
     """Bounded, cached provider searches using the existing yt-dlp extractor."""
 
-    def __init__(self):
+    def __init__(self, cookie_file=None):
         self.lock = threading.Lock()
         self.slots = threading.BoundedSemaphore(2)
         self.cache = OrderedDict()
         self.opener = build_opener(NoRedirect())
+        self.cookie_file = cookie_file
 
     _source_matches = staticmethod(_source_matches)
 
@@ -217,7 +249,7 @@ class Search:
         try:
             if source == "bandcamp":
                 search_url = "https://bandcamp.com/search?" + urlencode({"q": query, "item_type": "t"})
-                request = Request(search_url, headers={"User-Agent": "musicbox/1.0"})
+                request = Request(search_url, headers=bandcamp_headers(self.cookie_file))
                 with self.opener.open(request, timeout=10) as response:
                     data = response.read(2 * 1024 * 1024 + 1)
                 if len(data) > 2 * 1024 * 1024:
@@ -361,12 +393,13 @@ class NoRedirect(HTTPRedirectHandler):
 class TitleResolver:
     """Fetch public oEmbed titles in the background, without account tokens."""
 
-    def __init__(self):
+    def __init__(self, cookie_file=None):
         self.lock = threading.Lock()
         self.cache = OrderedDict()
         self.pending = set()
         self.executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="musicbox-title")
         self.opener = build_opener(NoRedirect())
+        self.cookie_file = cookie_file
 
     def metadata(self, url):
         if not valid_url(url):
@@ -391,7 +424,7 @@ class TitleResolver:
         try:
             host = urlsplit(url).hostname
             if host and (host == "bandcamp.com" or host.endswith(".bandcamp.com")):
-                request = Request(url, headers={"User-Agent": "musicbox/1.0"})
+                request = Request(url, headers=bandcamp_headers(self.cookie_file))
                 with self.opener.open(request, timeout=4) as response:
                     data = response.read(1024 * 1024 + 1)
                 if len(data) <= 1024 * 1024:
@@ -838,10 +871,10 @@ class Autoplay:
                     self.finished = None
 
 
-def make_handler(socket_path, html, live_html=None, *, monitor_player=False, eq_defaults=None, state_path=None):
+def make_handler(socket_path, html, live_html=None, *, monitor_player=False, eq_defaults=None, state_path=None, bandcamp_cookie_file=None):
     player_lock = threading.Lock()
-    titles = TitleResolver()
-    search = Search()
+    titles = TitleResolver(bandcamp_cookie_file)
+    search = Search(bandcamp_cookie_file)
     queue_store = QueueStore(state_path, socket_path) if state_path else None
     autoplay = Autoplay(socket_path, player_lock, search, queue_store=queue_store)
     if queue_store is not None:
@@ -1125,6 +1158,7 @@ def main():
     parser.add_argument("--live-html", required=True)
     parser.add_argument("--eq-defaults")
     parser.add_argument("--state-file")
+    parser.add_argument("--bandcamp-cookie-file")
     args = parser.parse_args()
     try:
         eq_defaults = parse_eq_defaults(args.eq_defaults) if args.eq_defaults else None
@@ -1134,6 +1168,7 @@ def main():
         args.socket, Path(args.html).read_bytes(),
         live_html=Path(args.live_html).read_bytes(),
         monitor_player=True, eq_defaults=eq_defaults, state_path=args.state_file,
+        bandcamp_cookie_file=args.bandcamp_cookie_file,
     )
     ThreadingHTTPServer((args.listen, args.port), handler).serve_forever()
 

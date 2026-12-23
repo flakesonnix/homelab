@@ -1042,6 +1042,50 @@ class MusicboxTest(unittest.TestCase):
         self.assertEqual(request.full_url, url)
         self.assertEqual(timeout, 4)
 
+    def test_bandcamp_headers_cookie_file(self):
+        default = {"User-Agent": "musicbox/1.0"}
+        self.assertEqual(musicbox.bandcamp_headers(None), default)
+        with tempfile.TemporaryDirectory() as directory:
+            cookie_file = Path(directory) / "bandcamp-cookie.txt"
+            self.assertEqual(musicbox.bandcamp_headers(cookie_file), default)
+            cookie_file.write_text("challenge=abc; other=xyz\n")
+            self.assertEqual(musicbox.bandcamp_headers(cookie_file),
+                             {"User-Agent": "musicbox/1.0", "Cookie": "challenge=abc; other=xyz"})
+            cookie_file.write_text("challenge=abc\nMozilla/5.0 Firefox/140\n")
+            self.assertEqual(musicbox.bandcamp_headers(cookie_file),
+                             {"User-Agent": "Mozilla/5.0 Firefox/140", "Cookie": "challenge=abc"})
+            for bad in ("no-equals-sign\n", "a=" + "x" * 8200 + "\n", "a=b\tc\n",
+                        "a=b\nUA\nthird\n", "x" * 20000):
+                cookie_file.write_text(bad)
+                self.assertEqual(musicbox.bandcamp_headers(cookie_file), default, repr(bad[:30]))
+
+    def test_bandcamp_cookie_sent_for_search_and_resolver(self):
+        with tempfile.TemporaryDirectory() as directory:
+            cookie_file = Path(directory) / "bandcamp-cookie.txt"
+            cookie_file.write_text("fs_challenge=xyz\nMozilla/5.0 Firefox/140\n")
+            search = musicbox.Search(cookie_file)
+            opener = _FakeOpener(BANDCAMP_SEARCH_HTML.encode())
+            search.opener = opener
+            self.assertEqual(search.search("bandcamp", "song"), BANDCAMP_SEARCH_RESULTS)
+            request, _timeout = opener.calls[0]
+            self.assertEqual(request.get_header("Cookie"), "fs_challenge=xyz")
+            self.assertEqual(request.get_header("User-agent"), "Mozilla/5.0 Firefox/140")
+
+            html = b"""<html><head>
+<meta property="og:title" content="Song, by Artist">
+<meta property="og:image" content="https://f4.bcbits.com/img/a1_5.jpg">
+</head><body></body></html>"""
+            resolver = musicbox.TitleResolver(cookie_file)
+            resolver_opener = _FakeOpener(html)
+            resolver.opener = resolver_opener
+            url = "https://artist.bandcamp.com/track/song"
+            self.assertIsNone(resolver.metadata(url))
+            resolver.executor.shutdown(wait=True)
+            self.assertEqual(resolver.title(url), "Song")
+            resolver_request, _timeout = resolver_opener.calls[0]
+            self.assertEqual(resolver_request.get_header("Cookie"), "fs_challenge=xyz")
+            self.assertEqual(resolver_request.get_header("User-agent"), "Mozilla/5.0 Firefox/140")
+
     def test_bandcamp_results_provider_match(self):
         bandcamp = {"url": "https://artist.bandcamp.com/track/my-song", "title": "BC Song",
                     "uploader": "Artist", "thumbnail": "https://f4.bcbits.com/img/a1_5.jpg", "duration": None}

@@ -136,6 +136,9 @@ in
         "${liveHtml}"
         "--eq-defaults=${eqDefaultsArg}"
         "--state-file=/var/lib/musicbox/queue.json"
+        # Optional user-exported bandcamp cookie (line 1) + user-agent (line 2);
+        # absent/invalid simply means cookie-less fetches, as before.
+        "--bandcamp-cookie-file=/var/lib/musicbox/bandcamp-cookie.txt"
       ];
     };
   };
