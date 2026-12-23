@@ -47,7 +47,6 @@ assert
 assert builtins.attrNames self.apps.${pkgs.stdenv.hostPlatform.system} == appNames;
 assert
   builtins.attrNames self.nixosModules == [
-    "aqua"
     "dwl-scroll"
     "home"
     "lucy-ca"

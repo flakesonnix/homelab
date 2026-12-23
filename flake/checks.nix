@@ -47,16 +47,12 @@
           inherit (pkgs) lib;
         };
       };
-      aquaChecks = {
-        aqua-module = import ../tests/aqua.nix { inherit pkgs self; };
-        aqua-headless = import ../tests/aqua-headless.nix { inherit pkgs; };
-      };
     in
     {
-      checks = dotfilesChecks // dwlScrollChecks // aquaChecks;
+      checks = dotfilesChecks // dwlScrollChecks;
 
       packages.full-ci-checks = dotfilesLib.ciScripts.mkCiCheckBundle {
-        checks = frameworkChecks // deployChecks // dotfilesChecks // dwlScrollChecks // aquaChecks;
+        checks = frameworkChecks // deployChecks // dotfilesChecks // dwlScrollChecks;
       };
     };
 }
