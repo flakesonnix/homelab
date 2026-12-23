@@ -11,16 +11,17 @@ Die Gäste laufen mit QEMU auf mireo und sind über Taps mit ''br0'' verbunden. 
 | jellyfin | 10.8.0.10 | 2304 | benötigt Host-''/data'', derzeit bedingt übersprungen |
 | ntp | 10.8.0.11 | 256 | chrony / UDP 123 |
 | lldap | 10.8.0.12 | 384 | Verzeichnisdienst |
-| artifacts | 10.8.0.20 | 512 | Attic-Cache |
-| documents | 10.8.0.22 | 1792 | Paperless-ngx |
-| communication | 10.8.0.23 | 1024 | Matrix, PostgreSQL und ntfy |
+| devops | 10.8.0.17 | 4096 | Woodpecker und Hydra (CI) |
+| artifacts | 10.8.0.20 | 384 | Attic-Cache |
+| documents | 10.8.0.22 | 1536 | Paperless-ngx |
+| communication | 10.8.0.23 | 768 | Matrix, PostgreSQL und ntfy |
 | remote | 10.8.0.25 | 256 | RustDesk |
-| dns | 10.8.0.30 | 384 | AdGuard Home |
+| dns | 10.8.0.30 | 256 | AdGuard Home |
 | fxsync | 10.8.0.31 | 512 | Firefox Sync und MariaDB |
 | dash | 10.8.0.32 | 512 | Homepage |
 | nixarr | 10.8.0.33 | 1792 | Medienverwaltung im VPN-Namespace |
 | musicbox | 10.8.0.35 | 512 | mpv und Websteuerung, USB-Audio |
-| wiki | 10.8.0.36 | 384 | DokuWiki |
+| wiki | 10.8.0.36 | 256 | DokuWiki |
 | radius | 10.8.0.37 | 256 | FreeRADIUS / LDAP |
 | gaming | 10.8.0.38 | 8192 | Steam + Sunshine, Autostart aus (''gpu-switch gaming'') |
 | openclaw | 10.8.0.39 | 2304 | Autostart aus (Sleep-Mode; ''systemctl start microvm@openclaw'') |

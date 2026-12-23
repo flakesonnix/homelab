@@ -5,7 +5,7 @@
     (import ./mk-microvm.nix {
       name = "documents";
       ip = (import ./vm-ips.nix).paperless;
-      mem = 1792; # measured ~0.8G used of 2304 (2026-12-14); NB: never exactly 2048 (QEMU hangs, microvm.nix#171)
+      mem = 1536; # RAM audit 4 (2026-12-23): guest used 831M of 1714M; NB: never exactly 2048 (QEMU hangs, microvm.nix#171)
       vcpu = 2;
       tcpPorts = [
         22

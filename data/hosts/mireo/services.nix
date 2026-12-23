@@ -543,7 +543,7 @@
     configureNginx = false; # Caddy on mireo owns :80; VPS terminates TLS
     enableUnixSocket = false; # web reachable via TCP from local Caddy
     webPort = 3000;
-    webProcesses = 2;
+    webProcesses = 1; # single-user instance: 2nd puma worker was ~200-300M idle RSS (RAM audit 4)
     webThreads = 5;
     streamingProcesses = 1;
     smtp.fromAddress = "mastodon@cuddles.jetzt";
@@ -583,7 +583,7 @@
   sops.secrets."database/keycloak-admin" = { };
   # Devops
   sops.secrets."devops/woodpecker-secret" = { };
-  sops.secrets."devops/hydra-secret" = {};
+  sops.secrets."devops/hydra-secret" = { };
   sops.secrets."devops/hydra-ldap-bindpw" = { }; # Wert = lldap/admin-password
   sops.secrets."devops/hydra-builder-key" = { }; # privater Builder-SSH-Key (p53)
   # Registry

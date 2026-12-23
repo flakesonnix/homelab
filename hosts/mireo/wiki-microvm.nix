@@ -5,7 +5,7 @@
     (import ./mk-microvm.nix {
       name = "wiki";
       ip = (import ./vm-ips.nix).wiki;
-      mem = 384; # RAM audit 3 (2026-12-16): guest used 120M, avail 336M of 456M
+      mem = 256; # RAM audits 3+4: guest used ~117-120M of 456M/330M
       vcpu = 1;
       tcpPorts = [
         22
