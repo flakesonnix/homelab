@@ -908,7 +908,7 @@ in
   services.nfs.server = {
     enable = true;
     exports = ''
-      /data 10.8.0.0/28(rw,sync,no_subtree_check,all_squash,anonuid=1000,anongid=100,insecure,mountpoint) 10.8.0.16/28(rw,sync,no_subtree_check,all_squash,anonuid=1000,anongid=100,insecure,mountpoint) 10.8.0.32/29(rw,sync,no_subtree_check,all_squash,anonuid=1000,anongid=100,insecure,mountpoint) 10.8.0.41/32(rw,sync,no_subtree_check,all_squash,anonuid=1000,anongid=100,insecure,mountpoint) 10.8.0.42/31(rw,sync,no_subtree_check,all_squash,anonuid=1000,anongid=100,insecure,mountpoint) 10.8.0.44/30(rw,sync,no_subtree_check,all_squash,anonuid=1000,anongid=100,insecure,mountpoint) 10.8.0.48/28(rw,sync,no_subtree_check,all_squash,anonuid=1000,anongid=100,insecure,mountpoint) 10.8.0.64/26(rw,sync,no_subtree_check,all_squash,anonuid=1000,anongid=100,insecure,mountpoint) 10.8.0.128/25(rw,sync,no_subtree_check,all_squash,anonuid=1000,anongid=100,insecure,mountpoint)
+      /data 10.8.0.0/28(rw,sync,no_subtree_check,all_squash,anonuid=1000,anongid=100,insecure,mountpoint) 10.8.0.16/28(rw,sync,no_subtree_check,all_squash,anonuid=1000,anongid=100,insecure,mountpoint) 10.8.0.32/29(rw,sync,no_subtree_check,all_squash,anonuid=1000,anongid=100,insecure,mountpoint) 10.8.0.42/31(rw,sync,no_subtree_check,all_squash,anonuid=1000,anongid=100,insecure,mountpoint) 10.8.0.44/30(rw,sync,no_subtree_check,all_squash,anonuid=1000,anongid=100,insecure,mountpoint) 10.8.0.48/28(rw,sync,no_subtree_check,all_squash,anonuid=1000,anongid=100,insecure,mountpoint) 10.8.0.64/26(rw,sync,no_subtree_check,all_squash,anonuid=1000,anongid=100,insecure,mountpoint) 10.8.0.128/25(rw,sync,no_subtree_check,all_squash,anonuid=1000,anongid=100,insecure,mountpoint)
     '';
   };
 

@@ -278,6 +278,8 @@ assert (vm "cups").microvm.mem == 384;
 assert (vm "remote").microvm.mem == 256;
 # i2p dropped completely 2026-12-23 (VM, DNS reservation, tests, wiki).
 assert !(host.microvm.vms ? "i2p");
+# nixlfs dropped completely 2026-12-23 (NixLFS build VM no longer needed).
+assert !(host.microvm.vms ? "nixlfs");
 assert (vm "lldap").microvm.mem == 384;
 assert (vm "radius").microvm.mem == 256;
 # network-services is a retired empty stub: not imported (IP reserved).
@@ -302,8 +304,7 @@ assert lib.all (name: lib.elem "enable-ksm.service" host.systemd.services."micro
 );
 # Autostart RAM budget (declared MiB, jellyfin spec included though
 # /data-gated): round-3 total after V6 reverts, minus media/Immich
-# (dropped 2026-12-17), plus nixlfs 4G->8G (2026-12-23, glibc
-# testsuite OOM at 4G; balloon makes it a ceiling, not a reservation),
+# (dropped 2026-12-17) and nixlfs 8G (dropped 2026-12-23),
 # minus i2p dropped and nixarr 3072->1792 (both 2026-12-23 RAM trim),
 # plus devops 4096 (2026-12-23, Hydra/Woodpecker), minus RAM audit
 # round 4 trims (documents/communication/artifacts/wiki/dns, -896).
@@ -311,7 +312,7 @@ assert lib.all (name: lib.elem "enable-ksm.service" host.systemd.services."micro
 assert (
   lib.foldl' (acc: n: acc + (vm n).microvm.mem) 0 (
     lib.attrNames (lib.filterAttrs (_: v: v.autostart) host.microvm.vms)
-  ) == 24192
+  ) == 16000
 );
 assert !(host.services.uptime-kuma-sync.monitors ? network-services);
 assert builtins.any (
