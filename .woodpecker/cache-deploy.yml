@@ -1,0 +1,22 @@
+# Replaces GitHub Actions job cache-deploy (formerly workflow_dispatch
+# with activate=true). Start manually from the Woodpecker UI on master.
+# Secrets are Woodpecker repo secrets (Settings -> Secrets), not env vars
+# on the agent host: cachix_auth_token, cachix_activate_token.
+when:
+  event: manual
+  branch: master
+steps:
+  - name: cache-deploy
+    image: bash
+    environment:
+      CACHIX_AUTH_TOKEN:
+        from_secret: cachix_auth_token
+      CACHIX_ACTIVATE_TOKEN:
+        from_secret: cachix_activate_token
+    commands:
+      - |
+        p53=$(nix build .#nixosConfigurations.p53.config.system.build.toplevel --no-link --print-out-paths)
+        mireo=$(nix build .#nixosConfigurations.mireo.config.system.build.toplevel --no-link --print-out-paths)
+        spec=$(nix build .#cachix-deploy --print-out-paths)
+        cachix push meow "$p53" "$mireo" "$spec"
+        cachix deploy activate "$spec"

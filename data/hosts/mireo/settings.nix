@@ -721,6 +721,20 @@ in
             tls ${certs.wildcardCertPath} ${certs.wildcardKeyPath}
             reverse_proxy ${(import ../../../hosts/mireo/vm-ips.nix).nanobot}:8765
           '';
+          # Woodpecker CI (devops guest :8000): LAN plain HTTP for browsing.
+          # Logins + GitHub webhooks use the public name below (there is a
+          # single WOODPECKER_HOST), so LAN logins redirect to it.
+          "http://woodpecker.home.arpa".extraConfig = ''
+            reverse_proxy ${(import ../../../hosts/mireo/vm-ips.nix).woodpecker}:8000
+          '';
+          # gelbetasse VPS terminates TLS and proxies here over Tailscale
+          # preserving Host (same pattern as nix2twink.gay below).
+          "http://ci.gelbetasse.org".extraConfig = ''
+            reverse_proxy ${(import ../../../hosts/mireo/vm-ips.nix).woodpecker}:8000 {
+              header_up X-Forwarded-Proto https
+              header_up X-Forwarded-Host ci.gelbetasse.org
+            }
+          '';
           "http://attic.home.arpa".extraConfig = "redir https://attic.home.arpa{uri} 308";
           "https://attic.home.arpa".extraConfig = ''
             tls ${certs.wildcardCertPath} ${certs.wildcardKeyPath}

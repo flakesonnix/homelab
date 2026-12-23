@@ -1,30 +1,139 @@
+# Woodpecker CI server + local agent for the devops microVM (mireo).
+# Wraps upstream services.woodpecker-server / services.woodpecker-agents.
+# The lucy.services.woodpecker.* base options (enable/dataDir/database*/
+# secretSecret) come from modules/nixos/lucy-services.nix; only the
+# additional fields host/adminUser/agent.enable live here.
+#
+# Auth: GitHub OAuth2 app (WOODPECKER_GITHUB), registration closed
+# (WOODPECKER_OPEN=false), only cfg.adminUser gets in.
+# DB: embedded SQLite under cfg.dataDir/server (the database* options are
+# currently unused; the shared-postgres woodpecker DB stays provisioned
+# in data/services but unconnected).
+# Agent: local (host) backend — pipeline steps run directly on this VM
+# (trusted, single-owner), so the Nix daemon and p53 remote builder
+# configured for Hydra in this VM are reused as-is.
+#
+# Secrets (sops on mireo host, staged from the devops-secrets virtiofs
+# share by woodpecker-secrets-setup into /run/woodpecker-secrets):
+#   devops/woodpecker-agent-secret    (server+agent system token)
+#   devops/woodpecker-grpc-secret     (server gRPC JWT signing)
+#   devops/github-oauth-client-id     (GitHub OAuth2 app)
+#   devops/github-oauth-client-secret (GitHub OAuth2 app)
+# EnvironmentFiles are read by the systemd manager (root), so the
+# DynamicUser server never opens the secret files itself.
 {
-  lib,
   config,
+  lib,
   pkgs,
   ...
 }:
 let
   cfg = config.lucy.services.woodpecker;
+  secretsDir = "/run/woodpecker-secrets";
 in
 {
-  config = lib.mkIf cfg.enable {
-    networking.firewall.allowedTCPPorts = [ 80 ];
-    networking.firewall.interfaces."vm-devops" = {
-      allowedTCPPorts = [ 80 ];
+  options.lucy.services.woodpecker = {
+    host = lib.mkOption {
+      type = lib.types.str;
+      default = "https://ci.gelbetasse.org";
+      description = "Public Woodpecker URL (GitHub OAuth callback + webhooks; TLS terminates on the gelbetasse VPS and is proxied over Tailscale to mireo Caddy).";
     };
-    systemd.services.woodpecker = {
-      description = "Woodpecker CI server";
-      wantedBy = [ "multi-user.target" ];
-      after = [ "postgresql.service" ];
-      serviceConfig = {
-        Type = "simple";
+
+    adminUser = lib.mkOption {
+      type = lib.types.str;
+      default = "flakesonnix";
+      description = "GitHub login granted Woodpecker admin (also the only synced repo owner).";
+    };
+
+    agent.enable = lib.mkEnableOption "local Woodpecker agent on this host (host backend)" // {
+      default = true;
+    };
+  };
+
+  config = lib.mkIf cfg.enable {
+    networking.firewall.allowedTCPPorts = [ 8000 ];
+    networking.firewall.interfaces."vm-devops" = {
+      allowedTCPPorts = [ 8000 ];
+    };
+
+    users = {
+      groups.woodpecker-agent = { };
+      users.woodpecker-agent = {
+        isSystemUser = true;
+        group = "woodpecker-agent";
+        home = "${cfg.dataDir}/agent";
+        createHome = false;
+        description = "Woodpecker local agent";
       };
     };
+
+    services.woodpecker-server = {
+      enable = true;
+      environment = {
+        WOODPECKER_HOST = cfg.host;
+        WOODPECKER_OPEN = "false";
+        WOODPECKER_ADMIN = cfg.adminUser;
+        WOODPECKER_REPO_OWNERS = cfg.adminUser;
+        WOODPECKER_GITHUB = "true";
+        WOODPECKER_DATABASE_DATASOURCE = "${cfg.dataDir}/server/woodpecker.sqlite3";
+        WOODPECKER_DISABLE_USER_AGENT_REGISTRATION = "true";
+      };
+      environmentFile = [ "${secretsDir}/woodpecker-server.env" ];
+    };
+
+    # Server state on the woodpecker data volume instead of /var/lib.
+    systemd.services.woodpecker-server = {
+      after = lib.mkAfter [ "woodpecker-secrets-setup.service" ];
+      requires = [ "woodpecker-secrets-setup.service" ];
+      serviceConfig = {
+        StateDirectory = lib.mkForce "${cfg.dataDir}/server";
+        WorkingDirectory = lib.mkForce "${cfg.dataDir}/server";
+      };
+    };
+
+    services.woodpecker-agents.agents.local = {
+      enable = cfg.agent.enable;
+      environment = {
+        WOODPECKER_SERVER = "localhost:9000";
+        WOODPECKER_BACKEND = "local";
+        WOODPECKER_HOSTNAME = "devops";
+        WOODPECKER_AGENT_CONFIG_FILE = "${cfg.dataDir}/agent/agent.conf";
+        HOME = "${cfg.dataDir}/agent";
+      };
+      environmentFile = [ "${secretsDir}/woodpecker-agent.env" ];
+      path = [
+        pkgs.git
+        pkgs.woodpecker-plugin-git
+        pkgs.bash
+        pkgs.coreutils
+        pkgs.nix
+        pkgs.cachix
+      ];
+    };
+
+    # Upstream agent sandboxing (DynamicUser + ProtectSystem=strict) does
+    # not fit the local backend (host execution, nix daemon socket,
+    # workspace on the data volume): run as a static system user instead.
+    # Pipeline code is trusted own-repo code by construction here.
+    systemd.services."woodpecker-agent-local" = lib.mkIf cfg.agent.enable {
+      after = lib.mkAfter [ "woodpecker-secrets-setup.service" ];
+      requires = [ "woodpecker-secrets-setup.service" ];
+      serviceConfig = {
+        User = lib.mkForce "woodpecker-agent";
+        DynamicUser = lib.mkForce false;
+        PrivateUsers = lib.mkForce false;
+        ProtectSystem = lib.mkForce false;
+        WorkingDirectory = "${cfg.dataDir}/agent";
+      };
+    };
+
     systemd.services.woodpecker-secrets-setup = {
-      description = "Stage Woodpecker secrets from virtiofs share";
-      before = [ "woodpecker.service" ];
-      requiredBy = [ "woodpecker.service" ];
+      description = "Stage Woodpecker secrets from virtiofs share and assemble env files";
+      before = [
+        "woodpecker-server.service"
+        "woodpecker-agent-local.service"
+      ];
+      requiredBy = [ "woodpecker-server.service" ];
       wantedBy = [ "multi-user.target" ];
       serviceConfig = {
         Type = "oneshot";
@@ -32,14 +141,26 @@ in
       };
       script = ''
         set -eu
-        mkdir -p /run/secrets/database /run/secrets/devops
-        find /run/secrets/devops -type f -print0 | while IFS= read -r -d "" f; do
-          install -D -o woodpecker -g woodpecker -m0400 "$f" "/run/secrets/devops/$(basename "$f")"
+        mkdir -p ${secretsDir}
+        for f in woodpecker-agent-secret woodpecker-grpc-secret github-oauth-client-id github-oauth-client-secret; do
+          install -D -o root -g root -m0400 "/run/secrets/devops/$f" "${secretsDir}/$f"
         done
+        {
+          printf 'WOODPECKER_AGENT_SECRET=%s\n' "$(cat ${secretsDir}/woodpecker-agent-secret)"
+          printf 'WOODPECKER_GRPC_SECRET=%s\n' "$(cat ${secretsDir}/woodpecker-grpc-secret)"
+          printf 'WOODPECKER_GITHUB_CLIENT=%s\n' "$(cat ${secretsDir}/github-oauth-client-id)"
+          printf 'WOODPECKER_GITHUB_SECRET=%s\n' "$(cat ${secretsDir}/github-oauth-client-secret)"
+        } > ${secretsDir}/woodpecker-server.env
+        printf 'WOODPECKER_AGENT_SECRET=%s\n' "$(cat ${secretsDir}/woodpecker-agent-secret)" \
+          > ${secretsDir}/woodpecker-agent.env
+        chmod 0400 ${secretsDir}/woodpecker-server.env ${secretsDir}/woodpecker-agent.env
       '';
     };
+
     systemd.tmpfiles.rules = [
-      "d ${cfg.dataDir} 0750 woodpecker woodpecker - -"
+      "d ${cfg.dataDir} 0755 root root - -"
+      "d ${cfg.dataDir}/server 0750 root root - -"
+      "d ${cfg.dataDir}/agent 0750 woodpecker-agent woodpecker-agent - -"
     ];
   };
 }
