@@ -8,9 +8,7 @@ let
   cfg = host.lucy.services.ap515;
   service = host.systemd.services.ap515-apply;
   scriptText = service.script or "";
-  loadCreds = lib.concatStringsSep "\n" (
-    map toString (service.serviceConfig.LoadCredential or [ ])
-  );
+  loadCreds = lib.concatStringsSep "\n" (map toString (service.serviceConfig.LoadCredential or [ ]));
   timer = host.systemd.timers.ap515-apply.timerConfig or { };
   # The generated Instant CLI is rendered from typed options in the
   # module source; assert the template fragments there and the

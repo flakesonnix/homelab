@@ -32,9 +32,7 @@ let
     # The Aruba AP is the only RADIUS client; its secret comes from SOPS.
     lib.hasInfix "ipaddr = 10.8.0.141" clients
     && lib.hasInfix "client ${ap}" clients
-    && lib.hasInfix "radius/ap515-secret" (
-      toString (host.sops.secrets."radius/ap515-secret".key or "")
-    )
+    && lib.hasInfix "radius/ap515-secret" (toString (host.sops.secrets."radius/ap515-secret".key or ""))
     && builtins.elem 1812 guest.networking.firewall.allowedUDPPorts
     && builtins.elem 1813 guest.networking.firewall.allowedUDPPorts
     && guest.services.freeradius.enable

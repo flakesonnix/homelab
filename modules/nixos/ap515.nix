@@ -49,8 +49,7 @@ let
 
   # Aruba CLI quoting (from the Instant UI's own command generation):
   # bare token when possible, double-quoted otherwise.
-  enquote =
-    s: if builtins.match "[A-Za-z0-9_.-]+" s != null then s else ''"${s}"'';
+  enquote = s: if builtins.match "[A-Za-z0-9_.-]+" s != null then s else ''"${s}"'';
   boolCmd = name: enabled: if enabled then name else "no ${name}";
   joinComma = xs: concatMapStringsSep "," toString xs;
 
@@ -65,24 +64,26 @@ let
     exit
   '';
 
-  ssidCli =
-    i: s:
-    ''
-      wlan ssid-profile ${enquote s.profile}
-      essid ${enquote s.essid}
-      ${if s.enable then "enable" else "disable"}
-      type employee
-      opmode ${if s.type == "enterprise" then "wpa2-aes" else "wpa2-psk-aes"}
-      ${optionalString (
+  ssidCli = i: s: ''
+    wlan ssid-profile ${enquote s.profile}
+    essid ${enquote s.essid}
+    ${if s.enable then "enable" else "disable"}
+    type employee
+    opmode ${if s.type == "enterprise" then "wpa2-aes" else "wpa2-psk-aes"}
+    ${
+      optionalString (
         s.type == "enterprise" && s.authServer != null
-      ) "auth-server ${enquote s.authServer}\n"}${optionalString (
+      ) "auth-server ${enquote s.authServer}\n"
+    }${
+      optionalString (
         s.type == "encrypted" && s.passphraseSopsKey != null
-      ) "wpa-passphrase __AP515_PSK_${toString i}__\n"}rf-band ${s.rfBand}
-      ${boolCmd "dot11k" s.dot11k}
-      ${boolCmd "dot11v" s.dot11v}
-      ${boolCmd "dot11r" s.dot11r}
-      ${optionalString s.dot11r "mdid ${toString s.mdid}\n"}exit
-    '';
+      ) "wpa-passphrase __AP515_PSK_${toString i}__\n"
+    }rf-band ${s.rfBand}
+    ${boolCmd "dot11k" s.dot11k}
+    ${boolCmd "dot11v" s.dot11v}
+    ${boolCmd "dot11r" s.dot11r}
+    ${optionalString s.dot11r "mdid ${toString s.mdid}\n"}exit
+  '';
 
   radioCli = ''
     g-channels ${joinComma cfg.radio.gChannels}
@@ -101,15 +102,11 @@ let
     radiusCli + lib.concatStringsSep "\n" (imap0 ssidCli cfg.ssids) + radioCli
   );
 
-  pskSopsKeys = lib.unique (
-    lib.filter (k: k != null) (map (s: s.passphraseSopsKey) cfg.ssids)
-  );
+  pskSopsKeys = lib.unique (lib.filter (k: k != null) (map (s: s.passphraseSopsKey) cfg.ssids));
   pskCredentials = lib.filter (c: c != "") (
     imap0 (
       i: s:
-      optionalString (
-        s.passphraseSopsKey != null
-      ) "psk-${toString i}:/run/secrets/${s.passphraseSopsKey}"
+      optionalString (s.passphraseSopsKey != null) "psk-${toString i}:/run/secrets/${s.passphraseSopsKey}"
     ) cfg.ssids
   );
   loadCredentials = [
