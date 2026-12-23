@@ -20,6 +20,10 @@ in
       upstream = "unix//run/lan-vpn.sock";
       allowedGroups = [ "admins" ];
     };
+    "iventoy.home.arpa" = {
+      upstream = "http://127.0.0.1:26000";
+      allowedGroups = [ "admins" ];
+    };
     "music.home.arpa" = {
       upstream = "http://${ips.musicbox}:8095";
       loginBypassNetworks = [

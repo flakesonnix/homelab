@@ -572,12 +572,12 @@ let
       && lib.elem pkgs.libffi iventoyEnabled.programs.nix-ld.libraries
     ) "iventoy: bundled libglib deps via nix-ld"
     && forceB (
-      lib.elem 26000 iventoyEnabled.networking.firewall.interfaces.br0.allowedTCPPorts
+      !lib.elem 26000 iventoyEnabled.networking.firewall.interfaces.br0.allowedTCPPorts
       && lib.elem 16000 iventoyEnabled.networking.firewall.interfaces.br0.allowedTCPPorts
       && lib.elem 67 iventoyEnabled.networking.firewall.interfaces.br0.allowedUDPPorts
       && lib.elem 69 iventoyEnabled.networking.firewall.interfaces.br0.allowedUDPPorts
       && lib.elem 4011 iventoyEnabled.networking.firewall.interfaces.br0.allowedUDPPorts
-    ) "iventoy: PXE ports on br0 only"
+    ) "iventoy: PXE ports on br0, WebUI loopback-only behind LDAP gate"
     && forceB (
       !lib.elem 26000 iventoyEnabled.networking.firewall.allowedTCPPorts
       && !lib.elem 69 iventoyEnabled.networking.firewall.allowedUDPPorts
@@ -1377,7 +1377,7 @@ in
       "pxe-service"
     ];
     assert lib.elem "br0" mireoCfg.networking.firewall.trustedInterfaces;
-    assert lib.elem 26000 mireoCfg.networking.firewall.interfaces.br0.allowedTCPPorts;
+    assert !lib.elem 26000 mireoCfg.networking.firewall.interfaces.br0.allowedTCPPorts;
     assert lib.elem 16000 mireoCfg.networking.firewall.interfaces.br0.allowedTCPPorts;
     assert lib.all (port: lib.elem port mireoCfg.networking.firewall.interfaces.br0.allowedUDPPorts) [
       67

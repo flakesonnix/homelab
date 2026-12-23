@@ -72,11 +72,12 @@ in
     # in the WebUI, persisted in data/config.dat): dnsmasq stays
     # the DHCP authority; iVentoy snoops UDP 67 and answers on
     # 4011 with next-server/bootfile only (iPXE clients never send
-    # a discover to 4011), plus TFTP 69, boot files on TCP 16000
-    # and the WebUI on 26000.
+    # a discover to 4011), plus TFTP 69 and boot files on TCP 16000.
+    # The WebUI (26000) is deliberately NOT opened on br0: it is
+    # only reachable via loopback through Caddy's LDAP-gated
+    # https://iventoy.home.arpa (see ldap-web.nix gateway).
     networking.firewall.interfaces.br0 = {
       allowedTCPPorts = [
-        26000
         16000
       ];
       allowedUDPPorts = [

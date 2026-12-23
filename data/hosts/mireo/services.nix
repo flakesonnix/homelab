@@ -522,7 +522,8 @@
   # iPXE/QEMU clients never send a discover to 4011 (verified with
   # a VM boot test); it still never leases addresses. Without a
   # saved config.dat the service starts WebUI-only; open
-  # http://10.8.0.1:26000 once, set server IP 10.8.0.1 + mode
+  # https://iventoy.home.arpa once (LDAP login, admins group; the
+  # direct :26000 port is closed on br0), set server IP 10.8.0.1 + mode
   # ProxyNet (put at least one ISO in iso/ first), green start
   # button (saves data/config.dat), then `systemctl restart
   # iventoy` auto-runs with -R thereafter. Once /data is back, the
