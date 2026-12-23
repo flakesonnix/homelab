@@ -234,6 +234,9 @@ assert lib.hasInfix "forward_auth"
 assert !(host.microvm.vms ? gaming);
 assert !(host.microvm.vms ? windows-gaming);
 assert !lib.any (p: p ? name && lib.hasPrefix "gpu-switch" p.name) host.environment.systemPackages;
+# smol-upload helper (smol-upload.nix): mireo -> smolkitten pool uploads
+# via local-SSD staging instead of the sync-bound NFS mount.
+assert lib.any (p: p ? name && p.name == "smol-upload") host.environment.systemPackages;
 assert !(host.systemd.services ? pixiecore); # disabled (iVentoy): no dangling unit without ExecStart
 # nanobot guest (replaces openclaw): lightweight gateway, sleep mode.
 assert !host.microvm.vms.nanobot.autostart && !host.microvm.vms.openclaw.autostart;
