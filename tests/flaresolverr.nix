@@ -4,7 +4,11 @@ let
 in
 pkgs.testers.runNixOSTest {
   name = "nixarr-flaresolverr";
-  globalTimeout = 240;
+  # On slow builders (TCG emulation / heavy parallel load) boot plus
+  # FlareSolverr's startup browser test alone took ~200s, before the
+  # request.get under test launches a second browser. 240s killed the test
+  # mid-fetch (exit 143) even though the startup test had passed.
+  globalTimeout = 900;
   nodes.machine = { ... }: {
     imports = [
       "${self.inputs.nixarr.inputs.vpnconfinement}/modules/systemd.nix"
@@ -62,9 +66,9 @@ pkgs.testers.runNixOSTest {
 
     with subtest("the browser fetches pages inside Prowlarr's VPN namespace"):
         result = json.loads(machine.succeed(
-            """ip netns exec wg curl --max-time 60 -fsS http://127.0.0.1:8191/v1 """
+            """ip netns exec wg curl --max-time 180 -fsS http://127.0.0.1:8191/v1 """
             """-H 'Content-Type: application/json' --data """
-            """'{"cmd":"request.get","url":"http://127.0.0.1:8080/","maxTimeout":30000}'"""
+            """'{"cmd":"request.get","url":"http://127.0.0.1:8080/","maxTimeout":120000}'"""
         ))
         assert result["status"] == "ok", result
         assert "flaresolverr-browser-ok" in result["solution"]["response"]
