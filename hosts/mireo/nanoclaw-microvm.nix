@@ -100,9 +100,23 @@ in
         ];
 
         # Agent containers run in guest-local Docker; state on the volume.
+        # Containers get IPv6 (ULA bridge + NAT66 via the guest): their
+        # resolver answers AAAA first, and without v6 forwarding apt in
+        # image builds stalls on every index (verified live).
+        boot.kernel.sysctl."net.ipv6.conf.all.forwarding" = 1;
         virtualisation.docker = {
           enable = true;
-          daemon.settings.data-root = "/var/lib/nanoclaw/docker";
+          daemon.settings = {
+            data-root = "/var/lib/nanoclaw/docker";
+            # Containers/builds resolve via LAN AdGuard (fast, cached);
+            # Mullvad DNS (10.64.0.1) starved apt in image builds live.
+            dns = [
+              "10.8.0.30"
+              "10.64.0.1"
+            ];
+            ipv6 = true;
+            fixed-cidr-v6 = "fd00:cafe:42::/64";
+          };
         };
 
         # Mullvad full tunnel (host-provisioned wg.conf, own keypair).
@@ -172,7 +186,7 @@ in
 
             app=/var/lib/nanoclaw/app
             log=/var/lib/nanoclaw/setup.log
-            if [ ! -f "$app/dist/index.js" ]; then
+            if [ ! -f "$app/.setup-done" ]; then
               {
                 echo "=== nanoclaw setup $(date -u) ==="
                 rm -rf "$app"
@@ -183,16 +197,20 @@ in
                 export HOME=/var/lib/nanoclaw
                 pnpm install --frozen-lockfile
                 pnpm exec tsc
-                # REEXEC_SG=1 skips the Standard/Advanced select;
-                # remaining clack confirms default to No on Enter —
-                # feed Enters through a pty (script) every 5s. A plain
-                # </dev/null aborts at the first confirm, a byte stream
-                # without pty toggles selections instead of submitting.
+                # Provider opencode: its image policy is local-required,
+                # so setup builds the sandbox image here and never
+                # offers the Echo portal sign-in (the claude provider
+                # path blocks on it). Clack prompts are answered by
+                # feeding Enter through a pty (script) every 5s — all
+                # remaining confirms default to the standard/no path;
+                # a plain </dev/null aborts at the first confirm and a
+                # non-pty byte stream toggles instead of submitting.
+                # (REEXEC_SG=1 must NOT be set: it auto-consents the
+                # portal perks flow.)
                 (for i in $(seq 1 120); do sleep 5; printf '\r'; done) | \
                 NANOCLAW_DISPLAY_NAME=Lucy \
-                NANOCLAW_AGENT_PROVIDER=claude \
-                NANOCLAW_REEXEC_SG=1 \
-                NANOCLAW_SKIP=channel,auth,gateway,timezone,verify,first-chat \
+                NANOCLAW_AGENT_PROVIDER=opencode \
+                NANOCLAW_SKIP=channel,auth,gateway,timezone,verify,first-chat,echo-reminder \
                   script -qec "./node_modules/.bin/tsx setup/auto.ts" /dev/null \
                   || echo "setup:auto exited non-zero (see log)"
 
@@ -218,6 +236,7 @@ in
                     /var/lib/nanoclaw/opencode-go.key
                 fi
                 echo "=== setup done $(date -u) ==="
+                touch "$app/.setup-done"
               } >> "$log" 2>&1 || echo "nanoclaw setup failed (see $log)" >&2
             fi
             chown -R nanoclaw:nanoclaw /var/lib/nanoclaw/app /var/lib/nanoclaw/data 2>/dev/null || true
