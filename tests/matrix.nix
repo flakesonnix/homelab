@@ -30,11 +30,17 @@ pkgs.testers.runNixOSTest {
           turn_uris
           turn_user_lifetime
           turn_allow_guests
-          app_service_config_files
           experimental_features
           max_event_delay_duration
           matrix_rtc
           ;
+        # The bridges are not enabled in this test guest, so their
+        # module-generated registrations under /var/lib/mautrix-* do
+        # not exist here; keep only the credential-loaded ones (rtc +
+        # WhatsApp double-puppeting), which the fixture below provides.
+        app_service_config_files = builtins.filter (
+          path: pkgs.lib.hasPrefix "/run/credentials/" path
+        ) guest.services.matrix-synapse.settings.app_service_config_files;
       };
     };
     networking.hosts."127.0.0.1" = [ "turn.nix2twink.gay" ];
@@ -94,6 +100,10 @@ pkgs.testers.runNixOSTest {
         {"id":"matrixrtc","as_token":"fixture-as","hs_token":"fixture-hs","sender_localpart":"_matrixrtc","namespaces":{"users":[{"exclusive":false,"regex":".*"}]},"url":null,"io.element.msc4502.scopes":["urn:matrix:client:io.element.msc4502:rooms:is_joined"],"io.element.msc4512.proxy_prefix":"rtc/livekit","io.element.msc4512.proxy_url":"https://rtc.nix2twink.gay"}
         EOF
         chmod 0400 /run/secrets/communication/rtc-registration.yaml
+        cat > /run/secrets/communication/whatsapp-doublepuppet-registration.yaml <<'EOF'
+        {"id":"doublepuppet","as_token":"fixture-dp-as","hs_token":"fixture-dp-hs","sender_localpart":"doublepuppet","rate_limited":false,"namespaces":{"users":[{"exclusive":false,"regex":"@.*:nix2twink\\.gay"}]},"url":null}
+        EOF
+        chmod 0400 /run/secrets/communication/whatsapp-doublepuppet-registration.yaml
       '';
     };
     systemd.services.matrix-synapse.serviceConfig.LoadCredential =

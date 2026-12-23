@@ -89,6 +89,23 @@ assert !(builtins.elem 8448 (vm "communication").networking.firewall.allowedTCPP
 assert !(builtins.elem 8008 host.networking.firewall.interfaces."tailscale0".allowedTCPPorts);
 assert lib.hasInfix "reverse_proxy 10.8.0.23:8008"
   host.services.caddy.virtualHosts."http://nix2twink.gay".extraConfig;
+# Matrix bridges (WhatsApp/Discord): same guest as Synapse, loopback
+# only — their appservice ports must never open in the guest firewall.
+assert (vm "communication").services.mautrix-whatsapp.enable;
+assert (vm "communication").services.mautrix-discord.enable;
+assert lib.elem "/var/lib/mautrix-whatsapp/whatsapp-registration.yaml"
+  (vm "communication").services.matrix-synapse.settings.app_service_config_files;
+assert lib.elem "/var/lib/mautrix-discord/discord-registration.yaml"
+  (vm "communication").services.matrix-synapse.settings.app_service_config_files;
+assert lib.elem "/run/credentials/matrix-synapse.service/whatsapp-doublepuppet-registration.yaml"
+  (vm "communication").services.matrix-synapse.settings.app_service_config_files;
+assert lib.elem "olm-3.2.16" host.nixpkgs.config.permittedInsecurePackages;
+assert !(builtins.elem 29318 (vm "communication").networking.firewall.allowedTCPPorts);
+assert !(builtins.elem 29334 (vm "communication").networking.firewall.allowedTCPPorts);
+assert lib.any (volume: volume.image == "mautrix-whatsapp-data.img")
+  (vm "communication").microvm.volumes;
+assert lib.any (volume: volume.image == "mautrix-discord-data.img")
+  (vm "communication").microvm.volumes;
 assert (vm "communication").services.ntfy-sh.enable;
 assert (vm "communication").services.ntfy-sh.settings.base-url == "http://ntfy.home.arpa";
 assert
@@ -220,7 +237,7 @@ assert
   host.boot.kernel.sysctl."vm.swappiness" == 100 && host.boot.kernel.sysctl."vm.page-cluster" == 0;
 assert host.lucy.services.minecraft.memory == "4G";
 assert (vm "nixarr").microvm.mem == 1792;
-assert (vm "communication").microvm.mem == 768;
+assert (vm "communication").microvm.mem == 1920;
 # RAM audit round 2 (live guest `used`, 2026-12-14): ~3.5G less QEMU
 # allocation across 13 VMs (see per-spec comments in hosts/mireo/).
 assert (vm "documents").microvm.mem == 1536;
@@ -263,12 +280,13 @@ assert lib.all (name: lib.elem "enable-ksm.service" host.systemd.services."micro
 # (dropped 2026-12-17) and nixlfs 8G (dropped 2026-12-23),
 # minus i2p dropped and nixarr 3072->1792 (both 2026-12-23 RAM trim),
 # plus devops 4096 (2026-12-23, Hydra/Woodpecker), minus RAM audit
-# round 4 trims (documents/communication/artifacts/wiki/dns, -896).
+# round 4 trims (documents/communication/artifacts/wiki/dns, -896),
+# plus communication 768->1920 for the Matrix bridges (2026-12-23).
 # Guards creep.
 assert (
   lib.foldl' (acc: n: acc + (vm n).microvm.mem) 0 (
     lib.attrNames (lib.filterAttrs (_: v: v.autostart) host.microvm.vms)
-  ) == 16000
+  ) == 17152
 );
 assert !(host.services.uptime-kuma-sync.monitors ? network-services);
 assert !lib.any (p: p ? name && lib.hasPrefix "gpu-switch" p.name) host.environment.systemPackages; # gpu-switch dropped with the gaming guests
