@@ -154,6 +154,7 @@ in
             findutils
             gnugrep
             gnused
+            util-linux # script(1) pty for the setup wizard prompts
           ];
           serviceConfig = {
             Type = "oneshot";
@@ -182,10 +183,18 @@ in
                 export HOME=/var/lib/nanoclaw
                 pnpm install --frozen-lockfile
                 pnpm exec tsc
+                # REEXEC_SG=1 skips the Standard/Advanced select;
+                # remaining clack confirms default to No on Enter —
+                # feed Enters through a pty (script) every 5s. A plain
+                # </dev/null aborts at the first confirm, a byte stream
+                # without pty toggles selections instead of submitting.
+                (for i in $(seq 1 120); do sleep 5; printf '\r'; done) | \
                 NANOCLAW_DISPLAY_NAME=Lucy \
                 NANOCLAW_AGENT_PROVIDER=claude \
+                NANOCLAW_REEXEC_SG=1 \
                 NANOCLAW_SKIP=channel,auth,gateway,timezone,verify,first-chat \
-                  ./node_modules/.bin/tsx setup/auto.ts </dev/null || echo "setup:auto exited non-zero (see log)"
+                  script -qec "./node_modules/.bin/tsx setup/auto.ts" /dev/null \
+                  || echo "setup:auto exited non-zero (see log)"
 
                 # Route the terminal agent group to host Ollama
                 # (docs/ollama.md): Anthropic-compat endpoint on the
