@@ -19,6 +19,28 @@ let
   # woodpecker-secrets-setup in woodpecker.nix). The share itself is
   # read-only, so staging must never target the share path.
   secretsDir = "/run/hydra-secrets";
+  project = cfg.declarativeProject;
+  # Repo path on the virtiofs share (for the system gitconfig below).
+  declRepoPath = lib.removePrefix "file://" project.declValue;
+  projectJson = pkgs.writeText "hydra-declarative-project.json" (
+    builtins.toJSON {
+      name = project.name;
+      displayname = project.displayName;
+      description = project.description;
+      enabled = true;
+      visible = true;
+      declarative = {
+        file = project.declFile;
+        type = project.declType;
+        value = project.declValue;
+      };
+    }
+  );
+  projectDbUrl =
+    "postgres://${cfg.databaseUser}@"
+    + lib.optionalString (cfg.postgresHost != null) "${cfg.postgresHost}:5432"
+    + lib.optionalString (cfg.postgresHost == null) "%2Frun%2Fpostgresql:5432"
+    + "/${cfg.databaseName}?application_name=hydra-project-setup";
 in
 {
   options.lucy.services.hydra = {
@@ -61,6 +83,64 @@ in
       type = lib.types.str;
       default = "";
       description = "Builder host key (from ssh-keyscan / copy from the builder).";
+    };
+
+    adminUser = lib.mkOption {
+      type = lib.types.str;
+      default = "lucy";
+      description = "Hydra local admin (break-glass; the SSO gateway is the primary login).";
+    };
+
+    adminPasswordSecret = lib.mkOption {
+      type = lib.types.str;
+      default = "devops/hydra-admin-password";
+      description = "sops secret on the virtiofs share holding the Hydra admin password.";
+    };
+
+    adminPasswordFile = lib.mkOption {
+      type = lib.types.path;
+      default = "${secretsDir}/hydra-admin-password";
+      description = "Staged copy of the admin password (hydra-secrets-setup).";
+    };
+
+    declarativeProject = lib.mkOption {
+      type = lib.types.nullOr (
+        lib.types.submodule {
+          options = {
+            name = lib.mkOption {
+              type = lib.types.str;
+              description = "Hydra project name (e.g. nixbsd-p53).";
+            };
+            displayName = lib.mkOption {
+              type = lib.types.str;
+              description = "Project display name in the UI.";
+            };
+            description = lib.mkOption {
+              type = lib.types.str;
+              default = "";
+              description = "Project description.";
+            };
+            declFile = lib.mkOption {
+              type = lib.types.str;
+              description = "Jobset spec file inside the repo (e.g. hydra/jobsets.json).";
+            };
+            declType = lib.mkOption {
+              type = lib.types.str;
+              description = "Declarative input type (git for a local repo on the share).";
+            };
+            declValue = lib.mkOption {
+              type = lib.types.str;
+              description = "Declarative input value (e.g. file:///run/hydra-src/nixbsd-p53).";
+            };
+          };
+        }
+      );
+      default = null;
+      description = ''
+        Declarative Hydra project, (re)created idempotently on every boot
+        by hydra-declarative-project (admin login + API PUT). The hidden
+        .jobsets jobset then derives the real jobsets from declFile.
+      '';
     };
   };
 
@@ -114,6 +194,29 @@ in
       }
     );
 
+    # Flake jobsets: the evaluator shells out to `nix flake metadata` /
+    # nix-eval-jobs with a sanitized environment (no HOME-relative user
+    # config is picked up), so the features must be in the system config.
+    nix.settings.experimental-features = lib.mkIf (project != null) [
+      "nix-command"
+      "flakes"
+    ];
+
+    # Same story for libgit2 in the nix fetcher: the flake repo on the
+    # virtiofs share is owned by the mireo host user, so without a system
+    # safe.directory the fetch fails with "repository path ... is not
+    # owned by current user" (the evaluator process itself may run with
+    # HOME=/var/lib/hydra, but its nix subprocess does not inherit a
+    # usable HOME gitconfig).
+    environment.etc."gitconfig" =
+      lib.mkIf (project != null && project.declType == "git" && lib.hasPrefix "file://" project.declValue)
+        {
+          text = ''
+            [safe]
+              directory = ${declRepoPath}
+          '';
+        };
+
     # Stage secrets from the virtiofs share (as in the stub) + generate
     # derived file: optional pgpass (shared-postgres only).
     systemd.services.hydra-secrets-setup = {
@@ -164,6 +267,9 @@ in
         ${lib.optionalString (cfg.builderHost != null) ''
           install -D -o hydra -g hydra -m0400 /run/secrets/devops/hydra-builder-key ${secretsDir}/hydra-builder-key
         ''}
+        ${lib.optionalString (project != null) ''
+          install -D -o hydra -g hydra -m0400 /run/secrets/${cfg.adminPasswordSecret} ${cfg.adminPasswordFile}
+        ''}
         ${lib.optionalString (cfg.postgresHost != null) ''
           if [ -f /run/secrets/devops/hydra-db-password ]; then
             install -D -o hydra -g hydra -m0400 /run/secrets/devops/hydra-db-password ${secretsDir}/hydra-db-password
@@ -205,6 +311,61 @@ in
         if [ "$role" = 1 ] && [ "$db" = 1 ]; then
           touch ${cfg.dataDir}/.db-created
         fi
+      '';
+    };
+
+    # (Re)create the declarative project via the Hydra API on every boot.
+    # Login is cookie-based (JSON POST /login + Referer header — plain
+    # Basic auth is rejected by this Hydra version), then PUT updates or
+    # creates the project; the .jobsets jobset derives the real jobsets
+    # from the spec file in the repo.
+    systemd.services.hydra-declarative-project = lib.mkIf (project != null) {
+      description = "Create/update declarative Hydra project ${project.name}";
+      after = [
+        "hydra-init.service"
+        "hydra-server.service"
+      ];
+      wants = [ "hydra-server.service" ];
+      wantedBy = [ "multi-user.target" ];
+      serviceConfig.Type = "oneshot";
+      serviceConfig.RemainAfterExit = true;
+      serviceConfig.User = "hydra";
+      environment = {
+        HYDRA_CONFIG = "/var/lib/hydra/hydra.conf";
+        HYDRA_DATA = "/var/lib/hydra";
+        HYDRA_DATABASE_URL = projectDbUrl;
+      }
+      // lib.optionalAttrs (cfg.postgresHost != null) {
+        PGPASSFILE = "/var/lib/hydra/pgpass";
+      };
+      path = [
+        pkgs.curl
+        pkgs.jq
+      ];
+      script = ''
+        set -eu
+        hydra-create-user ${cfg.adminUser} \
+          --password "$(cat ${cfg.adminPasswordFile})" \
+          --wipe-roles --role admin
+        for _ in $(seq 1 60); do
+          curl -fsS -o /dev/null http://127.0.0.1:3000/ && break
+          sleep 1
+        done
+        cookies=$(mktemp)
+        trap 'rm -f "$cookies"' EXIT
+        curl -fsS -c "$cookies" \
+          -H 'Content-Type: application/json' \
+          -H 'Referer: http://127.0.0.1:3000/' \
+          --data "$(jq -cn --arg u '${cfg.adminUser}' --arg p "$(cat ${cfg.adminPasswordFile})" \
+            '{username: $u, password: $p}')" \
+          http://127.0.0.1:3000/login >/dev/null
+        curl -fsS -b "$cookies" -X PUT \
+          -H 'Content-Type: application/json' \
+          -H 'Accept: application/json' \
+          -H 'Referer: http://127.0.0.1:3000/' \
+          --data @${projectJson} \
+          http://127.0.0.1:3000/project/${project.name} >/dev/null
+        echo "declarative Hydra project ${project.name} is present"
       '';
     };
 

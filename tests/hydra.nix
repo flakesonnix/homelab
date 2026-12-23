@@ -45,6 +45,26 @@ assert lib.elem "hydra-init.service" guest.systemd.services.hydra-db-marker.befo
 assert lib.elem "postgresql.service" guest.systemd.services.hydra-db-marker.after;
 assert lib.hasInfix "pg_roles" guest.systemd.services.hydra-db-marker.script;
 assert lib.hasInfix "touch /data/hydra/.db-created" guest.systemd.services.hydra-db-marker.script;
+# Declarative nixbsd-p53 project: provisioned on boot via the API, and
+# the evaluator must be able to fetch/eval the flake from the share —
+# without system nix features it dies on `nix flake metadata`, without a
+# system gitconfig safe.directory libgit2 rejects the foreign-owned repo.
+assert guest.lucy.services.hydra.declarativeProject.name == "nixbsd-p53";
+assert guest.lucy.services.hydra.declarativeProject.declValue == "file:///run/hydra-src/nixbsd-p53";
+assert
+  toString guest.lucy.services.hydra.adminPasswordFile == "/run/hydra-secrets/hydra-admin-password";
+assert lib.hasInfix
+  "install -D -o hydra -g hydra -m0400 /run/secrets/devops/hydra-admin-password /run/hydra-secrets/hydra-admin-password"
+  setupScript;
+assert lib.elem "nix-command" guest.nix.settings.experimental-features;
+assert lib.elem "flakes" guest.nix.settings.experimental-features;
+assert lib.hasInfix "directory = /run/hydra-src/nixbsd-p53" guest.environment.etc.gitconfig.text;
+assert guest.systemd.services.hydra-declarative-project.enable;
+assert lib.elem "hydra-server.service" guest.systemd.services.hydra-declarative-project.after;
+assert lib.hasInfix "hydra-create-user lucy"
+  guest.systemd.services.hydra-declarative-project.script;
+assert lib.hasInfix "http://127.0.0.1:3000/project/nixbsd-p53"
+  guest.systemd.services.hydra-declarative-project.script;
 pkgs.runCommand "hydra-check" { } ''
   touch "$out"
 ''

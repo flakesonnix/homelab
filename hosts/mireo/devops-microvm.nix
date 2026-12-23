@@ -93,6 +93,19 @@
           databasePasswordSecret = "database/hydra";
           builderHost = "p53";
           builderPublicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILB+jgUIAaHU6nQN4ZRuk0itmGGToFmer6Tl9VwDIPFd";
+          adminUser = "lucy";
+          # Declarative project over the hydra-src share: .jobsets derives
+          # the "nixbsd-p53" flake jobset from hydra/jobsets.json in the
+          # nixbsd-p53 repo (see ~/Documents/nixbsd-p53, mirrored to
+          # mireo:~/hydra-src/nixbsd-p53).
+          declarativeProject = {
+            name = "nixbsd-p53";
+            displayName = "NixBSD P53";
+            description = "NixBSD setup for the ThinkPad P53 (dwl-scroll, console image) - declarative jobsets via hydra/jobsets.json in the repo";
+            declFile = "hydra/jobsets.json";
+            declType = "git";
+            declValue = "file:///run/hydra-src/nixbsd-p53";
+          };
         };
       };
     })
