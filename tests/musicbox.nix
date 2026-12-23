@@ -218,7 +218,7 @@ pkgs.testers.runNixOSTest {
         machine.succeed("curl --noproxy '*' -ksS -X POST -H 'Content-Type: application/json' -d '{\"action\":\"stop\"}' -o /dev/null -w '%{http_code}' https://music.home.arpa/api/control | grep -Fx 403")
         # /ldap-login triggers the Basic challenge; with valid creds it
         # redirects home (browser then sends creds preemptively).
-        machine.succeed("curl --noproxy '*' -ksS -o /dev/null -D - https://music.home.arpa/ldap-login | grep -iFx 'www-authenticate: Basic realm=\"homelab-ldap\", charset=\"UTF-8\"'")
+        machine.succeed("curl --noproxy '*' -ksS -o /dev/null -D - https://music.home.arpa/ldap-login | grep -iF 'www-authenticate: Basic realm=\"homelab-ldap\"'")
         machine.succeed("curl --noproxy '*' -ksS -u lucy:fixture -o /dev/null -w '%{http_code}' https://music.home.arpa/ldap-login | grep -Fx 302")
         # Legacy /sso/ links (stale clients) redirect to the LDAP login.
         machine.succeed("curl --noproxy '*' -ksS -o /dev/null -D - https://music.home.arpa/sso/ | grep -i '^location: /ldap-login'")

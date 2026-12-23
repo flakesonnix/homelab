@@ -5,7 +5,7 @@
     (import ./mk-microvm.nix {
       name = "musicbox";
       ip = (import ./vm-ips.nix).musicbox;
-      mem = 512; # RAM audit 3 kept 512: mpv ytdl_hook bursts (yt-dlp+deno subprocesses) need the headroom over the 456M total
+      mem = 1536; # 512 OOM-killed deno (yt-dlp JS runtime, ~250MB RSS) during mpv ytdl_hook bursts on 2026-12-23 — YouTube playback failed outright; host has ample free RAM
       vcpu = 2;
       tcpPorts = [ 22 ];
       config = {
