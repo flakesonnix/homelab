@@ -769,6 +769,26 @@ in
               header_up X-Forwarded-Host ci.gelbetasse.org
             }
           '';
+          # nanobot WebUI: LDAP login (ldap-guard on 127.0.0.1:9099)
+          # in front via forward_auth, then the app's own token after.
+          "http://nanobot.home.arpa".extraConfig = "redir https://nanobot.home.arpa{uri} 308";
+          "https://nanobot.home.arpa".extraConfig = ''
+            tls ${certs.wildcardCertPath} ${certs.wildcardKeyPath}
+            route {
+              request_header -Remote-User
+              request_header -X-Forwarded-User
+              request_header -X-Auth-Request-User
+              forward_auth 127.0.0.1:9099 {
+                uri /auth
+                copy_headers Remote-User
+              }
+              reverse_proxy ${(import ../../../hosts/mireo/vm-ips.nix).nanobot}:8765 {
+                header_up -Remote-User
+                header_up -X-Forwarded-User
+                header_up -X-Auth-Request-User
+              }
+            }
+          '';
           "http://attic.home.arpa".extraConfig = "redir https://attic.home.arpa{uri} 308";
           "https://attic.home.arpa".extraConfig = ''
             tls ${certs.wildcardCertPath} ${certs.wildcardKeyPath}

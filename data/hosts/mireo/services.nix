@@ -507,6 +507,25 @@
     protectedHosts = (import ../../network/sso-web.nix).gateway;
   };
 
+  # LDAP basic-auth guard for the nanobot WebUI (Caddy forward_auth on
+  # https://nanobot.home.arpa, settings.nix): binds to LLDAP as the
+  # user and requires admins|users membership. Localhost only.
+  systemd.services.ldap-guard = {
+    description = "LDAP basic-auth guard for nanobot (Caddy forward_auth)";
+    wantedBy = [ "multi-user.target" ];
+    after = [ "network.target" ];
+    serviceConfig = {
+      ExecStart = "${
+        pkgs.python3.withPackages (ps: [ ps.ldap3 ])
+      }/bin/python3 ${../../../scripts/ldap-guard.py} --bind-password-file /run/secrets/lldap/admin-password";
+      Restart = "on-failure";
+      RestartSec = 5;
+      PrivateTmp = true;
+      ProtectSystem = "strict";
+      ReadOnlyPaths = [ "/run/secrets/lldap" ];
+    };
+  };
+
   # --- Cuddles (Mastodon GLITCH EDITION, cuddles.jetzt) ---
   # Backend lives on mireo; public TLS terminates on the gelbetasse.org VPS
   # (Caddy + Let's Encrypt), which reverse-proxies here over Tailscale to
