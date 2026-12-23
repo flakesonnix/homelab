@@ -24,9 +24,8 @@ let
   declRepoPath = lib.removePrefix "file://" project.declValue;
   projectJson = pkgs.writeText "hydra-declarative-project.json" (
     builtins.toJSON {
-      name = project.name;
+      inherit (project) name description;
       displayname = project.displayName;
-      description = project.description;
       enabled = true;
       visible = true;
       declarative = {
