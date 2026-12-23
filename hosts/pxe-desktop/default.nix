@@ -37,6 +37,9 @@
 
   networking.hostName = "pxe-desktop";
   system.stateVersion = "25.11";
+  # Netboot-Base bringt ZFS-Support mit; ohne Root-Pool kein Force-Import
+  # (Upstream-Empfehlung, Default ab 26.11, silenced die Eval-Warnung).
+  boot.zfs.forceImportRoot = false;
   programs.firefox.enable = true;
 
   # --- Fette, für einen Installer sinnlose Desktop-Defaults abdrehen ---
