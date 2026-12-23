@@ -182,6 +182,10 @@
   # tailnet instead of the LAN path — fine for a binary cache.
   networking.extraHosts = "100.97.199.70 attic.home.arpa attic";
 
+  # nixpkgs marks CLion 2026.2.4.1 insecure (bundled libs); pin-allow it
+  # explicitly (same pattern as jitsi-meet on mireo), re-check on flake update.
+  nixpkgs.config.permittedInsecurePackages = [ "clion-2026.2.4.1" ];
+
   nix.settings = {
     substituters = [ "https://attic.home.arpa/homelab" ];
     trusted-public-keys = [ "homelab:/F+n2movAHVBQ2i7Xe97/IUZxCPeHqd5Ai0ca+EhUBY=" ];
