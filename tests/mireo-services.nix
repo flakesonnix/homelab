@@ -224,10 +224,11 @@ assert !(builtins.elem 8095 (vm "musicbox").networking.firewall.allowedTCPPorts)
 assert lib.hasInfix "-s 10.8.0.1 --dport 8095" (vm "musicbox").networking.firewall.extraCommands;
 assert lib.hasInfix "10.8.0.35:8095"
   host.services.caddy.virtualHosts."https://music.home.arpa".extraConfig;
-assert lib.hasInfix "remote_ip 127.0.0.1 ::1 10.8.0.0/24 fd00:cafe:1::/64"
-  host.services.caddy.virtualHosts."https://music.home.arpa".extraConfig;
-assert lib.hasInfix "forward_auth"
-  host.services.caddy.virtualHosts."https://music.home.arpa".extraConfig;
+# Gateway retired: music is a plain proxy now (was LAN-bypass + SSO).
+assert
+  !(lib.hasInfix "forward_auth"
+    host.services.caddy.virtualHosts."https://music.home.arpa".extraConfig
+  );
 # LLM-only GPU stack (gpu.nix): GTX 1070 permanently on host Ollama;
 # both gaming guests (Linux .38, Windows .40) dropped 2026-12-23, and
 # with them gpu-switch, VFIO passthrough, and the sunshine/steam guest.
@@ -343,8 +344,8 @@ assert !(host.systemd.services ? authelia-ldap);
 assert !(builtins.hasAttr "ldap" (host.services.authelia.instances or { }));
 assert host.microvm.vms ? pocket-id;
 assert (vm "pocket-id").services.pocket-id.enable;
-assert lib.any (name: lib.hasPrefix "oauth2-proxy" name) (lib.attrNames host.systemd.services);
-assert host.sops.secrets ? "sso/oauth2-proxy-client-secret";
+assert !(lib.any (name: lib.hasPrefix "oauth2-proxy" name) (lib.attrNames host.systemd.services));
+assert !(host.sops.secrets ? "sso/oauth2-proxy-client-secret");
 assert host.sops.secrets ? "pocket-id/static-api-key";
 assert host.sops.secrets ? "sso/users/lucy";
 assert host.sops.secrets."sso/users/lucy".key == "lldap/users/lucy";
@@ -355,7 +356,7 @@ assert
   !lib.hasInfix "410" host.services.caddy.virtualHosts."https://pocket-id.home.arpa".extraConfig;
 assert lib.hasInfix "reverse_proxy 10.8.0.13:1411"
   host.services.caddy.virtualHosts."http://id.helianthus.jetzt".extraConfig;
-# Jellyfin/Hydra browser access is gated by the SSO gateway.
+# Former gateway hosts (SSO retired; protectedHosts kept inert above).
 assert host.lucy.services.sso.protectedHosts ? "jellyfin.home.arpa";
 assert host.lucy.services.sso.protectedHosts ? "media.home.arpa";
 assert host.lucy.services.sso.protectedHosts ? "hydra.home.arpa";
@@ -581,20 +582,23 @@ assert host.services.caddy.virtualHosts ? "https://sso.home.arpa";
 assert host.environment.etc ? "homelab-portal/index.html";
 assert host.services.caddy.virtualHosts ? "https://uptime-kuma.home.arpa";
 
-# Pocket ID OIDC via the oauth2-proxy gateway is the only browser
-# authentication source (Grafana uses native generic_oauth).
-assert host.lucy.services.sso.enable;
+# SSO gateway retired 2026-12-23 (Pocket-ID OIDC 410): no oauth2-proxy,
+# apps use native/LDAP logins (Grafana via LLDAP, Kuma local re-enabled).
+assert !host.lucy.services.sso.enable;
 assert !(host.services.authelia.instances ? ldap);
 assert !(host.systemd.services ? authelia-ldap);
-assert lib.any (name: lib.hasPrefix "oauth2-proxy" name) (lib.attrNames host.systemd.services);
-assert host.sops.secrets ? "sso/oauth2-proxy-client-secret";
-assert host.sops.templates ? "grafana/oidc-client-secret";
-assert (vm "grafana").services.grafana.settings."auth.generic_oauth".enabled;
-assert (vm "grafana").services.grafana.settings."auth.generic_oauth".name == "Pocket ID";
-assert !((vm "grafana").services.grafana.settings ? "auth.ldap");
+assert !(lib.any (name: lib.hasPrefix "oauth2-proxy" name) (lib.attrNames host.systemd.services));
+assert !(host.sops.secrets ? "sso/oauth2-proxy-client-secret");
+assert !(host.sops.secrets ? "grafana/oidc-client-secret");
+assert host.sops.templates ? "grafana/ldap-config";
+assert !((vm "grafana").services.grafana.settings ? "auth.generic_oauth");
+assert (vm "grafana").services.grafana.settings."auth.ldap".enabled;
+assert
+  (vm "grafana").services.grafana.settings.auth.login_maximum_inactive_lifetime_duration == "30d";
+assert (vm "grafana").services.grafana.settings.auth.login_maximum_lifetime_duration == "180d";
 assert !((vm "grafana").services.grafana.settings.auth.disable_login or false);
 assert !(vm "grafana").services.grafana.settings."auth.anonymous".enabled;
-assert lib.hasInfix "--disable-local-auth" host.systemd.services.uptime-kuma-sync.script;
+assert lib.hasInfix "--enable-local-auth" host.systemd.services.uptime-kuma-sync.script;
 assert lib.any (r: lib.hasPrefix "auth.home.arpa," r) host.services.dnsmasq.settings.host-record;
 # SSO enforcement: these names must resolve to Caddy, not to the VM IPs.
 # Homepage startpage: start.home.arpa alias + generated LAN address tiles.

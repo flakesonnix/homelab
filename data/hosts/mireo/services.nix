@@ -240,9 +240,9 @@
     apiUrl = "http://10.8.0.9:3001";
     username = "lucy";
     passwordFile = "/run/secrets/uptime-kuma/admin-password";
-    # Browser login is exclusively SSO at Caddy. The technical API account
-    # remains for reconciliation; direct browser access is firewalled.
-    disableLocalAuth = true;
+    # No SSO gateway anymore: Kuma's local login is the browser auth
+    # (the technical API account above remains for reconciliation).
+    disableLocalAuth = false;
     statusPage.enable = true; # /status/homelab, public via status.helianthus.jetzt
     # Groups: Homelab (host/network) / Platform (identity, management,
     # observability, devops) / Apps (user-facing) / Internet / Remote.
@@ -488,21 +488,22 @@
   sops.secrets."lldap/admin-password" = { };
   sops.secrets."lldap/users/lucy" = { };
   sops.secrets."lldap/users/test" = { };
-  # SSO/OIDC secrets
-  sops.secrets."sso/oauth2-proxy-client-secret" = { };
+  # SSO/OIDC secrets (gateway retired 2026-12-23; grafana/mastodon
+  # oidc-client-secret decls removed, keys remain unused in the file).
   sops.secrets."pocket-id/static-api-key" = { };
-  # Native-OIDC client secrets (created as OIDC clients in Pocket ID).
-  sops.secrets."grafana/oidc-client-secret" = { };
   sops.secrets."sso/users/lucy" = {
     key = "lldap/users/lucy";
   };
   sops.secrets."sso/users/test" = {
     key = "lldap/users/test";
   };
-  # SSO via Pocket ID (OIDC): apps without native OIDC use Caddy's
-  # oauth2-proxy gateway; apps with native OIDC talk to Pocket ID directly.
+  # SSO gateway retired 2026-12-23 (Pocket-ID OIDC 410): no oauth2-proxy
+  # in front of the UIs; each app uses its own login (LDAP or local).
+  # Gateway hostnames keep resolving to Caddy via dnsmasq host-records
+  # from sso-web.nix; settings.nix serves them as plain reverse proxies.
   lucy.services.sso = {
-    enable = true;
+    enable = false;
+    # Inert while disabled; kept as documentation of the former groups.
     protectedHosts = (import ../../network/sso-web.nix).gateway;
   };
 

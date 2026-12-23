@@ -19,9 +19,9 @@ Pocket ID ist nur für Web-SSO zuständig, nicht für die Linux- oder SSH-Anmeld
 
 ===== OIDC-Clients und Gateway =====
 
-Der zentrale Gateway läuft als oauth2-proxy hinter Caddy auf mireo. Geschützte Hosts leiten ohne Sitzung nach ''/sso/'' weiter; nach der Anmeldung bei Pocket ID setzt oauth2-proxy das Cookie ''_oauth2_proxy'' für genau diesen Host und leitet die Identität über die Header ''Remote-User'', ''Remote-Groups'', ''Remote-Email'' und ''Remote-Name'' an die Anwendung weiter. Vom Browser mitgebrachte Identitätsheader werden vorher entfernt.
+**Gateway retired (2026-12-23):** Pocket-ID-OIDC ist abgeschaltet (HTTP 410 auf id.helianthus.jetzt). Der oauth2-proxy-Gateway ist deaktiviert; jede Anwendung nutzt ihre eigene Anmeldung (LDAP oder lokal). Caddy serviert die Hosts nur noch als Reverse-Proxy ohne Forward-Auth — der Schutz ist jetzt der LAN-Bind, nicht mehr ein Login davor.
 
-Der OIDC-Client ''homelab'' gehört zum Gateway (Redirect-URI ''https://<host>/sso/oauth2/callback'' je Host, Scopes ''openid'', ''email'', ''profile'', ''groups''). Grafana und Mastodon melden ihre Benutzer nativ per OIDC bei Pocket ID an und haben eigene Clients und Redirect-URIs. Matrix meldet sich dagegen über LLDAP an (Pocket-ID-OIDC ist retired). Neue Clients werden in der Pocket-ID-Oberfläche unter den OIDC-Einstellungen angelegt; ihre Secrets kommen aus sops.
+Grafana meldet seine Benutzer per LDAP (LLDAP) an, Matrix ebenfalls; Mastodon nutzt lokale Passwörter. Übrige Anwendungen nutzen ihre eigenen Konten. Die Pocket-ID-OIDC-Clients (''homelab'', ''grafana'', ''mastodon'') sind stillgelegt.
 
 ===== Bei Loginfehlern =====
 

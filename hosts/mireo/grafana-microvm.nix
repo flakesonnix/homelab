@@ -525,8 +525,32 @@ let
   };
 in
 {
-  sops.templates."grafana/oidc-client-secret".content =
-    config.sops.placeholder."grafana/oidc-client-secret";
+  # Rendered LDAP config (bind password via sops placeholder, never
+  # in the store); staged into /run/secrets/grafana/ldap.toml below.
+  sops.templates."grafana/ldap-config".content = ''
+    [[servers]]
+    host = "${(import ./vm-ips.nix).lldap}"
+    port = 3890
+    use_ssl = false
+    start_tls = false
+    bind_dn = "uid=admin,ou=people,dc=home,dc=arpa"
+    bind_password = "${config.sops.placeholder."lldap/admin-password"}"
+    search_filter = "(memberOf=cn=users,ou=groups,dc=home,dc=arpa)"
+    search_base_dns = ["ou=people,dc=home,dc=arpa"]
+
+    [servers.attributes]
+    name = "displayName"
+    username = "uid"
+    email = "mail"
+
+    [[servers.group_mappings]]
+    group_dn = "cn=admins,ou=groups,dc=home,dc=arpa"
+    org_role = "Admin"
+
+    [[servers.group_mappings]]
+    group_dn = "cn=users,ou=groups,dc=home,dc=arpa"
+    org_role = "Editor"
+  '';
   imports = [
     (import ./mk-microvm.nix {
       name = "grafana";
@@ -598,7 +622,7 @@ in
           script = ''
             set -eu
             install -D -o grafana -g grafana -m0400 \
-              /run/secrets-src/grafana/oidc-client-secret /run/secrets/grafana/oidc-client-secret
+              /run/secrets-src/grafana/ldap-config /run/secrets/grafana/ldap.toml
           '';
         };
 
@@ -658,22 +682,21 @@ in
             "auth.anonymous" = {
               enabled = false;
             };
-            # Keep the login form enabled (no disable_login_form, basic auth
-            # stays on): the local admin account is the break-glass login
-            # if Pocket ID/OIDC is unavailable.
-            "auth.generic_oauth" = {
+            # LDAP (LLDAP) login only (Pocket-ID OIDC retired 410).
+            # Keep the login form enabled (no disable_login_form, basic
+            # auth stays on): the local admin account is the break-glass
+            # login if LDAP is unavailable.
+            "auth.ldap" = {
               enabled = true;
-              name = "Pocket ID";
-              icon = "signin";
+              config_file = "/run/secrets/grafana/ldap.toml";
               allow_sign_up = true;
-              auto_login = false;
-              scopes = "openid email profile groups";
-              auth_url = "https://id.helianthus.jetzt/authorize";
-              token_url = "https://id.helianthus.jetzt/api/oidc/token";
-              api_url = "https://id.helianthus.jetzt/api/oidc/userinfo";
-              client_id = "grafana";
-              client_secret = "$__file{/run/secrets/grafana/oidc-client-secret}";
-              role_attribute_path = "contains(groups[*], 'admins') && 'Admin' || 'Viewer'";
+            };
+            auth = {
+              # Long-lived sessions: re-login at most every 30 inactive
+              # days, hard cap 180 days since login.
+              login_maximum_inactive_lifetime_duration = "30d";
+              login_maximum_lifetime_duration = "180d";
+              cookie_samesite = "lax";
             };
             security = {
               # File provider: key generated at activation (grafana-secret-key.service)

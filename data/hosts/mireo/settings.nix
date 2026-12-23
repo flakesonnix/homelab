@@ -619,37 +619,66 @@ in
       nixarrIp = (import ../../../hosts/mireo/vm-ips.nix).nixarr;
       aptRepo = pkgs.callPackage ../../../pkgs/lucy-ca/apt-repo.nix { };
       web = import ../../network/sso-web.nix;
-      webUIs =
-        lib.filterAttrs (name: _: !(web.gateway ? "${name}.home.arpa" || web.native ? "${name}.home.arpa"))
-          {
-            grafana = "10.8.0.2:3000";
-            prometheus = "10.8.0.2:9090";
-            cups = "10.8.0.6:631";
-            sshkeys = "10.8.0.7:80";
-            # IP from vm-ips.nix (single source) instead of a literal like above.
-            jellyfin = "${(import ../../../hosts/mireo/vm-ips.nix).jellyfin}:8096";
-            # Hydra CI in der DevOps-VM (woodpecker-IP .17, gleicher Gast).
-            hydra = "${(import ../../../hosts/mireo/vm-ips.nix).woodpecker}:3000";
-            # LLDAP-UI (Verzeichnis nur fuer smolkitten-POSIX/SSSD).
-            lldap = "${(import ../../../hosts/mireo/vm-ips.nix).lldap}:17170";
-            # Alias vhost (same target as jellyfin; DNS CNAME above).
-            media = "${(import ../../../hosts/mireo/vm-ips.nix).jellyfin}:8096";
-            # Lightweight web controller in the musicbox VM.
-            music = "${(import ../../../hosts/mireo/vm-ips.nix).musicbox}:8095";
-            # Homelab dashboard (Homepage) + startpage alias.
-            dash = "${(import ../../../hosts/mireo/vm-ips.nix).dash}:8082";
-            start = "${(import ../../../hosts/mireo/vm-ips.nix).dash}:8082";
-            # AdGuard Home (filtering + stats UI; DHCP/DNS authoritative: dnsmasq).
-            adguard = "${(import ../../../hosts/mireo/vm-ips.nix).dns}:3000";
-            # Kuma SSO vhost is defined explicitly below.
-            ntfy = "${(import ../../../hosts/mireo/vm-ips.nix).matrix}:80";
-            # nixarr VM: one host per app, all on the same guest address.
-            prowlarr = "${nixarrIp}:9696";
-            sonarr = "${nixarrIp}:8989";
-            radarr = "${nixarrIp}:7878";
-            bazarr = "${nixarrIp}:6767";
-            qbittorrent = "${nixarrIp}:5252";
-          };
+      # SSO gateway retired 2026-12-23: former gateway hosts are plain
+      # http proxies here now; only native (https) names stay excluded.
+      webUIs = lib.filterAttrs (name: _: !(web.native ? "${name}.home.arpa")) {
+        grafana = "10.8.0.2:3000";
+        prometheus = "10.8.0.2:9090";
+        cups = "10.8.0.6:631";
+        sshkeys = "10.8.0.7:80";
+        # IP from vm-ips.nix (single source) instead of a literal like above.
+        jellyfin = "${(import ../../../hosts/mireo/vm-ips.nix).jellyfin}:8096";
+        # Hydra CI in der DevOps-VM (woodpecker-IP .17, gleicher Gast).
+        hydra = "${(import ../../../hosts/mireo/vm-ips.nix).woodpecker}:3000";
+        # LLDAP-UI (Verzeichnis nur fuer smolkitten-POSIX/SSSD).
+        lldap = "${(import ../../../hosts/mireo/vm-ips.nix).lldap}:17170";
+        # Alias vhost (same target as jellyfin; DNS CNAME above).
+        media = "${(import ../../../hosts/mireo/vm-ips.nix).jellyfin}:8096";
+        # Lightweight web controller in the musicbox VM.
+        music = "${(import ../../../hosts/mireo/vm-ips.nix).musicbox}:8095";
+        # Homelab dashboard (Homepage) + startpage alias.
+        dash = "${(import ../../../hosts/mireo/vm-ips.nix).dash}:8082";
+        start = "${(import ../../../hosts/mireo/vm-ips.nix).dash}:8082";
+        # AdGuard Home (filtering + stats UI; DHCP/DNS authoritative: dnsmasq).
+        adguard = "${(import ../../../hosts/mireo/vm-ips.nix).dns}:3000";
+        # Kuma (own login since gateway retirement; status page stays
+        # public via the status.helianthus.jetzt vhost below).
+        uptime-kuma = "${(import ../../../hosts/mireo/vm-ips.nix).uptime-kuma}:3001";
+        wiki = "${(import ../../../hosts/mireo/vm-ips.nix).wiki}:8080";
+        paperless = "${(import ../../../hosts/mireo/vm-ips.nix).paperless}:28981";
+        vpn = "unix//run/lan-vpn.sock";
+        iventoy = "127.0.0.1:26000";
+        ntfy = "${(import ../../../hosts/mireo/vm-ips.nix).matrix}:80";
+        # nixarr VM: one host per app, all on the same guest address.
+        prowlarr = "${nixarrIp}:9696";
+        sonarr = "${nixarrIp}:8989";
+        radarr = "${nixarrIp}:7878";
+        bazarr = "${nixarrIp}:6767";
+        qbittorrent = "${nixarrIp}:5252";
+      };
+      # Former SSO-gateway hosts, now plain https proxies (no auth in
+      # front — each app has its own login; TLS kept so existing
+      # https:// bookmarks and dashboard tiles keep working).
+      formerGatewayHttps = {
+        wiki = "${(import ../../../hosts/mireo/vm-ips.nix).wiki}:8080";
+        paperless = "${(import ../../../hosts/mireo/vm-ips.nix).paperless}:28981";
+        prowlarr = "${nixarrIp}:9696";
+        sonarr = "${nixarrIp}:8989";
+        radarr = "${nixarrIp}:7878";
+        bazarr = "${nixarrIp}:6767";
+        qbittorrent = "${nixarrIp}:5252";
+        prometheus = "10.8.0.2:9090";
+        adguard = "${(import ../../../hosts/mireo/vm-ips.nix).dns}:3000";
+        dash = "${(import ../../../hosts/mireo/vm-ips.nix).dash}:8082";
+        start = "${(import ../../../hosts/mireo/vm-ips.nix).dash}:8082";
+        vpn = "unix//run/lan-vpn.sock";
+        iventoy = "127.0.0.1:26000";
+        music = "${(import ../../../hosts/mireo/vm-ips.nix).musicbox}:8095";
+        uptime-kuma = "${(import ../../../hosts/mireo/vm-ips.nix).uptime-kuma}:3001";
+        jellyfin = "${(import ../../../hosts/mireo/vm-ips.nix).jellyfin}:8096";
+        media = "${(import ../../../hosts/mireo/vm-ips.nix).jellyfin}:8096";
+        hydra = "${(import ../../../hosts/mireo/vm-ips.nix).woodpecker}:3000";
+      };
       # Vanity URL for the declarative status page (302 to the real path so
       # the page's relative /api calls keep working — a rewrite would break
       # them). DNS: status.home.arpa host-record above.
@@ -702,6 +731,15 @@ in
             '';
           }
         ) web.native
+        // lib.mapAttrs' (
+          host: target:
+          lib.nameValuePair "https://${host}.home.arpa" {
+            extraConfig = ''
+              tls ${certs.wildcardCertPath} ${certs.wildcardKeyPath}
+              reverse_proxy ${target}
+            '';
+          }
+        ) formerGatewayHttps
         // lib.mapAttrs' (
           host: _:
           lib.nameValuePair "http://${host}" {

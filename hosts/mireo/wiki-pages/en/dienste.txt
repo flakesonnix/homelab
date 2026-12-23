@@ -1,6 +1,6 @@
 ====== Service catalogue ======
 
-In browsers, use the service hostname rather than its backend IP. **Gateway** means central SSO sign-in (Pocket ID); **native** means signing in inside the application. This catalogue describes configured services, not guaranteed live availability.
+In browsers, use the service hostname rather than its backend IP. **Native** means signing in inside the application itself (own accounts or LDAP); there is no central SSO gateway anymore (retired 2026-12-23). This catalogue describes configured services, not guaranteed live availability.
 
 ===== Everyday applications =====
 
