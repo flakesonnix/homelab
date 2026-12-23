@@ -160,12 +160,12 @@ async function main() {
   assert.equal(elements.login.hidden, false);
   assert.match(elements.message.textContent, /neu anmelden/i);
   assert.equal(elements.url.value, 'https://youtu.be/keep-this-link', 'session expiry must preserve the entered URL');
-  assert.match(html, /<a href="\/ldap\/">Neu anmelden<\/a>/);
+  assert.match(html, /<a href="\/sso\/">Neu anmelden<\/a>/);
   await recover();
 
   const loginPage = mockResponse({
     contentType: 'text/html; charset=utf-8', body: '<!doctype html><title>Login</title>',
-    redirected: true, url: 'https://music.home.arpa/ldap/?rd=https%3A%2F%2Fmusic.home.arpa%2Fapi%2Fcontrol',
+    redirected: true, url: 'https://music.home.arpa/sso/?rd=https%3A%2F%2Fmusic.home.arpa%2Fapi%2Fcontrol',
   });
   await controlResponse(loginPage);
   assert.equal(loginPage.jsonCalls, 0, 'followed login redirects must not be parsed as JSON');
