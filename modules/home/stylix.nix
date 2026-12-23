@@ -26,8 +26,6 @@
         };
       };
       targets = {
-        # Home Manager removed Wayprompt; Stylix still configures it by default.
-        wayprompt.enable = false;
         waybar.enable = true;
         alacritty.enable = false;
         gtk.enable = true;
