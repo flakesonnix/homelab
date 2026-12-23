@@ -963,7 +963,10 @@ let
     ) "nixlfs: bounded restarts (StartLimitBurst=5)"
     && forceB (
       nixlfsGuestCfg.systemd.services.nixlfs-build.unitConfig.StartLimitIntervalSec == "10min"
-    ) "nixlfs: StartLimitIntervalSec=10min (no infinite failure loop)";
+    ) "nixlfs: StartLimitIntervalSec=10min (no infinite failure loop)"
+    && forceB (
+      nixlfsGuestCfg.microvm.mem == 8192
+    ) "nixlfs: 8G RAM for ssglibc make check (OOM-killed at 4G, 2026-12-23)";
 
   # ---- microvm stable host keys (no rotation on rebuild) ----
   hostKeysCfg = nixosEval [

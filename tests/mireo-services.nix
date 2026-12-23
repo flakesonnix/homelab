@@ -300,11 +300,13 @@ assert lib.all (name: lib.elem "enable-ksm.service" host.systemd.services."micro
 );
 # Autostart RAM budget (declared MiB, jellyfin spec included though
 # /data-gated): round-3 total after V6 reverts, minus media/Immich
-# (dropped 2026-12-17). Guards creep.
+# (dropped 2026-12-17), plus nixlfs 4G->8G (2026-12-23, glibc
+# testsuite OOM at 4G; balloon makes it a ceiling, not a reservation).
+# Guards creep.
 assert (
   lib.foldl' (acc: n: acc + (vm n).microvm.mem) 0 (
     lib.attrNames (lib.filterAttrs (_: v: v.autostart) host.microvm.vms)
-  ) == 18560
+  ) == 22656
 );
 assert !(host.services.uptime-kuma-sync.monitors ? network-services);
 assert builtins.any (

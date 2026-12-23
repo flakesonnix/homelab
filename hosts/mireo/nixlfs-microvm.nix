@@ -14,7 +14,10 @@
     (import ./mk-microvm.nix {
       name = "nixlfs";
       ip = (import ./vm-ips.nix).nixlfs;
-      mem = 4096;
+      # 8G (was 4G): ssglibc `make check` OOM-killed at 4G — the test
+      # process alone took 3.3G anon + 2G shmem (2026-12-23, 30-min
+      # retry cycles). 1 vCPU stays the hard limit regardless.
+      mem = 8192;
       vcpu = 1; # hard requirement: 1-Core-Gast, kein Core-Klau auf mireo
       tcpPorts = [ 22 ];
       volumes = [
