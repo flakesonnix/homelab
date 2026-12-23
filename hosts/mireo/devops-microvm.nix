@@ -32,7 +32,7 @@
         {
           # nixbsd-p53-Repo (Flake-Jobset-Quelle) + jobsets.json, read-only
           tag = "hydra-src";
-          source = "/srv/hydra-src";
+          source = "/home/lucy/hydra-src";
           mountPoint = "/run/hydra-src";
           readOnly = true;
         }

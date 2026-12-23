@@ -16,14 +16,14 @@
 }:
 let
   cfg = config.lucy.services.hydra;
-  ldap = cfg.ldap;
+  inherit (cfg) ldap;
 in
 {
   options.lucy.services.hydra = {
     hydraURL = lib.mkOption {
       type = lib.types.str;
-      default = "https://hydra.home.arpa";
-      description = "Base URL shown in mails/links (Caddy on mireo terminates TLS).";
+      default = "http://hydra.home.arpa";
+      description = "Base URL shown in mails/links (plain HTTP via Caddy on mireo, LAN only).";
     };
 
     postgresHost = lib.mkOption {
@@ -97,7 +97,7 @@ in
   };
 
   config = lib.mkIf cfg.enable {
-    # Hydra listens plain on 3000 (Caddy on mireo terminates TLS).
+    # Hydra listens plain on 3000 (mireo Caddy proxies http://hydra.home.arpa here).
     networking.firewall.allowedTCPPorts = [ 3000 ];
     networking.firewall.interfaces."vm-devops" = {
       allowedTCPPorts = [ 3000 ];
@@ -111,9 +111,9 @@ in
       port = 3000;
       minimumDiskFree = 2; # GiB
       useSubstitutes = false;
-      dbUrl = lib.mkIf (cfg.postgresHost != null) (
-        "postgres://${cfg.databaseUser}@${cfg.postgresHost}:5432/${cfg.databaseName}"
-      );
+      dbUrl = lib.mkIf (
+        cfg.postgresHost != null
+      ) "postgres://${cfg.databaseUser}@${cfg.postgresHost}:5432/${cfg.databaseName}";
       extraConfig = lib.optionalString ldap.enable ''
         <ldap>
           <config>
@@ -156,7 +156,7 @@ in
     };
 
     # Local PG data on the Hydra data disk instead of the rootfs.
-    services.postgresql.dataDir = lib.mkIf (cfg.postgresHost == null) ("${cfg.dataDir}/postgresql");
+    services.postgresql.dataDir = lib.mkIf (cfg.postgresHost == null) "${cfg.dataDir}/postgresql";
 
     # External builder (p53): do not let heavy cross-builds (NixBSD image)
     # pound away in the 4-vCPU VM. Local builder always remains available.

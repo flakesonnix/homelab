@@ -20,6 +20,17 @@
   networking.hostName = "p53";
   networking.networkmanager.enable = true;
 
+  # Hydra remote builder (devops VM on mireo builds nixbsd-p53 here via SSH).
+  users.users.hydra-builder = {
+    isSystemUser = true;
+    group = "hydra-builder";
+    openssh.authorizedKeys.keys = [
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIYCVpdDi8VVQR8wB6+crU8OiW2CE2gVjy6+KS4VuDO2 hydra-builder@p53"
+    ];
+  };
+  users.groups.hydra-builder = { };
+  nix.settings.trusted-users = [ "hydra-builder" ];
+
   # Match the supported Niri shortcuts, but use Super instead of Alt in dwl.
   lucy.dwlScroll.settings =
     lib.recursiveUpdate

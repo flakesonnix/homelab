@@ -629,6 +629,8 @@ in
             # IP from vm-ips.nix (single source) instead of a literal like above.
             jellyfin = "${(import ../../../hosts/mireo/vm-ips.nix).jellyfin}:8096";
             lldap = "${(import ../../../hosts/mireo/vm-ips.nix).lldap}:17170";
+            # Hydra CI in der DevOps-VM (woodpecker-IP .17, gleicher Gast).
+            hydra = "${(import ../../../hosts/mireo/vm-ips.nix).woodpecker}:3000";
             # Alias vhost (same target as jellyfin; DNS CNAME above).
             media = "${(import ../../../hosts/mireo/vm-ips.nix).jellyfin}:8096";
             # Lightweight web controller in the musicbox VM.
