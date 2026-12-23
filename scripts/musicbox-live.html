@@ -106,6 +106,14 @@
     .live-dot[data-state="paused"] { background: var(--yellow); }
     .live-dot[data-state="disconnected"] { background: var(--tvMute); }
     .seek { margin-top: 2px; }
+    /* ---- video pane (MIX view only): muted display, 16:9, room audio from mpv ---- */
+    .video-pane { margin-top: 10px; background: var(--black); border: 1px solid #000; box-shadow: inset 0 2px 10px #000c; }
+    .video-frame { position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; background: #000; }
+    .video-frame iframe, .video-fallback { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; }
+    .video-frame iframe { pointer-events: none; }
+    .video-frame.is-soundcloud { aspect-ratio: auto; height: 300px; }
+    .video-fallback { object-fit: cover; }
+    .video-hint { margin: 0; padding: 6px 10px; border-top: 1px solid var(--tabStroke); color: var(--marks); font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
     .transport { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 4px 0 16px; padding: 9px; background: var(--eqBg); border: 1px solid #000; }
     .transport .sep { width: 1px; align-self: stretch; background: var(--tabStroke); margin: 4px 2px; }
     #pause { flex: 1; min-width: 150px; }
@@ -163,8 +171,18 @@
     .panel h2 { margin: 0 0 8px; font-size: 15px; letter-spacing: .08em; }
     .panel p { color: var(--tabText); font-size: 13px; }
     .search-form, .link-row { display: flex; gap: 10px; flex-wrap: wrap; }
-    .search-form input { flex-basis: 100%; order: -1; }
-    .search-form select { flex: 1; }
+    .search-form { align-items: stretch; }
+    .search-form select { flex: none; min-height: 52px; border-radius: 0; }
+    .search-form #search-query { flex: 1 1 220px; min-width: 0; min-height: 52px; border-radius: 0; }
+    .search-form button { min-height: 52px; }
+    #search-clear { flex: 0 0 52px; padding: 9px 0; border-radius: 0; font-size: 20px; line-height: 1; }
+    .recent-searches { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; }
+    .recent-searches .recent-label { color: var(--marks); font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+    .recent-chip { display: inline-flex; border: 1px solid var(--tabStroke); background: var(--presetBg); }
+    .recent-chip button { min-height: 32px; padding: 4px 8px; border: none; border-radius: 0; background: transparent; color: var(--tabText); font-size: 12px; box-shadow: none; text-shadow: none; }
+    .recent-chip button:hover { background: #2e2e2e; }
+    .recent-chip .recent-chip-main { max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .recent-chip .recent-chip-remove { padding: 4px 7px; border-left: 1px solid var(--tabStroke); color: var(--marks); font-size: 14px; }
     input[type=url], input[type=search], select { min-width: 0; min-height: 48px; border: 1px solid var(--tabStroke); border-radius: 3px; padding: 12px 14px; background: var(--black); color: var(--labelText); font: inherit; font-size: 16px; }
     input[type=search], input[type=url] { flex: 1; width: 100%; }
     .search-results { list-style: none; padding: 0; margin: 0; }
@@ -205,6 +223,12 @@
       .strips { flex-direction: column; overflow: visible; }
       .strip { flex: none; }
       .strip-zone { min-height: 0; }
+      .video-pane { margin-top: 8px; }
+      .video-hint { font-size: 10px; }
+      .search-form { gap: 8px; }
+      .search-form #search-query { flex: 1 1 100%; order: -1; }
+      .search-form select { flex: 1 1 140px; }
+      #search-submit { flex: 1 1 120px; }
       .search-item { grid-template-columns: 72px minmax(0, 1fr); }
       .search-cover { width: 72px; height: 60px; }
       .search-item button { grid-column: 2; justify-self: start; }
@@ -241,6 +265,12 @@
             <div class="track" aria-live="polite" aria-atomic="true"><h1 id="title">Nichts wird abgespielt</h1><p id="status">Verbinde …</p></div>
           </div>
           <div class="timecode" aria-hidden="true"><span id="elapsed">–:––</span><span class="tc-sep">/</span><span id="duration" class="tc-dim">–:––</span></div>
+        </div>
+        <div id="video-pane" class="video-pane" hidden>
+          <div id="video-frame" class="video-frame">
+            <img id="video-fallback" class="video-fallback" alt="" hidden>
+          </div>
+          <p id="video-hint" class="video-hint" hidden></p>
         </div>
         <label class="sr-only" for="seek">Wiedergabeposition</label>
         <input id="seek" class="seek" type="range" min="0" max="0" value="0" step="1" disabled>
@@ -305,8 +335,12 @@
             <select id="search-source"><option value="youtube">YouTube</option><option value="soundcloud">SoundCloud</option></select>
             <label class="sr-only" for="search-query">Titel oder Künstler</label>
             <input id="search-query" type="search" placeholder="Titel oder Künstler …" maxlength="200" required>
+            <button id="search-clear" type="button" hidden aria-label="Suche löschen">×</button>
+            <label class="sr-only" for="search-limit">Trefferzahl</label>
+            <select id="search-limit" aria-label="Trefferzahl"><option value="10">10 Treffer</option><option value="25">25 Treffer</option></select>
             <button id="search-submit" class="primary" type="submit">Suchen</button>
           </form>
+          <div id="recent-searches" class="recent-searches" hidden></div>
           <p id="search-status" role="status">Ein Titel, ein Künstler, ein guter Mix. Wonach ist dir?</p>
           <ul id="search-results" class="search-results" aria-label="Suchergebnisse" aria-busy="false"></ul>
         </section>
@@ -580,21 +614,98 @@
       list.append(row);
     });
   }
-  $('search-form').addEventListener('submit', async event => {
-    event.preventDefault();
+  let searchDebounceTimer = null;
+  const RECENT_SEARCHES_KEY = 'musicbox:recent-searches:v1';
+  function readRecentSearches() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(RECENT_SEARCHES_KEY) || '[]');
+      if (!Array.isArray(parsed)) return [];
+      return parsed.filter(item => item && typeof item.q === 'string' && item.q && (item.source === 'youtube' || item.source === 'soundcloud')).slice(0, 8);
+    } catch (_) { return []; }
+  }
+  function saveRecentSearches(items) {
+    try { localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(items.slice(0, 8))); } catch (_) {}
+  }
+  function rememberRecentSearch(source, query) {
+    const items = readRecentSearches().filter(item => !(item.source === source && item.q === query));
+    items.unshift({source, q: query});
+    saveRecentSearches(items.slice(0, 8));
+    renderRecentSearches();
+  }
+  function renderRecentSearches() {
+    const container = $('recent-searches');
+    const items = readRecentSearches();
+    container.replaceChildren();
+    if (!items.length) { container.hidden = true; return; }
+    container.hidden = false;
+    const label = document.createElement('span');
+    label.className = 'recent-label';
+    label.textContent = 'Zuletzt gesucht:';
+    container.append(label);
+    for (const item of items) {
+      const chip = document.createElement('span');
+      chip.className = 'recent-chip';
+      const main = document.createElement('button');
+      main.type = 'button';
+      main.className = 'recent-chip-main';
+      main.textContent = item.q + ' · ' + (item.source === 'youtube' ? 'YouTube' : 'SoundCloud');
+      main.setAttribute('aria-label', 'Erneut suchen nach ' + item.q);
+      main.addEventListener('click', () => {
+        $('search-source').value = item.source;
+        $('search-query').value = item.q;
+        updateSearchClear();
+        runSearch();
+      });
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'recent-chip-remove';
+      remove.textContent = '×';
+      remove.setAttribute('aria-label', item.q + ' aus zuletzt gesucht entfernen');
+      remove.addEventListener('click', () => {
+        saveRecentSearches(readRecentSearches().filter(entry => !(entry.source === item.source && entry.q === item.q)));
+        renderRecentSearches();
+      });
+      chip.append(main, remove);
+      container.append(chip);
+    }
+  }
+  function updateSearchClear() {
+    $('search-clear').hidden = !$('search-query').value;
+  }
+  function stopSearchDebounce() {
+    if (searchDebounceTimer !== null) { clearTimeout(searchDebounceTimer); searchDebounceTimer = null; }
+  }
+  function clearSearch() {
+    stopSearchDebounce();
+    searchVersion++;
+    $('search-query').value = '';
+    $('search-status').textContent = '';
+    $('search-submit').disabled = false;
+    $('search-results').setAttribute('aria-busy', 'false');
+    renderSearch([]);
+    updateSearchClear();
+  }
+  function scheduleLiveSearch() {
+    stopSearchDebounce();
+    if ($('search-query').value.trim().length < 2) return;
+    searchDebounceTimer = setTimeout(() => { searchDebounceTimer = null; runSearch(); }, 500);
+  }
+  async function runSearch() {
     const query = $('search-query').value.trim();
     if (!query) return;
+    const source = $('search-source').value;
     const version = ++searchVersion;
     $('search-status').textContent = 'Suche läuft …';
     $('search-submit').disabled = true;
     $('search-results').setAttribute('aria-busy', 'true');
     renderSearch([]);
     try {
-      const result = await api('/api/search?source=' + encodeURIComponent($('search-source').value) + '&q=' + encodeURIComponent(query));
+      const result = await api('/api/search?source=' + encodeURIComponent(source) + '&q=' + encodeURIComponent(query) + '&limit=' + encodeURIComponent($('search-limit').value));
       if (version !== searchVersion) return;
       if (!Array.isArray(result?.items)) throw new Error('Ungültige Serverantwort. Bitte erneut suchen.');
       renderSearch(result.items);
       $('search-status').textContent = result.items.length ? result.items.length + ' Treffer' : 'Keine Titel gefunden. Versuche einen anderen Suchbegriff.';
+      rememberRecentSearch(source, query);
     } catch (error) {
       if (version === searchVersion) $('search-status').textContent = error.message || 'Suche fehlgeschlagen';
     } finally {
@@ -603,7 +714,44 @@
         $('search-results').setAttribute('aria-busy', 'false');
       }
     }
+  }
+  $('search-form').addEventListener('submit', event => {
+    event.preventDefault();
+    stopSearchDebounce();
+    runSearch();
   });
+  $('search-query').addEventListener('input', event => {
+    updateSearchClear();
+    if (event.isComposing) return;
+    scheduleLiveSearch();
+  });
+  $('search-query').addEventListener('compositionend', () => {
+    updateSearchClear();
+    scheduleLiveSearch();
+  });
+  $('search-query').addEventListener('keydown', event => {
+    if (event.key !== 'Escape') return;
+    event.preventDefault();
+    stopSearchDebounce();
+    $('search-query').value = '';
+    updateSearchClear();
+  });
+  $('search-clear').addEventListener('click', () => {
+    clearSearch();
+    $('search-query').focus();
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey) return;
+    const target = event.target;
+    const tag = target && target.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (target && target.isContentEditable)) return;
+    if ($('choice').open) return;
+    event.preventDefault();
+    if ($('view-search').hidden) setView('search');
+    $('search-query').focus();
+  });
+  updateSearchClear();
+  renderRecentSearches();
   function stripMeter() {
     const meter = document.createElement('div');
     meter.className = 'strip-meter';
@@ -781,11 +929,270 @@
       return false;
     }
   }
+  let videoKey = null;
+  let videoSource = null;
+  let videoThumb = '';
+  let videoPlayer = null;
+  let videoReadyPlayer = false;
+  let scWidget = null;
+  let scWidgetReady = false;
+  let lastVideoSeekAt = 0;
+  let lastVideoTarget = null;
+  let clockOffset = null;
+  let ytApiPromise = null;
+  let scApiPromise = null;
+  function validVideoThumb(url) {
+    return typeof url === 'string' && /^https:\/\/(?:[a-z0-9-]+\.)*(?:ytimg|sndcdn)\.com\//i.test(url);
+  }
+  function setVideoHint(text) {
+    const hint = $('video-hint');
+    hint.textContent = text || '';
+    hint.hidden = !text;
+  }
+  function clearVideoIframes() {
+    $('video-frame').querySelectorAll('iframe').forEach(element => element.remove());
+  }
+  function showVideoFallback(message) {
+    clearVideoIframes();
+    videoPlayer = null;
+    videoReadyPlayer = false;
+    scWidget = null;
+    scWidgetReady = false;
+    const image = $('video-fallback');
+    if (validVideoThumb(videoThumb)) {
+      image.src = videoThumb;
+      image.referrerPolicy = 'no-referrer';
+      image.hidden = false;
+    } else {
+      image.hidden = true;
+    }
+    setVideoHint(message || 'Video kann nicht eingebettet werden – der Ton läuft im Raum weiter.');
+  }
+  function hideVideo() {
+    videoKey = null;
+    videoSource = null;
+    videoThumb = '';
+    videoPlayer = null;
+    videoReadyPlayer = false;
+    scWidget = null;
+    scWidgetReady = false;
+    lastVideoSeekAt = 0;
+    lastVideoTarget = null;
+    clearVideoIframes();
+    const image = $('video-fallback');
+    image.hidden = true;
+    image.removeAttribute('src');
+    setVideoHint('');
+    $('video-pane').hidden = true;
+  }
+  function updateClockOffset(serverTime, startedAt, endedAt) {
+    if (!Number.isFinite(serverTime)) return;
+    const sample = serverTime - (startedAt + endedAt) / 2000;
+    clockOffset = clockOffset === null ? sample : clockOffset * 0.7 + sample * 0.3;
+  }
+  function videoTargetPosition(state) {
+    if (!Number.isFinite(state.position)) return null;
+    if (state.paused || !Number.isFinite(state.server_time) || clockOffset === null) return state.position;
+    const elapsed = Date.now() / 1000 + clockOffset - state.server_time;
+    return elapsed > 0 ? state.position + elapsed : state.position;
+  }
+  function loadExternalScript(src) {
+    return new Promise(resolve => {
+      let settled = false;
+      const done = value => { if (!settled) { settled = true; resolve(value); } };
+      const timer = setTimeout(() => done(false), 8000);
+      const script = document.createElement('script');
+      script.src = src;
+      script.async = true;
+      script.onload = () => { clearTimeout(timer); done(true); };
+      script.onerror = () => { clearTimeout(timer); done(false); };
+      document.head.append(script);
+    });
+  }
+  function loadYouTubeApi() {
+    if (window.YT && YT.Player) return Promise.resolve(true);
+    if (!ytApiPromise) {
+      ytApiPromise = (async () => {
+        let resolveReady;
+        const ready = new Promise(resolve => { resolveReady = resolve; });
+        const previous = window.onYouTubeIframeAPIReady;
+        window.onYouTubeIframeAPIReady = () => {
+          if (typeof previous === 'function') { try { previous(); } catch (_) {} }
+          resolveReady(true);
+        };
+        const timer = setTimeout(() => resolveReady(false), 8000);
+        const loaded = await loadExternalScript('https://www.youtube.com/iframe_api');
+        if (!loaded) { clearTimeout(timer); return false; }
+        const ok = await ready;
+        clearTimeout(timer);
+        return ok === true && !!(window.YT && YT.Player);
+      })();
+    }
+    return ytApiPromise;
+  }
+  function loadSoundCloudApi() {
+    if (window.SC && SC.Widget) return Promise.resolve(true);
+    if (!scApiPromise) {
+      scApiPromise = loadExternalScript('https://w.soundcloud.com/player/api.js').then(() => !!(window.SC && SC.Widget)).catch(() => false);
+    }
+    return scApiPromise;
+  }
+  function syncVideoPlayback(initial = false) {
+    if (!lastVideoTarget) return;
+    const paused = lastVideoTarget.paused;
+    const position = lastVideoTarget.position;
+    if (videoSource === 'youtube') {
+      if (!videoPlayer || !videoReadyPlayer) return;
+      const player = videoPlayer;
+      try {
+        if (paused) player.pauseVideo();
+        else { player.mute(); player.playVideo(); }
+        if (Number.isFinite(position)) {
+          let current = null;
+          try { current = player.getCurrentTime(); } catch (_) {}
+          if (Number.isFinite(current) && Math.abs(current - position) > 0.8 && !seeking && (initial || Date.now() - lastVideoSeekAt >= 1500)) {
+            player.seekTo(Math.max(0, position), true);
+            lastVideoSeekAt = Date.now();
+          }
+        }
+      } catch (_) {}
+    } else if (videoSource === 'soundcloud') {
+      if (!scWidget || !scWidgetReady) return;
+      const widget = scWidget;
+      const key = videoKey;
+      try {
+        widget.isPaused(isPaused => {
+          if (key !== videoKey || widget !== scWidget || !scWidgetReady) return;
+          if (paused) { if (!isPaused) widget.pause(); }
+          else if (isPaused) { widget.setVolume(0); widget.play(); }
+          if (!Number.isFinite(position)) return;
+          widget.getPosition(currentMs => {
+            if (key !== videoKey || widget !== scWidget || !scWidgetReady || seeking) return;
+            if (!Number.isFinite(currentMs)) return;
+            if (Math.abs(currentMs / 1000 - position) > 0.8 && (initial || Date.now() - lastVideoSeekAt >= 1500)) {
+              widget.seekTo(Math.max(0, Math.round(position * 1000)));
+              lastVideoSeekAt = Date.now();
+            }
+          });
+        });
+      } catch (_) {}
+    }
+  }
+  async function buildYouTubeVideo(videoId, key) {
+    const ok = await loadYouTubeApi();
+    if (key !== videoKey) return;
+    if (!ok) { showVideoFallback('YouTube-Video konnte nicht geladen werden – der Ton läuft im Raum weiter.'); return; }
+    const iframe = document.createElement('iframe');
+    iframe.id = 'video-yt-player';
+    iframe.src = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(videoId) + '?enablejsapi=1&autoplay=0&mute=1&playsinline=1&rel=0';
+    iframe.title = 'YouTube-Video (stumm)';
+    iframe.setAttribute('allow', 'autoplay; encrypted-media; picture-in-picture');
+    iframe.setAttribute('allowfullscreen', '');
+    iframe.referrerPolicy = 'strict-origin-when-cross-origin';
+    iframe.addEventListener('error', () => {
+      if (key === videoKey && !videoReadyPlayer) showVideoFallback('YouTube-Video konnte nicht geladen werden – der Ton läuft im Raum weiter.');
+    });
+    $('video-frame').append(iframe);
+    try {
+      videoPlayer = new YT.Player(iframe.id, {
+        events: {
+          onReady: event => {
+            if (key !== videoKey) return;
+            videoPlayer = event.target;
+            videoReadyPlayer = true;
+            try { event.target.mute(); } catch (_) {}
+            $('video-fallback').hidden = true;
+            setVideoHint('');
+            syncVideoPlayback(true);
+          },
+          onError: () => {
+            if (key === videoKey) showVideoFallback('YouTube-Video konnte nicht geladen werden – der Ton läuft im Raum weiter.');
+          },
+        },
+      });
+    } catch (_) {
+      if (key === videoKey) showVideoFallback('YouTube-Video konnte nicht geladen werden – der Ton läuft im Raum weiter.');
+    }
+  }
+  async function buildSoundCloudVideo(url, key) {
+    const ok = await loadSoundCloudApi();
+    if (key !== videoKey) return;
+    if (!ok) { showVideoFallback('SoundCloud-Player konnte nicht geladen werden – der Ton läuft im Raum weiter.'); return; }
+    const iframe = document.createElement('iframe');
+    iframe.id = 'video-sc-player';
+    iframe.src = 'https://w.soundcloud.com/player/?url=' + encodeURIComponent(url) + '&auto_play=false&hide_related=true&show_comments=false&visual=true';
+    iframe.title = 'SoundCloud-Player (stumm)';
+    iframe.setAttribute('allow', 'autoplay');
+    iframe.addEventListener('error', () => {
+      if (key === videoKey && !scWidgetReady) showVideoFallback('SoundCloud-Video konnte nicht geladen werden – der Ton läuft im Raum weiter.');
+    });
+    $('video-frame').append(iframe);
+    try {
+      scWidget = SC.Widget(iframe);
+      scWidget.bind(SC.Widget.Events.READY, () => {
+        if (key !== videoKey || !scWidget) return;
+        try { scWidget.setVolume(0); } catch (_) {}
+        scWidgetReady = true;
+        videoReadyPlayer = true;
+        $('video-fallback').hidden = true;
+        setVideoHint('');
+        syncVideoPlayback(true);
+      });
+      if (SC.Widget.Events.ERROR) {
+        scWidget.bind(SC.Widget.Events.ERROR, () => {
+          if (key === videoKey) showVideoFallback('SoundCloud-Video konnte nicht geladen werden – der Ton läuft im Raum weiter.');
+        });
+      }
+    } catch (_) {
+      if (key === videoKey) showVideoFallback('SoundCloud-Video konnte nicht geladen werden – der Ton läuft im Raum weiter.');
+    }
+  }
+  function syncVideo(state) {
+    const video = !state || state.idle || !state.video || typeof state.video !== 'object' ? null : state.video;
+    const source = video && (video.source === 'youtube' || video.source === 'soundcloud') ? video.source : null;
+    if (!source) { hideVideo(); return; }
+    const youtubeId = source === 'youtube' && typeof video.video_id === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(video.video_id) ? video.video_id : '';
+    let soundcloudUrl = '';
+    if (source === 'soundcloud' && typeof video.url === 'string') {
+      try {
+        const parsed = new URL(video.url);
+        if (parsed.protocol === 'https:' && /(^|\.)soundcloud\.com$/i.test(parsed.hostname)) soundcloudUrl = parsed.href;
+      } catch (_) {}
+    }
+    videoThumb = validVideoThumb(video.thumbnail) ? video.thumbnail : '';
+    lastVideoTarget = {paused: state.paused === true, position: videoTargetPosition(state)};
+    $('video-frame').classList.toggle('is-soundcloud', source === 'soundcloud');
+    $('video-pane').hidden = false;
+    const key = source + ':' + (source === 'youtube' ? youtubeId : soundcloudUrl || String(video.url || ''));
+    if (key === videoKey) { syncVideoPlayback(); return; }
+    videoKey = key;
+    videoSource = source;
+    videoPlayer = null;
+    videoReadyPlayer = false;
+    scWidget = null;
+    scWidgetReady = false;
+    lastVideoSeekAt = 0;
+    clearVideoIframes();
+    setVideoHint('');
+    const image = $('video-fallback');
+    if (videoThumb) {
+      image.src = videoThumb;
+      image.referrerPolicy = 'no-referrer';
+      image.hidden = false;
+    } else {
+      image.hidden = true;
+    }
+    if (source === 'youtube' && youtubeId) buildYouTubeVideo(youtubeId, key);
+    else if (source === 'soundcloud' && soundcloudUrl) buildSoundCloudVideo(soundcloudUrl, key);
+    else showVideoFallback('');
+  }
   async function refresh() {
     if (refreshing) return;
     refreshing = true;
     try {
+      const requestStartedAt = Date.now();
       const state = await api('/api/status');
+      updateClockOffset(state && Number.isFinite(state.server_time) ? state.server_time : null, requestStartedAt, Date.now());
       applyPermissions(state);
       renderAutoplay(state.autoplay, state.autoplay_searching === true);
       lastPaused = state.paused === true;
@@ -825,8 +1232,10 @@
       setMeter($('meter-r'), meter ? meter.peak_r : null);
       const peak = meter ? Math.max(Number.isFinite(meter.peak_l) ? meter.peak_l : -Infinity, Number.isFinite(meter.peak_r) ? meter.peak_r : -Infinity) : null;
       $('meter-readout').textContent = peak !== null && Number.isFinite(peak) ? 'Peak ' + formatDb(peak) : 'Peak — dB';
+      syncVideo(state);
       syncEqFromState(state);
     } catch (error) {
+      hideVideo();
       applyPermissions({});
       lastCurrentId = null;
       lastProgress = null;

@@ -9,6 +9,21 @@ function element(tag = 'div') {
   return {
     tagName: tag.toUpperCase(), value: '', textContent: '', open: false, listeners: {}, dataset: {},
     hidden: false, disabled: false, children: [], attributes: {}, className: '', style: {}, title: '', src: '',
+    classList: {
+      _classes: new Set(),
+      toggle(name, force) {
+        if (force === undefined) { this._classes.has(name) ? this._classes.delete(name) : this._classes.add(name); }
+        else if (force) this._classes.add(name); else this._classes.delete(name);
+        return this._classes.has(name);
+      },
+      add(...names) { names.forEach(name => this._classes.add(name)); },
+      remove(...names) { names.forEach(name => this._classes.delete(name)); },
+      contains(name) { return this._classes.has(name); },
+    },
+    focus() { this.focused = true; },
+    remove() { this.removed = true; },
+    contains() { return false; },
+    querySelectorAll() { return []; },
     setAttribute(name, value) { this.attributes[name] = String(value); },
     getAttribute(name) { return name in this.attributes ? this.attributes[name] : null; },
     removeAttribute(name) { delete this.attributes[name]; },
@@ -29,13 +44,25 @@ for (const id of ['form', 'url', 'choice', 'pending-url', 'pending-title', 'choi
   'led-title', 'led-state', 'seek', 'elapsed', 'duration', 'strips', 'strips-rail', 'queue-meta', 'queue-empty',
   'queue-clear', 'autoplay', 'autoplay-label', 'search-form', 'search-source', 'search-query', 'search-submit',
   'search-results', 'search-status', 'account-label', 'sign-in', 'control-hint',
+  'video-pane', 'video-frame', 'video-fallback', 'video-hint', 'autoplay-hint', 'strips-title',
+  'eq-title', 'eq-curve-svg', 'search-title', 'search-clear', 'search-limit', 'recent-searches',
+  'add-title', 'master-title', 'choice-title',
   'tab-mix', 'tab-eq', 'tab-search', 'view-mix', 'view-eq', 'view-search',
   'eq-bass', 'eq-mids', 'eq-presence', 'eq-bass-value', 'eq-mids-value', 'eq-presence-value',
   'eq-curve', 'eq-dot-bass', 'eq-dot-mids', 'eq-dot-presence', 'eq-reset',
-  'meter-l', 'meter-r', 'meter-readout']) {
+  'meter-l', 'meter-r', 'meter-readout', 'video-pane', 'video-frame', 'video-fallback', 'video-hint',
+  'search-clear', 'search-limit', 'recent-searches']) {
   elements[id] = element();
 }
 elements.login.hidden = true;
+elements['search-limit'].value = '10';
+elements['video-pane'].hidden = true;
+const storage = new Map();
+const localStorage = {
+  getItem: key => storage.has(key) ? storage.get(key) : null,
+  setItem: (key, value) => storage.set(key, String(value)),
+  removeItem: key => storage.delete(key),
+};
 elements['view-eq'].hidden = true;
 elements['view-search'].hidden = true;
 
@@ -80,19 +107,26 @@ function flushTimers() {
 }
 doc.getElementById = id => elements[id];
 doc.createElement = tag => element(tag);
-vm.runInNewContext(script, {
-  document: doc, fetch, URL,
+doc.addEventListener = () => {};
+doc.head = element();
+doc.head.append = () => {};
+doc.head.appendChild = () => {};
+const sandbox = {
+  document: doc, fetch, URL, localStorage,
   setInterval: callback => { interval = callback; },
   setTimeout: (fn) => { const id = ++timerSeq; timerQueue.push({id, fn}); return id; },
   clearTimeout: id => { timerQueue = timerQueue.filter(t => t.id !== id); },
   confirm: () => confirmed, console,
-});
+};
+sandbox.window = sandbox;
+vm.runInNewContext(script, sandbox);
 const tick = async () => { await new Promise(setImmediate); await new Promise(setImmediate); };
 const stripAt = i => elements.strips.children[i];
 
 async function main() {
   await tick();
   assert.equal(elements['state-dot'].dataset.state, 'playing');
+  assert.equal(elements['video-pane'].hidden, true, 'without a video source the pane stays hidden');
   assert.equal(elements.title.textContent, 'Aktueller Titel');
   assert.equal(elements['led-title'].textContent, 'Aktueller Titel');
   assert.equal(elements.elapsed.textContent, '0:35');
@@ -222,7 +256,9 @@ async function main() {
   ]})});
   elements['search-form'].fire('submit');
   await tick();
-  assert.equal(requests.at(-1).url, '/api/search?source=youtube&q=artist%20%26%20title');
+  assert.equal(requests.at(-1).url, '/api/search?source=youtube&q=artist%20%26%20title&limit=10');
+  assert.match(storage.get('musicbox:recent-searches:v1') || '', /artist & title/, 'successful searches are remembered locally');
+  assert.equal(elements['recent-searches'].hidden, false, 'recent searches are shown after a successful search');
   assert.equal(elements['search-status'].textContent, '2 Treffer');
   const firstResult = elements['search-results'].children[0];
   assert.equal(firstResult.children[1].children[0].textContent, 'Found <b>Song</b>');
@@ -232,6 +268,8 @@ async function main() {
   elements.queue.fire('click');
   await tick();
   assert.deepEqual(calls.at(-1), {action: 'queue', url: 'https://youtu.be/found'});
+  elements['search-clear'].fire('click');
+  assert.equal(elements['search-query'].value, '', 'clear button empties the search field');
   elements['tab-mix'].fire('click');
 
   // meter degradation: missing meter/eq must not crash or move controls
@@ -292,6 +330,16 @@ async function main() {
   interval();
   await tick();
   assert.equal(elements.login.hidden, true, 'successful poll clears the login prompt');
+
+  state.video = {source: 'youtube', video_id: 'abc123', url: 'https://www.youtube.com/watch?v=abc123', thumbnail: 'https://i.ytimg.com/vi/abc123/hqdefault.jpg'};
+  state.server_time = Date.now() / 1000;
+  interval();
+  await tick();
+  assert.equal(elements['video-pane'].hidden, false, 'a current YouTube track shows the video pane');
+  state.video = null;
+  interval();
+  await tick();
+  assert.equal(elements['video-pane'].hidden, true, 'no video source hides the pane again');
 
   for (const request of requests) {
     assert.equal(request.options.headers.Accept, 'application/json');

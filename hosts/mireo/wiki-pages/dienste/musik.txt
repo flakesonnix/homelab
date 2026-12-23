@@ -19,6 +19,12 @@ Die Login-Ausnahme gilt nur für die Musicbox und direkte Verbindungen aus ''10.
 
 Gäste können suchen, den Status sehen und Titel hinten anstellen. **„Mit LDAP anmelden“** ist optional und schaltet für berechtigte LDAP-Benutzer Pause, Skip und die übrige Player-Steuerung frei. Caddy prüft vorhandene LDAP-Sitzungen und entfernt gefälschte Identitätsheader. Das Backend erzwingt die Rechte unabhängig von der Oberfläche; eine abgelaufene Sitzung fällt im LAN auf Gastrechte zurück.
 
+===== Video-Anzeige und Suche =====
+
+Beide Weboberflächen betten das aktuell gespielte YouTube-Video beziehungsweise den SoundCloud-Player stumm ein und gleichen Position, Pause und Seek mit mpv ab; mpv selbst bleibt audio-only. Grundlage ist ''/api/status'' mit ''server_time'' und ''video'' (''source'', ''video_id'', ''url'', ''thumbnail''): Der Browser pollt den Status und korrigiert Drift durch Nachjustieren von Position/Pause/Seek, statt fortlaufend neu zu laden. Voraussetzung ist Browser-Zugriff auf ''youtube-nocookie.com'' beziehungsweise ''w.soundcloud.com''. Ist das Einbetten blockiert (Plattformeinstellung, Werbeblocker, kein Netz), zeigt die Oberfläche stattdessen das Thumbnail aus ''video.thumbnail''; die Audio-Wiedergabe auf der Anlage bleibt unverändert.
+
+Die Suche läuft live beim Tippen (mit Debounce); die Trefferzahl ist mit 10 oder 25 wählbar (''/api/search?limit=…'', serverseitig auf 1..25 validiert). „Zuletzt gesucht“-Chips liegen nur lokal im Browser (''localStorage''); ''/'' fokussiert die Suche, ''Esc''/''×'' löscht die Eingabe.
+
 ===== Kein Ton =====
 
 <code bash>
@@ -34,4 +40,4 @@ Es gibt kein dediziertes Musicbox-Datenvolume. Keine dauerhafte Musikbibliothek 
 
 Weiter: [[:betrieb:microvms|Gastbetrieb]] · [[:hilfe:diagnose|Diagnose]].
 
-Quellen: ''hosts/mireo/musicbox-microvm.nix'', ''hosts/mireo/musicbox-service.nix'', ''scripts/musicbox.py''.
+Quellen: ''hosts/mireo/musicbox-microvm.nix'', ''hosts/mireo/musicbox-service.nix'', ''scripts/musicbox.py'', ''scripts/musicbox.html'', ''scripts/musicbox-live.html''.

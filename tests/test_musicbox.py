@@ -361,6 +361,46 @@ class MusicboxTest(unittest.TestCase):
                     musicbox.Search().search(source, query)
             run.assert_not_called()
 
+    def test_search_rejects_invalid_limits_before_starting_extractor(self):
+        with patch.object(musicbox.subprocess, "run") as run:
+            for limit in (0, 26, -1, True, "10", None, 2.5):
+                with self.subTest(limit=limit), self.assertRaises(ValueError):
+                    musicbox.Search().search("youtube", "song", limit)
+            run.assert_not_called()
+
+    def test_search_results_limit_keeps_default_ten(self):
+        many = [{"url": f"https://youtu.be/song{index}", "title": "Song"} for index in range(30)]
+        self.assertEqual(len(musicbox.Search.results("youtube", many)), 10)
+        limited = musicbox.Search.results("youtube", many, limit=25)
+        self.assertEqual(len(limited), 25)
+        self.assertEqual(limited[0]["url"], "https://youtu.be/song0")
+        self.assertEqual(limited[-1]["url"], "https://youtu.be/song24")
+
+    def test_search_limit_provider_argument_and_cache_separation(self):
+        for source, default_prefix, limit_prefix, url, thumbnail in (
+            ("youtube", "ytsearch10", "ytsearch25", "https://www.youtube.com/watch?v=abc", "https://i.ytimg.com/vi/abc/hqdefault.jpg"),
+            ("soundcloud", "scsearch10", "scsearch25", "https://soundcloud.com/artist/track", "https://i1.sndcdn.com/artworks-test-large.jpg"),
+        ):
+            entry = {"url": url, "title": "A song", "uploader": "Artist", "duration": 120,
+                     "thumbnails": [{"url": thumbnail}]}
+            expected = [{"url": url, "title": "A song", "author": "Artist", "thumbnail": thumbnail, "duration": 120}]
+            prefixes = []
+
+            def fake_run(command, **kwargs):
+                self.assertEqual(command[-2], "--")
+                prefixes.append(command[-1].split(":", 1)[0])
+                kwargs["stdout"].write(json.dumps({"entries": [entry]}).encode())
+
+            search = musicbox.Search()
+            with self.subTest(source=source), patch.object(musicbox.subprocess, "run", side_effect=fake_run) as run:
+                self.assertEqual(search.search(source, "artist & song"), expected)
+                self.assertEqual(search.search(source, "artist & song"), expected)
+                self.assertEqual(search.search(source, "artist & song", 25), expected)
+                self.assertEqual(search.search(source, "artist & song", 25), expected)
+                self.assertEqual(search.search(source, "artist & song", 10), expected)
+                self.assertEqual(prefixes, [default_prefix, limit_prefix])
+                self.assertEqual(run.call_count, 2)
+
     def test_search_results_reject_unsafe_urls_and_normalize_metadata(self):
         valid = {"url": "https://youtu.be/abc", "title": "<script>alert(1)</script>",
                  "thumbnail": "https://127.0.0.1/private", "duration": float("nan")}
@@ -421,10 +461,10 @@ class MusicboxTest(unittest.TestCase):
             for index in range(51):
                 self.assertEqual(search.search("youtube", f"song {index}"), [])
             self.assertEqual(len(search.cache), 50)
-            self.assertNotIn(("youtube", "song 0"), search.cache)
+            self.assertNotIn(("youtube", "song 0", 10), search.cache)
             search.search("youtube", "song 50")
             self.assertEqual(run.call_count, 51)
-            search.cache[("youtube", "song 50")] = (0, [])
+            search.cache[("youtube", "song 50", 10)] = (0, [])
             search.search("youtube", "song 50")
             self.assertEqual(run.call_count, 52)
 
@@ -451,12 +491,21 @@ class MusicboxTest(unittest.TestCase):
                     self.assertEqual(response.headers["Cache-Control"], "no-store")
                     self.assertIn("img-src https://*.ytimg.com https://*.sndcdn.com", response.headers["Content-Security-Policy"])
                     self.assertEqual(response.headers["Referrer-Policy"], "no-referrer")
-                search.assert_called_once_with("soundcloud", "artist & title")
+                search.assert_called_once_with("soundcloud", "artist & title", 10)
+                with urlopen(base + "/api/search?" + urlencode({"source": "youtube", "q": "song", "limit": 25})) as response:
+                    self.assertEqual(json.load(response), {"items": [{"title": "Song"}]})
+                search.assert_called_with("youtube", "song", 25)
+                self.assertEqual(search.call_count, 2)
                 mpv.assert_not_called()
             for error, status in ((ValueError("Bad query"), 400), (RuntimeError("Search unavailable"), 503)):
                 with patch.object(musicbox.Search, "search", side_effect=error), self.assertRaises(HTTPError) as response:
                     urlopen(base + "/api/search")
                 self.assertEqual(response.exception.code, status)
+                response.exception.close()
+            for limit in ("abc", 0, 26):
+                with self.subTest(limit=limit), self.assertRaises(HTTPError) as response:
+                    urlopen(base + "/api/search?" + urlencode({"source": "youtube", "q": "song", "limit": limit}))
+                self.assertEqual(response.exception.code, 400)
                 response.exception.close()
             with self.assertRaises(HTTPError) as response:
                 urlopen(base + "/api/search?a=1&b=2&c=3&d=4&e=5")
@@ -718,6 +767,74 @@ class MusicboxTest(unittest.TestCase):
             server.shutdown()
             server.server_close()
             thread.join()
+
+    def test_status_video_and_server_time_track_current_item(self):
+        player = FakePlayer()
+        server = ThreadingHTTPServer(("127.0.0.1", 0), musicbox.make_handler("unused", b"musicbox"))
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        base = f"http://127.0.0.1:{server.server_port}"
+
+        def status():
+            with urlopen(base + "/api/status") as response:
+                return json.load(response)
+
+        none_video = {"source": None, "video_id": None, "url": None, "thumbnail": None}
+        cases = (
+            ("youtube current",
+             [{"id": 1, "filename": "https://youtu.be/abc123", "current": True}],
+             {"source": "youtube", "video_id": "abc123",
+              "url": "https://www.youtube.com/watch?v=abc123",
+              "thumbnail": "https://i.ytimg.com/vi/abc123/hqdefault.jpg"}),
+            ("soundcloud current",
+             [{"id": 1, "filename": "https://soundcloud.com/artist/track", "current": True}],
+             {"source": "soundcloud", "video_id": None,
+              "url": "https://soundcloud.com/artist/track", "thumbnail": None}),
+            ("empty playlist / idle", [], none_video),
+            ("no current item / idle",
+             [{"id": 1, "filename": "https://youtu.be/abc123"}], none_video),
+        )
+        try:
+            with patch.object(musicbox, "mpv_command", player), patch.object(musicbox.TitleResolver, "title", return_value=None):
+                for name, playlist, expected in cases:
+                    with self.subTest(name=name):
+                        player.playlist = playlist
+                        state = status()
+                        self.assertIsInstance(state["server_time"], float)
+                        self.assertGreater(state["server_time"], 0)
+                        self.assertEqual(state["video"], expected)
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join()
+
+    def test_video_info_helper(self):
+        if not hasattr(musicbox, "video_info"):
+            self.skipTest("musicbox.video_info is not available")
+        none_video = {"source": None, "video_id": None, "url": None, "thumbnail": None}
+        youtube = {"source": "youtube", "video_id": "abc123",
+                   "url": "https://www.youtube.com/watch?v=abc123",
+                   "thumbnail": "https://i.ytimg.com/vi/abc123/hqdefault.jpg"}
+        soundcloud = {"source": "soundcloud", "video_id": None,
+                      "url": "https://soundcloud.com/artist/track", "thumbnail": None}
+        for url, expected in (
+            ("https://www.youtube.com/watch?v=abc123", youtube),
+            ("https://www.youtube.com/watch?v=abc123&list=PLabc&si=xyz", youtube),
+            ("https://youtu.be/abc123?si=xyz", youtube),
+            ("https://www.youtube.com/shorts/abc123", youtube),
+            ("https://soundcloud.com/artist/track", soundcloud),
+            ("https://soundcloud.com/artist/track?si=xyz", soundcloud),
+        ):
+            with self.subTest(url=url):
+                self.assertEqual(musicbox.video_info(url), expected)
+        for url in (
+            "https://www.youtube.com/playlist?list=PLabc",
+            "https://soundcloud.com/artist/sets/songs",
+            "https://example.com/track", "not-a-url", "file:///etc/passwd", "",
+        ):
+            with self.subTest(url=url):
+                info = musicbox.video_info(url)
+                self.assertEqual(none_video if info is None else info, none_video)
 
 
 if __name__ == "__main__":

@@ -41,6 +41,12 @@
     .track { min-width: 0; }
     #title { margin: 0 0 7px; overflow-wrap: anywhere; font-size: clamp(18px, 3vw, 23px); line-height: 1.25; letter-spacing: -.035em; font-weight: 650; }
     #status { color: #a2b1a6; font-size: 13px; line-height: 1.5; margin: 0; }
+    .video-pane { position: relative; width: 100%; aspect-ratio: 16 / 9; margin: 0 0 20px; overflow: hidden; border: 1px solid #303b33; border-radius: 16px; background: #0d100e; }
+    .video-frame, .video-fallback { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .video-frame iframe { display: block; width: 100% !important; height: 100% !important; border: 0; }
+    .video-pane.is-soundcloud { aspect-ratio: auto; height: 300px; }
+    .video-fallback { display: block; object-fit: cover; }
+    .video-hint { position: absolute; left: 12px; right: 12px; bottom: 12px; margin: 0; padding: 8px 10px; border-radius: 10px; background: #101311d9; color: #d7e3d8; font-size: 12px; line-height: 1.5; }
     .timeline { margin: 0 0 20px; }
     .time-labels { display: flex; justify-content: space-between; margin-top: 8px; color: #a2b1a6; font-size: 12px; font-variant-numeric: tabular-nums; }
     .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
@@ -72,10 +78,20 @@
     input[type=url], input[type=search], select { min-width: 0; min-height: 48px; border: 1px solid #3a473d; border-radius: 12px; padding: 13px 15px; background: #141b17; color: #f0f3ed; font-size: 16px; }
     input[type=url], input[type=search] { flex: 1; width: 100%; }
     input::placeholder { color: #738378; }
-    .search-form { display: flex; gap: 10px; flex-wrap: wrap; }
-    .search-form input { flex-basis: 100%; order: -1; }
-    .search-form select { flex: 1; }
-    .search-form button { min-width: 120px; }
+    .search-form { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; width: 100%; }
+    .search-form select { flex: 0 0 auto; }
+    .search-form button { min-width: 96px; }
+    #search-query { flex: 1 1 auto; min-width: 0; min-height: 52px; }
+    #search-clear { flex: 0 0 auto; min-width: 44px; padding: 11px 12px; }
+    #search-submit { flex: 0 0 auto; }
+    .recent-searches { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 14px 0 0; }
+    .recent-label { color: #a8b7ac; font-size: 12px; }
+    .recent-chips { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .recent-chip { display: inline-flex; align-items: center; gap: 2px; padding: 2px; border: 1px solid #3a473d; border-radius: 999px; background: #141b17; }
+    .recent-chip button { min-height: 32px; padding: 6px 10px; border: 0; border-radius: 999px; background: transparent; font-size: 12px; }
+    .recent-chip button:hover { background: #263029; }
+    .recent-chip-main { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .recent-chip-remove { min-width: 32px; padding: 6px 8px; }
     .search-results { list-style: none; padding: 0; margin: 0; }
     .search-item { display: grid; grid-template-columns: 88px minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 16px 0; border-top: 1px solid #ffffff0d; }
     .search-cover { position: relative; display: grid; place-items: center; width: 88px; height: 68px; overflow: hidden; border-radius: 12px; background: #263c30; color: #a9dec0; }
@@ -132,6 +148,11 @@
       .player, .add, .queue-panel { padding: 22px 18px; border-radius: 20px; }
       .now { gap: 16px; margin: 24px 0; }
       .cover { flex-basis: 68px; width: 68px; height: 68px; }
+      .video-pane { margin-bottom: 16px; border-radius: 14px; }
+      .video-hint { left: 10px; right: 10px; bottom: 10px; font-size: 11px; }
+      .search-form input { flex-basis: 100%; order: -1; }
+      #search-source { flex: 1 1 auto; }
+      #search-submit { flex: 1 1 auto; }
       .link-row { flex-direction: column; }
       .link-row button { min-height: 46px; }
       .search-item { grid-template-columns: 72px minmax(0, 1fr); gap: 12px; }
@@ -156,6 +177,11 @@
         <div class="now">
           <div class="cover" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M5 13v6M10 9v14M15 5v22M20 10v12M25 13v6"/></svg></div>
           <div class="track" aria-live="polite"><h2 id="title">Nichts wird abgespielt</h2><p id="status">Verbinde …</p></div>
+        </div>
+        <div id="video-pane" class="video-pane" hidden>
+          <div id="video-frame" class="video-frame"></div>
+          <img id="video-fallback" class="video-fallback" alt="" hidden>
+          <p id="video-hint" class="video-hint" hidden>Das Video kann hier nicht eingebettet werden. Der Ton läuft im Raum weiter – hier bleibt nur das Vorschaubild.</p>
         </div>
         <div class="timeline">
           <label class="sr-only" for="seek">Wiedergabeposition</label>
@@ -190,8 +216,11 @@
           <select id="search-source"><option value="youtube">YouTube</option><option value="soundcloud">SoundCloud</option></select>
           <label class="sr-only" for="search-query">Titel oder Künstler</label>
           <input id="search-query" type="search" placeholder="Titel oder Künstler …" maxlength="200" required>
+          <button id="search-clear" type="button" aria-label="Suche löschen" hidden><span aria-hidden="true">×</span></button>
+          <select id="search-limit" aria-label="Trefferzahl"><option value="10">10 Treffer</option><option value="25">25 Treffer</option></select>
           <button id="search-submit" class="primary" type="submit">Suchen</button>
         </form>
+        <div id="recent-searches" class="recent-searches" hidden><span class="recent-label">Zuletzt gesucht:</span><span id="recent-chips" class="recent-chips"></span></div>
         <p id="search-status" role="status">Ein Titel, ein Künstler, ein guter Mix. Wonach ist dir?</p>
         <ul id="search-results" class="search-results" aria-label="Suchergebnisse" aria-busy="false"></ul>
       </section>
@@ -285,9 +314,77 @@
       list.append(row);
     });
   }
-  $('search-form').addEventListener('submit', async event => {
-    event.preventDefault();
+  let searchTimer = null;
+  const RECENT_SEARCHES_KEY = 'musicbox:recent-searches:v1';
+  function loadRecentSearches() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(RECENT_SEARCHES_KEY) || '[]');
+      if (!Array.isArray(parsed)) return [];
+      return parsed.filter(entry => entry && typeof entry.q === 'string' && entry.q && (entry.source === 'youtube' || entry.source === 'soundcloud')).slice(0, 8).map(entry => ({source: entry.source, q: entry.q}));
+    } catch (_) { return []; }
+  }
+  function saveRecentSearches(items) {
+    try { localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(items.slice(0, 8))); } catch (_) {}
+  }
+  function renderRecentSearches(items = loadRecentSearches()) {
+    const box = $('recent-searches');
+    const chips = $('recent-chips');
+    if (!box || !chips) return;
+    chips.replaceChildren();
+    box.hidden = !items.length;
+    items.forEach(item => {
+      const chip = document.createElement('span');
+      chip.className = 'recent-chip';
+      const main = document.createElement('button');
+      main.type = 'button';
+      main.className = 'recent-chip-main';
+      main.textContent = item.q;
+      main.title = item.q;
+      main.setAttribute('aria-label', item.q + ' erneut suchen');
+      main.addEventListener('click', () => {
+        $('search-source').value = item.source;
+        $('search-query').value = item.q;
+        updateSearchClear();
+        runSearch();
+      });
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'recent-chip-remove';
+      remove.textContent = '×';
+      remove.setAttribute('aria-label', item.q + ' aus zuletzt gesucht entfernen');
+      remove.addEventListener('click', () => {
+        const remaining = loadRecentSearches().filter(entry => !(entry.source === item.source && entry.q === item.q));
+        saveRecentSearches(remaining);
+        renderRecentSearches(remaining);
+      });
+      chip.append(main, remove);
+      chips.append(chip);
+    });
+  }
+  function rememberSearch(source, query) {
+    const items = [{source, q: query}, ...loadRecentSearches().filter(entry => !(entry.source === source && entry.q === query))].slice(0, 8);
+    saveRecentSearches(items);
+    renderRecentSearches(items);
+  }
+  function updateSearchClear() {
+    const clear = $('search-clear');
+    if (clear) clear.hidden = !$('search-query').value;
+  }
+  function clearSearch() {
+    if (searchTimer) { clearTimeout(searchTimer); searchTimer = null; }
+    searchVersion++;
+    $('search-query').value = '';
+    updateSearchClear();
+    $('search-status').textContent = '';
+    renderSearch([]);
+    $('search-results').setAttribute('aria-busy', 'false');
+    $('search-submit').disabled = false;
+    $('search-query').focus();
+  }
+  async function runSearch() {
+    if (searchTimer) { clearTimeout(searchTimer); searchTimer = null; }
     const query = $('search-query').value.trim();
+    const source = $('search-source').value;
     if (!query) return;
     const version = ++searchVersion;
     $('search-status').textContent = 'Suche läuft …';
@@ -295,11 +392,13 @@
     $('search-results').setAttribute('aria-busy', 'true');
     renderSearch([]);
     try {
-      const result = await api('/api/search?source=' + encodeURIComponent($('search-source').value) + '&q=' + encodeURIComponent(query));
+      const limit = $('search-limit')?.value || '10';
+      const result = await api('/api/search?source=' + encodeURIComponent(source) + '&q=' + encodeURIComponent(query) + '&limit=' + encodeURIComponent(limit));
       if (version !== searchVersion) return;
       if (!Array.isArray(result?.items)) throw new Error('Ungültige Serverantwort. Bitte erneut suchen.');
       renderSearch(result.items);
       $('search-status').textContent = result.items.length ? result.items.length + ' Treffer' : 'Keine Titel gefunden. Versuche einen anderen Suchbegriff.';
+      rememberSearch(source, query);
     } catch (error) {
       if (version === searchVersion) $('search-status').textContent = error.message || 'Suche fehlgeschlagen';
     } finally {
@@ -308,7 +407,32 @@
         $('search-results').setAttribute('aria-busy', 'false');
       }
     }
+  }
+  $('search-form').addEventListener('submit', event => {
+    event.preventDefault();
+    runSearch();
   });
+  $('search-query').addEventListener('input', event => {
+    updateSearchClear();
+    if (event.isComposing) return;
+    if (searchTimer) clearTimeout(searchTimer);
+    searchTimer = null;
+    if ($('search-query').value.trim().length < 2) return;
+    searchTimer = setTimeout(() => { searchTimer = null; runSearch(); }, 500);
+  });
+  $('search-query').addEventListener('keydown', event => {
+    if (event.key === 'Escape') clearSearch();
+  });
+  $('search-clear').addEventListener('click', clearSearch);
+  document.addEventListener('keydown', event => {
+    if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) return;
+    const target = event.target;
+    if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)) return;
+    event.preventDefault();
+    $('search-query').focus();
+  });
+  updateSearchClear();
+  renderRecentSearches();
   function formatTime(value) {
     if (!Number.isFinite(value) || value < 0) return '–:––';
     const seconds = Math.floor(value);
@@ -403,11 +527,226 @@
       await refresh();
     } catch (error) { $('message').textContent = error.message || 'Anfrage fehlgeschlagen'; }
   }
+  const VIDEO_FALLBACK_TEXT = 'Das Video kann hier nicht eingebettet werden. Der Ton läuft im Raum weiter – hier bleibt nur das Vorschaubild.';
+  let clockOffset = null;
+  let videoKey = null;
+  let videoSource = null;
+  let videoReady = false;
+  let videoFallbackMessage = '';
+  let videoGeneration = 0;
+  let lastVideoState = null;
+  let lastVideoSeekAt = 0;
+  let videoThumbnail = null;
+  let ytPlayer = null;
+  let scWidget = null;
+  let ytApiPromise = null;
+  let scApiPromise = null;
+  function updateVideoClock(serverTime, requestStart, requestEnd) {
+    if (!Number.isFinite(serverTime) || !Number.isFinite(requestStart) || !Number.isFinite(requestEnd)) return;
+    const offset = serverTime - (requestStart + requestEnd) / 2;
+    clockOffset = clockOffset === null ? offset : (clockOffset + offset) / 2;
+  }
+  function videoTargetPosition(state) {
+    if (!state || !Number.isFinite(state.position)) return null;
+    let target = state.position;
+    if (!state.paused && Number.isFinite(state.server_time) && clockOffset !== null) {
+      target += Math.max(0, Date.now() / 1000 + clockOffset - state.server_time);
+    }
+    if (Number.isFinite(state.duration) && state.duration > 0) target = Math.min(target, state.duration);
+    return target;
+  }
+  function showVideoLoading() {
+    $('video-frame').hidden = true;
+    const image = $('video-fallback');
+    if (videoThumbnail) {
+      if (image.getAttribute('src') !== videoThumbnail) image.src = videoThumbnail;
+      image.hidden = false;
+    } else image.hidden = true;
+    $('video-hint').hidden = true;
+  }
+  function hideVideoFallback() {
+    videoFallbackMessage = '';
+    $('video-frame').hidden = false;
+    $('video-fallback').hidden = true;
+    $('video-hint').hidden = true;
+  }
+  function showVideoFallback(message) {
+    videoFallbackMessage = message;
+    videoReady = false;
+    $('video-frame').hidden = true;
+    const image = $('video-fallback');
+    if (videoThumbnail) {
+      if (image.getAttribute('src') !== videoThumbnail) image.src = videoThumbnail;
+      image.hidden = false;
+    } else image.hidden = true;
+    const hint = $('video-hint');
+    hint.textContent = message;
+    hint.hidden = !message;
+  }
+  function loadYouTubeApi() {
+    if (window.YT && typeof window.YT.Player === 'function') return Promise.resolve();
+    if (ytApiPromise) return ytApiPromise;
+    ytApiPromise = new Promise((resolve, reject) => {
+      let settled = false;
+      const fail = () => { if (settled) return; settled = true; clearTimeout(timer); ytApiPromise = null; reject(new Error('YouTube-API nicht geladen')); };
+      const timer = setTimeout(fail, 8000);
+      const previous = window.onYouTubeIframeAPIReady;
+      window.onYouTubeIframeAPIReady = () => {
+        if (typeof previous === 'function') { try { previous(); } catch (_) {} }
+        if (!settled) { settled = true; clearTimeout(timer); resolve(); }
+      };
+      const script = document.createElement('script');
+      script.src = 'https://www.youtube.com/iframe_api';
+      script.async = true;
+      script.onerror = fail;
+      document.head.appendChild(script);
+    });
+    return ytApiPromise;
+  }
+  function loadSoundCloudApi() {
+    if (window.SC && typeof window.SC.Widget === 'function') return Promise.resolve();
+    if (scApiPromise) return scApiPromise;
+    scApiPromise = new Promise((resolve, reject) => {
+      let settled = false;
+      const fail = () => { if (settled) return; settled = true; clearTimeout(timer); scApiPromise = null; reject(new Error('SoundCloud-API nicht geladen')); };
+      const timer = setTimeout(fail, 8000);
+      const script = document.createElement('script');
+      script.src = 'https://w.soundcloud.com/player/api.js';
+      script.async = true;
+      script.onload = () => {
+        if (window.SC && typeof window.SC.Widget === 'function') { if (!settled) { settled = true; clearTimeout(timer); resolve(); } }
+        else fail();
+      };
+      script.onerror = fail;
+      document.head.appendChild(script);
+    });
+    return scApiPromise;
+  }
+  function pauseVideoWidget() {
+    if (!videoReady) return;
+    try {
+      if (videoSource === 'youtube' && ytPlayer) ytPlayer.pauseVideo();
+      else if (videoSource === 'soundcloud' && scWidget) scWidget.pause();
+    } catch (_) {}
+  }
+  function maybeSeekVideo(target, widgetPosition, seek) {
+    if (!Number.isFinite(target) || !Number.isFinite(widgetPosition)) return;
+    if (Math.abs(widgetPosition - target) <= 0.8) return;
+    const now = Date.now();
+    if (now - lastVideoSeekAt < 1500) return;
+    lastVideoSeekAt = now;
+    seek(target);
+  }
+  function applyVideoSync(state) {
+    if (!videoReady || !state || state.idle || !videoSource) return;
+    const generation = videoGeneration;
+    const target = videoTargetPosition(state);
+    try {
+      if (videoSource === 'youtube' && ytPlayer) {
+        try { ytPlayer.mute(); } catch (_) {}
+        if (state.paused) ytPlayer.pauseVideo(); else ytPlayer.playVideo();
+        if (seeking || target === null) return;
+        maybeSeekVideo(target, ytPlayer.getCurrentTime(), position => ytPlayer.seekTo(position, true));
+      } else if (videoSource === 'soundcloud' && scWidget) {
+        try { scWidget.setVolume(0); } catch (_) {}
+        if (state.paused) scWidget.pause(); else scWidget.play();
+        if (seeking || target === null) return;
+        scWidget.getPosition(positionMs => {
+          if (generation !== videoGeneration || !videoReady || videoSource !== 'soundcloud') return;
+          maybeSeekVideo(target, Number(positionMs) / 1000, position => scWidget.seekTo(Math.round(position * 1000)));
+        });
+      }
+    } catch (_) {}
+  }
+  async function buildYouTubeVideo(video, generation) {
+    const holder = $('video-frame');
+    const iframe = document.createElement('iframe');
+    iframe.src = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(video.video_id) + '?enablejsapi=1&autoplay=0&mute=1&playsinline=1&rel=0';
+    iframe.title = 'Video zum aktuellen Titel (stumm)';
+    iframe.referrerPolicy = 'strict-origin-when-cross-origin';
+    iframe.allow = 'autoplay; encrypted-media; picture-in-picture';
+    iframe.allowFullscreen = true;
+    holder.replaceChildren(iframe);
+    try { await loadYouTubeApi(); } catch (_) { if (generation === videoGeneration) showVideoFallback(VIDEO_FALLBACK_TEXT); return; }
+    if (generation !== videoGeneration || !holder.contains(iframe)) return;
+    if (!window.YT || typeof window.YT.Player !== 'function') { showVideoFallback(VIDEO_FALLBACK_TEXT); return; }
+    try {
+      ytPlayer = new window.YT.Player(iframe, {events: {
+        onReady: event => {
+          if (generation !== videoGeneration) return;
+          try { event.target.mute(); } catch (_) {}
+          videoReady = true;
+          hideVideoFallback();
+          applyVideoSync(lastVideoState);
+        },
+        onError: () => { if (generation === videoGeneration) showVideoFallback(VIDEO_FALLBACK_TEXT); },
+      }});
+    } catch (_) { if (generation === videoGeneration) showVideoFallback(VIDEO_FALLBACK_TEXT); }
+  }
+  async function buildSoundCloudVideo(video, generation) {
+    const holder = $('video-frame');
+    const iframe = document.createElement('iframe');
+    iframe.src = 'https://w.soundcloud.com/player/?url=' + encodeURIComponent(video.url) + '&auto_play=false&hide_related=true&show_comments=false&show_user=true&visual=true';
+    iframe.title = 'Video zum aktuellen Titel (stumm)';
+    iframe.allow = 'autoplay; encrypted-media';
+    iframe.allowFullscreen = true;
+    holder.replaceChildren(iframe);
+    try { await loadSoundCloudApi(); } catch (_) { if (generation === videoGeneration) showVideoFallback(VIDEO_FALLBACK_TEXT); return; }
+    if (generation !== videoGeneration || !holder.contains(iframe)) return;
+    if (!window.SC || typeof window.SC.Widget !== 'function') { showVideoFallback(VIDEO_FALLBACK_TEXT); return; }
+    try {
+      scWidget = window.SC.Widget(iframe);
+      const events = window.SC.Widget.Events || {};
+      const ready = () => {
+        if (generation !== videoGeneration) return;
+        try { scWidget.setVolume(0); } catch (_) {}
+        videoReady = true;
+        hideVideoFallback();
+        applyVideoSync(lastVideoState);
+      };
+      if (events.READY && typeof scWidget.bind === 'function') scWidget.bind(events.READY, ready);
+      else ready();
+      if (events.ERROR && typeof scWidget.bind === 'function') scWidget.bind(events.ERROR, () => { if (generation === videoGeneration) showVideoFallback(VIDEO_FALLBACK_TEXT); });
+    } catch (_) { if (generation === videoGeneration) showVideoFallback(VIDEO_FALLBACK_TEXT); }
+  }
+  function hideVideoPane() {
+    $('video-pane').hidden = true;
+    pauseVideoWidget();
+  }
+  function updateVideoPane(state) {
+    lastVideoState = state || null;
+    const video = state && !state.idle ? state.video : null;
+    const valid = video && ((video.source === 'youtube' && typeof video.video_id === 'string' && video.video_id) || (video.source === 'soundcloud' && typeof video.url === 'string' && video.url));
+    if (!valid) { hideVideoPane(); return; }
+    videoThumbnail = typeof video.thumbnail === 'string' && /^https:\/\//i.test(video.thumbnail) ? video.thumbnail : null;
+    $('video-pane').classList.toggle('is-soundcloud', video.source === 'soundcloud');
+    $('video-pane').hidden = false;
+    const key = video.source + '|' + (video.video_id || '') + '|' + (video.url || '');
+    if (key === videoKey) {
+      if (!videoReady) { if (videoFallbackMessage) showVideoFallback(videoFallbackMessage); else showVideoLoading(); }
+      applyVideoSync(state);
+      return;
+    }
+    videoKey = key;
+    videoSource = video.source;
+    videoReady = false;
+    videoFallbackMessage = '';
+    ytPlayer = null;
+    scWidget = null;
+    lastVideoSeekAt = 0;
+    const generation = ++videoGeneration;
+    $('video-frame').replaceChildren();
+    showVideoLoading();
+    if (video.source === 'youtube') buildYouTubeVideo(video, generation);
+    else buildSoundCloudVideo(video, generation);
+  }
   async function refresh() {
     if (refreshing) return;
     refreshing = true;
+    const requestStart = Date.now() / 1000;
     try {
       const state = await api('/api/status');
+      updateVideoClock(state.server_time, requestStart, Date.now() / 1000);
       applyPermissions(state);
       renderAutoplay(state.autoplay);
       $('title').textContent = state.idle ? 'Nichts wird abgespielt' : (state.title || 'Wird geladen …');
@@ -431,6 +770,7 @@
         $('volume').value = Math.round(state.volume);
         $('volume-value').textContent = $('volume').value + ' %';
       }
+      updateVideoPane(state);
     } catch (error) {
       applyPermissions({});
       renderQueue([]);
@@ -438,6 +778,7 @@
       $('seek').disabled = true;
       $('status').textContent = error.message || 'Player nicht erreichbar';
       $('state-dot').dataset.state = 'disconnected';
+      pauseVideoWidget();
     }
     finally { refreshing = false; }
   }

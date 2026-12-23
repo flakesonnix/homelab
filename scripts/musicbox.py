@@ -177,7 +177,9 @@ class Search:
         self.slots = threading.BoundedSemaphore(2)
         self.cache = OrderedDict()
 
-    def search(self, source, query):
+    def search(self, source, query, limit=10):
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 25:
+            raise ValueError("Ungültige Trefferzahl")
         if not isinstance(source, str) or source not in SEARCH_SOURCES:
             raise ValueError("Bitte YouTube oder SoundCloud auswählen")
         if not isinstance(query, str) or not 1 <= len(query) <= 200 or any(ord(c) < 32 for c in query):
@@ -185,7 +187,7 @@ class Search:
         query = " ".join(query.split())
         if not query:
             raise ValueError("Bitte einen Suchbegriff eingeben")
-        key = (source, query)
+        key = (source, query, limit)
         with self.lock:
             cached = self.cache.get(key)
             if cached and cached[0] > time.monotonic():
@@ -202,7 +204,7 @@ class Search:
                         "yt-dlp", "--ignore-config", "--no-cache-dir", "--flat-playlist",
                         "--dump-single-json", "--skip-download", "--no-warnings",
                         "--socket-timeout", "8", "--retries", "1", "--extractor-retries", "1",
-                        "--", SEARCH_SOURCES[source] + ":" + query,
+                        "--", SEARCH_SOURCES[source].rstrip("0123456789") + str(limit) + ":" + query,
                     ],
                     stdout=output, stderr=subprocess.DEVNULL, timeout=25, check=True,
                 )
@@ -213,7 +215,7 @@ class Search:
             entries = json.loads(data).get("entries")
             if not isinstance(entries, list):
                 raise ValueError("Invalid search response")
-            items = self.results(source, entries)
+            items = self.results(source, entries, limit)
         except (OSError, ValueError, AttributeError, subprocess.SubprocessError) as error:
             raise RuntimeError("Suche momentan nicht verfügbar. Bitte später erneut versuchen oder einen Link einfügen.") from error
         finally:
@@ -226,10 +228,10 @@ class Search:
         return items
 
     @staticmethod
-    def results(source, entries):
+    def results(source, entries, limit=10):
         items = []
         seen = set()
-        for entry in entries[:10]:
+        for entry in entries[:limit]:
             if not isinstance(entry, dict):
                 continue
             url = next((entry.get(key) for key in ("webpage_url", "original_url", "url") if valid_url(entry.get(key))), None)
@@ -366,6 +368,31 @@ def track_url(value):
     if re.fullmatch(r"[A-Za-z0-9_-]+", video):
         return "https://www.youtube.com/watch?v=" + video
     return None
+
+
+def video_info(url):
+    """Video-sync metadata for a (possibly non-canonical) track URL."""
+    empty = {"source": None, "video_id": None, "url": None, "thumbnail": None}
+    canonical = track_url(url)
+    if canonical is None:
+        return empty
+    try:
+        hostname = urlsplit(canonical).hostname or ""
+    except ValueError:
+        return empty
+    if hostname.endswith("youtube.com") or hostname.endswith("youtu.be"):
+        video_id = parse_qs(urlsplit(canonical).query).get("v", [""])[0] or None
+        if video_id is None:
+            return empty
+        return {
+            "source": "youtube",
+            "video_id": video_id,
+            "url": canonical,
+            "thumbnail": f"https://i.ytimg.com/vi/{video_id}/hqdefault.jpg",
+        }
+    if hostname.endswith("soundcloud.com"):
+        return {"source": "soundcloud", "video_id": None, "url": canonical, "thumbnail": None}
+    return empty
 
 
 def mpv_messages(stream):
@@ -740,7 +767,7 @@ def make_handler(socket_path, html, live_html=None, *, monitor_player=False, eq_
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
-            self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src https://*.ytimg.com https://*.sndcdn.com; base-uri 'none'; frame-ancestors 'none'")
+            self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline' https://www.youtube.com https://w.soundcloud.com; style-src 'unsafe-inline'; connect-src 'self'; img-src https://*.ytimg.com https://*.sndcdn.com; base-uri 'none'; frame-ancestors 'none'; frame-src https://www.youtube-nocookie.com https://www.youtube.com https://w.soundcloud.com")
             self.send_header("Referrer-Policy", "no-referrer")
             self.end_headers()
             self.wfile.write(body)
@@ -758,7 +785,11 @@ def make_handler(socket_path, html, live_html=None, *, monitor_player=False, eq_
             if urlsplit(self.path).path == "/api/search":
                 try:
                     params = parse_qs(urlsplit(self.path).query, max_num_fields=4)
-                    items = search.search(params.get("source", [""])[0], params.get("q", [""])[0])
+                    try:
+                        limit = int(params.get("limit", ["10"])[0])
+                    except (TypeError, ValueError):
+                        raise ValueError("Ungültige Trefferzahl") from None
+                    items = search.search(params.get("source", [""])[0], params.get("q", [""])[0], limit)
                     return self.respond(200, {"items": items})
                 except ValueError as error:
                     return self.respond(400, {"error": str(error)})
@@ -777,6 +808,11 @@ def make_handler(socket_path, html, live_html=None, *, monitor_player=False, eq_
                     playlist = prop("playlist") or []
                     current = next((i for i, item in enumerate(playlist) if item.get("current")), -1)
                     paused, idle, volume = prop("pause"), prop("idle-active"), prop("volume")
+                    video = (
+                        video_info(track_url(playlist[current].get("filename")))
+                        if current >= 0 and not idle
+                        else {"source": None, "video_id": None, "url": None, "thumbnail": None}
+                    )
                     state = {
                         "user": self.user(),
                         "permissions": {"queue": True, "control": self.user() is not None},
@@ -793,6 +829,8 @@ def make_handler(socket_path, html, live_html=None, *, monitor_player=False, eq_
                         "autoplay_searching": autoplay.finished is not None,
                         "eq": dict(eq_state["gains"]),
                         "meter": meter_from(prop("af-metadata/meter"), volume, paused, idle),
+                        "server_time": time.time(),
+                        "video": video,
                     }
                 exhausted = current < 0 and state["idle"] is True
                 state["items"] = [

@@ -8,20 +8,45 @@ function element() {
   return {
     value: '', textContent: '', open: false, listeners: {}, dataset: {}, hidden: false,
     disabled: false, children: [], attributes: {},
+    classList: {
+      _classes: new Set(),
+      toggle(name, force) {
+        if (force === undefined) { this._classes.has(name) ? this._classes.delete(name) : this._classes.add(name); }
+        else if (force) this._classes.add(name); else this._classes.delete(name);
+        return this._classes.has(name);
+      },
+      add(...names) { names.forEach(name => this._classes.add(name)); },
+      remove(...names) { names.forEach(name => this._classes.delete(name)); },
+      contains(name) { return this._classes.has(name); },
+    },
     addEventListener(event, callback) { this.listeners[event] = callback; },
     setAttribute(name, value) { this.attributes[name] = value; },
+    getAttribute(name) { return name in this.attributes ? this.attributes[name] : null; },
     showModal() { this.open = true; },
     close() { this.open = false; },
+    focus() { this.focused = true; },
+    remove() { this.removed = true; },
+    contains() { return false; },
+    querySelectorAll() { return []; },
     append(...children) { this.children.push(...children); },
+    appendChild(child) { this.children.push(child); return child; },
     replaceChildren(...children) { this.children = children; },
     fire(event) { this.listeners[event]({preventDefault() {}}); },
   };
 }
 const elements = {};
-for (const id of ['form', 'url', 'choice', 'pending-url', 'pending-title', 'choice-note', 'play-now', 'queue', 'cancel', 'pause', 'pause-label', 'pause-icon', 'play-icon', 'state-dot', 'previous', 'next', 'stop', 'restart', 'volume', 'volume-value', 'message', 'login', 'title', 'status', 'seek', 'elapsed', 'duration', 'queue-list', 'queue-meta', 'queue-empty', 'queue-clear', 'autoplay', 'search-form', 'search-source', 'search-query', 'search-submit', 'search-results', 'search-status', 'account-label', 'sign-in', 'control-hint']) {
+for (const id of ['form', 'url', 'choice', 'pending-url', 'pending-title', 'choice-note', 'play-now', 'queue', 'cancel', 'pause', 'pause-label', 'pause-icon', 'play-icon', 'state-dot', 'previous', 'next', 'stop', 'restart', 'volume', 'volume-value', 'message', 'login', 'title', 'status', 'seek', 'elapsed', 'duration', 'queue-list', 'queue-meta', 'queue-empty', 'queue-clear', 'autoplay', 'search-form', 'search-source', 'search-query', 'search-submit', 'search-results', 'search-status', 'account-label', 'sign-in', 'control-hint', 'video-pane', 'video-frame', 'video-fallback', 'video-hint', 'search-clear', 'search-limit', 'recent-searches', 'recent-chips']) {
   elements[id] = element();
 }
 elements.login.hidden = true;
+elements['search-limit'].value = '10';
+elements['video-pane'].hidden = true;
+const storage = new Map();
+const localStorage = {
+  getItem: key => storage.has(key) ? storage.get(key) : null,
+  setItem: (key, value) => storage.set(key, String(value)),
+  removeItem: key => storage.delete(key),
+};
 const calls = [];
 const requests = [];
 const state = {
@@ -56,14 +81,24 @@ const fetch = async (url, options) => {
 };
 let interval;
 let confirmed = false;
-vm.runInNewContext(script, {
-  document: {getElementById: id => elements[id], createElement: element, activeElement: null},
-  fetch, URL, setInterval: callback => { interval = callback; }, confirm: () => confirmed,
-});
+const docListeners = {};
+const head = element();
+head.appendChild = child => { queueMicrotask(() => child.onerror && child.onerror()); return child; };
+const sandbox = {
+  document: {
+    getElementById: id => elements[id], createElement: element, activeElement: null, head,
+    addEventListener: (event, callback) => { docListeners[event] = callback; },
+  },
+  fetch, URL, localStorage, setTimeout, clearTimeout,
+  setInterval: callback => { interval = callback; }, confirm: () => confirmed,
+};
+sandbox.window = sandbox;
+vm.runInNewContext(script, sandbox);
 
 async function main() {
   await new Promise(setImmediate);
   assert.equal(elements['state-dot'].dataset.state, 'playing');
+  assert.equal(elements['video-pane'].hidden, true, 'without a video source the pane stays hidden');
   assert.equal(elements.elapsed.textContent, '0:35');
   assert.equal(elements.duration.textContent, '2:00');
   assert.equal(elements.seek.disabled, false);
@@ -231,7 +266,7 @@ async function main() {
   assert.equal(elements['search-submit'].disabled, true);
   assert.equal(elements['search-results'].attributes['aria-busy'], 'true');
   await new Promise(setImmediate);
-  assert.equal(requests.at(-1).url, '/api/search?source=youtube&q=artist%20%26%20title');
+  assert.equal(requests.at(-1).url, '/api/search?source=youtube&q=artist%20%26%20title&limit=10');
   assert.equal(elements['search-submit'].disabled, false);
   assert.equal(elements['search-results'].attributes['aria-busy'], 'false');
   assert.equal(elements['search-status'].textContent, '3 Treffer');
@@ -254,6 +289,11 @@ async function main() {
   assert.deepEqual(calls.at(-1), {action: 'queue', url: results[0].url});
   await new Promise(setImmediate);
   assert.equal(elements['search-query'].value, ' artist & title ', 'keep the query when adding a result');
+  assert.match(storage.get('musicbox:recent-searches:v1') || '', /artist & title/, 'successful searches are remembered locally');
+  assert.equal(elements['recent-searches'].hidden, false, 'recent searches are shown after a successful search');
+  elements['search-clear'].fire('click');
+  assert.equal(elements['search-query'].value, '', 'clear button empties the search field');
+  elements['search-query'].value = ' artist & title ';
   elements.form.fire('submit');
   assert.equal(elements['pending-title'].hidden, true, 'pasting a URL must clear the previous search title');
   elements.cancel.fire('click');
@@ -359,6 +399,16 @@ async function main() {
   assert.equal(elements.message.textContent, 'Player wurde neu gestartet.');
   assert.equal(elements.next.disabled, false);
   assert.equal(elements['play-now'].hidden, false);
+  state.video = {source: 'youtube', video_id: 'abc123', url: 'https://www.youtube.com/watch?v=abc123', thumbnail: 'https://i.ytimg.com/vi/abc123/hqdefault.jpg'};
+  state.server_time = Date.now() / 1000;
+  interval();
+  await new Promise(setImmediate);
+  await new Promise(setImmediate);
+  assert.equal(elements['video-pane'].hidden, false, 'a current YouTube track shows the video pane');
+  state.video = null;
+  interval();
+  await new Promise(setImmediate);
+  assert.equal(elements['video-pane'].hidden, true, 'no video source hides the pane again');
   assert.equal(elements['queue-list'].children[1].children.length, 3, 'login restores authenticated queue controls');
   state.permissions = undefined;
   interval();
