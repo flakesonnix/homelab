@@ -108,13 +108,14 @@ in
           enable = true;
           daemon.settings = {
             data-root = "/var/lib/nanoclaw/docker";
-            # Containers use Docker's embedded resolver (127.0.0.11
-            # explicitly): it forwards to the guest stub resolver,
-            # whose only uplink is Mullvad DNS (networking.nameservers
-            # + UseDNS=false above). Direct container -> 10.64.0.1 UDP
-            # times out in the guest forward path (verified live), and
-            # LAN AdGuard (10.8.0.30) does not answer DNS here at all.
-            dns = [ "127.0.0.11" ];
+            # Containers resolve directly against Mullvad DNS; the
+            # wg-quick postUp route below keeps 10.64.0.1 inside the
+            # tunnel for forwarded container traffic (the main-table
+            # default via the LAN gateway blackholes it). The embedded
+            # resolver (127.0.0.11) refuses queries in this guest
+            # (verified live), and LAN AdGuard (10.8.0.30) does not
+            # answer DNS for this guest at all.
+            dns = [ "10.64.0.1" ];
             ipv6 = true;
             fixed-cidr-v6 = "fd00:cafe:42::/64";
           };
@@ -129,6 +130,7 @@ in
             gw=$(ip route get 10.8.0.1 | awk '{for(i=1;i<=NF;i++) if($i=="dev") print $(i+1)}')
             ip route add 10.8.0.0/24 via 10.8.0.1 dev "$gw" || true
             ip -6 route add fd00:cafe:1::/64 dev "$gw" || true
+            ip route add 10.64.0.1 dev nanoclawwan || true
           '';
         };
         systemd.services.docker.after = [ "wg-quick-nanoclawwan.service" ];
@@ -199,6 +201,11 @@ in
                 cp -a ${nanoclawSrc}/. "$app"/
                 chmod -R u+w "$app"
                 cd "$app"
+                # apt in the image build: force IPv4 (AAAA-first stalls
+                # in container netns; verified live).
+                awk '/^FROM /{print; print "RUN echo '\''Acquire::ForceIPv4 \"true\";'\'' > /etc/apt/apt.conf.d/99force-ipv4"; next}1' \
+                  container/Dockerfile > container/Dockerfile.tmp \
+                  && mv container/Dockerfile.tmp container/Dockerfile
                 export HOME=/var/lib/nanoclaw
                 pnpm install --frozen-lockfile
                 pnpm exec tsc
