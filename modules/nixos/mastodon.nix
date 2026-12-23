@@ -1,15 +1,8 @@
-# Mastodon Glitch Edition (cuddles.jetzt) Pocket ID OIDC credential and Caddy integration.
-# The OIDC client secret stays in sops and is rendered into an env file that
-# services.mastodon.extraEnvFiles consumes — never in the Nix store.
+# Mastodon Glitch Edition (cuddles.jetzt) Caddy integration.
+# Pocket-ID OIDC retired 2026-12-23 (410 at id.helianthus.jetzt);
+# the instance uses local password login only (see services.nix).
 { config, lib, ... }:
 lib.mkIf config.services.mastodon.enable {
-  sops.templates."mastodon/oidc-env" = {
-    # Mastodon services drop to the `mastodon` user and read this env file
-    # (/run/secrets/rendered/mastodon/oidc-env).
-    owner = "mastodon";
-    mode = "0400";
-    content = "OIDC_CLIENT_SECRET=${config.sops.placeholder."mastodon/oidc-client-secret"}\n";
-  };
 
   services.caddy.virtualHosts."http://${config.services.mastodon.localDomain}".extraConfig =
     lib.mkIf config.services.caddy.enable (

@@ -493,7 +493,6 @@
   sops.secrets."pocket-id/static-api-key" = { };
   # Native-OIDC client secrets (created as OIDC clients in Pocket ID).
   sops.secrets."grafana/oidc-client-secret" = { };
-  sops.secrets."mastodon/oidc-client-secret" = { };
   sops.secrets."sso/users/lucy" = {
     key = "lldap/users/lucy";
   };
@@ -516,9 +515,10 @@
   #
   # VPS steps (outside this repo):
   #   cuddles.jetzt  -> <mireo tailnet IP>:80   (Host header unchanged)
-  # After the first SSO login (Pocket ID OIDC, client `mastodon`), promote
-  # that account with:
+  # Local password login only (Pocket-ID OIDC retired 2026-12-23, HTTP
+  # 410). After the first local login, promote the account with:
   #   mastodon-tootctl accounts modify <user> --role Owner
+  # (set/rotate the local password via mastodon-tootctl accounts first).
   lucy.tailscale = {
     enable = true;
     authKeySecret = "tailscale/auth-key";
@@ -570,7 +570,7 @@
 
   services.mastodon = {
     enable = true;
-    # Glitch Edition package (formerly patched LDAP-only; OIDC now native).
+    # Glitch Edition package (OIDC retired 2026-12-23; local login).
     package = pkgs.mastodon-glitch;
     localDomain = "cuddles.jetzt";
     configureNginx = false; # Caddy on mireo owns :80; VPS terminates TLS
@@ -580,16 +580,12 @@
     webThreads = 5;
     streamingProcesses = 1;
     smtp.fromAddress = "mastodon@cuddles.jetzt";
-    extraEnvFiles = [ "/run/secrets/rendered/mastodon/oidc-env" ];
     extraConfig = {
       BIND = "0.0.0.0";
       # Glitch Edition: 10k chars instead of Mastodon's 500/5000 default.
       MAX_TOOT_CHARS = "10000";
-      # SSO via Pocket ID OIDC (client `mastodon`); secret in oidc-env above.
-      OIDC_ENABLED = "true";
-      OIDC_CLIENT_ID = "mastodon";
-      ONE_CLICK_SSO_LOGIN = "true";
-      OMNIAUTH_ONLY = "false"; # local password form stays available alongside SSO
+      # Pocket-ID OIDC retired (410): local password login only.
+      OMNIAUTH_ONLY = "false";
       SINGLE_USER_MODE = "true"; # no public signups
     };
   };

@@ -890,11 +890,14 @@ in
   # and simply skip meanwhile. Re-add both blocks when the disk is restored.
 
   systemd.tmpfiles.rules = [
-    "Z /data 0755 lucy users - -"
+    # /data is the NFS-backed merrick-g bind (all_squash): the squash
+    # identity owns everything and any chown EPERMs — create dirs only,
+    # never recurse (Z chowned the whole tree and exited 73).
+    "d /data 0755 - - - -"
     # PXE-Netboot-Ablage (aus `nix build .#pxe-desktop-boot`: bzImage/initrd,
     # grub.pxe/grubx64.efi/boot-grub-cfg/*.ipxe, per scp hierher syncen;
     # Caddy serviert /boot/*; unabhaengig von Pixiecores netboot.xyz-Start).
-    "d /data/pxe 0755 root root - -"
+    "d /data/pxe 0755 - - - -"
   ];
 
   services.avahi = {

@@ -440,19 +440,22 @@ assert host.services.jitsi-videobridge.nat.localAddress == "100.97.199.70";
 assert host.services.jitsi-videobridge.nat.publicAddress == "77.68.49.160";
 assert builtins.elem 10000 host.networking.firewall.interfaces."tailscale0".allowedUDPPorts;
 assert lib.elem "jitsi-meet-1.0.9365" host.nixpkgs.config.permittedInsecurePackages;
-# Cuddles: native Pocket ID OIDC login (Akkoma retired, no LDAP patch).
+# Cuddles: local password login only (Pocket-ID OIDC retired 410;
+# Akkoma retired, no LDAP patch).
 assert host.services.mastodon.enable;
 assert !host.services.akkoma.enable;
 assert host.services.mastodon.localDomain == "cuddles.jetzt";
 assert host.services.mastodon.package.pname == "mastodon-glitch";
 assert host.services.mastodon.extraConfig.MAX_TOOT_CHARS == "10000";
-assert host.services.mastodon.extraConfig.OIDC_ENABLED == "true";
-assert host.services.mastodon.extraConfig.OIDC_CLIENT_ID == "mastodon";
-assert host.services.mastodon.extraConfig.ONE_CLICK_SSO_LOGIN == "true";
+assert !(host.services.mastodon.extraConfig ? OIDC_ENABLED);
+assert !(host.services.mastodon.extraConfig ? OIDC_CLIENT_ID);
+assert !(host.services.mastodon.extraConfig ? ONE_CLICK_SSO_LOGIN);
 assert !(host.services.mastodon.extraConfig ? LDAP_ENABLED);
 assert lib.all (k: !lib.hasPrefix "LDAP_" k) (lib.attrNames host.services.mastodon.extraConfig);
-assert host.sops.templates ? "mastodon/oidc-env";
+assert host.services.mastodon.extraEnvFiles == [ ];
+assert !(host.sops.templates ? "mastodon/oidc-env");
 assert !(host.sops.templates ? "mastodon/ldap-env");
+assert !(host.sops.secrets ? "mastodon/oidc-client-secret");
 assert host.services.caddy.virtualHosts ? "http://cuddles.jetzt";
 assert builtins.elem 80 host.networking.firewall.interfaces."tailscale0".allowedTCPPorts;
 assert host.microvm.vms ? pocket-id;
