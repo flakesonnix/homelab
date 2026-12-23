@@ -78,7 +78,7 @@ in
     # https://iventoy.home.arpa (see ldap-web.nix gateway). br0 is
     # a trusted interface, so the allowlist alone cannot enforce
     # this — drop the port explicitly before the firewall chain.
-    networking.nftables."iventoy-webui" = {
+    networking.nftables.tables."iventoy-webui" = {
       ruleset = ''
         table inet iventoy {
           chain input {
