@@ -2,7 +2,7 @@
 
 ===== Matrix =====
 
-Der aktive Homeserver heißt ''nix2twink.gay''; Benutzerkennungen folgen dem Muster ''@benutzer:nix2twink.gay''. Die VM ''communication'' unter ''10.8.0.23'' betreibt Synapse, PostgreSQL und zusätzlich ntfy. Matrix meldet Benutzer nativ per OIDC bei Pocket ID an; es ist kein DokuWiki-Gateway-Login.
+Der aktive Homeserver heißt ''nix2twink.gay''; Benutzerkennungen folgen dem Muster ''@benutzer:nix2twink.gay''. Die VM ''communication'' unter ''10.8.0.23'' betreibt Synapse, PostgreSQL und zusätzlich ntfy. Matrix meldet Benutzer über das LLDAP-Verzeichnis an (Passwort-Login, kein Pocket-ID-OIDC); es ist kein DokuWiki-Gateway-Login.
 
 Öffentliche TLS-/Medienwege liegen teilweise auf gelbetasse. MatrixRTC verwendet ''rtc.nix2twink.gay'', TURN ''turn.nix2twink.gay''. Chat kann funktionieren, während Anrufe wegen TURN/LiveKit gestört sind. Bei fehlendem Audio getrennt Client, RTC-JWT, LiveKit und TURN prüfen.
 

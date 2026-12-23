@@ -2,13 +2,17 @@
 # + heisenbridge (IRC bouncer via Matrix) and mautrix-discord (bot+relay
 # only, no Discord user-token puppeting), both loopback appservices.
 # The retired matrix-data.img is deliberately never mounted or reused.
-{ config, lib, pkgs, ... }: {
-  # Operator bootstrap: create client "matrix" in Pocket ID
-  # (issuer https://id.helianthus.jetzt), then set its secret with:
-  #   sops set hosts/mireo/secrets.yaml '["matrix"]["oidc-client-secret"]' '<secret>'
-  sops.secrets."matrix/oidc-client-secret" = { };
-  sops.templates."communication/matrix-oidc-secret".content =
-    config.sops.placeholder."matrix/oidc-client-secret";
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
+{
+  # Pocket-ID OIDC retired (410 at id.helianthus.jetzt): Synapse logs
+  # users in via LLDAP directory passwords, no local-password fallback.
+  sops.templates."communication/lldap-bind-password".content =
+    config.sops.placeholder."lldap/admin-password";
   sops.secrets."matrix/turn_shared_secret" = { };
   sops.secrets."matrix/rtc_as_token" = { };
   sops.secrets."matrix/rtc_hs_token" = { };
@@ -159,6 +163,7 @@
           discord.enable = true;
         };
         services.matrix-synapse = {
+          plugins = [ pkgs.matrix-synapse-plugins.matrix-synapse-ldap3 ];
           extraConfigFiles = [ "/run/credentials/matrix-synapse.service/turn.yaml" ];
           settings = {
             # Public coturn on gelbetasse; Caddy terminates TURN TLS on :443.
@@ -195,30 +200,32 @@
                 livekit_service_url = "https://rtc.nix2twink.gay/livekit/jwt";
               }
             ];
-            # OIDC only (Pocket ID); no local-password fallback.
+            # Only directory passwords; no local-password fallback or SSO.
             password_config.localdb_enabled = false;
-            # Synapse 1.165: oidc_providers entries must carry idp_id/idp_name
-            # (list schema), and the client secret is read from
-            # client_secret_path (LoadCredential file, never the Nix store).
-            oidc_providers = [
+            modules = [
               {
-                idp_id = "pocketid";
-                idp_name = "Pocket ID";
-                issuer = "https://id.helianthus.jetzt";
-                client_id = "matrix";
-                client_secret_path = "/run/credentials/matrix-synapse.service/matrix-oidc-secret";
-                scopes = [
-                  "openid"
-                  "profile"
-                  "email"
-                ];
-                allow_existing_users = true;
+                module = "ldap_auth_provider.LdapAuthProviderModule";
+                config = {
+                  enabled = true;
+                  mode = "search";
+                  uri = "ldap://${(import ./vm-ips.nix).lldap}:3890";
+                  start_tls = false;
+                  base = "ou=people,dc=home,dc=arpa";
+                  bind_dn = "uid=admin,ou=people,dc=home,dc=arpa";
+                  bind_password_file = "/run/credentials/matrix-synapse.service/ldap-bind-password";
+                  filter = "(memberOf=cn=users,ou=groups,dc=home,dc=arpa)";
+                  attributes = {
+                    uid = "uid";
+                    mail = "mail";
+                    name = "displayName";
+                  };
+                };
               }
             ];
           };
         };
         systemd.services.matrix-synapse.serviceConfig.LoadCredential = [
-          "matrix-oidc-secret:/run/secrets/communication/matrix-oidc-secret"
+          "ldap-bind-password:/run/secrets/communication/lldap-bind-password"
           "turn.yaml:/run/secrets/communication/turn.yaml"
           "rtc-registration.yaml:/run/secrets/communication/rtc-registration.yaml"
           "whatsapp-doublepuppet-registration.yaml:/run/secrets/communication/whatsapp-doublepuppet-registration.yaml"

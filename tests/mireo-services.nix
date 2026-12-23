@@ -84,8 +84,8 @@ assert lib.all (volume: volume.image != "matrix-data.img") (vm "communication").
 assert lib.any (
   share: share.source == "/run/secrets/rendered/communication" && share.readOnly
 ) (vm "communication").microvm.shares;
-assert host.sops.templates ? "communication/matrix-oidc-secret";
-assert !(host.sops.templates ? "communication/lldap-bind-password");
+assert host.sops.templates ? "communication/lldap-bind-password";
+assert !(host.sops.templates ? "communication/matrix-oidc-secret");
 assert builtins.elem 8008 (vm "communication").networking.firewall.allowedTCPPorts;
 assert !(builtins.elem 8448 (vm "communication").networking.firewall.allowedTCPPorts);
 assert !(builtins.elem 8008 host.networking.firewall.interfaces."tailscale0".allowedTCPPorts);

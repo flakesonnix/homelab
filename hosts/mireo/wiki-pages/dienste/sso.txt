@@ -7,7 +7,7 @@ Pocket ID ist der Identitätsanbieter des Homelabs und die einzige Quelle für W
 | Anwendungsadministration | Gruppe ''admins'', abhängig von der jeweiligen App |
 | Anmeldung | Passkey in Pocket ID; kein deklarativer Passwort-Seed im Repository |
 | Web-Gateway | Caddy mit oauth2-proxy auf mireo, Pfad ''/sso/'', Cookie ''_oauth2_proxy'' |
-| OIDC-Clients | ''homelab'' (Gateway), ''grafana'', ''mastodon'', ''matrix'' |
+| OIDC-Clients | ''homelab'' (Gateway), ''grafana'', ''mastodon'' |
 
 ===== Konten pflegen =====
 
@@ -21,7 +21,7 @@ Pocket ID ist nur für Web-SSO zuständig, nicht für die Linux- oder SSH-Anmeld
 
 Der zentrale Gateway läuft als oauth2-proxy hinter Caddy auf mireo. Geschützte Hosts leiten ohne Sitzung nach ''/sso/'' weiter; nach der Anmeldung bei Pocket ID setzt oauth2-proxy das Cookie ''_oauth2_proxy'' für genau diesen Host und leitet die Identität über die Header ''Remote-User'', ''Remote-Groups'', ''Remote-Email'' und ''Remote-Name'' an die Anwendung weiter. Vom Browser mitgebrachte Identitätsheader werden vorher entfernt.
 
-Der OIDC-Client ''homelab'' gehört zum Gateway (Redirect-URI ''https://<host>/sso/oauth2/callback'' je Host, Scopes ''openid'', ''email'', ''profile'', ''groups''). Grafana, Mastodon und Matrix melden ihre Benutzer nativ per OIDC bei Pocket ID an und haben eigene Clients und Redirect-URIs. Neue Clients werden in der Pocket-ID-Oberfläche unter den OIDC-Einstellungen angelegt; ihre Secrets kommen aus sops.
+Der OIDC-Client ''homelab'' gehört zum Gateway (Redirect-URI ''https://<host>/sso/oauth2/callback'' je Host, Scopes ''openid'', ''email'', ''profile'', ''groups''). Grafana und Mastodon melden ihre Benutzer nativ per OIDC bei Pocket ID an und haben eigene Clients und Redirect-URIs. Matrix meldet sich dagegen über LLDAP an (Pocket-ID-OIDC ist retired). Neue Clients werden in der Pocket-ID-Oberfläche unter den OIDC-Einstellungen angelegt; ihre Secrets kommen aus sops.
 
 ===== Bei Loginfehlern =====
 
