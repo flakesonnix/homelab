@@ -130,7 +130,7 @@ in
         # /run/sssd-env from the host-shared secret before sssd starts.
         services.sssd = {
           enable = true;
-          environmentFile = "-/run/sssd-env";
+          environmentFile = "/run/sssd-env"; # always rendered by nanoclaw-setup before sssd
           config = sssdConf;
         };
 
@@ -151,12 +151,12 @@ in
           };
           script = ''
             set -u
-            # --- SSSD bind password env file (0600, root-only) ---
-            if [ -s /run/secrets/nanoclaw/ldap-bind-pw ]; then
-              printf 'SSSD_LDAP_DEFAULT_AUTHTOK=%s\n' "$(cat /run/secrets/nanoclaw/ldap-bind-pw)" \
-                > /run/sssd-env
-              chmod 0600 /run/sssd-env
-            fi
+            # --- SSSD bind password env file (0600, root-only; always
+            # written so sssd's EnvironmentFile exists even without pw) ---
+            pw=""
+            [ -s /run/secrets/nanoclaw/ldap-bind-pw ] && pw=$(cat /run/secrets/nanoclaw/ldap-bind-pw)
+            printf 'SSSD_LDAP_DEFAULT_AUTHTOK=%s\n' "$pw" > /run/sssd-env
+            chmod 0600 /run/sssd-env
 
             app=/var/lib/nanoclaw/app
             log=/var/lib/nanoclaw/setup.log
