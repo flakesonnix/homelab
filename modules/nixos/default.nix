@@ -30,6 +30,7 @@
     ./registry.nix
     ./attic.nix
     ./matrix.nix
+    ./matrix-bridges.nix
     ./tailscale.nix
     ./ntfy.nix
     ./rustdesk.nix

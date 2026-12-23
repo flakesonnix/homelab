@@ -430,6 +430,50 @@
       );
     };
 
+    matrixBridges = lib.mkOption {
+      type = lib.types.submodule (
+        { config, ... }: {
+          options = {
+            # MXID with bridge admin rights (!wa / !discord login commands).
+            adminMxid = lib.mkOption {
+              type = lib.types.nonEmptyStr;
+              default = "@lucy:nix2twink.gay";
+            };
+            whatsapp = lib.mkOption {
+              type = lib.types.submodule (_: {
+                options = {
+                  enable = lib.mkOption {
+                    type = lib.types.bool;
+                    default = false;
+                  };
+                  # SOPS-rendered env file in the guest (loaded as a
+                  # systemd credential, never via the Nix store).
+                  secretFile = lib.mkOption {
+                    type = lib.types.path;
+                    default = "/run/secrets/communication/whatsapp-env";
+                  };
+                };
+              });
+            };
+            discord = lib.mkOption {
+              type = lib.types.submodule (_: {
+                options = {
+                  enable = lib.mkOption {
+                    type = lib.types.bool;
+                    default = false;
+                  };
+                  secretFile = lib.mkOption {
+                    type = lib.types.path;
+                    default = "/run/secrets/communication/discord-env";
+                  };
+                };
+              });
+            };
+          };
+        }
+      );
+    };
+
     ntfy = lib.mkOption {
       type = lib.types.submodule (
         { config, ... }: {

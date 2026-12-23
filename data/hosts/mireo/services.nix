@@ -222,6 +222,10 @@
     # OpenClaw VM (hosts/mireo/openclaw-microvm.nix): nixpkgs flags it
     # because an LLM parses untrusted content with full system access.
     "openclaw-2026.10.5"
+    # libolm (EOL, unmaintained upstream) linked by mautrix-whatsapp/
+    # -discord in the communication microVM. Microvm guests share the
+    # host pkgs instance, so the pin must live here, not in the guest.
+    "olm-3.2.16"
   ];
 
   # Retain the credential for the existing seeded LDAP account; the host
