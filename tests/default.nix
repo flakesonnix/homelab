@@ -597,9 +597,17 @@ let
       setup = mireoCfg.systemd.services.mireo-data-setup;
       tmpfiles = mireoCfg.systemd.services;
     in
-    # TEMP 2026-11-28: disk offline, mount removed so deploy can activate.
-    # Keep this pinned so re-adding the mount is an explicit decision.
-    forceB (!(mireoCfg.fileSystems ? "/data")) "mireo: /data mount removed while disk is offline"
+    # Stage 2 (hosts/mireo/merrick-g.nix): the local /data disk is still
+    # offline; /data is a bind mount of the dedicated /merrick-g/
+    # mireo-data subdir only (NOT the whole pool - mireo re-exports
+    # /data via NFS). Pin the bind shape so changing the source (e.g.
+    # back to the local disk) stays an explicit decision.
+    forceB (
+      (mireoCfg.fileSystems."/data".device or "") == "/merrick-g/mireo-data"
+      && (mireoCfg.fileSystems."/data".fsType or "") == "none"
+      && lib.elem "bind" (mireoCfg.fileSystems."/data".options or [ ])
+      && lib.elem "/merrick-g" (mireoCfg.fileSystems."/data".depends or [ ])
+    ) "mireo: /data is the /merrick-g/mireo-data bind mount while disk is offline"
     && forceB (lib.hasInfix "insecure,mountpoint)" mireoCfg.services.nfs.server.exports) "mireo: NFS never exports the root filesystem fallback"
     && forceB (
       !(mireoCfg.services.dnsmasq.settings ? enable-tftp)
