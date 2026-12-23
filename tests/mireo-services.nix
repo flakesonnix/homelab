@@ -224,11 +224,17 @@ assert !(builtins.elem 8095 (vm "musicbox").networking.firewall.allowedTCPPorts)
 assert lib.hasInfix "-s 10.8.0.1 --dport 8095" (vm "musicbox").networking.firewall.extraCommands;
 assert lib.hasInfix "10.8.0.35:8095"
   host.services.caddy.virtualHosts."https://music.home.arpa".extraConfig;
-# Gateway retired: music is a plain proxy now (was LAN-bypass + SSO).
-assert
-  !(lib.hasInfix "forward_auth"
-    host.services.caddy.virtualHosts."https://music.home.arpa".extraConfig
-  );
+# musicbox: optional LDAP again (ldap-guard) — LAN guest bypass, off-LAN
+# forward_auth mandatory, /ldap-login triggers the Basic challenge.
+assert lib.hasInfix "forward_auth 127.0.0.1:9099"
+  host.services.caddy.virtualHosts."https://music.home.arpa".extraConfig;
+assert lib.hasInfix "remote_ip 127.0.0.1 ::1 10.8.0.0/24 fd00:cafe:1::/64"
+  host.services.caddy.virtualHosts."https://music.home.arpa".extraConfig;
+assert lib.hasInfix "/ldap-login"
+  host.services.caddy.virtualHosts."https://music.home.arpa".extraConfig;
+assert lib.hasInfix "redir https://music.home.arpa{uri} 308"
+  host.services.caddy.virtualHosts."http://music.home.arpa".extraConfig;
+assert host.systemd.services ? ldap-guard;
 # LLM-only GPU stack (gpu.nix): GTX 1070 permanently on host Ollama;
 # both gaming guests (Linux .38, Windows .40) dropped 2026-12-23, and
 # with them gpu-switch, VFIO passthrough, and the sunshine/steam guest.

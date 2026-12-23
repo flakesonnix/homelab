@@ -6,7 +6,7 @@
 
   * Connection to the homelab LAN or authorised Wi-Fi.
   * [[:en:anleitungen:zertifikate|Internal web CA]] installed in the system and, where needed, [[:en:anleitungen:firefox|Firefox]].
-  * No login is needed on the homelab LAN. Outside it, an SSO account with Musicbox access is still required.
+  * No login is needed on the homelab LAN. Outside it, an LDAP account with Musicbox access is still required.
   * Sound system/mixer powered on; start with low output volume.
 
 ===== Starting the first track =====
@@ -18,7 +18,7 @@
   - In the dialog choose **“Zur Warteschlange”** (add to queue). Guests only append tracks and do not interrupt music already playing.
   - Check track/status information and increase volume gradually.
 
-Choose **“Mit SSO anmelden”** (sign in with SSO) if you want to sign in voluntarily. An authorised SSO account unlocks pause, skip and the other player controls. Without signing in, search, status and adding tracks to the queue remain available.
+Choose **“Mit LDAP anmelden”** (sign in with LDAP) if you want to sign in voluntarily. An authorised LDAP account unlocks pause, skip and the other player controls. Without signing in, search, status and adding tracks to the queue remain available.
 
 **“Direkt abspielen” is only available after signing in and replaces the current queue.** If someone is already listening, choose “Zur Warteschlange” (add to queue) instead. “Abbrechen” (cancel) leaves playback unchanged.
 
@@ -28,7 +28,7 @@ Search and playback sit side by side on desktop and stack on phones. Search need
 
 ===== Queue and controls =====
 
-Guests can only append tracks to the queue. All other controls in the table require SSO sign-in; permissions are also enforced on direct API requests.
+Guests can only append tracks to the queue. All other controls in the table require LDAP sign-in; permissions are also enforced on direct API requests.
 
 ^ Control ^ Effect ^
 | “Zur Warteschlange” | append the new track after existing tracks |
@@ -53,7 +53,7 @@ Not supported: Spotify/Apple Music links, local paths, arbitrary radio streams o
 ===== No sound or “Anfrage fehlgeschlagen” =====
 
   - Certificate warning: check [[:en:anleitungen:firefox|Firefox trust]] rather than ignoring it.
-  - Login page instead of player: check the homelab LAN connection; outside it, SSO sign-in is still required.
+  - Login page instead of player: check the homelab LAN connection; outside it, LDAP sign-in is still required.
   - “Verbinde …” persists: ask for backend/player checks.
   - Track plays but there is no sound: check player volume, mixer channel, main/USB routing and speakers.
   - Only one link fails: try another public single track.

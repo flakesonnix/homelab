@@ -634,8 +634,6 @@ in
         lldap = "${(import ../../../hosts/mireo/vm-ips.nix).lldap}:17170";
         # Alias vhost (same target as jellyfin; DNS CNAME above).
         media = "${(import ../../../hosts/mireo/vm-ips.nix).jellyfin}:8096";
-        # Lightweight web controller in the musicbox VM.
-        music = "${(import ../../../hosts/mireo/vm-ips.nix).musicbox}:8095";
         # Homelab dashboard (Homepage) + startpage alias.
         dash = "${(import ../../../hosts/mireo/vm-ips.nix).dash}:8082";
         start = "${(import ../../../hosts/mireo/vm-ips.nix).dash}:8082";
@@ -673,7 +671,6 @@ in
         start = "${(import ../../../hosts/mireo/vm-ips.nix).dash}:8082";
         vpn = "unix//run/lan-vpn.sock";
         iventoy = "127.0.0.1:26000";
-        music = "${(import ../../../hosts/mireo/vm-ips.nix).musicbox}:8095";
         uptime-kuma = "${(import ../../../hosts/mireo/vm-ips.nix).uptime-kuma}:3001";
         jellyfin = "${(import ../../../hosts/mireo/vm-ips.nix).jellyfin}:8096";
         media = "${(import ../../../hosts/mireo/vm-ips.nix).jellyfin}:8096";
@@ -767,6 +764,68 @@ in
             reverse_proxy ${(import ../../../hosts/mireo/vm-ips.nix).woodpecker}:8000 {
               header_up X-Forwarded-Proto https
               header_up X-Forwarded-Host ci.gelbetasse.org
+            }
+          '';
+          # musicbox WebUI: optional LDAP login (ldap-guard on
+          # 127.0.0.1:9099). LAN guests may queue only; a valid Basic
+          # login (triggered via /ldap-login; legacy /sso/ redirects
+          # there) unlocks full control via Remote-User, off-LAN a
+          # login is mandatory. Browser-supplied identity headers are
+          # stripped; the backend only trusts Remote-User from mireo.
+          "http://music.home.arpa".extraConfig = "redir https://music.home.arpa{uri} 308";
+          "https://music.home.arpa".extraConfig = ''
+            tls ${certs.wildcardCertPath} ${certs.wildcardKeyPath}
+            route {
+              request_header -Remote-User
+              request_header -Remote-Groups
+              request_header -Remote-Email
+              request_header -Remote-Name
+              request_header -X-Forwarded-User
+              request_header -X-Auth-Request-User
+              request_header -X-Auth-Request-Email
+              request_header -X-Auth-Request-Preferred-Username
+              request_header -X-Auth-Request-Groups
+              handle /ldap-login {
+                # route{} pins the order: plain handle{} would run
+                # `redir` before `forward_auth` (directive sorting).
+                route {
+                  forward_auth 127.0.0.1:9099 {
+                    uri /auth
+                    copy_headers Remote-User
+                  }
+                  redir * / 302
+                }
+              }
+              handle /sso/* {
+                redir * /ldap-login 302
+              }
+              @local remote_ip 127.0.0.1 ::1 10.8.0.0/24 fd00:cafe:1::/64
+              handle @local {
+                @hasauth header Authorization "Basic *"
+                reverse_proxy @hasauth 127.0.0.1:9099 {
+                  method GET
+                  rewrite /auth
+                  @authenticated status 2xx
+                  handle_response @authenticated {
+                    request_header Remote-User {rp.header.Remote-User}
+                  }
+                  handle_response {
+                    request_header -Remote-User
+                  }
+                }
+                reverse_proxy ${(import ../../../hosts/mireo/vm-ips.nix).musicbox}:8095 {
+                  header_up -Authorization
+                }
+              }
+              handle {
+                forward_auth 127.0.0.1:9099 {
+                  uri /auth
+                  copy_headers Remote-User
+                }
+                reverse_proxy ${(import ../../../hosts/mireo/vm-ips.nix).musicbox}:8095 {
+                  header_up -Authorization
+                }
+              }
             }
           '';
           # nanobot WebUI: LDAP login (ldap-guard on 127.0.0.1:9099)

@@ -67,7 +67,7 @@ STATIC_ASSETS = {
     ),
 }
 # The guest firewall only permits mireo to reach this service. Identity is
-# injected by its Caddy SSO (oauth2-proxy) gateway, never accepted from arbitrary peers.
+# injected by its Caddy LDAP gateway (ldap-guard), never accepted from arbitrary peers.
 TRUSTED_PROXIES = {"127.0.0.1", "::1", "10.8.0.1", "fd00:cafe:1::1"}
 
 
@@ -505,7 +505,7 @@ def make_handler(socket_path, html, *, monitor_player=False):
                     raise ValueError("Ungültige Anfrage")
                 action = request.get("action")
                 if action != "queue" and self.user() is None:
-                    return self.respond(403, {"error": "Bitte mit SSO anmelden, um den Player zu steuern. Gäste können nur Titel zur Warteschlange hinzufügen."})
+                    return self.respond(403, {"error": "Bitte mit LDAP anmelden, um den Player zu steuern. Gäste können nur Titel zur Warteschlange hinzufügen."})
                 if action in ("play", "queue"):
                     url = request.get("url")
                     if not valid_url(url):

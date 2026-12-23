@@ -146,7 +146,7 @@
 <main>
   <header class="topbar">
     <div class="brand"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 10v4M9 6v12M13 3v18M17 7v10M21 10v4"/></svg></span> musicbox</div>
-    <div class="account"><span id="account-label">Gastmodus</span><a id="sign-in" href="/sso/">Mit SSO anmelden</a></div>
+    <div class="account"><span id="account-label">Gastmodus</span><a id="sign-in" href="/ldap-login">Mit LDAP anmelden</a></div>
   </header>
   <div class="intro"><p class="eyebrow">Zuhause klingt gut</p><h1>Mach’s dir gemütlich.</h1><p>Such dir etwas Schönes aus. Wir kümmern uns um die Musik.</p></div>
   <div class="workspace">
@@ -172,7 +172,7 @@
           </div>
           <div class="volume"><div class="volume-head"><label for="volume">Lautstärke</label><output id="volume-value" for="volume">70 %</output></div><input id="volume" type="range" min="0" max="100" value="70" disabled></div>
         </div>
-        <p id="control-hint" class="control-hint">Als Gast kannst du Titel hinzufügen. Für Pause, Skip und weitere Steuerungen bitte mit SSO anmelden.</p>
+        <p id="control-hint" class="control-hint">Als Gast kannst du Titel hinzufügen. Für Pause, Skip und weitere Steuerungen bitte mit LDAP anmelden.</p>
       </section>
       <section class="panel queue-panel" aria-labelledby="queue-title">
         <div class="section-heading"><div><h2 id="queue-title">Als Nächstes</h2><p id="queue-meta" class="queue-meta">Noch keine Titel</p></div><button id="queue-clear" class="quiet-button" type="button" disabled>Leeren</button></div>
@@ -180,7 +180,7 @@
         <ol id="queue-list" class="queue-list" aria-label="Aktueller und nächste Titel"></ol>
         <p id="queue-empty" class="queue-empty">Deine nächsten Titel erscheinen hier.</p>
       </section>
-      <div class="feedback"><p id="message" role="status"></p><p id="login" hidden><a href="/sso/">Neu anmelden</a></p></div>
+      <div class="feedback"><p id="message" role="status"></p><p id="login" hidden><a href="/ldap-login">Neu anmelden</a></p></div>
     </div>
     <div class="discovery">
       <section class="panel add search-panel" aria-labelledby="search-title">
@@ -376,8 +376,8 @@
   }
   async function api(path, options = {}) {
     const response = await fetch(path, {...options, headers: {Accept: 'application/json', ...options.headers}});
-    // The SSO gateway normally returns 401 for JSON clients; also handle followed login redirects.
-    if (response.status === 401 || (response.redirected && new URL(response.url).pathname.startsWith('/sso/'))) {
+    // The LDAP gateway normally returns 401 for JSON clients; also handle followed login redirects.
+    if (response.status === 401 || (response.redirected && (new URL(response.url).pathname === '/ldap-login' || new URL(response.url).pathname.startsWith('/sso/')))) {
       $('login').hidden = false;
       throw new Error('Anmeldung abgelaufen. Bitte neu anmelden.');
     }
@@ -393,7 +393,7 @@
   }
   async function send(action, extra = {}) {
     if (action !== 'queue' && !canControl) {
-      $('message').textContent = 'Bitte mit SSO anmelden, um den Player zu steuern.';
+      $('message').textContent = 'Bitte mit LDAP anmelden, um den Player zu steuern.';
       return;
     }
     try {

@@ -507,11 +507,12 @@
     protectedHosts = (import ../../network/sso-web.nix).gateway;
   };
 
-  # LDAP basic-auth guard for the nanobot WebUI (Caddy forward_auth on
-  # https://nanobot.home.arpa, settings.nix): binds to LLDAP as the
-  # user and requires admins|users membership. Localhost only.
+  # LDAP basic-auth guard for nanobot + musicbox (Caddy forward_auth on
+  # https://nanobot.home.arpa and https://music.home.arpa, settings.nix):
+  # binds to LLDAP as the user and requires admins|users membership.
+  # Localhost only.
   systemd.services.ldap-guard = {
-    description = "LDAP basic-auth guard for nanobot (Caddy forward_auth)";
+    description = "LDAP basic-auth guard for nanobot/musicbox (Caddy forward_auth)";
     wantedBy = [ "multi-user.target" ];
     after = [ "network.target" ];
     serviceConfig = {

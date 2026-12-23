@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Minimal LDAP basic-auth guard for Caddy forward_auth (nanobot).
+"""Minimal LDAP basic-auth guard for Caddy forward_auth (nanobot, musicbox).
 
 The homelab SSO gateway (Pocket ID oauth2-proxy) is retired, so web
 UIs that need an LDAP login in front get this instead: Caddy calls
@@ -61,6 +61,7 @@ def main() -> int:
     parser.add_argument("--bind-password-file", required=True)
     parser.add_argument("--listen", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=9099)
+    parser.add_argument("--realm", default="homelab-ldap")
     args = parser.parse_args()
 
     with open(args.bind_password_file) as f:
@@ -88,7 +89,7 @@ def main() -> int:
                 self.end_headers()
             else:
                 self.send_response(401)
-                self.send_header("WWW-Authenticate", 'Basic realm="nanobot", charset="UTF-8"')
+                self.send_header("WWW-Authenticate", f'Basic realm="{args.realm}", charset="UTF-8"')
                 self.end_headers()
 
         def log_message(self, fmt, *args):  # keep journal quiet

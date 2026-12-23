@@ -9,8 +9,8 @@ let
   guest = host.microvm.vms.musicbox.config.config;
   certs = import ../lib/certs.nix;
   web = import ../data/network/sso-web.nix;
-  # The fixture auth server must sit on the port the production gateway
-  # vhost forward-auths to (per-groupset oauth2-proxy port).
+  # The fixture auth server must sit on the port the production music
+  # vhost forward-auths to (ldap-guard on mireo, 9099).
   authPort =
     let
       raw =
@@ -29,28 +29,31 @@ let
         [
           "tls ${certs.wildcardCertPath} ${certs.wildcardKeyPath}"
           web.gateway.${name}.upstream
+          (lib.removePrefix "http://" web.gateway.${name}.upstream)
         ]
         [
           "tls internal"
           "http://127.0.0.1:8095"
+          "127.0.0.1:8095"
         ]
         host.services.caddy.virtualHosts."https://${name}".extraConfig;
   };
   authFixture = pkgs.writeText "musicbox-auth-fixture.py" ''
+    import base64
     from http.server import BaseHTTPRequestHandler, HTTPServer
+
+    EXPECTED = "Basic " + base64.b64encode(b"lucy:fixture").decode()
 
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
-            authenticated = self.headers.get("Cookie") == "_oauth2_proxy=fixture-user"
-            denied = self.headers.get("Cookie") == "_oauth2_proxy=denied-group"
-            self.send_response(200 if authenticated else 403 if denied else 401)
+            authenticated = self.headers.get("Authorization") == EXPECTED
+            self.send_response(200 if authenticated else 401)
             if authenticated:
-                self.send_header("X-Auth-Request-User", "lucy")
-                self.send_header("X-Auth-Request-Groups", "users")
                 self.send_header("Remote-User", "lucy")
-                self.send_header("Remote-Groups", "users")
+            else:
+                self.send_header("WWW-Authenticate", 'Basic realm="homelab-ldap", charset="UTF-8"')
             self.end_headers()
-            self.wfile.write(b"SSO login required")
+            self.wfile.write(b"LDAP login required")
 
     HTTPServer(("127.0.0.1", ${authPort}), Handler).serve_forever()
   '';
@@ -135,8 +138,6 @@ pkgs.testers.runNixOSTest {
       virtualHosts = {
         "http://music.home.arpa" = host.services.caddy.virtualHosts."http://music.home.arpa";
         "https://music.home.arpa" = proxy "music.home.arpa";
-        # A second production gateway must still require SSO, even on LAN.
-        "https://wiki.home.arpa" = proxy "wiki.home.arpa";
       };
     };
     systemd.services.test-auth = {
@@ -189,7 +190,7 @@ pkgs.testers.runNixOSTest {
     machine.wait_for_open_port(8123)
     machine.wait_for_open_port(443)
     machine.wait_for_open_port(${authPort})
-    with subtest("LAN and loopback can use the Musicbox without SSO"):
+    with subtest("LAN and loopback can use the Musicbox without login"):
         machine.succeed("curl --noproxy '*' -sSI http://music.home.arpa/ | grep -F 'Location: https://music.home.arpa/'")
         for address, connect in [
             ("127.0.0.1", "127.0.0.1"), ("10.8.0.100", "127.0.0.1"),
@@ -202,21 +203,26 @@ pkgs.testers.runNixOSTest {
             state = json.loads(machine.succeed(curl + " https://music.home.arpa/api/status"))
             assert state["user"] is None and not state["permissions"]["control"], state
             machine.succeed(curl.replace("-kfSs", "-ksS") + " -H 'Content-Type: application/json' -H 'X-Musicbox: 1' -d '{\"action\":\"volume\",\"value\":50}' -o /dev/null -w '%{http_code}' https://music.home.arpa/api/control | grep -Fx 403")
-            authenticated = curl + " -H 'Cookie: _oauth2_proxy=fixture-user'"
+            authenticated = curl + " -u lucy:fixture"
             state = json.loads(machine.succeed(authenticated + " https://music.home.arpa/api/status"))
             assert state["user"] == "lucy" and state["permissions"]["control"], state
             machine.succeed(authenticated + " -H 'Content-Type: application/json' -H 'X-Musicbox: 1' -d '{\"action\":\"volume\",\"value\":50}' https://music.home.arpa/api/control")
         for headers in [
             "-H 'Remote-User: lucy' -H 'Remote-Groups: admins'",
-            "-H 'Cookie: _oauth2_proxy=expired' -H 'Remote-User: lucy'",
-            "-H 'Cookie: _oauth2_proxy=denied-group' -H 'Remote-User: lucy'",
+            "-u lucy:wrong -H 'Remote-User: lucy'",
+            "-u lucy:wrong",
         ]:
             state = json.loads(machine.succeed("curl --noproxy '*' -kfSs " + headers + " https://music.home.arpa/api/status"))
             assert state["user"] is None and not state["permissions"]["control"], state
             machine.succeed("curl --noproxy '*' -ksS " + headers + " -H 'Content-Type: application/json' -H 'X-Musicbox: 1' -d '{\"action\":\"next\"}' -o /dev/null -w '%{http_code}' https://music.home.arpa/api/control | grep -Fx 403")
         machine.succeed("curl --noproxy '*' -ksS -X POST -H 'Content-Type: application/json' -d '{\"action\":\"stop\"}' -o /dev/null -w '%{http_code}' https://music.home.arpa/api/control | grep -Fx 403")
-        machine.succeed("curl --noproxy '*' -ksS -o /dev/null -w '%{http_code}' https://wiki.home.arpa/ | grep -Fx 302")
-    with subtest("non-LAN clients cannot bypass SSO using forwarded headers"):
+        # /ldap-login triggers the Basic challenge; with valid creds it
+        # redirects home (browser then sends creds preemptively).
+        machine.succeed("curl --noproxy '*' -ksS -o /dev/null -D - https://music.home.arpa/ldap-login | grep -iFx 'www-authenticate: Basic realm=\"homelab-ldap\", charset=\"UTF-8\"'")
+        machine.succeed("curl --noproxy '*' -ksS -u lucy:fixture -o /dev/null -w '%{http_code}' https://music.home.arpa/ldap-login | grep -Fx 302")
+        # Legacy /sso/ links (stale clients) redirect to the LDAP login.
+        machine.succeed("curl --noproxy '*' -ksS -o /dev/null -D - https://music.home.arpa/sso/ | grep -i '^location: /ldap-login'")
+    with subtest("non-LAN clients cannot bypass LDAP login using forwarded headers"):
         outsider.start()
         outsider.wait_for_unit("multi-user.target")
         for headers in [
@@ -231,10 +237,10 @@ pkgs.testers.runNixOSTest {
                 outsider.succeed(
                     "curl --noproxy '*' -ksS --connect-to music.home.arpa:443:machine:443 "
                     + headers + " " + options + " -o /dev/null -w '%{http_code}' 'https://music.home.arpa"
-                    + path + "' | grep -Fx 302"
+                    + path + "' | grep -Fx 401"
                 )
         outsider.fail("curl --noproxy '*' -fsS --connect-timeout 3 http://machine:8095/api/status")
-        state = json.loads(outsider.succeed("curl --noproxy '*' -kfSs --connect-to music.home.arpa:443:machine:443 -H 'Cookie: _oauth2_proxy=fixture-user' https://music.home.arpa/api/status"))
+        state = json.loads(outsider.succeed("curl --noproxy '*' -kfSs --connect-to music.home.arpa:443:machine:443 -u lucy:fixture https://music.home.arpa/api/status"))
         assert state["user"] == "lucy" and state["permissions"]["control"], state
     with subtest("auth outages do not block LAN access or open external access"):
         machine.succeed("systemctl stop test-auth.service")
@@ -292,10 +298,10 @@ pkgs.testers.runNixOSTest {
     assert [item["id"] for item in status()["items"]] == [current, third]
     machine.succeed("curl -fsS -X POST -H 'Content-Type: application/json' -H 'X-Musicbox: 1' -H 'Remote-User: lucy' -d '{\"action\":\"volume\",\"value\":42}' http://127.0.0.1:8095/api/control")
     machine.wait_until_succeeds("curl -fsS http://127.0.0.1:8095/api/status | grep '\"volume\": 42'", timeout=30)
-    with subtest("SSO sessions can pause and skip through the production proxy"):
+    with subtest("LDAP logins can pause and skip through the production proxy"):
         machine.succeed("systemctl start test-auth.service")
         machine.wait_for_open_port(${authPort})
-        authenticated = "curl --noproxy '*' -kfSs -H 'Cookie: _oauth2_proxy=fixture-user' -H 'Content-Type: application/json' -H 'X-Musicbox: 1'"
+        authenticated = "curl --noproxy '*' -kfSs -u lucy:fixture -H 'Content-Type: application/json' -H 'X-Musicbox: 1'"
         machine.succeed(authenticated + " -d '{\"action\":\"pause\"}' https://music.home.arpa/api/control")
         assert status()["paused"]
         machine.succeed(authenticated + " -d '{\"action\":\"pause\"}' https://music.home.arpa/api/control")

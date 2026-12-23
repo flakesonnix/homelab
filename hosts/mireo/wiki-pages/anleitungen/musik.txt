@@ -6,7 +6,7 @@
 
   * Verbindung zum Homelab-LAN beziehungsweise freigegebenen WLAN.
   * [[:anleitungen:zertifikate|Interne Web-CA]] im System und gegebenenfalls [[:anleitungen:firefox|Firefox]] installiert.
-  * Im Homelab-LAN ist kein Login nötig. Außerhalb bleibt ein SSO-Konto mit Zugriff auf die Musicbox erforderlich.
+  * Im Homelab-LAN ist kein Login nötig. Außerhalb bleibt ein LDAP-Konto mit Zugriff auf die Musicbox erforderlich.
   * Anlage/Mischpult eingeschaltet; Ausgangslautstärke zunächst niedrig.
 
 ===== Ersten Titel starten =====
@@ -18,7 +18,7 @@
   - Im Dialog **„Zur Warteschlange“** wählen. Gäste hängen Titel nur hinten an und unterbrechen laufende Musik nicht.
   - Titel-/Statusanzeige prüfen und die Lautstärke langsam anheben.
 
-Über **„Mit SSO anmelden“** kannst du dich freiwillig anmelden. Mit einem berechtigten SSO-Konto werden Pause, Skip und die weiteren Player-Steuerungen freigeschaltet. Ohne Anmeldung bleiben Suche, Statusanzeige und das Hinzufügen zur Warteschlange nutzbar.
+Über **„Mit LDAP anmelden“** kannst du dich freiwillig anmelden. Mit einem berechtigten LDAP-Konto werden Pause, Skip und die weiteren Player-Steuerungen freigeschaltet. Ohne Anmeldung bleiben Suche, Statusanzeige und das Hinzufügen zur Warteschlange nutzbar.
 
 **„Direkt abspielen“ ist nur angemeldet verfügbar und ersetzt die aktuelle Warteschlange.** Wenn bereits jemand Musik hört, stattdessen „Zur Warteschlange“ wählen. „Abbrechen“ verändert die Wiedergabe nicht.
 
@@ -28,7 +28,7 @@ Am Desktop stehen Suche und Wiedergabe nebeneinander; auf dem Handy erscheinen s
 
 ===== Warteschlange und Steuerung =====
 
-Gäste dürfen nur Titel zur Warteschlange hinzufügen. Alle weiteren Steuerungen in der Tabelle benötigen eine SSO-Anmeldung; die Rechte werden auch bei direkten API-Anfragen geprüft.
+Gäste dürfen nur Titel zur Warteschlange hinzufügen. Alle weiteren Steuerungen in der Tabelle benötigen eine LDAP-Anmeldung; die Rechte werden auch bei direkten API-Anfragen geprüft.
 
 ^ Element ^ Wirkung ^
 | „Zur Warteschlange“ | neuen Titel hinter die vorhandenen Titel stellen |
@@ -53,7 +53,7 @@ Nicht vorgesehen: Spotify-/Apple-Music-Links, lokale Dateipfade, beliebige Radio
 ===== Kein Ton oder „Anfrage fehlgeschlagen“ =====
 
   - Zertifikatswarnung: [[:anleitungen:firefox|Firefox-Vertrauen]] prüfen, nicht Warnung ignorieren.
-  - Loginseite statt Player: Verbindung zum Homelab-LAN prüfen; außerhalb ist weiterhin eine SSO-Anmeldung nötig.
+  - Loginseite statt Player: Verbindung zum Homelab-LAN prüfen; außerhalb ist weiterhin eine LDAP-Anmeldung nötig.
   - „Verbinde …“ bleibt stehen: Backend/Player prüfen lassen.
   - Titel läuft, aber kein Ton: Playerlautstärke, Mischpultkanal, Main-/USB-Routing und Lautsprecher prüfen.
   - Nur ein Link scheitert: anderen öffentlichen Einzeltitel testen.
