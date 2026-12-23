@@ -12,7 +12,7 @@ Beide autostart=frei (Sleep-Mode, Start bei Bedarf). Gemeinsames Modell: ''qwen2
 
 ===== nanobot =====
 
-Leichter OpenClaw-inspirierter Agent (''pkgs/nanobot/default.nix'', PyPI-sdist inkl. WebUI-Assets; relaxte Versionspins gegen nixpkgs-Stand). Ersetzt die frühere OpenClaw-VM (upstream-Gateway ~1,3–1,8 GiB RSS): 1536 MiB/2 vCPU genügen. Konfiguration (''hosts/mireo/nanobot-microvm.nix''): Ollama OpenAI-kompatibel ''http://10.8.0.1:11434/v1'', WebSocket/WebUI auf :8765 mit Token aus dem First-Boot-Secret (''/var/lib/nanobot/.nanobot/secret.env''), keine Chat-Kanäle. Smoke-testiert 2026-12-23 (''nanobot agent'' gegen GPU-Ollama).
+Leichter OpenClaw-inspirierter Agent (''pkgs/nanobot/default.nix'', PyPI-sdist inkl. WebUI-Assets; relaxte Versionspins gegen nixpkgs-Stand). Ersetzt die frühere OpenClaw-VM (upstream-Gateway ~1,3–1,8 GiB RSS): 1536 MiB/2 vCPU genügen. Konfiguration (''hosts/mireo/nanobot-microvm.nix''): Ollama OpenAI-kompatibel ''http://10.8.0.1:11434/v1'', WebSocket/WebUI auf :8765 mit Token aus dem First-Boot-Secret (''/var/lib/nanobot/.nanobot/secret.env''), keine Chat-Kanäle. Zugriff per SSL über ''https://nanobot.home.arpa'' (Caddy-Wildcard-TLS auf mireo, HTTP wird umgeleitet; Token bleibt app-seitig nötig). Smoke-testiert 2026-12-23 (''nanobot agent'' gegen GPU-Ollama).
 
 ===== OpenClaw =====
 
@@ -21,7 +21,7 @@ Upstream-Agent-Gateway (''openclaw/openclaw'', Token-Auth) — bewusst einfach s
 ===== Betrieb =====
 
   * Inferenz prüfen: ''curl 10.8.0.1:11434/api/ps'' (GPU-Auslastung) bzw. ''nvidia-smi'' auf mireo.
-  * nanobot WebUI: ''http://nanobot.home.arpa:8765'' (Token-Flow über ''/auth/token'').
+  * nanobot WebUI: ''https://nanobot.home.arpa'' (Token-Flow über ''/auth/token'').
   * OpenClaw: per SSH in den Gast, dann ''openclaw agent'' / ''openclaw tui'' (Gateway läuft als eigener Dienst).
   * Modellwechsel = Host-Ollama ''ollama pull <modell>'' + Config in beiden Gästen anpassen (''modelPresets''/ollamaModel).
 
