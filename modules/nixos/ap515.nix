@@ -363,6 +363,9 @@ in
       wants = [ "network-online.target" ];
       serviceConfig = {
         Type = "oneshot";
+        # Writable workdir for the substituted config copy even under
+        # ProtectSystem=strict (which mounts /run read-only).
+        RuntimeDirectory = "ap515";
         LoadCredential = loadCredentials;
         Environment = lib.optional cfg.dryRun "AP515_DRY_RUN=1";
         PrivateTmp = true;
