@@ -33,4 +33,4 @@ The former Purr DSL workflow was removed. Do not treat old generator hooks or ge
 
 Next: [[:en:referenz:befehle|Commands]] · [[:en:betrieb:deployment|Tests and deployment]].
 
-Sources: ''flake.nix'', ''flake/hosts.nix'', ''lib/types.nix'', ''hosts/mireo/host.nix'', ''home/lucy/default.nix''.
+Sources: ''flake.nix'', ''flake/hosts.nix'', ''lib/types.nix'', ''hosts/mireo/host.nix'', ''modules/nixos/home-env.nix''.
