@@ -1,13 +1,13 @@
-# Hydra komplett für die DevOps-microVM (mireo).
-# Ersatz für den Stub in dotfiles modules/nixos/hydra.nix (der aktiviert
-# services.hydra gar nicht). Optionen lucy.services.hydra.* kommen aus
+# Complete Hydra for the devops microVM (mireo).
+# Replacement for the stub in dotfiles modules/nixos/hydra.nix (which does
+# not enable services.hydra at all). Options lucy.services.hydra.* come from
 # modules/nixos/lucy-services.nix (enable/dataDir/databaseName/User/
-# databasePasswordSecret) — hier nur die zusätzlichen Felder.
+# databasePasswordSecret) — only the additional fields live here.
 #
-# Datenbank: Default LOKALE PostgreSQL in dieser VM (Hydra-Modul legt
-# User/DB automatisch an, Peer-Auth ohne Passwortdatei). Optional
-# Shared-Postgres-VM per lucy.services.hydra.postgresHost (dann pgpass
-# aus Secret devops/hydra-db-password, s. README).
+# Database: default LOCAL PostgreSQL in this VM (the Hydra module creates
+# user/DB automatically, peer auth without a password file). Optional
+# shared-postgres VM via lucy.services.hydra.postgresHost (then pgpass
+# from secret devops/hydra-db-password, see README).
 {
   config,
   lib,
@@ -23,14 +23,14 @@ in
     hydraURL = lib.mkOption {
       type = lib.types.str;
       default = "https://hydra.home.arpa";
-      description = "Base URL shown in mails/links (Caddy auf mireo terminiert TLS).";
+      description = "Base URL shown in mails/links (Caddy on mireo terminates TLS).";
     };
 
     postgresHost = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
       default = null;
       example = "10.8.0.28";
-      description = "Shared-PostgreSQL-Host (mireo postgres-VM). null = lokale PG in dieser VM.";
+      description = "Shared PostgreSQL host (mireo postgres VM). null = local PG in this VM.";
     };
 
     builderHost = lib.mkOption {
@@ -38,8 +38,8 @@ in
       default = null;
       example = "p53.home.arpa";
       description = ''
-        Optionaler externer Builder (SSH, x86_64-linux) für schwere Jobs
-        (NixBSD-Console-Image). Ohne: nur lokaler Builder in der VM.
+        Optional external builder (SSH, x86_64-linux) for heavy jobs
+        (NixBSD console image). Without: local builder in the VM only.
       '';
     };
 
@@ -52,13 +52,13 @@ in
     builderKeyFile = lib.mkOption {
       type = lib.types.path;
       default = "/run/secrets/devops/hydra-builder-key";
-      description = "Privater SSH-Schlüssel zum Builder (sops devops/hydra-builder-key).";
+      description = "Private SSH key for the builder (sops devops/hydra-builder-key).";
     };
 
     builderPublicKey = lib.mkOption {
       type = lib.types.str;
       default = "";
-      description = "Host-Key des Builders (ssh-keyscan / vom Builder kopieren).";
+      description = "Builder host key (from ssh-keyscan / copy from the builder).";
     };
 
     ldap = {
@@ -69,7 +69,7 @@ in
       server = lib.mkOption {
         type = lib.types.str;
         default = "ldap://10.8.0.12:3890";
-        description = "LLDAP address (mireo lldap-VM). Plaintext nur im LAN/VLAN.";
+        description = "LLDAP address (mireo lldap VM). Plaintext on the LAN/VLAN only.";
       };
 
       baseDN = lib.mkOption {
@@ -85,19 +85,19 @@ in
       adminGroup = lib.mkOption {
         type = lib.types.str;
         default = "hydra_admin";
-        description = "LLDAP-Gruppe (cn) → Hydra-Rolle admin.";
+        description = "LLDAP group (cn) → Hydra role admin.";
       };
 
       devGroup = lib.mkOption {
         type = lib.types.str;
         default = "hydra_dev";
-        description = "LLDAP-Gruppe (cn) → create-projects/eval-jobset/restart-jobs/cancel-build/bump-to-front.";
+        description = "LLDAP group (cn) → create-projects/eval-jobset/restart-jobs/cancel-build/bump-to-front.";
       };
     };
   };
 
   config = lib.mkIf cfg.enable {
-    # Hydra hört plain auf 3000 (TLS macht Caddy auf mireo davor).
+    # Hydra listens plain on 3000 (Caddy on mireo terminates TLS).
     networking.firewall.allowedTCPPorts = [ 3000 ];
     networking.firewall.interfaces."vm-devops" = {
       allowedTCPPorts = [ 3000 ];
@@ -155,11 +155,11 @@ in
       '';
     };
 
-    # Lokale PG-Daten auf der Hydra-Datenplatte statt Rootfs.
+    # Local PG data on the Hydra data disk instead of the rootfs.
     services.postgresql.dataDir = lib.mkIf (cfg.postgresHost == null) ("${cfg.dataDir}/postgresql");
 
-    # Externer Builder (p53): schwere Cross-Builds (NixBSD-Image) nicht
-    # in der 4-vCPU-VM ackern lassen. Lokal bleibt immer aktivierbar.
+    # External builder (p53): do not let heavy cross-builds (NixBSD image)
+    # pound away in the 4-vCPU VM. Local builder always remains available.
     nix.buildMachines = lib.optional (cfg.builderHost != null) (
       {
         hostName = cfg.builderHost;
@@ -179,9 +179,9 @@ in
       }
     );
 
-    # Secrets aus dem virtiofs-Share stagen (wie im Stub) + abgeleitete
-    # Dateien erzeugen: LLDAP-Bindpasswort-Datei für Config::General
-    # include (relativ zu /var/lib/hydra/hydra.conf) und optional pgpass.
+    # Stage secrets from the virtiofs share (as in the stub) + generate
+    # derived files: LLDAP bind password file for the Config::General
+    # include (relative to /var/lib/hydra/hydra.conf) and optional pgpass.
     systemd.services.hydra-secrets-setup = {
       description = "Stage Hydra secrets from virtiofs share";
       before = [
