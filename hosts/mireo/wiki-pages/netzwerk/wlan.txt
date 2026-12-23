@@ -30,6 +30,7 @@ Noch kein RADIUS-Konto? Dann muss der Admin zuerst eines einrichten (siehe Admin
 | Serverzertifikat | Let’s Encrypt für ''nix2twink.gay'' |
 | Erwarteter Servername | ''nix2twink.gay'' |
 | CA | System-CA-Speicher, kein eigenes RADIUS-CA-Zertifikat nötig |
+| Fast Reconnect | TLS-Session-Resumption über den RADIUS-Cache (8 Stunden gültig); Wiedereinstieg ohne erneute Passwortprüfung |
 
 PEAP/MSCHAPv2 passt nicht zu den gespeicherten Passworthashes der lokalen RADIUS-Konten. Auf den Clients ist keine eigene CA-Datei nötig, weil das Zertifikat öffentlich signiert ist.
 
@@ -136,5 +137,7 @@ Zum Nachschlagen der lokalen AP-Befehle: Im Instant-CLI (''admin''-Anmeldung, ''
 Nutzt ein Controller oder Virtual Controller eine andere Quell-IP als ''10.8.0.141'', muss diese zusätzlich als Client in der RADIUS-Konfiguration eingetragen werden.
 
 Das Admin-Passwort des APs liegt verschlüsselt als ''radius/ap515-admin-pw'' in ''hosts/mireo/secrets.yaml''. Es wird nur für die AP-Oberfläche benötigt; RADIUS nutzt ''radius/ap515-secret''. Beide Secrets nie in Tickets, Chat oder Shell-History kopieren. Das Shared Secret ist im Repository verschlüsselt und wird zur Laufzeit in den Gast gereicht.
+
+Hinweis (Stand 2026-12-23): Das hinterlegte AP-Admin-Passwort wurde vom AP per SSH und Web-Oberfläche abgelehnt – es passt nicht zum Gerät (vermutlich nie auf dem AP gesetzt oder veraltet). Radio-Optimierungen am AP (Kanal, Sendeleistung, Fast Roaming) stehen daher aus, bis auf dem AP ein gültiges Admin-Passwort gesetzt und der SOPS-Wert aktualisiert ist. Außerdem war der FreeRADIUS-Dienst im Gast bis 2026-12-23 gar nicht gestartet (defekte Unit-Konfiguration); das ist behoben (preStart-Skript mit Store-Dateien, fehlende Module ergänzt, abgelehnte Option entfernt, Fast Reconnect aktiviert). Die Enterprise-Association von p53 ist damit noch nicht abschließend verifiziert; bis AP-Admin-Passwort und Association geklärt sind, bleibt die PSK-SSID die Arbeits-SSID.
 
 Quellen: ''hosts/mireo/radius-microvm.nix'', ''modules/nixos/radius-ldap.nix''.

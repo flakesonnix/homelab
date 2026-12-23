@@ -30,6 +30,7 @@ No RADIUS account yet? An admin has to provision one first (see the admin sectio
 | Server certificate | Let's Encrypt for ''nix2twink.gay'' |
 | Expected server name | ''nix2twink.gay'' |
 | CA | system CA store; no dedicated RADIUS CA certificate needed |
+| Fast reconnect | TLS session resumption via the RADIUS cache (valid for 8 hours); rejoining without re-entering the password |
 
 PEAP/MSCHAPv2 does not fit the stored password hashes of the local RADIUS accounts. Clients need no separate CA file because the certificate is publicly signed.
 
@@ -136,5 +137,7 @@ To inspect the local AP state: in the Instant CLI (login as ''admin'', then ''en
 If a controller or virtual controller uses a source IP other than ''10.8.0.141'', add it as another client in the RADIUS configuration.
 
 The AP admin password is stored encrypted as ''radius/ap515-admin-pw'' in ''hosts/mireo/secrets.yaml''. It is only needed to log into the AP interface; RADIUS uses ''radius/ap515-secret'' instead. Never copy either secret into tickets, chat or shell history.
+
+Note (as of 2026-12-23): the stored AP admin password was rejected by the AP over SSH and the web interface – it does not match the device (presumably never set on the AP or outdated). Radio optimizations on the AP (channel, transmit power, fast roaming) are therefore pending until a valid admin password is set on the AP and the sops value is updated. Also, the FreeRADIUS service in the guest was not starting at all until 2026-12-23 (broken unit configuration); that is fixed (preStart script with store files, missing modules added, rejected option removed, fast reconnect enabled). Enterprise association from p53 is not yet fully verified; until the AP admin password and association are resolved, the PSK SSID remains the working SSID.
 
 Sources: ''hosts/mireo/radius-microvm.nix'', ''modules/nixos/radius-ldap.nix''.

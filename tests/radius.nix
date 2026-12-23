@@ -8,11 +8,17 @@ let
   guest = host.microvm.vms.radius.config.config;
   service = guest.systemd.services.freeradius.serviceConfig;
   execPre = service.ExecStartPre or "";
-  configText =
+  execPreText =
     if builtins.isList execPre then
       lib.concatStringsSep "\n" (map toString execPre)
     else
       toString execPre;
+  # Config generation lives in the freeradius preStart script (store
+  # files installed from there); the generated eap/radiusd/site texts
+  # are defined in the module source, so assert those there and the
+  # operational wiring in the script.
+  scriptText = guest.systemd.services.freeradius.preStart or "";
+  moduleText = builtins.readFile ../modules/nixos/radius-ldap.nix;
   loadCreds = lib.concatStringsSep "\n" (map toString (service.LoadCredential or [ ]));
   clients = guest.sops.templates."radius/clients.conf".content or "";
   ap = "aruba-ap515";
@@ -30,16 +36,29 @@ let
     && guest.services.freeradius.enable
     && radiusEnabled
     # EAP-TTLS/PAP against the local users file; no LDAP bind-as-user.
-    && lib.hasInfix "default_eap_type = ttls" configText
-    && lib.hasInfix "Auth-Type := PAP" configText
-    && lib.hasInfix "/run/radius/users" configText
-    && lib.hasInfix "Cleartext-Password" configText
-    && !lib.hasInfix "Auth-Type LDAP" configText
-    && !lib.hasInfix "ldap" (lib.toLower configText)
+    && lib.hasInfix "default_eap_type = ttls" moduleText
+    && lib.hasInfix "Auth-Type := PAP" moduleText
+    && lib.hasInfix "/run/radius/users" moduleText
+    && lib.hasInfix "nix2twink.gay" moduleText
+    && !lib.hasInfix "radius.nix2twink.gay" moduleText
+    && !lib.hasInfix "Auth-Type LDAP" (moduleText + scriptText)
+    # Operational wiring in the preStart script.
+    && lib.hasInfix "Cleartext-Password" scriptText
+    && lib.hasInfix "checkhost nix2twink.gay" scriptText
+    && lib.hasInfix "clients.conf" scriptText
+    && lib.hasInfix "mods/always" scriptText
+    && lib.hasInfix "radiusd" scriptText
+    && lib.hasInfix "-C -d" scriptText
+    && scriptText != ""
+    && !lib.hasInfix "ldap" (lib.toLower scriptText)
     && !lib.hasInfix "ldap" (lib.toLower loadCreds)
-    && lib.hasInfix "nix2twink.gay" configText
-    && !lib.hasInfix "radius.nix2twink.gay" configText
-    && lib.hasInfix "checkhost nix2twink.gay" configText;
+    # Fast reconnect via persisted TLS session cache + hardened ciphers.
+    && lib.hasInfix "tlscache" scriptText
+    && lib.hasInfix "lifetime = 8" moduleText
+    && lib.hasInfix "ECDHE+AESGCM" moduleText
+    # The unit must stay loadable: ExecStartPre is a single-line script
+    # reference, never a multi-line inline bash -c value.
+    && (if builtins.isString execPre then !lib.hasInfix "\n" execPreText else true);
 in
 # Public Let's Encrypt certificate, synced from gelbetasse for both services.
 assert lib.hasInfix "gelbetasse.org" (toString guest.systemd.services.radius-certificates.script);
@@ -51,12 +70,20 @@ assert checkAll;
 pkgs.runCommand "radius-check" { inherit checkAll; } ''
   set -euo pipefail
   echo "=== RADIUS (FreeRADIUS, EAP-TTLS/PAP, local users) ==="
-  configText=${pkgs.writeText "radius-freeradius-execstartpre.txt" configText}
-  grep -q "default_eap_type = ttls" "$configText"
-  grep -q "Auth-Type := PAP" "$configText"
-  grep -q "/run/radius/users" "$configText"
-  grep -q "Cleartext-Password" "$configText"
-  if grep -qi "ldap" "$configText"; then
+  scriptText=${pkgs.writeText "radius-freeradius-prestart.txt" scriptText}
+  moduleText=${pkgs.writeText "radius-ldap-module.txt" moduleText}
+  grep -q "default_eap_type = ttls" "$moduleText"
+  grep -q "Auth-Type := PAP" "$moduleText"
+  grep -q "/run/radius/users" "$moduleText"
+  grep -q "Cleartext-Password" "$scriptText"
+  grep -q "checkhost nix2twink.gay" "$scriptText"
+  grep -q "clients.conf" "$scriptText"
+  grep -q "mods/always" "$scriptText"
+  grep -q -- "-C -d" "$scriptText"
+  grep -q "tlscache" "$scriptText"
+  grep -q "lifetime = 8" "$moduleText"
+  grep -q "ECDHE+AESGCM" "$moduleText"
+  if grep -qi "ldap" "$scriptText"; then
     echo "FAIL: ldap reference in freeradius generated config" >&2
     exit 1
   fi
