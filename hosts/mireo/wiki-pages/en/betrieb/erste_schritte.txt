@@ -2,7 +2,7 @@
 
 ===== As a user =====
 
-  - Connect to the LAN or intended Wi-Fi.
+  - Connect to the LAN or get onto Wi-Fi — SSID, security and sign-in are in the [[:en:netzwerk:wlan|Wi-Fi guide]].
   - Install the public internal CA from a trusted source on the device.
   - Open the [[https://start.home.arpa/|dashboard]].
   - Sign in with a Pocket ID account and passkey; normal services require ''users'' membership.

@@ -20,7 +20,7 @@ Diese Anleitungen richten sich an Benutzer im Homelab. Du musst weder Nix lernen
 
 ===== Wichtige Unterscheidungen =====
 
-Das Web-CA-Zertifikat ist öffentlich und darf installiert werden. Sein privater Schlüssel darf nie verteilt werden. Die RADIUS-CA fürs WLAN ist ein anderer Vertrauensanker.
+Das Web-CA-Zertifikat ist öffentlich und darf installiert werden. Sein privater Schlüssel darf nie verteilt werden. Fürs WLAN wird keine eigene CA installiert: Der RADIUS-Server nutzt ein öffentliches Let’s-Encrypt-Zertifikat für ''nix2twink.gay'' aus dem System-Truststore; Zertifikats- und Servernamenprüfung eingeschaltet lassen, siehe [[:netzwerk:wlan|WLAN]].
 
 Die Musicbox spielt auf der Anlage im Homelab, nicht auf den Lautsprechern deines Browsers. Für die Bedienung genügt auf Ubuntu und Fedora ein Browser; es ist kein zusätzlicher Musikclient nötig.
 

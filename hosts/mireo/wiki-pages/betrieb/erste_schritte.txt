@@ -2,7 +2,7 @@
 
 ===== Als Benutzer =====
 
-  - Mit dem LAN beziehungsweise vorgesehenen WLAN verbinden.
+  - Mit dem LAN verbinden oder ins WLAN kommen — SSID, Sicherheit und Anmeldung stehen in der [[:netzwerk:wlan|WLAN-Anleitung]].
   - Die öffentliche interne CA aus vertrauenswürdiger Quelle auf dem Gerät installieren.
   - [[https://start.home.arpa/|Dashboard]] öffnen.
   - Mit Pocket-ID-Konto und Passkey anmelden; für normale Dienste ist die Gruppe ''users'' erforderlich.

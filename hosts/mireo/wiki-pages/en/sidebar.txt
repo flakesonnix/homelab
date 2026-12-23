@@ -12,6 +12,7 @@
   * [[:en:infrastruktur|Hosts & storage]]
   * [[:en:hosts:microvms|MicroVMs]]
   * [[:en:netzwerk:start|Network]]
+  * [[:en:netzwerk:wlan|Joining Wi-Fi]]
   * [[:en:referenz:adressen|Addresses & ports]]
 
 ===== Operations =====

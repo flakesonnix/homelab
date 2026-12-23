@@ -1,67 +1,41 @@
 ====== Wi-Fi with WPA-Enterprise ======
 
-The RADIUS VM is named ''radius'' and uses ''10.8.0.37''. The configured Aruba AP 515 has ''10.8.0.141''. Authentication checks the password against the local RADIUS accounts in the VM; Pocket ID is not used for this.
+The Aruba AP (''10.8.0.141'') broadcasts two SSIDs: the enterprise SSID ''nix2twink'' for devices with their own RADIUS account and, in parallel, the previous PSK SSID ''AP-solut Vodka''. Sign-in to ''nix2twink'' checks the user password against the local RADIUS accounts in the ''radius'' VM (''10.8.0.37''); Pocket ID is not used for this. The PSK SSID stays until every device runs on ''nix2twink'' and is only then disabled or replaced.
 
-**Status:** The enterprise SSID ''nix2twink'' is configured and active on the AP (''Per User'' authentication, WPA2-AES). The previous PSK SSID ''AP-solut Vodka'' remains in parallel. The AP has the external RADIUS server ''nix2twink-radius'' pointing at ''10.8.0.37'' and a matching ''wlan access-rule nix2twink''.
+===== Joining Wi-Fi =====
+
+That is how a new device gets onto the homelab Wi-Fi:
+
+  - Select the SSID ''nix2twink''. It is broadcast on both radio bands; either one is enough.
+  - Choose security ''WPA2-Enterprise'' / ''802.1X/EAP'', not ''WPA2-Personal/PSK''.
+  - Enter the values from the table below: EAP method ''TTLS'', inner authentication ''PAP'', anonymous identity ''anonymous@nix2twink.gay''.
+  - Give your own RADIUS username **without** a domain, for example ''lucy''. ''lucy@nix2twink.gay'' does not work without additional realm mapping.
+  - Enter the local RADIUS account password. It is a separate password: not the Pocket ID/SSO password for web services and not the access point's shared secret.
+  - Leave CA verification on: use system certificates and expect the exact server name ''nix2twink.gay''. Never accept ''do not verify certificate'' or a mismatched server identity; PAP is intended only inside a validated encrypted TTLS tunnel.
+
+No RADIUS account yet? An admin has to provision one first (see the admin sections below). Until then, the PSK SSID ''AP-solut Vodka'' is the fallback: WPA2-Personal with the shared password obtained from the admin. The PSK password is deliberately not in the wiki. Devices that cannot do WPA-Enterprise also keep using this SSID for now.
 
 ===== Quick profile =====
 
 ^ Field ^ Value ^
-| SSID | ''nix2twink'' (configured on the AP) |
+| SSID | ''nix2twink'' (Enterprise) or ''AP-solut Vodka'' (PSK, transitional) |
 | Security | WPA2-Enterprise / 802.1X, AES/CCMP |
 | EAP method | TTLS |
 | Inner authentication | PAP |
-| Username | local RADIUS username, for example ''lucy'' |
+| Username | local RADIUS username without a domain, for example ''lucy'' |
 | Password | local RADIUS account password, not the AP shared secret |
 | Anonymous identity | ''anonymous@nix2twink.gay'' |
 | RADIUS server | ''10.8.0.37'', UDP 1812 (accounting optionally 1813) |
-| Shared secret | sops key ''radius/ap515-secret'' |
+| Shared secret | sops key ''radius/ap515-secret'' (admins only) |
 | Server certificate | Let's Encrypt for ''nix2twink.gay'' |
 | Expected server name | ''nix2twink.gay'' |
 | CA | system CA store; no dedicated RADIUS CA certificate needed |
 
-**Do not disable CA or server-name verification.** PAP is intended only inside a validated encrypted TTLS tunnel. PEAP/MSCHAPv2 does not fit the stored password hashes of the local RADIUS accounts. Using ''lucy@nix2twink.gay'' as the username does not work without additional realm mapping.
+PEAP/MSCHAPv2 does not fit the stored password hashes of the local RADIUS accounts. Clients need no separate CA file because the certificate is publicly signed.
 
-===== Deploy the server =====
+===== Linux laptop with NetworkManager =====
 
-A successful deploy to mireo is required first:
-
-<code bash>
-# on p53, in the repository
-nix run .#deploy-mireo
-</code>
-
-FreeRADIUS runs in the ''radius'' guest. It fetches the Let's Encrypt certificate and private key over SSH from the Caddy installation on ''gelbetasse.org''. A timer refreshes them every 12 hours and restarts the service when they change. In the guest the files are ''/var/lib/freeradius/tls/nix2twink.gay.crt'' and ''.key''. The private key is readable only by the ''radius'' user and never enters the Nix store.
-
-To verify in the guest:
-
-<code bash>
-ssh root@10.8.0.37
-systemctl status radius-certificates freeradius --no-pager
-openssl x509 -in /var/lib/freeradius/tls/nix2twink.gay.crt -noout -dates -subject -issuer
-</code>
-
-The certificate must match ''nix2twink.gay'', be issued by Let's Encrypt and still be valid. Clients do not need a separate CA file.
-
-===== Configure the Aruba AP515 =====
-
-Setup on the AP is already done. The following values are active; verify them in the Aruba interface under ''Configuration → Networks'' or with ''show network'' and ''show radius-servers'' on the CLI:
-
-  - SSID: ''nix2twink'' (profile name ''nix2twink'', ''Per User'', WPA2-AES).
-  - Authentication server: ''nix2twink-radius'', address ''10.8.0.37'', port UDP ''1812'', accounting UDP ''1813''.
-  - Shared secret: sops key ''radius/ap515-secret''. Do not use the RADIUS user password.
-  - Access rule: ''nix2twink'' permits traffic.
-  - EAP termination on the AP: disabled. TTLS/PAP is negotiated between the client and FreeRADIUS.
-
-To inspect the local AP state: in the Instant CLI (login as ''admin'', then ''enable'') use ''show running-config'', ''show network'' and ''show radius-servers''. The web interface runs at ''https://10.8.0.141:4343''. The AP admin password is stored encrypted as ''radius/ap515-admin-pw'' in sops.
-
-The old PSK SSID ''AP-solut Vodka'' is intentionally still active so devices are not left without Wi-Fi during the switch. Only disable or replace it after laptops and daily devices work on ''nix2twink''. The AP sends RADIUS packets from ''10.8.0.141''. If a controller or virtual controller uses a different source IP, add it as another client in the RADIUS configuration.
-
-The AP admin password is stored encrypted as ''radius/ap515-admin-pw'' in ''hosts/mireo/secrets.yaml''. It is only needed to log into the AP interface; RADIUS uses ''radius/ap515-secret'' instead. Never copy either secret into tickets, chat or shell history.
-
-===== Configure a laptop with NetworkManager =====
-
-NetworkManager is enabled on the P53. Example with the SSID ''nix2twink'' and connection name ''nix2twink-home'':
+On a laptop with NetworkManager, create the connection as an example with the SSID ''nix2twink'' and the connection name ''nix2twink-home''; replace ''lucy'' with your own RADIUS username:
 
 <code bash>
 nmcli connection add type wifi ifname '*' \
@@ -87,12 +61,38 @@ nmcli connection show nix2twink-home
 nmcli connection modify nix2twink-home 802-1x.identity lucy
 </code>
 
-Android, iOS and other clients use the same values: EAP-TTLS, inner PAP, username without domain, local RADIUS account password, server name ''nix2twink.gay'' and the normal system certificates.
+===== Android and iOS =====
+
+Android and iOS use the same values: SSID ''nix2twink'' as WPA2-Enterprise, EAP-TTLS with inner PAP, username without a domain, local RADIUS account password, anonymous identity ''anonymous@nix2twink.gay'', use system certificates, and domain/server name ''nix2twink.gay''.
+
+Android asks for these fields one by one when connecting (''EAP method'', ''Phase 2 authentication'', ''CA certificate'', ''Domain'', ''Anonymous identity''). On iOS, selecting the SSID opens the enterprise sign-in; only accept a presented certificate if it is issued for ''nix2twink.gay'' by Let's Encrypt.
+
+===== Check that you are on the LAN =====
+
+After connecting, the device must receive a LAN address (commonly from the DHCP pool ''10.8.0.100–10.8.0.199'') and resolve homelab names:
+
+<code bash>
+nmcli device status                                     # Wi-Fi connected, SSID nix2twink
+ip -br address                                          # received a 10.8.0.x address
+getent ahosts wiki.home.arpa                            # DNS resolves
+curl -I --max-time 10 https://wiki.home.arpa/           # HTTP 302 to SSO sign-in
+</code>
+
+If no LAN address arrives, see [[:en:hilfe:netzwerk|Network help]]. A connection to the PSK SSID shows ''AP-solut Vodka'' in the first command instead.
 
 ===== Troubleshooting =====
 
-  - Do SSID, EAP TTLS and inner PAP match?
-  - Is the server name exactly ''nix2twink.gay'' and the certificate valid?
+Check on the client first:
+
+  - Selected SSID ''nix2twink'' with WPA2-Enterprise, not the PSK SSID ''AP-solut Vodka''?
+  - EAP method ''TTLS'' and inner authentication ''PAP'' (not PEAP/MSCHAPv2)?
+  - Username without ''@nix2twink.gay'', and the RADIUS account password instead of the Pocket ID/SSO or AP password?
+  - Server name exactly ''nix2twink.gay'', CA verification on, certificate valid and device clock correct?
+  - Does the RADIUS account exist at all? Without an admin-provisioned account every sign-in fails.
+  - On Linux also read the logs: ''journalctl -u NetworkManager --no-pager -n 100''.
+
+Then check the infrastructure:
+
   - Is the local RADIUS account provisioned, and does its sign-in work?
   - Does the AP send from ''10.8.0.141'' to ''.37'' with the correct shared secret?
   - Did ''radius-certificates.service'' succeed and did FreeRADIUS load the certificate?
@@ -100,4 +100,41 @@ Android, iOS and other clients use the same values: EAP-TTLS, inner PAP, usernam
 
 Never put real credentials into password-testing command lines, shell history or tickets.
 
-Sources: ''hosts/mireo/radius-microvm.nix''.
+===== Deploy the server (admin) =====
+
+A successful deploy to mireo is required first:
+
+<code bash>
+# on p53, in the repository
+nix run .#deploy-mireo
+</code>
+
+FreeRADIUS runs in the ''radius'' guest. It fetches the Let's Encrypt certificate and private key over SSH from the Caddy installation on ''gelbetasse.org''. A timer refreshes them every 12 hours and restarts the service when they change. In the guest the files are ''/var/lib/freeradius/tls/nix2twink.gay.crt'' and ''.key''. The private key is readable only by the ''radius'' user and never enters the Nix store.
+
+To verify in the guest:
+
+<code bash>
+ssh root@10.8.0.37
+systemctl status radius-certificates freeradius --no-pager
+openssl x509 -in /var/lib/freeradius/tls/nix2twink.gay.crt -noout -dates -subject -issuer
+</code>
+
+The certificate must match ''nix2twink.gay'', be issued by Let's Encrypt and still be valid.
+
+===== Configure the Aruba AP515 (admin) =====
+
+Setup on the AP is already done. The following values are active; verify them in the Aruba interface under ''Configuration → Networks'' or with ''show network'' and ''show radius-servers'' on the CLI:
+
+  - SSID: ''nix2twink'' (profile name ''nix2twink'', ''Per User'', WPA2-AES).
+  - Authentication server: ''nix2twink-radius'', address ''10.8.0.37'', port UDP ''1812'', accounting UDP ''1813''.
+  - Shared secret: sops key ''radius/ap515-secret''. Do not use the RADIUS user password.
+  - Access rule: ''nix2twink'' permits traffic.
+  - EAP termination on the AP: disabled. TTLS/PAP is negotiated between the client and FreeRADIUS.
+
+To inspect the local AP state: in the Instant CLI (login as ''admin'', then ''enable'') use ''show running-config'', ''show network'' and ''show radius-servers''. The web interface runs at ''https://10.8.0.141:4343''. The AP admin password is stored encrypted as ''radius/ap515-admin-pw'' in sops.
+
+If a controller or virtual controller uses a source IP other than ''10.8.0.141'', add it as another client in the RADIUS configuration.
+
+The AP admin password is stored encrypted as ''radius/ap515-admin-pw'' in ''hosts/mireo/secrets.yaml''. It is only needed to log into the AP interface; RADIUS uses ''radius/ap515-secret'' instead. Never copy either secret into tickets, chat or shell history.
+
+Sources: ''hosts/mireo/radius-microvm.nix'', ''modules/nixos/radius-ldap.nix''.

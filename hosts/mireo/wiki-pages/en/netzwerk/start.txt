@@ -15,7 +15,7 @@
   * [[:en:netzwerk:dns|DNS and DHCP]] — local names, AdGuard and reservations.
   * [[:en:netzwerk:ipv6|IPv6]] — ULA, NAT66 and prepared prefix delegation.
   * [[:en:netzwerk:https|HTTPS and SSO gateway]] — certificates, proxy and sign-in.
-  * [[:en:netzwerk:wlan|WPA-Enterprise / RADIUS]] — access point and client settings.
+  * [[:en:netzwerk:wlan|WPA-Enterprise / RADIUS]] — joining Wi-Fi, access point and client settings.
   * [[:en:netzwerk:fernzugriff|Remote access]] — SSH, Tailscale and public forwarding.
   * [[:en:netzwerk:pxe|PXE]] — netboot and installation precautions.
 

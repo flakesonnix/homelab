@@ -20,7 +20,7 @@ These guides are for homelab users. You do not need to learn Nix or administer t
 
 ===== Important distinctions =====
 
-The web CA certificate is public and may be installed. Its private key must never be distributed. The RADIUS CA for Wi-Fi is a different trust anchor.
+The web CA certificate is public and may be installed. Its private key must never be distributed. Wi-Fi needs no separate CA of its own: the RADIUS server uses a public Let's Encrypt certificate for ''nix2twink.gay'' from the system trust store; leave certificate and server-name verification on, see [[:en:netzwerk:wlan|Wi-Fi]].
 
 Musicbox plays on the homelab sound system, not through your browser's speakers. On Ubuntu and Fedora, controlling it requires only a browser, not an additional music client.
 

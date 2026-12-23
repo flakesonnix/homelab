@@ -12,6 +12,7 @@
   * [[:infrastruktur|Hosts & Speicher]]
   * [[:hosts:microvms|MicroVMs]]
   * [[:netzwerk:start|Netzwerk]]
+  * [[:netzwerk:wlan|Ins WLAN kommen]]
   * [[:referenz:adressen|Adressen & Ports]]
 
 ===== Betrieb =====

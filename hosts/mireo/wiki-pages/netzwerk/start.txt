@@ -15,7 +15,7 @@
   * [[:netzwerk:dns|DNS und DHCP]] — lokale Namen, AdGuard und Reservierungen.
   * [[:netzwerk:ipv6|IPv6]] — ULA, NAT66 und vorbereitete Präfixdelegation.
   * [[:netzwerk:https|HTTPS und SSO-Gateway]] — Zertifikate, Proxy und Anmeldung.
-  * [[:netzwerk:wlan|WPA-Enterprise / RADIUS]] — Access Point und Client-Einstellungen.
+  * [[:netzwerk:wlan|WPA-Enterprise / RADIUS]] — ins WLAN kommen, Access Point und Client-Einstellungen.
   * [[:netzwerk:fernzugriff|Fernzugriff]] — SSH, Tailscale und öffentliche Weiterleitungen.
   * [[:netzwerk:pxe|PXE]] — Netboot und Installationsvorsicht.
 
