@@ -49,9 +49,11 @@ in
     "jellyfin.home.arpa".upstream = "http://${ips.jellyfin}:8096";
     "media.home.arpa".upstream = "http://${ips.jellyfin}:8096";
     "hydra.home.arpa".upstream = "http://${ips.woodpecker}:3000";
+    # LDAP login (Pocket ID) in front; nanobot's own token still guards
+    # the websocket channel behind it.
+    "nanobot.home.arpa".upstream = "http://${ips.nanobot}:8765";
   };
   native = {
-    "nanobot.home.arpa".upstream = "http://${ips.nanobot}:8765";
     "grafana.home.arpa".upstream = "http://${ips.grafana}:3000";
     # LLDAP UI only; the directory itself (3890/6360) is for smolkitten SSSD.
     "lldap.home.arpa".upstream = "http://${ips.lldap}:17170";
