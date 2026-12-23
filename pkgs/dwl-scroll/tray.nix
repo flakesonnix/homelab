@@ -16,6 +16,11 @@ let
         'gtk_layer_set_exclusive_zone(gtk_window, 0);' \
         'gtk_layer_set_exclusive_zone(gtk_window, -1);'
     '';
+    # waybar's utils test execls $SHELL; the build env's shell path is
+    # not in this builder's sandbox closure (ENOENT -> utils FAIL).
+    preCheck = (old.preCheck or "") + ''
+      export SHELL="${lib.getExe pkgs.bash}"
+    '';
   });
   config = pkgs.writeText "dwl-scroll-tray.json" (
     builtins.toJSON {
