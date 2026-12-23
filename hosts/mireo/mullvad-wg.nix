@@ -18,7 +18,9 @@ let
       confFile = "${secretDir}/wg.conf";
     in
     {
-      description = "Generate Mullvad WireGuard config for ${if forLan then "the LAN" else "nixarr"}";
+      description = "Generate Mullvad WireGuard config for ${
+        if forLan then "the LAN" else baseNameOf secretDir
+      }";
       wantedBy = [ "multi-user.target" ];
       after = [ "network-online.target" ];
       wants = [ "network-online.target" ];
@@ -114,6 +116,11 @@ in
   systemd.tmpfiles.rules = [ "d ${nixarrDir} 0700 root root - -" ];
 
   systemd.services.mullvad-wg-conf = provision nixarrDir "se-sto-wg-001" false;
+  # NanoClaw guest: own keypair, conf shared read-only into the guest
+  # (microvm@nanoclaw requires this unit, see nanoclaw-microvm.nix).
+  systemd.services.mullvad-nanoclaw-conf =
+    provision "/var/lib/microvms/nanoclaw/wg" "se-sto-wg-001"
+      false;
   systemd.services.mullvad-lan-conf = (provision lanDir lanRelay true) // {
     wantedBy = [ ];
   };

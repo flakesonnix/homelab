@@ -23,8 +23,8 @@ Die Gäste laufen mit QEMU auf mireo und sind über Taps mit ''br0'' verbunden. 
 | musicbox | 10.8.0.35 | 512 | mpv und Websteuerung, USB-Audio |
 | wiki | 10.8.0.36 | 256 | DokuWiki |
 | radius | 10.8.0.37 | 256 | FreeRADIUS / LDAP |
-| gaming | 10.8.0.38 | 8192 | Steam + Sunshine, Autostart aus (''gpu-switch gaming'') |
-| openclaw | 10.8.0.39 | 2304 | Autostart aus (Sleep-Mode; ''systemctl start microvm@openclaw'') |
+| nanoclaw | 10.8.0.38 | 4096 | Docker-Agenten, Mullvad-Egress, LDAP-Login; Autostart aus |
+| nanobot | 10.8.0.39 | 1536 | Autostart aus (Sleep-Mode; ''systemctl start microvm@nanobot'') |
 
 ===== Persistenz und Adressen =====
 

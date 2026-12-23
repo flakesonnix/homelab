@@ -1,0 +1,32 @@
+====== LLM on mireo (host Ollama + nanobot + NanoClaw) ======
+
+The GTX 1070 (Pascal) serves **LLM inference only**: host Ollama (''legacy_580'' + CUDA 12.9/sm_61, ''hosts/mireo/gpu.nix'') on ''10.8.0.1:11434'' (br0/LAN only). Both gaming guests (Linux microVM .38, Windows VM .40) were dropped on 2026-12-23 — with them ''gpu-switch'', VFIO passthrough, and the IOMMU kernel params; the card stays permanently on the NVIDIA driver.
+
+Two lightweight agent guests talk to host Ollama:
+
+^ Guest ^ Address ^ Purpose ^ Start ^
+| ''nanobot'' microVM | 10.8.0.39 | HKUDS/nanobot (Python, single gateway process, WebUI :8765 with token) | ''systemctl start microvm@nanobot'' |
+| ''nanoclaw'' microVM | 10.8.0.38 | nanocoai/nanoClaw host + Docker agent containers, terminal-only | ''systemctl start microvm@nanoclaw'' |
+
+Both have autostart off (sleep mode, start on demand). Shared model: ''qwen2.5-coder:7b-instruct-q4_K_M'' (only pulled host model, 16k context).
+
+===== nanobot =====
+
+Lightweight OpenClaw-inspired agent (''pkgs/nanobot/default.nix'', PyPI sdist incl. WebUI assets; relaxed version pins against nixpkgs). Replaces the former OpenClaw VM (upstream gateway ~1.3-1.8 GiB RSS): 1536 MiB/2 vCPU are enough. Config (''hosts/mireo/nanobot-microvm.nix''): Ollama OpenAI-compatible ''http://10.8.0.1:11434/v1'', WebSocket/WebUI on :8765 with token from the first-boot secret (''/var/lib/nanobot/.nanobot/secret.env''), no chat channels. Smoke-tested 2026-12-23 (''nanobot agent'' against GPU Ollama).
+
+===== NanoClaw =====
+
+Container-isolated agents (one Docker container per agent, Claude Code harness). Local at zero API cost via Ollama: the agent points ''ANTHROPIC_BASE_URL'' at ''http://10.8.0.1:11434'' (Anthropic-compatible endpoint, upstream ''docs/ollama.md''); ''api.anthropic.com'' is blocked via ''blockedHosts''. Setup runs at first boot inside the guest (''nanoclaw-setup.service'': source copy from the store, ''pnpm install'', build, ''setup:auto'' with ''NANOCLAW_SKIP=channel,auth,gateway,timezone,verify,first-chat'', terminal agent + container image build; log: ''/var/lib/nanoclaw/setup.log'').
+
+  * **Mullvad:** the guest runs a full tunnel (own WireGuard keypair, host-provisioned like nixarr, ''mullvad-wg.nix'' → ''/var/lib/microvms/nanoclaw/wg''). LAN destinations (Ollama, LLDAP, SSH return path) stay direct via specific routes; all other agent-container egress exits via Mullvad. DNS inside the tunnel: 10.64.0.1.
+  * **LDAP:** guest logins via SSSD against LLDAP (''ldap://10.8.0.12:3890'', base ''dc=home,dc=arpa'', only the ''linux-users'' group; bind password via env substitution from the host-rendered secret share). SSH as an LDAP user or root (stable host keys) works.
+  * **OpenCode Go subscription:** the key is the sops secret ''nanoclaw/opencode-go-key'' in ''hosts/mireo/secrets.yaml'' (host render service copies it into the guest share ''/run/secrets/nanoclaw/opencode-go.key''; setup stores it as ''/var/lib/nanoclaw/opencode-go.key''). Add it via ''sops hosts/mireo/secrets.yaml'' → under ''nanoclaw:'' set ''opencode-go-key'' to your OpenCode Go key, save, deploy mireo. The OpenCode harness in NanoClaw is activated with it via ''ncl'' in the guest (the terminal agent itself uses Ollama until then).
+
+===== Operations =====
+
+  * Check inference: ''curl 10.8.0.1:11434/api/ps'' (GPU load) or ''nvidia-smi'' on mireo.
+  * nanobot WebUI: ''http://nanobot.home.arpa:8765'' (token flow via ''/auth/token'').
+  * NanoClaw terminal agent: SSH into the guest (root or LDAP user), then ''ncl''.
+  * Model change = host Ollama ''ollama pull <model>'' + adjust both guests' configs.
+
+Sources: ''hosts/mireo/gpu.nix'', ''hosts/mireo/nanobot-microvm.nix'', ''hosts/mireo/nanoclaw-microvm.nix'', ''pkgs/nanobot/default.nix''.

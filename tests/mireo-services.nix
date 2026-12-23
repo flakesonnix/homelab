@@ -181,81 +181,42 @@ assert lib.hasInfix "remote_ip 127.0.0.1 ::1 10.8.0.0/24 fd00:cafe:1::/64"
   host.services.caddy.virtualHosts."https://music.home.arpa".extraConfig;
 assert lib.hasInfix "forward_auth"
   host.services.caddy.virtualHosts."https://music.home.arpa".extraConfig;
-# Gaming VM + host GPU stack (gpu.nix): GTX 1070 time-shared between
-# VFIO passthrough (gaming) and host Ollama (nvidia); gpu-switch swaps.
-assert !host.microvm.vms.gaming.autostart;
-assert
-  (vm "gaming").microvm.qemu.extraArgs == [
-    "-device"
-    "vfio-pci,host=01:00.0,id=gpu0"
-    "-device"
-    "vfio-pci,host=01:00.1,id=gpu0audio"
-  ];
-assert (vm "gaming").services.sunshine.enable && (vm "gaming").programs.steam.enable;
-assert (vm "gaming").programs.gamemode.enable;
-assert (vm "gaming").users.users.lucy.shell.pname == "fish";
-assert lib.all (n: lib.any (p: p.pname == n) (vm "gaming").environment.systemPackages) [
-  "git"
-  "helix"
-  "emacs-pgtk"
-  "neovim"
-  "fzf"
-  "bat"
-  "eza"
-  "ripgrep"
-  "fd"
-  "jq"
-  "alacritty"
-  "heroic"
-  "lutris"
-  "protonup-qt"
-  "mangohud"
-  "gamescope"
-  "vesktop"
-];
+# LLM-only GPU stack (gpu.nix): GTX 1070 permanently on host Ollama;
+# both gaming guests (Linux .38, Windows .40) dropped 2026-12-23, and
+# with them gpu-switch, VFIO passthrough, and the sunshine/steam guest.
+assert !(host.microvm.vms ? gaming);
+assert !(host.microvm.vms ? windows-gaming);
+assert !lib.any (p: p ? name && lib.hasPrefix "gpu-switch" p.name) host.environment.systemPackages;
 assert !(host.systemd.services ? pixiecore); # disabled (iVentoy): no dangling unit without ExecStart
-# Fortnite FPS guide (adapted for microVM/Pascal; no nixos-eac/lanzaboote,
-# no nvidia.open): epic-games wrapper, 10 GiB shader caches on /srv/games.
-assert lib.any (p: lib.hasPrefix "epic-games" (p.name or ""))
-  (vm "gaming").environment.systemPackages;
-assert (vm "gaming").environment.variables.__GL_SHADER_DISK_CACHE_SIZE == "10737418240";
-assert
-  (vm "gaming").environment.variables.__GL_SHADER_DISK_CACHE_PATH == "/srv/games/epic/shader-cache";
-assert (vm "gaming").environment.variables.MESA_SHADER_CACHE_MAX_SIZE == "10G";
-assert (vm "gaming").environment.variables.MESA_SHADER_CACHE_DIR == "/srv/games/epic/mesa-cache";
-assert !(vm "gaming").systemd.services ? performance-power-profile; # guest ppd has no "performance" profile (verified live)
-assert lib.any (r: lib.hasInfix "/srv/games/epic/shader-cache" r)
-  (vm "gaming").systemd.tmpfiles.rules;
-assert lib.any (r: lib.hasInfix "com.epicgames.eglv2" r && lib.hasPrefix "L " r)
-  (vm "gaming").systemd.tmpfiles.rules; # launcher state persisted off ephemeral home
-assert !(vm "gaming").hardware.nvidia.open; # Pascal GTX 1070: closed legacy_580 only
-assert (vm "gaming").services.xserver.desktopManager.cinnamon.enable;
-assert (vm "gaming").services.displayManager.defaultSession == "cinnamon";
-assert !(vm "gaming").services.xserver.windowManager.openbox.enable;
-# Sunshine in the guest: unwrapped binary (capSysAdmin off) so
-# LD_LIBRARY_PATH reaches libcuda for NVENC; tray disabled via oneshot.
-assert !(vm "gaming").services.sunshine.capSysAdmin;
-assert
-  (vm "gaming").systemd.user.services.sunshine.environment.LD_LIBRARY_PATH
-  == "/run/opengl-driver/lib";
-assert (vm "gaming").systemd.services ? sunshine-conf;
-assert lib.hasInfix "/home/lucy/.config/sunshine"
-  (vm "gaming").systemd.services.sunshine-conf.unitConfig.RequiresMountsFor;
-assert lib.elem "vfio" host.users.users.microvm.extraGroups;
+# nanobot guest (replaces openclaw): lightweight gateway, sleep mode.
+assert !host.microvm.vms.nanobot.autostart && !host.microvm.vms.nanoclaw.autostart;
+assert (vm "nanobot").microvm.mem == 1536 && (vm "nanobot").microvm.vcpu == 2;
+assert (vm "nanobot").users.users.nanobot.isSystemUser;
 assert lib.any (
-  v: v.image == "gaming-data.img" && v.mountPoint == "/srv/games" && v.size == 65536
-) (vm "gaming").microvm.volumes;
-assert lib.any (
-  v: v.image == "sunshine-data.img" && v.mountPoint == "/home/lucy/.config/sunshine" && v.size == 256
-) (vm "gaming").microvm.volumes;
+  v: v.image == "nanobot-data.img" && v.mountPoint == "/var/lib/nanobot" && v.size == 4096
+) (vm "nanobot").microvm.volumes;
+assert lib.any (p: lib.hasPrefix "nanobot-ai" (p.name or ""))
+  (vm "nanobot").environment.systemPackages;
+# NanoClaw guest (.38, former gaming slot): Docker agents, Mullvad
+# full tunnel with LAN bypass, SSSD/LDAP logins, Ollama env patching.
+assert (vm "nanoclaw").microvm.mem == 4096 && (vm "nanoclaw").microvm.vcpu == 2;
+assert (vm "nanoclaw").virtualisation.docker.enable;
+assert
+  (vm "nanoclaw").networking.wg-quick.interfaces.nanoclawwan.configFile == "/run/mullvad/wg.conf";
+assert lib.hasInfix "ldap://10.8.0.12:3890" (vm "nanoclaw").services.sssd.config;
+assert lib.hasInfix "linux-users" (vm "nanoclaw").services.sssd.config;
+assert lib.hasInfix "ANTHROPIC_BASE_URL" (vm "nanoclaw").systemd.services.nanoclaw-setup.script;
+assert lib.hasInfix "NANOCLAW_SKIP=channel" (vm "nanoclaw").systemd.services.nanoclaw-setup.script;
+assert host.systemd.services ? mullvad-nanoclaw-conf;
+assert host.sops.secrets ? "nanoclaw/opencode-go-key";
 assert host.services.ollama.enable;
 assert lib.hasInfix "-DCMAKE_CUDA_ARCHITECTURES='61'" host.services.ollama.package.preBuild;
 assert lib.hasInfix "-DOLLAMA_LLAMA_BACKENDS=cuda_v12" host.services.ollama.package.preBuild;
 assert lib.elem 11434 host.networking.firewall.interfaces.br0.allowedTCPPorts;
 assert !host.services.ollama.openFirewall;
-assert lib.elem "intel_iommu=on" host.boot.kernelParams;
+assert !lib.elem "intel_iommu=on" host.boot.kernelParams; # no VFIO consumers left
 assert lib.elem "nouveau" host.boot.blacklistedKernelModules;
-assert lib.elem "vfio_pci" host.boot.kernelModules;
+assert !lib.elem "vfio_pci" host.boot.kernelModules;
 assert builtins.any (p: p ? name && lib.hasInfix "nvidia" p.name) host.boot.extraModulePackages;
 assert lib.elem "nvidia" host.boot.initrd.kernelModules;
 # RAM audit 2026-12-14: zram swap + measured VM right-sizing.
@@ -284,8 +245,8 @@ assert (vm "lldap").microvm.mem == 384;
 assert (vm "radius").microvm.mem == 256;
 # network-services is a retired empty stub: not imported (IP reserved).
 assert !(host.microvm.vms ? "network-services");
-# OpenClaw sleeps until manually started (no channels configured).
-assert !host.microvm.vms.openclaw.autostart;
+# nanobot/nanoclaw sleep until manually started (no channels configured).
+assert !host.microvm.vms.nanobot.autostart && !host.microvm.vms.nanoclaw.autostart;
 # Guests: systemd-resolved enabled — networkd hands it the DNS servers
 # and resolved owns /etc/resolv.conf; without it guests get a
 # nameserver-less resolv.conf (glibc falls back to 127.0.0.1, silently
@@ -315,9 +276,7 @@ assert (
   ) == 16000
 );
 assert !(host.services.uptime-kuma-sync.monitors ? network-services);
-assert builtins.any (
-  p: p ? name && lib.hasPrefix "gpu-switch" p.name
-) host.environment.systemPackages;
+assert !lib.any (p: p ? name && lib.hasPrefix "gpu-switch" p.name) host.environment.systemPackages; # gpu-switch dropped with the gaming guests
 assert dashboardTiles."LAN-VPN".href == "https://vpn.home.arpa/";
 assert host.lucy.services.sso.protectedHosts."vpn.home.arpa".allowedGroups == [ "admins" ];
 assert lib.hasInfix "unix//run/lan-vpn.sock"

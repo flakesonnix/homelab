@@ -219,9 +219,6 @@
   # insecure. Version hier explizit erlauben; bei flake-update prüfen.
   nixpkgs.config.permittedInsecurePackages = [
     "jitsi-meet-1.0.9365"
-    # OpenClaw VM (hosts/mireo/openclaw-microvm.nix): nixpkgs flags it
-    # because an LLM parses untrusted content with full system access.
-    "openclaw-2026.10.5"
   ];
 
   # Retain the credential for the existing seeded LDAP account; the host

@@ -902,9 +902,8 @@ in
   };
 
   # --- NFS export /data ---
-  # The untrusted Windows gaming guest (.40, windows-gaming.nix) is
-  # explicitly excluded: the export is rw-as-lucy for the whole LAN,
-  # which is fine for trusted NixOS guests but not for a hostile guest.
+  # The export is rw-as-lucy for trusted LAN ranges only (the former
+  # untrusted Windows gaming guest at .40 was dropped 2026-12-23).
   services.nfs.server = {
     enable = true;
     exports = ''

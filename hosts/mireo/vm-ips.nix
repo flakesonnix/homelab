@@ -37,9 +37,8 @@
   wiki = "10.8.0.36";
   # FreeRADIUS (WPA-Enterprise for the Aruba AP).
   radius = "10.8.0.37";
-  gaming = "10.8.0.38";
-  openclaw = "10.8.0.39";
-  # Windows 11 gaming VM (libvirt guest on br0, see windows-gaming.nix).
-  # MAC follows the deterministic formula: 02:00:00:10:08:28 (0x28=40).
-  windows-gaming = "10.8.0.40";
+  # .38 reused 2026-12-23 by nanoclaw (former gaming microVM slot);
+  # .40 (former windows-gaming) stays freed.
+  nanoclaw = "10.8.0.38";
+  nanobot = "10.8.0.39";
 }

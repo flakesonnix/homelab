@@ -1254,7 +1254,6 @@ in
   builders-unit = buildersUnit;
   uptime-kuma = import ./uptime-kuma.nix { inherit pkgs lib self; };
   mireo-services = import ./mireo-services.nix { inherit pkgs lib self; };
-  windows-gaming = import ./windows-gaming.nix { inherit pkgs lib self; };
   lldap = import ./lldap.nix { inherit pkgs lib self; };
   paperless = import ./paperless.nix { inherit pkgs lib self; };
   dokuwiki = import ./dokuwiki.nix { inherit pkgs lib self; };
@@ -1333,7 +1332,7 @@ in
   eval-sharing = import ./eval-sharing.nix { inherit pkgs lib self; };
   microvm-eval-sharing = import ./microvm-eval-sharing.nix { inherit pkgs lib self; };
   fxsync-proxy = import ./fxsync-proxy.nix { inherit pkgs lib self; };
-  openclaw = import ./openclaw.nix { inherit pkgs lib self; };
+  nanobot = import ./nanobot.nix { inherit pkgs lib self; };
   ssh-activation = import ./ssh-activation.nix { inherit pkgs lib self; };
   iventoy-pxe =
     let
