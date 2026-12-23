@@ -137,7 +137,7 @@
             type = lib.types.path;
             default = "/var/lib/iventoy";
           };
-          # Weekly timer fetching/updating the common ISOs into
+          # Daily timer fetching/updating the common ISOs into
           # <dataDir>/iso (scripts/iventoy-fetch-isos.sh).
           autoFetchIsos = lib.mkOption {
             type = lib.types.bool;

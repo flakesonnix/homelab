@@ -99,6 +99,7 @@ in
           pkgs.findutils
           pkgs.gnugrep
           pkgs.util-linux
+          pkgs.unzip
         ]
       );
       serviceConfig = {
@@ -113,7 +114,7 @@ in
     systemd.timers.iventoy-fetch-isos = lib.mkIf cfg.autoFetchIsos {
       wantedBy = [ "timers.target" ];
       timerConfig = {
-        OnCalendar = "weekly";
+        OnCalendar = "daily";
         RandomizedDelaySec = "1h";
         # Not Persistent: a catch-up run must not join the switch
         # transaction (multi-GB downloads would stall activation).

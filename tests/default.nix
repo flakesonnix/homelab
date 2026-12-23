@@ -586,11 +586,12 @@ let
       !(iventoyEnabled.systemd.timers ? iventoy-fetch-isos)
     ) "iventoy: no fetch timer by default"
     && forceB (
-      iventoyFetchEnabled.systemd.timers.iventoy-fetch-isos.timerConfig.OnCalendar == "weekly"
+      iventoyFetchEnabled.systemd.timers.iventoy-fetch-isos.timerConfig.OnCalendar == "daily"
       && iventoyFetchEnabled.systemd.timers.iventoy-fetch-isos.timerConfig.Persistent == false
       && lib.hasInfix "curl" iventoyFetchEnabled.systemd.services.iventoy-fetch-isos.environment.PATH
+      && lib.hasInfix "unzip" iventoyFetchEnabled.systemd.services.iventoy-fetch-isos.environment.PATH
       && lib.hasInfix "iventoy-fetch-isos.sh" iventoyFetchEnabled.systemd.services.iventoy-fetch-isos.serviceConfig.ExecStart
-    ) "iventoy: weekly ISO fetch timer when enabled";
+    ) "iventoy: daily ISO fetch timer when enabled";
   checkMireoOptionalData =
     let
       setup = mireoCfg.systemd.services.mireo-data-setup;
