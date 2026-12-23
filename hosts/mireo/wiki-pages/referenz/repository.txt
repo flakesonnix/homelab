@@ -33,4 +33,4 @@ Der frühere Purr-DSL-Weg wurde entfernt. Keine alten Generator-Hooks oder gener
 
 Weiter: [[:referenz:befehle|Befehle]] · [[:betrieb:deployment|Tests und Deployment]].
 
-Quellen: ''flake.nix'', ''flake/hosts.nix'', ''lib/types.nix'', ''hosts/mireo/host.nix'', ''home/lucy/default.nix''.
+Quellen: ''flake.nix'', ''flake/hosts.nix'', ''lib/types.nix'', ''hosts/mireo/host.nix'', ''modules/nixos/home-env.nix''.
