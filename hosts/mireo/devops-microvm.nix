@@ -34,10 +34,15 @@
         }
         {
           # Writable /nix/store overlay upper (see writableStoreOverlay
-          # below). Build outputs from Hydra land here.
+          # below). Build outputs from Hydra land here. 32G filled up
+          # 100% within a day of nixbsd builds (uploaded NARs) —
+          # grown live to 64G via truncate+VM restart+resize2fs on
+          # 2026-12-24 (nix-var-db-setup re-runs resize2fs each boot,
+          # so future spec bumps apply without manual steps); guest
+          # nix.gc below keeps it from refilling.
           image = "hydra-nix-overlay.img";
           mountPoint = "/nix/.rw-store";
-          size = 32768;
+          size = 65536;
         }
       ];
       shares = [
@@ -92,7 +97,13 @@
           wantedBy = [ "local-fs.target" ];
           serviceConfig.Type = "oneshot";
           serviceConfig.RemainAfterExit = true;
-          script = "install -d -m 0755 /nix/.rw-store/var/nix/db";
+          # /dev/vdc = overlay volume (3rd volume in spec order).
+          # Grows the fs after a host-side image truncate + VM
+          # restart; no-op when already at device size.
+          script = ''
+            resize2fs /dev/vdc >/dev/null 2>&1 || true
+            install -d -m 0755 /nix/.rw-store/var/nix/db
+          '';
         };
         systemd.mounts = [
           {
@@ -104,6 +115,13 @@
             requires = [ "nix-var-db-setup.service" ];
           }
         ];
+        # Uploaded build outputs accumulate on the overlay volume;
+        # collect unreachable paths weekly so it cannot refill.
+        nix.gc = {
+          automatic = true;
+          dates = "weekly";
+          options = "--delete-older-than 14d";
+        };
         imports = [
           (import ../../modules/nixos/woodpecker.nix)
           (import ../../modules/nixos/hydra.nix)

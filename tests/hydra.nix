@@ -60,6 +60,13 @@ assert guest.microvm.writableStoreOverlay == "/nix/.rw-store";
 assert lib.any (
   volume: volume.image == "hydra-nix-overlay.img" && volume.mountPoint == "/nix/.rw-store"
 ) guest.microvm.volumes;
+# Overlay filled 100% within a day of nixbsd uploads (32G): spec size
+# must stay ahead of the live-grown image, guest GC reclaims weekly.
+assert lib.any (
+  volume: volume.image == "hydra-nix-overlay.img" && volume.size == 65536
+) guest.microvm.volumes;
+assert guest.nix.gc.automatic;
+assert lib.hasInfix "--delete-older-than 14d" guest.nix.gc.options;
 assert guest.systemd.services.nix-daemon.enable;
 assert guest.systemd.sockets.nix-daemon.enable;
 assert toString guest.lucy.services.hydra.builderTokenFile == "/run/hydra-secrets/hydra-builder-token";
