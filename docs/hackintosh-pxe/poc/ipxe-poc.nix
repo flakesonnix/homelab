@@ -1,11 +1,17 @@
-# PoC iPXE (snp.efi) mit eingebettetem Skript: DHCP (QEMU-usernet) -> HTTP-sanboot.
-{ pkgs }:
+# iPXE (snp.efi) mit eingebettetem Skript: DHCP -> sanboot OpenCore
+# vom HTTP-Image. Default-URL = Caddy auf mireo (/data/pxe, s.
+# architecture.md §9); fuer QEMU-usernet z. B.
+# sanbootUrl = "http://10.0.2.2:18080/disk.img" uebergeben.
+{
+  pkgs,
+  sanbootUrl ? "http://10.8.0.1/boot/hackintosh/disk.img",
+}:
 let
-  embedScript = pkgs.writeText "poc-boot.ipxe" ''
+  embedScript = pkgs.writeText "hackintosh-boot.ipxe" ''
     #!ipxe
     dhcp net0 || goto shell
-    sanhook http://10.0.2.2:18080/disk.img || goto shell
-    exit
+    sanboot --filename \EFI\OC\OpenCore.efi ${sanbootUrl} || goto shell
+    goto shell
     :shell
     shell
   '';

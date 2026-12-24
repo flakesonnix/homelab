@@ -184,3 +184,29 @@ Boot auf smolkitten (CSM-aus-Falle für Legacy-Fedora beachten, Agent F/C7).
 - **Phase 7:** Integration auf mireo nach Gates in §6, HW-Test Stufe C auf
   smolkitten, Abnahme gegen DoD (Pixiecore-Klausel korrigiert: Status quo =
   deaktiviert bleibt, iVentoy-Ersatz funktionsgleich dokumentiert).
+
+## 9. One-Shot-Entscheidung (2026-12-23)
+
+Zweck ist nur die einmalige macOS-Installation auf smolkitten — danach
+wird PXE nicht weiterbetrieben. Phasen 3–5 (NixOS-Modul, Profil-Image-
+Build als Service, CLI) werden dafür **nicht** gebaut. Lieferweg ist
+der PoC-Stand auf der echten Config:
+
+- `poc/build-image.sh` baut ohne Args aus `../hackintosh-h110/{EFI,installer}`
+  (Repo-Root-relativ) ein GPT-Image mit **einer** FAT32-ESP: EFI +
+  `BaseSystem.dmg`/`.chunklist` im ESP-Root (ersetzt das FAT32-p2-Layout
+  aus §4; Picker-Sichtbarkeit per QEMU-Lokalboot verifiziert). Einzige
+  Patch-Änderung: `Misc/Debug/Target=0` (RO-ESP, §4.3) +
+  `Serial/Init=true` für Headless-Verifikation. Serien werden **nicht**
+  ins dotfiles-Git kopiert — die Quelle bleibt der h110-Checkout.
+- `poc/ipxe-poc.nix` sanbootet per Default von Caddy auf mireo:
+  `http://10.8.0.1/boot/hackintosh/disk.img` (= `/data/pxe/hackintosh/`
+  auf mireos Rootfs, §1 — bis zur `/data`-Rückkehr dort ablegen).
+- Manuelle mireo-Schritte (kein Modul): `disk.img` nach
+  `/data/pxe/hackintosh/` kopieren, `snp.efi` als iVentoy-Bootfile
+  eintragen (genau ein ProxyDHCP-Owner bleibt iVentoy, §1/§6.1), an
+  smolkitten BIOS-Checkliste aus dem h110-README (CSM aus, Secure Boot
+  aus, Above-4G an), Kabel in Intel-I218-V, PXE-Boot (F11/F12).
+- Nach der Installation wird die h110-EFI auf die ESP der SanDisk-SSD
+  kopiert und lokal gebootet (h110-README Schritt 5) — die
+  Netzwerk-EFI ist danach totes Inventar und wird nicht gepflegt.
