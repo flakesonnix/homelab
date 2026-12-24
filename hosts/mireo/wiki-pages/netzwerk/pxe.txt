@@ -19,6 +19,10 @@ iVentoy speichert seine Konfiguration erst nach dem ersten Start über die Webob
 
 Secure Boot hängt von Firmware und Bootkette des Clients ab; bei Problemen nicht pauschal Secure Boot auf allen Geräten ausschalten.
 
+===== macOS/OpenCore (ThinkPad P53) =====
+
+Für den P53-Hackintosh liegt ein OpenCore-ESP-Image (EFI + Sequoia-Recovery) unter ''/data/pxe/oc/esp-p53.img'' (nur EFI: ''esp-p53-oc.img''), gebaut aus dem Repo ''hackintosh-p53'' (''pxe/build-esp.sh'' läuft auf mireo in ''/data/pxe/oc-src''). Das PXE-Menü (''/data/pxe/menu.ipxe'', Quelle ''hosts/pxe-desktop/menu.ipxe'') mountet das Image per iPXE und chained ''BOOTX64.efi'' daraus. Aufruf am Gerät: iVentoy-iPXE-Shell (''Ctrl+B'') → ''chain http://10.8.0.1/boot/menu.ipxe'' → Eintrag „macOS OpenCore + Recovery“. Secure Boot am P53 dafür aus.
+
 ===== Diagnose auf mireo =====
 
 <code bash>
