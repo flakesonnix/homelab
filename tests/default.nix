@@ -656,7 +656,11 @@ let
       forceB (
         unit.bindsTo == [ ]
         && unit.unitConfig.StopPropagatedFrom == [ "data.mount" ]
-        && !(unit.unitConfig ? RequiresMountsFor)
+        # Upstream jellyfin now sets RequiresMountsFor on its /var/lib
+        # state dirs — harmless (rootfs, always mounted). Only a /data
+        # entry would hard-require the data mount and defeat the
+        # skip-when-unmounted ConditionPathIsMountPoint gate below.
+        && !(lib.any (p: lib.hasPrefix "/data" p) (unit.unitConfig.RequiresMountsFor or [ ]))
         && lib.elem "data.mount" unit.after
         && lib.elem "mireo-data-setup.service" unit.requires
         && lib.elem "mireo-data-setup.service" unit.after

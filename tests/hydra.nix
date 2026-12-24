@@ -41,6 +41,14 @@ in
 #    and aborted every nixbsd-p53 step as "unsupported" (2026-12-24).
 #    The p53 builder must advertise x86_64-freebsd (drv `system` of
 #    the cross target) or FreeBSD steps match no machine either.
+# 8. Guest Nix DB lived on the tmpfs rootfs: forgotten at every VM
+#    reboot, evaluator-materialised .drvs unregistered -> queue
+#    runner aborts fresh builds as "GC'ed". Bind-mount the DB onto
+#    the writable store overlay volume (nix-var-db-setup + mount).
+# 9. woodpecker-server restart-looped with 200/CHDIR: upstream
+#    DynamicUser+StateDirectoryMode=0700 vs root-owned 0750 server/
+#    dir on the volume. Static woodpecker user (like the agent) +
+#    post-mount chown in woodpecker-secrets-setup.
 assert guest.services.hydra.enable;
 assert guest.services.postgresql.enable;
 assert guest.services.postgresql.dataDir == "/data/hydra/postgresql";
@@ -101,6 +109,19 @@ assert lib.hasInfix "/bin/hydra-create-user lucy"
 assert host.sops.secrets ? "devops/hydra-admin-password";
 assert lib.hasInfix "http://127.0.0.1:3000/project/nixbsd-p53"
   guest.systemd.services.hydra-declarative-project.script;
+# Failure mode 8: Nix DB persisted on the overlay volume.
+assert lib.any (
+  m: m.where == "/nix/var/nix/db" && m.what == "/nix/.rw-store/var/nix/db" && m.type == "none"
+) guest.systemd.mounts;
+assert guest.systemd.services ? "nix-var-db-setup";
+assert lib.hasInfix "install -d -m 0755 /nix/.rw-store/var/nix/db"
+  guest.systemd.services.nix-var-db-setup.script;
+# Failure mode 9: woodpecker-server runs as static user, dirs chowned
+# after the volume mount by woodpecker-secrets-setup.
+assert guest.systemd.services.woodpecker-server.serviceConfig.User == "woodpecker";
+assert guest.systemd.services.woodpecker-server.serviceConfig.DynamicUser == false;
+assert lib.hasInfix "install -d -o woodpecker -g woodpecker -m0750 /data/woodpecker/server"
+  guest.systemd.services.woodpecker-secrets-setup.script;
 pkgs.runCommand "hydra-check" { } ''
   touch "$out"
 ''

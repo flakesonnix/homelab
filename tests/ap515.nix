@@ -47,6 +47,11 @@ let
     && builtins.hasAttr "radius/ap515-admin-pw" host.sops.secrets
     && builtins.hasAttr "radius/ap515-secret" host.sops.secrets
     && (timer.OnUnitActiveSec or "") == cfg.applyInterval
+    # OnActiveSec, not OnBootSec: activation restarts the timer and
+    # OnBootSec (long past) would fire the apply instantly during
+    # switch-to-configuration, failing the whole switch (exit 4).
+    && (timer.OnActiveSec or "") == "2min"
+    && !(timer ? OnBootSec)
     && (timer.Unit or "") == "ap515-apply.service";
 in
 assert checkAll;

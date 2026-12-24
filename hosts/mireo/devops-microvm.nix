@@ -69,6 +69,35 @@
         # overlay volume but become unregistered — wipe/recreate the
         # overlay volume when it accumulates orphans.
         microvm.writableStoreOverlay = "/nix/.rw-store";
+        # Persist the guest Nix DB on the overlay volume. Without it
+        # the DB (tmpfs rootfs) is forgotten at every VM reboot:
+        # evaluator-materialised .drv files stay on the volume but
+        # unregistered, and the queue runner aborts fresh builds as
+        # "GC'ed" until the jobsetevals cache is manually reset.
+        # nix-var-db-setup runs after local-fs (volume mounted) and
+        # creates the source dir — tmpfiles would run before the
+        # volume mount and be shadowed by it (same trap as the
+        # Hydra PG dir in modules/nixos/hydra.nix).
+        systemd.services.nix-var-db-setup = {
+          description = "Create persistent Nix DB directory on the writable store overlay volume";
+          after = [ "local-fs.target" ];
+          requires = [ "local-fs.target" ];
+          before = [ "nix-daemon.socket" ];
+          wantedBy = [ "multi-user.target" ];
+          serviceConfig.Type = "oneshot";
+          serviceConfig.RemainAfterExit = true;
+          script = "install -d -m 0755 /nix/.rw-store/var/nix/db";
+        };
+        systemd.mounts = [
+          {
+            what = "/nix/.rw-store/var/nix/db";
+            where = "/nix/var/nix/db";
+            type = "none";
+            options = "bind";
+            after = [ "nix-var-db-setup.service" ];
+            requires = [ "nix-var-db-setup.service" ];
+          }
+        ];
         imports = [
           (import ../../modules/nixos/woodpecker.nix)
           (import ../../modules/nixos/hydra.nix)

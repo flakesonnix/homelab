@@ -65,6 +65,14 @@ in
         createHome = false;
         description = "Woodpecker local agent";
       };
+      groups.woodpecker = { };
+      users.woodpecker = {
+        isSystemUser = true;
+        group = "woodpecker";
+        home = "${cfg.dataDir}/server";
+        createHome = false;
+        description = "Woodpecker server";
+      };
     };
 
     services.woodpecker-server = {
@@ -82,10 +90,20 @@ in
     };
 
     # Server state on the woodpecker data volume instead of /var/lib.
+    # Static user like the agent below: upstream's DynamicUser +
+    # StateDirectoryMode=0700 cannot CHDIR into the volume's server/
+    # dir (owned root:root 0750 from image creation; the dynamic
+    # mapped uid gets "others" = no permissions) and restart-looped
+    # forever with 200/CHDIR. Ownership of the on-volume dirs is
+    # fixed after the mounts by woodpecker-secrets-setup (tmpfiles
+    # rules run before the volume mount and are shadowed by it).
     systemd.services.woodpecker-server = {
       after = lib.mkAfter [ "woodpecker-secrets-setup.service" ];
       requires = [ "woodpecker-secrets-setup.service" ];
       serviceConfig = {
+        User = lib.mkForce "woodpecker";
+        DynamicUser = lib.mkForce false;
+        PrivateUsers = lib.mkForce false;
         StateDirectory = lib.mkForce "${cfg.dataDir}/server";
         WorkingDirectory = lib.mkForce "${cfg.dataDir}/server";
       };
@@ -141,6 +159,10 @@ in
       };
       script = ''
         set -eu
+        # Fix on-volume dir ownership (pre-existing dirs are root-owned;
+        # tmpfiles above ran before the volume mount and was shadowed).
+        install -d -o woodpecker -g woodpecker -m0750 ${cfg.dataDir}/server
+        install -d -o woodpecker-agent -g woodpecker-agent -m0750 ${cfg.dataDir}/agent
         mkdir -p ${secretsDir}
         for f in woodpecker-agent-secret woodpecker-grpc-secret github-oauth-client-id github-oauth-client-secret; do
           install -D -o root -g root -m0400 "/run/secrets/devops/$f" "${secretsDir}/$f"
@@ -159,7 +181,7 @@ in
 
     systemd.tmpfiles.rules = [
       "d ${cfg.dataDir} 0755 root root - -"
-      "d ${cfg.dataDir}/server 0750 root root - -"
+      "d ${cfg.dataDir}/server 0750 woodpecker woodpecker - -"
       "d ${cfg.dataDir}/agent 0750 woodpecker-agent woodpecker-agent - -"
     ];
   };

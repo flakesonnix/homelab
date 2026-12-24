@@ -386,7 +386,7 @@ in
         CRED=/run/credentials/ap515-apply.service
         RUN=/run/ap515
         install -d -m 0700 "$RUN"
-        trap 'rm -rf "$RUN"' EXIT
+        trap 'rm -rf "$RUN"/* 2>/dev/null || true' EXIT
 
         if [ "''${AP515_DRY_RUN:-}" = "1" ]; then
           echo "ap515-apply: dry-run, desired Instant config (secrets are placeholders):"
@@ -423,13 +423,17 @@ in
           exit 1
         }
 
+        # The AP closes swarm.cgi responses with RST instead of FIN:
+        # curl exits 56 (recv error) even when the full XML body was
+        # received. Judge by the body, not the transport exit code.
         resp=$(curl -sk -m 20 -X POST \
           --data-urlencode "opcode=login" \
           --data-urlencode "user=${cfg.adminUser}" \
           --data-urlencode "passwd=$(cat "$CRED/admin-password")" \
           --data-urlencode "ip=127.0.0.1" \
           --data-urlencode "refresh=false" \
-          "$AP/swarm.cgi") || fail "login request failed (AP unreachable at $AP?)"
+          "$AP/swarm.cgi" 2>/dev/null) || true
+        [ -n "$resp" ] || fail "login request failed (AP unreachable at $AP?)"
         sid=$(printf '%s' "$resp" | sed -n 's/.*<sid>\([^<]*\)<\/sid>.*/\1/p' | head -n 1)
         [ -n "$sid" ] || fail "AP login failed for user ${cfg.adminUser} (sops key ${cfg.adminPasswordSopsKey} does not match the AP?)"
         logout() {
@@ -437,7 +441,7 @@ in
             --data-urlencode "sid=$sid" --data-urlencode "ip=127.0.0.1" \
             "$AP/swarm.cgi" >/dev/null 2>&1 || true
         }
-        trap 'logout; rm -rf "$RUN"' EXIT
+        trap 'logout; rm -rf "$RUN"/* 2>/dev/null || true' EXIT
 
         resp=$(curl -sk -m 60 -X POST \
           --data-urlencode "opcode=config" \
@@ -446,7 +450,8 @@ in
           --data-urlencode "refresh=false" \
           --data-urlencode "nocache=1" \
           --data-urlencode "cmd@$SCRIPT" \
-          "$AP/swarm.cgi") || fail "config push request failed"
+          "$AP/swarm.cgi" 2>/dev/null) || true
+        [ -n "$resp" ] || fail "config push request failed (no response from AP)"
         case "$resp" in
           *"<error>"*|*"Invalid Session"*)
             fail "AP rejected the configuration push" "$resp" ;;
@@ -460,7 +465,8 @@ in
           --data-urlencode "ip=127.0.0.1" \
           --data-urlencode "refresh=false" \
           --data-urlencode "nocache=1" \
-          "$AP/swarm.cgi") || fail "verification request failed"
+          "$AP/swarm.cgi" 2>/dev/null) || true
+        [ -n "$show_resp" ] || fail "verification request failed (no response from AP)"
         essids=(${concatMapStringsSep " " (s: lib.escapeShellArg s.essid) cfg.ssids})
         for essid in "''${essids[@]}"; do
           printf '%s' "$show_resp" | grep -q -- "$essid" \
@@ -473,7 +479,14 @@ in
     systemd.timers.ap515-apply = {
       wantedBy = [ "timers.target" ];
       timerConfig = {
-        OnBootSec = "2min";
+        # OnActiveSec (from timer start), NOT OnBootSec: activation
+        # restarts this timer on every switch, and with OnBootSec the
+        # boot-relative trigger is long past -> fires instantly during
+        # switch-to-configuration -> a failed apply (AP unreachable /
+        # sops pw mismatch) fails the whole switch (exit 4) and
+        # deploy-rs rolls back. 2min after timer start keeps the
+        # boot behaviour and clears the activation window.
+        OnActiveSec = "2min";
         OnUnitActiveSec = cfg.applyInterval;
         RandomizedDelaySec = "30s";
         Unit = "ap515-apply.service";
