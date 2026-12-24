@@ -106,6 +106,11 @@ in
         PrivateUsers = lib.mkForce false;
         StateDirectory = lib.mkForce "${cfg.dataDir}/server";
         WorkingDirectory = lib.mkForce "${cfg.dataDir}/server";
+        # Absolute StateDirectory on the data volume is NOT auto-bound
+        # writable under ProtectSystem=strict (only /var/lib defaults
+        # are): without this the server starts but sqlite creation in
+        # the state dir fails EROFS ("unable to open database file").
+        ReadWritePaths = [ "${cfg.dataDir}/server" ];
       };
     };
 

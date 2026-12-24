@@ -129,6 +129,8 @@ assert guest.systemd.services.woodpecker-server.serviceConfig.User == "woodpecke
 assert guest.systemd.services.woodpecker-server.serviceConfig.DynamicUser == false;
 assert lib.hasInfix "install -d -o woodpecker -g woodpecker -m0750 /data/woodpecker/server"
   guest.systemd.services.woodpecker-secrets-setup.script;
+assert lib.elem "/data/woodpecker/server"
+  guest.systemd.services.woodpecker-server.serviceConfig.ReadWritePaths;
 pkgs.runCommand "hydra-check" { } ''
   touch "$out"
 ''
