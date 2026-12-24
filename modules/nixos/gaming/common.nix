@@ -44,6 +44,17 @@
       description = "Enable MangoHud performance overlay support.";
     };
 
+    xone.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = ''
+        Enable xone for Xbox One/Series accessories incl. the wireless
+        dongle (USB 045e:02fe). Blacklists mt76x2u and xpad (upstream
+        modprobe.conf; real MT76x2 USB Wi-Fi sticks and Xbox 360 pads
+        are then unsupported).
+      '';
+    };
+
     platformOptimizations = lib.mkOption {
       type = lib.types.bool;
       default = true;

@@ -136,6 +136,12 @@ assert lib.assertMsg (
     p: p.drvPath == cfg.boot.kernelPackages.v4l2loopback.drvPath
   ) cfg.boot.extraModulePackages
 ) "OBS virtual camera must retain its kernel module";
+assert lib.assertMsg (
+  cfg.lucy.gaming.xone.enable
+  && lib.any (p: p.drvPath == cfg.boot.kernelPackages.xone.drvPath) cfg.boot.extraModulePackages
+  && lib.elem "mt76x2u" cfg.boot.blacklistedKernelModules
+  && lib.elem "xpad" cfg.boot.blacklistedKernelModules
+) "Xbox wireless dongle (045e:02fe) must use xone_dongle, not mt76x2u (reset loop)";
 pkgs.runCommand "desktop-regressions"
   {
     nativeBuildInputs = [
@@ -165,6 +171,9 @@ pkgs.runCommand "desktop-regressions"
     test ! -e ${cfg.boot.kernelPackages.v4l2loopback}/lib/modules/${cfg.boot.kernelPackages.kernel.modDirVersion}/modules.dep
     ${pkgs.kmod}/bin/modinfo -b ${cfg.system.modulesTree} \
       -k ${cfg.boot.kernelPackages.kernel.modDirVersion} v4l2loopback >/dev/null
+    ${pkgs.kmod}/bin/modinfo -b ${cfg.system.modulesTree} \
+      -k ${cfg.boot.kernelPackages.kernel.modDirVersion} xone_dongle >/dev/null
+    ls ${cfg.hardware.firmware}/lib/firmware/xone_dongle_02fe.bin*
 
     ${pkgs.shellcheck}/bin/shellcheck --shell=bash ${drmScript}
 
