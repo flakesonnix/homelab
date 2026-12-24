@@ -47,6 +47,13 @@
   };
   sops.secrets."cachix/agent-token" = { };
 
+  # Shared Hydra queue-runner gRPC token (value also in mireo's
+  # secrets.yaml; consumed by services.hydra-builder on this host).
+  sops.secrets."devops/hydra-builder-token" = {
+    owner = "hydra-builder";
+    mode = "0400";
+  };
+
   hq.audio.streamTo = "";
 
   # Scraped by the grafana microvm on mireo (10.8.0.2)

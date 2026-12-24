@@ -6,6 +6,7 @@
 let
   host = self.nixosConfigurations.mireo.config;
   guest = host.microvm.vms.devops.config.config;
+  p53 = self.nixosConfigurations.p53.config;
   setupScript = guest.systemd.services.hydra-secrets-setup.script;
 in
 # Hydra must be able to start in the devops microVM. Failure modes from
@@ -22,6 +23,24 @@ in
 #    marker on the ephemeral rootfs while PGDATA persists on /data —
 #    the marker must be symlinked onto the data volume, and the marker
 #    target touched when role+DB already exist (hydra-db-marker).
+# 5. Every secret hydra-secrets-setup stages from the virtiofs share
+#    must also be DECLARED as a sops secret on the mireo host
+#    (data/hosts/mireo/services.nix) — the encrypted key existing in
+#    secrets.yaml is not enough, sops-nix only decrypts declared
+#    secrets. devops/hydra-admin-password was undeclared (2026-12-24:
+#    install "cannot stat" -> start-limit-hit -> hydra-server dead,
+#    WebUI 502, queue-runner never built the nixbsd-p53 jobs).
+# 6. hydra-declarative-project runs hydra-create-user from the Hydra
+#    package by absolute path — the unit's PATH only carries curl/jq,
+#    a bare `hydra-create-user` exits 127.
+# 7. Current Hydra queue runner ignores Nix build-machine files
+#    (services.hydra.buildMachinesFiles removed): builders run
+#    services.hydra-builder and dial OUT via gRPC to
+#    queueRunner.grpc (bind 0.0.0.0:50051, tokenPaths auth). With the
+#    old nix.buildMachines/SSH config the runner had machinesCount=0
+#    and aborted every nixbsd-p53 step as "unsupported" (2026-12-24).
+#    The p53 builder must advertise x86_64-freebsd (drv `system` of
+#    the cross target) or FreeBSD steps match no machine either.
 assert guest.services.hydra.enable;
 assert guest.services.postgresql.enable;
 assert guest.services.postgresql.dataDir == "/data/hydra/postgresql";
@@ -35,10 +54,23 @@ assert lib.any (
 ) guest.microvm.volumes;
 assert guest.systemd.services.nix-daemon.enable;
 assert guest.systemd.sockets.nix-daemon.enable;
-assert toString guest.lucy.services.hydra.builderKeyFile == "/run/hydra-secrets/hydra-builder-key";
+assert toString guest.lucy.services.hydra.builderTokenFile == "/run/hydra-secrets/hydra-builder-token";
 assert lib.hasInfix
-  "install -D -o hydra -g hydra -m0400 /run/secrets/devops/hydra-builder-key /run/hydra-secrets/hydra-builder-key"
+  "install -D -o hydra-queue-runner -g hydra -m0440 /run/secrets/devops/hydra-builder-token /run/hydra-secrets/hydra-builder-token"
   setupScript;
+# Failure mode 7: runner must be reachable + authenticated for builders.
+assert guest.services.hydra.queueRunner.grpc.address == "0.0.0.0";
+assert lib.elem 50051 guest.networking.firewall.allowedTCPPorts;
+assert map toString guest.services.hydra.queueRunner.settings.tokenPaths == [
+  "/run/hydra-secrets/hydra-builder-token"
+];
+assert host.sops.secrets ? "devops/hydra-builder-token";
+# Builder side (p53): gRPC agent advertising the FreeBSD cross target.
+assert p53.services.hydra-builder.enable;
+assert p53.services.hydra-builder.queueRunnerAddr == "http://10.8.0.17:50051";
+assert lib.elem "x86_64-freebsd" p53.services.hydra-builder.settings.systems;
+assert lib.elem "x86_64-linux" p53.services.hydra-builder.settings.systems;
+assert p53.sops.secrets ? "devops/hydra-builder-token";
 assert !lib.hasInfix "find /run/secrets/devops" setupScript;
 assert lib.hasInfix "ln -sfn /data/hydra/.db-created /var/lib/hydra/.db-created" setupScript;
 assert lib.elem "hydra-init.service" guest.systemd.services.hydra-db-marker.before;
@@ -63,6 +95,10 @@ assert guest.systemd.services.hydra-declarative-project.enable;
 assert lib.elem "hydra-server.service" guest.systemd.services.hydra-declarative-project.after;
 assert lib.hasInfix "hydra-create-user lucy"
   guest.systemd.services.hydra-declarative-project.script;
+assert lib.hasInfix "/bin/hydra-create-user lucy"
+  guest.systemd.services.hydra-declarative-project.script;
+# Failure mode 5: staged secrets must be declared on the mireo host.
+assert host.sops.secrets ? "devops/hydra-admin-password";
 assert lib.hasInfix "http://127.0.0.1:3000/project/nixbsd-p53"
   guest.systemd.services.hydra-declarative-project.script;
 pkgs.runCommand "hydra-check" { } ''

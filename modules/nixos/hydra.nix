@@ -56,32 +56,25 @@ in
       description = "Shared PostgreSQL host (mireo postgres VM). null = local PG in this VM.";
     };
 
-    builderHost = lib.mkOption {
-      type = lib.types.nullOr lib.types.str;
-      default = null;
-      example = "p53.home.arpa";
+    builderTokenSecret = lib.mkOption {
+      type = lib.types.str;
+      default = "devops/hydra-builder-token";
       description = ''
-        Optional external builder (SSH, x86_64-linux) for heavy jobs
-        (NixBSD console image). Without: local builder in the VM only.
+        sops secret on the virtiofs share holding the shared builder
+        authorization token. The queue runner accepts it via
+        services.hydra.queueRunner.settings.tokenPaths; builders
+        (services.hydra-builder on p53) present the same token from
+        their own sops copy. Builders connect OUT to the runner via
+        gRPC (queueRunner.grpc) — the runner no longer reads Nix
+        build-machine files, so nix.buildMachines/SSH builders are
+        dead config (machinesCount stayed 0 with them).
       '';
     };
 
-    builderUser = lib.mkOption {
-      type = lib.types.str;
-      default = "hydra-builder";
-      description = "SSH-User auf dem externen Builder (trusted-users in Nix).";
-    };
-
-    builderKeyFile = lib.mkOption {
+    builderTokenFile = lib.mkOption {
       type = lib.types.path;
-      default = "${secretsDir}/hydra-builder-key";
-      description = "Private SSH key for the builder (sops devops/hydra-builder-key).";
-    };
-
-    builderPublicKey = lib.mkOption {
-      type = lib.types.str;
-      default = "";
-      description = "Builder host key (from ssh-keyscan / copy from the builder).";
+      default = "${secretsDir}/hydra-builder-token";
+      description = "Staged copy of the builder token (hydra-secrets-setup), readable by hydra-queue-runner.";
     };
 
     adminUser = lib.mkOption {
@@ -145,9 +138,16 @@ in
 
   config = lib.mkIf cfg.enable {
     # Hydra listens plain on 3000 (mireo Caddy proxies http://hydra.home.arpa here).
-    networking.firewall.allowedTCPPorts = [ 3000 ];
+    # 50051: queue-runner gRPC — builders (p53) dial IN to this VM.
+    networking.firewall.allowedTCPPorts = [
+      3000
+      50051
+    ];
     networking.firewall.interfaces."vm-devops" = {
-      allowedTCPPorts = [ 3000 ];
+      allowedTCPPorts = [
+        3000
+        50051
+      ];
     };
 
     # Browser access (hydra.home.arpa) is gated by the SSO gateway;
@@ -160,6 +160,13 @@ in
       port = 3000;
       minimumDiskFree = 2; # GiB
       useSubstitutes = false;
+      # Builders connect out to the runner via gRPC (default binds
+      # loopback only, where no builder can ever reach it). Token auth:
+      # staged by hydra-secrets-setup from the virtiofs share.
+      queueRunner = {
+        grpc.address = "0.0.0.0";
+        settings.tokenPaths = [ cfg.builderTokenFile ];
+      };
       dbUrl = lib.mkIf (
         cfg.postgresHost != null
       ) "postgres://${cfg.databaseUser}@${cfg.postgresHost}:5432/${cfg.databaseName}";
@@ -172,26 +179,13 @@ in
     # to reach its data dir below.
     users.users.postgres.extraGroups = lib.mkIf (cfg.postgresHost == null) [ "hydra" ];
 
-    # External builder (p53): do not let heavy cross-builds (NixBSD image)
-    # pound away in the 4-vCPU VM. Local builder always remains available.
-    nix.buildMachines = lib.optional (cfg.builderHost != null) (
-      {
-        hostName = cfg.builderHost;
-        systems = [ "x86_64-linux" ];
-        maxJobs = 4;
-        speedFactor = 2;
-        supportedFeatures = [
-          "kvm"
-          "big-parallel"
-        ];
-        sshUser = cfg.builderUser;
-        sshKey = cfg.builderKeyFile;
-        protocol = "ssh-ng";
-      }
-      // lib.optionalAttrs (cfg.builderPublicKey != "") {
-        publicHostKey = cfg.builderPublicKey;
-      }
-    );
+    # External builders (p53) run services.hydra-builder and connect
+    # OUT to queueRunner.grpc above — do not re-add nix.buildMachines
+    # here: the current queue runner ignores Nix build-machine files
+    # entirely (services.hydra.buildMachinesFiles was removed), which
+    # left it with machinesCount=0 and every nixbsd-p53 step aborted
+    # as "unsupported". Their advertised systems (incl. the FreeBSD
+    # cross target) live in the builder's own settings on p53.
 
     # Flake jobsets: the evaluator shells out to `nix flake metadata` /
     # nix-eval-jobs with a sanitized environment (no HOME-relative user
@@ -263,9 +257,10 @@ in
         # the destination must not be the read-only virtiofs share
         # itself (install onto the same file fails), and directory
         # listing (find/ls) is unreliable on this share in the guest.
-        ${lib.optionalString (cfg.builderHost != null) ''
-          install -D -o hydra -g hydra -m0400 /run/secrets/devops/hydra-builder-key ${secretsDir}/hydra-builder-key
-        ''}
+        # Builder token for queueRunner.settings.tokenPaths. The runner
+        # process runs as hydra-queue-runner (group hydra), so stage
+        # group-readable for it — owner-only hydra would be EACCES.
+        install -D -o hydra-queue-runner -g hydra -m0440 /run/secrets/${cfg.builderTokenSecret} ${cfg.builderTokenFile}
         ${lib.optionalString (project != null) ''
           install -D -o hydra -g hydra -m0400 /run/secrets/${cfg.adminPasswordSecret} ${cfg.adminPasswordFile}
         ''}
@@ -343,7 +338,7 @@ in
       ];
       script = ''
         set -eu
-        hydra-create-user ${cfg.adminUser} \
+        ${config.services.hydra.package}/bin/hydra-create-user ${cfg.adminUser} \
           --password "$(cat ${cfg.adminPasswordFile})" \
           --wipe-roles --role admin
         for _ in $(seq 1 60); do

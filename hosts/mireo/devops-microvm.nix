@@ -11,6 +11,7 @@
         22
         80
         3000
+        50051 # hydra-queue-runner gRPC (p53 hydra-builder dials in)
       ];
       volumes = [
         {
@@ -91,8 +92,10 @@
           databaseName = "hydra";
           databaseUser = "hydra";
           databasePasswordSecret = "database/hydra";
-          builderHost = "p53";
-          builderPublicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILB+jgUIAaHU6nQN4ZRuk0itmGGToFmer6Tl9VwDIPFd";
+          # Builders (p53 services.hydra-builder) connect OUT to this
+          # VM's queue runner via gRPC :50051 with the shared
+          # devops/hydra-builder-token (staged in hydra.nix) — the old
+          # SSH builderHost/publicKey config is ignored by the runner.
           adminUser = "lucy";
           # Declarative project over the hydra-src share: .jobsets derives
           # the "nixbsd-p53" flake jobset from hydra/jobsets.json in the

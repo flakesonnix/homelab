@@ -20,16 +20,32 @@
   networking.hostName = "p53";
   networking.networkmanager.enable = true;
 
-  # Hydra remote builder (devops VM on mireo builds nixbsd-p53 here via SSH).
-  users.users.hydra-builder = {
-    isSystemUser = true;
-    group = "hydra-builder";
-    openssh.authorizedKeys.keys = [
-      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIYCVpdDi8VVQR8wB6+crU8OiW2CE2gVjy6+KS4VuDO2 hydra-builder@p53"
-    ];
+  # Hydra build agent: connects OUT via gRPC to the devops VM's queue
+  # runner (10.8.0.17 = hosts/mireo/vm-ips.nix `woodpecker`) and builds
+  # nixbsd-p53 here — cross steps included, hence x86_64-freebsd in
+  # systems (the drv `system` of FreeBSD-target derivations; this
+  # host's daemon builds them cross). Auth token = sops secret below
+  # (same value as mireo's devops/hydra-builder-token). The upstream
+  # module creates the hydra-builder user + trusted-users entry; the
+  # former manual nologin SSH builder user is gone (runner ignores
+  # Nix build-machine files / SSH builders entirely).
+  services.hydra-builder = {
+    enable = true;
+    queueRunnerAddr = "http://10.8.0.17:50051";
+    authorizationFile = "/run/secrets/devops/hydra-builder-token";
+    settings = {
+      systems = [
+        "x86_64-linux"
+        "x86_64-freebsd"
+      ];
+      speedFactor = 2;
+      maxJobs = 4;
+      supportedFeatures = [
+        "kvm"
+        "big-parallel"
+      ];
+    };
   };
-  users.groups.hydra-builder = { };
-  nix.settings.trusted-users = [ "hydra-builder" ];
 
   # Match the supported Niri shortcuts, but use Super instead of Alt in dwl.
   lucy.dwlScroll.settings =

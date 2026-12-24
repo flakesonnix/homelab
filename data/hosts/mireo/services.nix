@@ -683,7 +683,13 @@
   sops.secrets."devops/github-oauth-client-id" = { };
   sops.secrets."devops/github-oauth-client-secret" = { };
   sops.secrets."devops/hydra-secret" = { };
-  sops.secrets."devops/hydra-builder-key" = { }; # privater Builder-SSH-Key (p53)
+  # Shared queue-runner/builder gRPC token (same value in p53's
+  # secrets.yaml; builder side is data/hosts/p53/services.nix decl).
+  sops.secrets."devops/hydra-builder-token" = { };
+  # Staged by hydra-secrets-setup in the devops VM (/run/hydra-secrets/);
+  # without the decl sops-nix never decrypts it onto the share and
+  # hydra-secrets-setup dies -> hydra-server/queue-runner never start.
+  sops.secrets."devops/hydra-admin-password" = { };
   # Registry
   sops.secrets."registry/auth" = { };
   # Matrix
