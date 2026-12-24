@@ -21,6 +21,10 @@ One workspace on the p53, because a tiling WM with nothing on it is the whole po
 
 ![dwl-scroll workspace: hyfetch with transgender preset in st next to Emacs editing fibonacci.l from the l repo, with the compilation buffer showing exit code 55](docs/screenshots/dwl-workspace.png)
 
+Same setup, reproduced without a physical session — headless backend + pixman, commands typed via virtual keyboard, captured with grim ([`scripts/dwl-headless-screenshot.py`](scripts/dwl-headless-screenshot.py)):
+
+![Headless reproduction of the dwl workspace screenshot at 1280x720: hyfetch in st and Emacs compiling fibonacci.l to exit code 55](docs/screenshots/dwl-workspace-headless.png)
+
 ## Hosts
 
 ### p53
