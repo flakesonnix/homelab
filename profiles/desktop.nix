@@ -33,5 +33,15 @@
     alsa.enable = lib.mkDefault true;
     alsa.support32Bit = true;
     pulse.enable = lib.mkDefault true;
+    # WP's stream-props restore snapshots channelVolumes=[0,0] at stream
+    # creation and reapplies it -> capture (and some playback) streams
+    # are digitally silent. Keep streams at their client volume instead.
+    wireplumber.configPackages = [
+      (pkgs.writeTextDir "share/wireplumber/wireplumber.conf.d/99-no-stream-restore.conf" ''
+        wireplumber.settings = {
+          "node.stream.restore-props" = false
+        }
+      '')
+    ];
   };
 }
