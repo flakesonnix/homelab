@@ -35,7 +35,7 @@ function element() {
   };
 }
 const elements = {};
-for (const id of ['form', 'url', 'choice', 'pending-url', 'pending-title', 'choice-note', 'play-now', 'queue', 'cancel', 'pause', 'pause-label', 'pause-icon', 'play-icon', 'state-dot', 'previous', 'next', 'stop', 'restart', 'volume', 'volume-value', 'message', 'login', 'title', 'status', 'seek', 'elapsed', 'duration', 'queue-list', 'queue-meta', 'queue-empty', 'queue-clear', 'autoplay', 'search-form', 'search-source', 'search-query', 'search-submit', 'search-results', 'search-status', 'account-label', 'sign-in', 'control-hint', 'video-pane', 'video-frame', 'video-fallback', 'video-hint', 'search-clear', 'search-limit', 'recent-searches', 'recent-chips']) {
+for (const id of ['form', 'url', 'choice', 'pending-url', 'pending-title', 'choice-note', 'play-now', 'queue', 'cancel', 'pause', 'pause-label', 'pause-icon', 'play-icon', 'state-dot', 'previous', 'next', 'stop', 'restart', 'volume', 'volume-value', 'message', 'login', 'title', 'status', 'seek', 'elapsed', 'duration', 'queue-list', 'queue-meta', 'queue-empty', 'queue-clear', 'autoplay', 'shuffle', 'search-form', 'search-source', 'search-query', 'search-submit', 'search-results', 'search-status', 'account-label', 'sign-in', 'control-hint', 'video-pane', 'video-frame', 'video-fallback', 'video-hint', 'search-clear', 'search-limit', 'recent-searches', 'recent-chips']) {
   elements[id] = element();
 }
 elements.login.hidden = true;
@@ -52,7 +52,7 @@ const requests = [];
 const state = {
   user: 'lucy', permissions: {queue: true, control: true},
   title: 'Aktueller Titel', idle: false, paused: false, volume: 70,
-  position: 35, duration: 120, seekable: true, can_previous: true, autoplay: false,
+  position: 35, duration: 120, seekable: true, can_previous: true, autoplay: false, shuffle: false,
   items: [
     {id: 4, title: 'Aktueller Titel', current: true, played: false},
     {id: 5, title: '<img src=x onerror=alert(1)>', current: false, played: false},
@@ -349,6 +349,19 @@ async function main() {
   await new Promise(setImmediate);
   assert.equal(elements.autoplay.attributes['aria-pressed'], 'false');
 
+  assert.equal(elements.shuffle.disabled, false);
+  assert.equal(elements.shuffle.attributes['aria-pressed'], 'false');
+  state.shuffle = true;
+  elements.shuffle.fire('click');
+  assert.deepEqual(calls.at(-1), {action: 'shuffle', value: true});
+  await new Promise(setImmediate);
+  assert.equal(elements.shuffle.attributes['aria-pressed'], 'true');
+  state.shuffle = false;
+  elements.shuffle.fire('click');
+  assert.deepEqual(calls.at(-1), {action: 'shuffle', value: false});
+  await new Promise(setImmediate);
+  assert.equal(elements.shuffle.attributes['aria-pressed'], 'false');
+
   state.user = null;
   state.permissions.control = false;
   state.idle = false;
@@ -363,7 +376,7 @@ async function main() {
   assert.equal(elements['sign-in'].hidden, false);
   assert.equal(elements['control-hint'].hidden, false);
   assert.equal(elements['play-now'].hidden, true);
-  for (const id of ['pause', 'stop', 'previous', 'next', 'restart', 'volume', 'seek', 'queue-clear', 'play-now', 'autoplay']) {
+  for (const id of ['pause', 'stop', 'previous', 'next', 'restart', 'volume', 'seek', 'queue-clear', 'play-now', 'autoplay', 'shuffle']) {
     assert.equal(elements[id].disabled, true, id + ' is unavailable to guests');
   }
   assert.equal(elements['queue-list'].children[1].children.length, 2, 'guests must not see reorder/play/remove actions');
@@ -371,6 +384,7 @@ async function main() {
   const guestCalls = calls.length;
   elements.pause.fire('click');
   elements.autoplay.fire('click');
+  elements.shuffle.fire('click');
   elements['play-now'].fire('click');
   assert.equal(calls.length, guestCalls, 'manually triggering disabled controls must not make requests');
   elements.url.value = 'https://youtu.be/guest-track';

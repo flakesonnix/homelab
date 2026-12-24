@@ -793,6 +793,16 @@ in
                     uri /auth
                     copy_headers Remote-User
                   }
+                  # Back to the Live UI when the login link was clicked
+                  # there; the Standard UI (/) has no EQ and a hard
+                  # redirect home reads like a failed login. The
+                  # ?next=/live query is the reliable signal (musicbox
+                  # pages send Referrer-Policy: no-referrer, so browsers
+                  # suppress Referer); the header matcher is a fallback.
+                  @tolive query next=/live
+                  redir @tolive /live 302
+                  @fromlive header Referer *music.home.arpa/live*
+                  redir @fromlive /live 302
                   redir * / 302
                 }
               }

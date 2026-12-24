@@ -201,15 +201,18 @@ assert !(vm "musicbox").services.music-assistant.enable;
 assert (vm "musicbox").microvm.mem == 1536; # raised from 512 (deno OOM, ccb6929)
 assert lib.hasInfix "--audio-device=alsa/plughw:CARD=CODEC,DEV=0"
   (vm "musicbox").systemd.services.musicbox-player.serviceConfig.ExecStart;
-assert lib.hasInfix "--af=@meter:lavfi=[lowshelf=f=70:w=1:g=3"
+assert lib.hasInfix "--af=@meter:lavfi=[equalizer=f=70:t=q:w=1.200000:g=3"
   (vm "musicbox").systemd.services.musicbox-player.serviceConfig.ExecStart;
-assert lib.hasInfix ",astats=metadata=1:reset=1]"
+assert lib.hasInfix "asplit=32[main][t0][t1]"
+  (vm "musicbox").systemd.services.musicbox-player.serviceConfig.ExecStart;
+assert lib.hasInfix
+  "amerge=inputs=32,astats=metadata=1:reset=1:measure_perchannel=Peak_level+RMS_level:measure_overall=none,pan=stereo|c0=c0|c1=c1]"
   (vm "musicbox").systemd.services.musicbox-player.serviceConfig.ExecStart;
 assert lib.hasInfix "--live-html"
   (vm "musicbox").systemd.services.musicbox-web.serviceConfig.ExecStart;
 assert lib.hasInfix "musicbox-live.html"
   (vm "musicbox").systemd.services.musicbox-web.serviceConfig.ExecStart;
-assert lib.hasInfix "--eq-defaults=bass=3,mids=-1.500000,presence=1.500000"
+assert lib.hasInfix "--eq-defaults={\\\"bands\\\":[{\\\"freq\\\":70,\\\"gain\\\":3,\\\"q\\\":1.2}"
   (vm "musicbox").systemd.services.musicbox-web.serviceConfig.ExecStart;
 assert builtins.elem "musicbox-player.service" (vm "musicbox").systemd.services.musicbox-web.wants;
 assert builtins.elem "audio" (vm "musicbox").users.users.musicbox.extraGroups;

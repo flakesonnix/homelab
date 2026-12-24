@@ -206,7 +206,7 @@ pkgs.testers.runNixOSTest {
             state = json.loads(machine.succeed(curl + " https://music.home.arpa/api/status"))
             assert state["user"] is None and not state["permissions"]["control"], state
             machine.succeed(curl.replace("-kfSs", "-ksS") + " -H 'Content-Type: application/json' -H 'X-Musicbox: 1' -d '{\"action\":\"volume\",\"value\":50}' -o /dev/null -w '%{http_code}' https://music.home.arpa/api/control | grep -Fx 403")
-            machine.succeed(curl.replace("-kfSs", "-ksS") + " -H 'Content-Type: application/json' -H 'X-Musicbox: 1' -d '{\"action\":\"eq\",\"value\":{\"bass\":4,\"mids\":0,\"presence\":0}}' -o /dev/null -w '%{http_code}' https://music.home.arpa/api/control | grep -Fx 403")
+            machine.succeed(curl.replace("-kfSs", "-ksS") + " -H 'Content-Type: application/json' -H 'X-Musicbox: 1' -d '{\"action\":\"eq\",\"value\":{\"enabled\":true,\"hpf\":{\"enabled\":false,\"freq\":20},\"bands\":[{\"freq\":70,\"gain\":4,\"q\":1.2},{\"freq\":250,\"gain\":0,\"q\":1.2},{\"freq\":3000,\"gain\":0,\"q\":1.2},{\"freq\":10000,\"gain\":0,\"q\":1.2}]}}' -o /dev/null -w '%{http_code}' https://music.home.arpa/api/control | grep -Fx 403")
             authenticated = curl + " -u lucy:fixture"
             state = json.loads(machine.succeed(authenticated + " https://music.home.arpa/api/status"))
             assert state["user"] == "lucy" and state["permissions"]["control"], state
@@ -221,9 +221,15 @@ pkgs.testers.runNixOSTest {
             machine.succeed("curl --noproxy '*' -ksS " + headers + " -H 'Content-Type: application/json' -H 'X-Musicbox: 1' -d '{\"action\":\"next\"}' -o /dev/null -w '%{http_code}' https://music.home.arpa/api/control | grep -Fx 403")
         machine.succeed("curl --noproxy '*' -ksS -X POST -H 'Content-Type: application/json' -d '{\"action\":\"stop\"}' -o /dev/null -w '%{http_code}' https://music.home.arpa/api/control | grep -Fx 403")
         # /ldap-login triggers the Basic challenge; with valid creds it
-        # redirects home (browser then sends creds preemptively).
+        # redirects back to the referring page (/live when coming from
+        # there, else home; browser then sends creds preemptively).
         machine.succeed("curl --noproxy '*' -ksS -o /dev/null -D - https://music.home.arpa/ldap-login | grep -iF 'www-authenticate: Basic realm=\"homelab-ldap\"'")
         machine.succeed("curl --noproxy '*' -ksS -u lucy:fixture -o /dev/null -w '%{http_code}' https://music.home.arpa/ldap-login | grep -Fx 302")
+        machine.succeed("curl --noproxy '*' -ksS -u lucy:fixture -H 'Referer: https://music.home.arpa/live' -o /dev/null -D - https://music.home.arpa/ldap-login | grep -i '^location: /live'")
+        # Browsers send no Referer here (musicbox serves
+        # Referrer-Policy: no-referrer), so the Live UI carries the
+        # target as ?next=/live instead.
+        machine.succeed("curl --noproxy '*' -ksS -u lucy:fixture -o /dev/null -D - 'https://music.home.arpa/ldap-login?next=/live' | grep -i '^location: /live'")
         # Legacy /sso/ links (stale clients) redirect to the LDAP login.
         machine.succeed("curl --noproxy '*' -ksS -o /dev/null -D - https://music.home.arpa/sso/ | grep -i '^location: /ldap-login'")
     with subtest("non-LAN clients cannot bypass LDAP login using forwarded headers"):
@@ -280,8 +286,8 @@ pkgs.testers.runNixOSTest {
     machine.wait_until_succeeds("curl -fsS http://127.0.0.1:8095/api/status | grep '\"paused\": false'", timeout=30)
     # Runtime EQ rebuilds the @meter lavfi graph on the real player; astats
     # metadata must then be visible in status while the tone plays.
-    control("eq", value={"bass": 4, "mids": 0, "presence": 0})
-    machine.wait_until_succeeds("curl -fsS http://127.0.0.1:8095/api/status | ${pkgs.python3}/bin/python3 -c 'import json,sys; s=json.load(sys.stdin); assert s[\"eq\"]=={\"bass\":4.0,\"mids\":0.0,\"presence\":0.0} and s[\"meter\"] is not None, s'", timeout=30)
+    control("eq", value={"enabled": True, "hpf": {"enabled": False, "freq": 20}, "bands": [{"freq": 70, "gain": 4, "q": 1.2}, {"freq": 250, "gain": 0, "q": 1.2}, {"freq": 3000, "gain": 0, "q": 1.2}, {"freq": 10000, "gain": 0, "q": 1.2}]})
+    machine.wait_until_succeeds("curl -fsS http://127.0.0.1:8095/api/status | ${pkgs.python3}/bin/python3 -c 'import json,sys; s=json.load(sys.stdin); assert s[\"eq\"][\"bands\"][0][\"gain\"]==4.0 and s[\"eq\"][\"enabled\"] and s[\"meter\"] is not None and len(s[\"rta\"])==31, s'", timeout=30)
     control("queue", url="https://youtu.be/second")
     control("queue", url="https://youtu.be/third")
     items = status()["items"]
@@ -322,7 +328,7 @@ pkgs.testers.runNixOSTest {
         assert next(item["id"] for item in status()["items"] if item["current"]) == target
     machine.succeed("test $(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{\"action\":\"stop\"}' http://127.0.0.1:8095/api/control) = 403")
     machine.succeed("test $(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -H 'X-Musicbox: 1' -H 'Remote-User: lucy' -d '{\"action\":\"play\",\"url\":\"https://127.0.0.1/\"}' http://127.0.0.1:8095/api/control) = 400")
-    machine.succeed("test $(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -H 'X-Musicbox: 1' -H 'Remote-User: lucy' -d '{\"action\":\"eq\",\"value\":{\"bass\":true,\"mids\":0,\"presence\":0}}' http://127.0.0.1:8095/api/control) = 400")
+    machine.succeed("test $(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -H 'X-Musicbox: 1' -H 'Remote-User: lucy' -d '{\"action\":\"eq\",\"value\":{\"enabled\":true,\"hpf\":{\"enabled\":false,\"freq\":20},\"bands\":[{\"freq\":70,\"gain\":true,\"q\":1.2},{\"freq\":250,\"gain\":0,\"q\":1.2},{\"freq\":3000,\"gain\":0,\"q\":1.2},{\"freq\":10000,\"gain\":0,\"q\":1.2}]}}' http://127.0.0.1:8095/api/control) = 400")
     machine.succeed("curl -fsS -X POST -H 'Content-Type: application/json' -H 'X-Musicbox: 1' -H 'Remote-User: lucy' -d '{\"action\":\"stop\"}' http://127.0.0.1:8095/api/control")
     machine.wait_until_succeeds("curl -fsS http://127.0.0.1:8095/api/status | grep '\"idle\": true'", timeout=30)
     with subtest("Autoplay continues at natural EOF and gives queued tracks priority"):

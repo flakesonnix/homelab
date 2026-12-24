@@ -1,5 +1,9 @@
+import base64
+import hashlib
 import importlib.util
 import json
+import socket
+import struct
 import sys
 import tempfile
 import threading
@@ -597,16 +601,51 @@ class MusicboxTest(unittest.TestCase):
             server.server_close()
             thread.join()
 
-    def test_eq_defaults_parse_and_drift_guard(self):
-        self.assertEqual(musicbox.parse_eq_defaults("bass=3,mids=-1.5,presence=1.5"), musicbox.EQ_DEFAULTS)
-        for spec in ("bass=3", "bass=x,mids=0,presence=0", "bass=99,mids=0,presence=0", ""):
-            with self.subTest(spec=spec), self.assertRaises(ValueError):
-                musicbox.parse_eq_defaults(spec)
+    def test_eq_state_parse_and_drift_guard(self):
+        self.assertEqual(musicbox.parse_eq_state(json.dumps(musicbox.EQ_DEFAULTS)), musicbox.EQ_DEFAULTS)
         self.assertEqual(
             musicbox.eq_lavfi(musicbox.EQ_DEFAULTS),
-            "@meter:lavfi=[lowshelf=f=70:w=1:g=3,equalizer=f=250:t=q:w=1.2:g=-1.5,"
-            "equalizer=f=3000:t=q:w=1.2:g=1.5,astats=metadata=1:reset=1]",
+            "@meter:lavfi=[equalizer=f=70:t=q:w=1.2:g=3,equalizer=f=250:t=q:w=1.2:g=-1.5,"
+            "equalizer=f=3000:t=q:w=1.2:g=1.5,equalizer=f=10000:t=q:w=1.2:g=0,"
+            + musicbox._rta_graph() + "]",
         )
+        graph = musicbox.eq_lavfi(musicbox.EQ_DEFAULTS)
+        self.assertIn("asplit=32[main][t0][t1]", graph)
+        self.assertIn("bandpass=f=1002:width_type=o:w=1", graph)
+        self.assertIn("amerge=inputs=32", graph)
+        self.assertTrue(graph.endswith("pan=stereo|c0=c0|c1=c1]"))
+        self.assertEqual(len(musicbox.RTA_FREQS), 31)
+        self.assertEqual(musicbox.RTA_FREQS[0], 20)
+        self.assertEqual(musicbox.RTA_FREQS[-1], 20000)
+
+        def mutated(mutate):
+            state = json.loads(json.dumps(musicbox.EQ_DEFAULTS))
+            mutate(state)
+            return state
+
+        bypassed = mutated(lambda s: s.update(enabled=False))
+        self.assertEqual(musicbox.eq_lavfi(bypassed), "@meter:lavfi=[" + musicbox._rta_graph() + "]")
+        bypassed_hpf = mutated(lambda s: (s.update(enabled=False), s["hpf"].update(enabled=True, freq=100)))
+        bypassed_graph = musicbox.eq_lavfi(bypassed_hpf)
+        self.assertTrue(bypassed_graph.startswith("@meter:lavfi=[highpass=f=100,"))
+        self.assertNotIn("equalizer=", bypassed_graph, "bypass drops the PEQ bands but keeps the HPF")
+        with_hpf = mutated(lambda s: s["hpf"].update(enabled=True, freq=100))
+        self.assertTrue(musicbox.eq_lavfi(with_hpf).startswith("@meter:lavfi=[highpass=f=100,"))
+        narrow = mutated(lambda s: s["bands"][0].update(q=0.7))
+        self.assertIn("equalizer=f=70:t=q:w=0.7:g=3", musicbox.eq_lavfi(narrow))
+        for spec in (
+            "", "{}", "bass=3,mids=-1.5,presence=1.5",
+            json.dumps(mutated(lambda s: s["bands"][0].update(gain=99))),
+            json.dumps(mutated(lambda s: s.update(enabled="yes"))),
+            json.dumps(mutated(lambda s: s["hpf"].update(freq=10))),
+            json.dumps(mutated(lambda s: s["hpf"].update(freq=1500))),
+            json.dumps(mutated(lambda s: s["bands"][1].update(type="shelf"))),
+            json.dumps(mutated(lambda s: s["bands"][0].update(freq=10))),
+            json.dumps(mutated(lambda s: s["bands"][0].update(q=1.27))),
+            json.dumps(mutated(lambda s: s["bands"].pop())),
+        ):
+            with self.subTest(spec=spec), self.assertRaises(ValueError):
+                musicbox.parse_eq_state(spec)
 
     def test_live_page_eq_action_and_meter(self):
         commands = []
@@ -645,6 +684,10 @@ class MusicboxTest(unittest.TestCase):
             with urlopen(base + "/api/status") as response:
                 return json.load(response)
 
+        def meter():
+            with urlopen(base + "/api/meter") as response:
+                return json.load(response)
+
         try:
             with patch.object(musicbox, "mpv_command", fake_mpv):
                 with urlopen(base + "/live") as response:
@@ -658,7 +701,7 @@ class MusicboxTest(unittest.TestCase):
                 response.exception.close()
                 # Volume 50 compensates by -6.02 dB in the meter conversion.
                 state = status()
-                self.assertEqual(state["eq"], {"bass": 3, "mids": -1.5, "presence": 1.5})
+                self.assertEqual(state["eq"], musicbox.EQ_DEFAULTS)
                 self.assertEqual(state["meter"], {"peak_l": -12.0, "peak_r": -26.0, "rms_l": -15.0, "rms_r": -29.0})
                 properties["pause"] = True
                 self.assertIsNone(status()["meter"], "paused players serve a stale astats snapshot")
@@ -669,26 +712,90 @@ class MusicboxTest(unittest.TestCase):
                 properties["af-metadata/meter"] = {"lavfi.astats.1.Peak_level": "-inf", "lavfi.astats.1.RMS_level": "-inf"}
                 mono = status()["meter"]
                 self.assertEqual((mono["peak_l"], mono["peak_r"]), (-60.0, -60.0))
+                self.assertFalse(status()["clip"])
+                self.assertEqual(meter(), {"meter": mono, "clip": False, "rta": None})
+                properties["af-metadata/meter"] = {"lavfi.astats.1.Peak_level": "6.0", "lavfi.astats.2.Peak_level": "3.0",
+                                                   "lavfi.astats.1.RMS_level": "-9.0", "lavfi.astats.2.RMS_level": "-12.0"}
+                self.assertTrue(meter()["clip"])
+                self.assertTrue(status()["clip"])
+                properties["af-metadata/meter"] = {f"lavfi.astats.{i}.RMS_level": "-20.0" for i in range(3, 34)}
+                properties["af-metadata/meter"]["lavfi.astats.18.RMS_level"] = "-6.0"
+                rta = meter()["rta"]
+                self.assertEqual(len(rta), 31)
+                self.assertEqual(rta[0], -26.0)
+                self.assertEqual(rta[15], -12.0)  # ch18 = band 15, -6.0 raw - 6.02 volume compensation
                 properties["af-metadata/meter"] = {}
                 self.assertIsNone(status()["meter"])
+                self.assertFalse(status()["clip"])
+                self.assertEqual(meter(), {"meter": None, "clip": False, "rta": None})
+                # WebSocket push: handshake + first meter frame
+                ws_key = base64.b64encode(b"0123456789abcdef").decode()
+                expected_accept = base64.b64encode(
+                    hashlib.sha1((ws_key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").encode()).digest()).decode()
+                with socket.create_connection(("127.0.0.1", server.server_port), timeout=5) as conn:
+                    conn.sendall((f"GET /api/ws HTTP/1.1\r\nHost: 127.0.0.1\r\nUpgrade: websocket\r\n"
+                                  f"Connection: Upgrade\r\nSec-WebSocket-Key: {ws_key}\r\nSec-WebSocket-Version: 13\r\n\r\n").encode())
+                    buf = b""
+                    while b"\r\n\r\n" not in buf:
+                        chunk = conn.recv(4096)
+                        self.assertTrue(chunk, "websocket handshake closed early")
+                        buf += chunk
+                    head, _, buf = buf.partition(b"\r\n\r\n")
+                    self.assertIn(b"101", head.splitlines()[0])
+                    self.assertIn(expected_accept.encode(), head)
+                    frame = buf
+                    while len(frame) < 2:
+                        frame += conn.recv(4096)
+                    length, offset = frame[1] & 0x7F, 2
+                    if length == 126:
+                        while len(frame) < 4:
+                            frame += conn.recv(4096)
+                        length, offset = struct.unpack(">H", frame[2:4])[0], 4
+                    while len(frame) < offset + length:
+                        frame += conn.recv(4096)
+                    ws_payload = json.loads(frame[offset:offset + length])
+                    self.assertIn("meter", ws_payload)
+                    self.assertIn("rta", ws_payload)
+                    self.assertEqual(ws_payload["volume"], 50)
+                    self.assertEqual(ws_payload["eq"]["bands"][0]["gain"], 3.0)
                 properties["af-metadata/meter"] = {"lavfi.astats.1.Peak_level": "nan"}
                 self.assertIsNone(status()["meter"])
                 # A valid eq rebuilds the whole @meter graph and is echoed in status.
-                self.assertEqual(post({"action": "eq", "value": {"bass": 6, "mids": 0, "presence": -3}}), 200)
+                eq_value = json.loads(json.dumps(musicbox.EQ_DEFAULTS))
+                eq_value["bands"][0]["gain"] = 6
+                eq_value["bands"][2]["gain"] = -3
+                self.assertEqual(post({"action": "eq", "value": eq_value}), 200)
                 self.assertEqual(commands[-1], ["set_property", "af",
-                    "@meter:lavfi=[lowshelf=f=70:w=1:g=6,equalizer=f=250:t=q:w=1.2:g=0,"
-                    "equalizer=f=3000:t=q:w=1.2:g=-3,astats=metadata=1:reset=1]"])
-                self.assertEqual(status()["eq"], {"bass": 6, "mids": 0, "presence": -3})
+                    "@meter:lavfi=[equalizer=f=70:t=q:w=1.2:g=6,equalizer=f=250:t=q:w=1.2:g=-1.5,"
+                    "equalizer=f=3000:t=q:w=1.2:g=-3,equalizer=f=10000:t=q:w=1.2:g=0,"
+                    + musicbox._rta_graph() + "]"])
+                self.assertEqual(status()["eq"], eq_value)
+
+                def mutated(mutate):
+                    state = json.loads(json.dumps(eq_value))
+                    mutate(state)
+                    return state
+
                 for bad in (
-                    {"bass": 1, "mids": 0}, {"bass": 1, "mids": 0, "presence": 0, "extra": 0},
-                    {"bass": True, "mids": 0, "presence": 0}, {"bass": 13, "mids": 0, "presence": 0},
-                    {"bass": 0.3, "mids": 0, "presence": 0}, {"bass": "3", "mids": 0, "presence": 0},
-                    {"bass": float("nan"), "mids": 0, "presence": 0}, [6, 0, -3], None, 50,
+                    mutated(lambda s: s.pop("bands")), mutated(lambda s: s.update(extra=0)),
+                    mutated(lambda s: s.update(enabled="yes")),
+                    mutated(lambda s: s["bands"][0].update(gain=True)),
+                    mutated(lambda s: s["bands"][0].update(gain=21)),
+                    mutated(lambda s: s["bands"][0].update(gain=0.3)),
+                    mutated(lambda s: s["bands"][0].update(gain="3")),
+                    mutated(lambda s: s["bands"][0].update(gain=float("nan"))),
+                    mutated(lambda s: s["bands"][0].update(q=0.07)),
+                    mutated(lambda s: s["bands"][0].update(freq=10)),
+                    mutated(lambda s: s["bands"][1].update(type="shelf")),
+                    mutated(lambda s: s["bands"][0].update(type="bell")),
+                    mutated(lambda s: s["bands"].pop()),
+                    mutated(lambda s: s["hpf"].update(freq=5000)),
+                    [6, 0, -3], None, 50,
                 ):
                     before = list(commands)
                     self.assertEqual(post({"action": "eq", "value": bad}), 400, repr(bad))
                     self.assertEqual(commands, before, "invalid eq must not reach the player: " + repr(bad))
-                self.assertEqual(status()["eq"], {"bass": 6, "mids": 0, "presence": -3})
+                self.assertEqual(status()["eq"], eq_value)
                 # Guests get 403 before validation even runs.
                 before = list(commands)
                 self.assertEqual(post({"action": "eq", "value": {"bass": "bad"}}, guest=True), 403)
@@ -697,7 +804,7 @@ class MusicboxTest(unittest.TestCase):
                 with patch.object(musicbox.subprocess, "run") as restart:
                     self.assertEqual(post({"action": "restart"}), 200)
                     restart.assert_called_once()
-                self.assertEqual(status()["eq"], {"bass": 3, "mids": -1.5, "presence": 1.5})
+                self.assertEqual(status()["eq"], musicbox.EQ_DEFAULTS)
         finally:
             server.shutdown()
             server.server_close()
@@ -1025,4 +1132,8 @@ class MusicboxTest(unittest.TestCase):
             loads = [cmd.args for cmd in player.call_args_list if cmd.args[0] == "loadfile"]
             self.assertEqual(loads, [("loadfile", "https://other.bandcamp.com/track/follow-up", "append-play")])
             self.assertIsNone(autoplay.finished)
+
+
+if __name__ == "__main__":
+    unittest.main()
 

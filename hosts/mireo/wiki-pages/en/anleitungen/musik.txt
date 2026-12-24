@@ -41,6 +41,7 @@ Guests can only append tracks to the queue. All other controls in the table requ
 | ↑ / ↓ | move a waiting track |
 | × | remove one waiting entry |
 | “Leeren” | remove remaining queued tracks; the current track stays |
+| “Shuffle” | play waiting tracks in random order; newly added tracks join at random positions. Turning it off restores the original order (later additions last) |
 
 Controls are shared: other authorised users see and affect the same playback. The queue is not a guaranteed permanent playlist; restarts may discard runtime state.
 

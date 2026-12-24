@@ -2,11 +2,15 @@
 """Small, LAN-only web controller for an mpv instance."""
 
 import argparse
+import base64
+import hashlib
 import json
 import math
 import os
+import random
 import re
 import socket
+import struct
 import subprocess
 import tempfile
 import threading
@@ -72,47 +76,131 @@ STATIC_ASSETS = {
 # injected by its Caddy LDAP gateway (ldap-guard), never accepted from arbitrary peers.
 TRUSTED_PROXIES = {"127.0.0.1", "::1", "10.8.0.1", "fd00:cafe:1::1"}
 
-# The 3-band correction applied to the Polk T15 pair. Band templates are
-# duplicated in hosts/mireo/musicbox-service.nix (the player's initial --af);
-# gains have one source there and reach this process via --eq-defaults
-# (EQ_DEFAULTS below is only the fallback for tests/manual runs). The lavfi
-# bridge is labelled @meter: without a label af-metadata/* stays empty, and
-# astats must stay last so the meter sees the EQ'd signal.
-EQ_BANDS = (
-    ("bass", "lowshelf=f=70:w=1"),
-    ("mids", "equalizer=f=250:t=q:w=1.2"),
-    ("presence", "equalizer=f=3000:t=q:w=1.2"),
+# Soundcraft-Ui-style main-channel EQ: HPF + 4 parametric peak bands
+# (LF/MF1/MF2/HF, all peaking like the Ui channel EQ). The Polk T15
+# correction is the default state; the same state is duplicated in
+# hosts/mireo/musicbox-service.nix (the player's initial --af) and reaches
+# this process as JSON via --eq-defaults (EQ_DEFAULTS below is only the
+# fallback for tests/manual runs). The lavfi bridge is labelled @meter:
+# without a label af-metadata/* stays empty. The bridge ends with a
+# 32-input amerge: the audible stereo pair plus 31 one-octave band taps,
+# each analysed by the single astats (Passthrough channels 3..33 in
+# af-metadata/meter feed the Live UI's RTA); pan trims back to stereo.
+# Bypass ("enabled": false) only drops the four PEQ bands — the HPF and
+# RTA taps stay live, mirroring the Ui's PEQ-in/out semantics.
+EQ_GAIN_MIN, EQ_GAIN_MAX = -20.0, 20.0
+EQ_Q_MIN, EQ_Q_MAX = 0.1, 10.0
+EQ_HPF_MIN, EQ_HPF_MAX = 20.0, 1000.0
+EQ_BAND_META = (
+    ("LF", 20.0, 20000.0),
+    ("MF1", 20.0, 20000.0),
+    ("MF2", 20.0, 20000.0),
+    ("HF", 20.0, 20000.0),
 )
-EQ_DEFAULTS = {"bass": 3, "mids": -1.5, "presence": 1.5}
-EQ_MIN, EQ_MAX = -12.0, 12.0
-EQ_METER_FILTER = "astats=metadata=1:reset=1"
+EQ_DEFAULTS = {
+    "enabled": True,
+    "hpf": {"enabled": False, "freq": 20.0},
+    "bands": [
+        {"freq": 70.0, "gain": 3.0, "q": 1.2},
+        {"freq": 250.0, "gain": -1.5, "q": 1.2},
+        {"freq": 3000.0, "gain": 1.5, "q": 1.2},
+        {"freq": 10000.0, "gain": 0.0, "q": 1.2},
+    ],
+}
+# 31 ISO 1/3-octave RTA centres, 20 Hz..20 kHz (log-spaced endpoints).
+RTA_FREQS = tuple(round(20 * 1000 ** (i / 30)) for i in range(31))
+EQ_METER_FILTER = "astats=metadata=1:reset=1:measure_perchannel=Peak_level+RMS_level:measure_overall=none"
 
 
-def valid_eq_gains(value):
-    if not isinstance(value, dict) or set(value) != {key for key, _ in EQ_BANDS}:
+def _eq_number(value, lo, hi, step=None):
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
         raise ValueError("Ungültige EQ-Werte")
-    gains = {}
-    for key, _ in EQ_BANDS:
-        gain = value[key]
-        if isinstance(gain, bool) or not isinstance(gain, (int, float)) or not math.isfinite(gain):
+    if not lo <= value <= hi or (step is not None and abs(value / step - round(value / step)) > 1e-9):
+        raise ValueError("Ungültige EQ-Werte")
+    return float(value) + 0.0  # also normalises -0.0 to 0.0
+
+
+def valid_eq_state(value):
+    if not isinstance(value, dict) or set(value) != {"enabled", "hpf", "bands"}:
+        raise ValueError("Ungültige EQ-Werte")
+    if type(value["enabled"]) is not bool:
+        raise ValueError("Ungültige EQ-Werte")
+    hpf = value["hpf"]
+    if not isinstance(hpf, dict) or set(hpf) != {"enabled", "freq"} or type(hpf["enabled"]) is not bool:
+        raise ValueError("Ungültige EQ-Werte")
+    bands = value["bands"]
+    if not isinstance(bands, list) or len(bands) != len(EQ_BAND_META):
+        raise ValueError("Ungültige EQ-Werte")
+    checked_bands = []
+    for band, (_, lo, hi) in zip(bands, EQ_BAND_META):
+        if not isinstance(band, dict) or set(band) != {"freq", "gain", "q"}:
             raise ValueError("Ungültige EQ-Werte")
-        if not EQ_MIN <= gain <= EQ_MAX or abs(gain * 2 - round(gain * 2)) > 1e-9:
-            raise ValueError("Ungültige EQ-Werte")
-        gains[key] = float(gain) + 0.0  # also normalises -0.0 to 0.0
-    return gains
+        freq = _eq_number(band["freq"], lo, hi)
+        checked_bands.append({
+            "freq": min(hi, round(freq, 2)),
+            "gain": _eq_number(band["gain"], EQ_GAIN_MIN, EQ_GAIN_MAX, 0.5),
+            "q": _eq_number(band["q"], EQ_Q_MIN, EQ_Q_MAX, 0.05),
+        })
+    return {
+        "enabled": value["enabled"],
+        "hpf": {"enabled": hpf["enabled"], "freq": _eq_number(hpf["freq"], EQ_HPF_MIN, EQ_HPF_MAX)},
+        "bands": checked_bands,
+    }
 
 
-def eq_lavfi(gains):
-    parts = [f"{template}:g={gains[key]:g}" for key, template in EQ_BANDS]
-    return "@meter:lavfi=[" + ",".join(parts + [EQ_METER_FILTER]) + "]"
+def _rta_graph():
+    taps = "".join(f"[t{i}]" for i in range(len(RTA_FREQS)))
+    outs = "".join(f"[t{i}o]" for i in range(len(RTA_FREQS)))
+    branches = "".join(
+        f"[t{i}]aformat=channel_layouts=mono,bandpass=f={freq}:width_type=o:w=1[t{i}o];"
+        for i, freq in enumerate(RTA_FREQS)
+    )
+    return (
+        f"asplit={len(RTA_FREQS) + 1}[main]{taps};"
+        "[main]aformat=channel_layouts=stereo[mainout];"
+        + branches
+        + f"[mainout]{outs}amerge=inputs={len(RTA_FREQS) + 1},"
+        + EQ_METER_FILTER
+        + ",pan=stereo|c0=c0|c1=c1"
+    )
 
 
-def parse_eq_defaults(spec):
+def eq_lavfi(state):
+    parts = []
+    if state["hpf"]["enabled"]:
+        parts.append(f"highpass=f={state['hpf']['freq']:g}")
+    if state["enabled"]:
+        for band in state["bands"]:
+            parts.append(f"equalizer=f={band['freq']:g}:t=q:w={band['q']:g}:g={band['gain']:g}")
+    parts.append(_rta_graph())
+    return "@meter:lavfi=[" + ",".join(parts) + "]"
+
+
+def parse_eq_state(spec):
     try:
-        gains = {key: float(gain) for key, gain in (pair.split("=", 1) for pair in spec.split(","))}
-        return valid_eq_gains(gains)
+        return valid_eq_state(json.loads(spec))
     except ValueError:
         raise ValueError("Ungültige EQ-Standardwerte") from None
+
+
+def _volume_compensation(volume):
+    if isinstance(volume, bool) or not isinstance(volume, (int, float)) or not math.isfinite(volume):
+        return 0.0
+    if volume > 0:
+        return 20 * math.log10(volume / 100)
+    return -60.0
+
+
+def _dbfs(raw, key, compensation):
+    try:
+        value = float(raw.get(key))
+    except (TypeError, ValueError):
+        return None
+    if math.isnan(value):
+        return None
+    if value == float("-inf"):
+        return -60.0
+    return round(max(-60.0, min(6.0, value + compensation)), 1)
 
 
 def meter_from(raw, volume, paused, idle):
@@ -120,26 +208,14 @@ def meter_from(raw, volume, paused, idle):
 
     astats sits before mpv's volume stage, so the current volume is applied
     here. Paused players keep serving a stale snapshot, hence the gate.
+    Channels 1-2 of the merged RTA frame are the audible stereo pair.
     """
     if paused or idle or not isinstance(raw, dict):
         return None
-    if isinstance(volume, bool) or not isinstance(volume, (int, float)) or not math.isfinite(volume):
-        compensation = 0.0
-    elif volume > 0:
-        compensation = 20 * math.log10(volume / 100)
-    else:
-        compensation = -60.0
+    compensation = _volume_compensation(volume)
 
     def db(key):
-        try:
-            value = float(raw.get(key))
-        except (TypeError, ValueError):
-            return None
-        if math.isnan(value):
-            return None
-        if value == float("-inf"):
-            return -60.0
-        return round(max(-60.0, min(6.0, value + compensation)), 1)
+        return _dbfs(raw, key, compensation)
 
     peak_l, rms_l = db("lavfi.astats.1.Peak_level"), db("lavfi.astats.1.RMS_level")
     peak_r, rms_r = db("lavfi.astats.2.Peak_level"), db("lavfi.astats.2.RMS_level")
@@ -151,6 +227,28 @@ def meter_from(raw, volume, paused, idle):
         "rms_l": rms_l,
         "rms_r": rms_l if rms_r is None else rms_r,
     }
+
+
+def rta_from(raw, volume, paused, idle):
+    """Per-band RMS dBFS for the RTA taps (astats channels 3..33), or None."""
+    if paused or idle or not isinstance(raw, dict):
+        return None
+    keys = [f"lavfi.astats.{i + 3}.RMS_level" for i in range(len(RTA_FREQS))]
+    if not any(key in raw for key in keys):
+        return None
+    compensation = _volume_compensation(volume)
+    values = []
+    for key in keys:
+        value = _dbfs(raw, key, compensation)
+        values.append(-60.0 if value is None else value)
+    return values
+
+
+def clip_from(meter):
+    if not meter:
+        return False
+    peaks = [peak for peak in (meter["peak_l"], meter["peak_r"]) if peak is not None]
+    return bool(peaks) and max(peaks) >= -1.0
 
 
 def valid_thumbnail(value):
@@ -529,6 +627,48 @@ def queue_seconds(value):
     return float(value)
 
 
+def _original_order(items, order):
+    """Original queue order restricted to items (as a multiset).
+
+    Entries from order that no longer remain drop out; items missing from
+    order keep their playback order at the end. This keeps the saved
+    shuffle_order a permutation of items even as tracks advance, are
+    removed, or are appended while shuffle mode is on.
+    """
+    available = {}
+    for url in items:
+        available[url] = available.get(url, 0) + 1
+    result = []
+    for url in order or []:
+        if available.get(url, 0) > 0:
+            result.append(url)
+            available[url] -= 1
+    for url in items:
+        if available.get(url, 0) > 0:
+            result.append(url)
+            available[url] -= 1
+    return result
+
+
+def reorder_upcoming(socket_path, playlist, current, desired_ids):
+    """Move the entries after current into desired_ids order.
+
+    Only backwards playlist-move commands are issued (each wanted entry is
+    moved into its slot), so entries up to and including current keep their
+    places: the played/current prefix the queue UI relies on is untouched.
+    desired_ids must be a permutation of the ids after current.
+    """
+    if current < 0:
+        return
+    positions = [item["id"] for item in playlist]
+    for offset, wanted in enumerate(desired_ids):
+        slot = current + 1 + offset
+        at = positions.index(wanted)
+        if at != slot:
+            mpv_command(socket_path, ["playlist-move", at, slot])
+            positions.insert(slot, positions.pop(at))
+
+
 QUEUE_SAVE_INTERVAL = 10  # seconds between position/pause snapshots while playing
 QUEUE_RESTORE_TIMEOUT = 120  # seconds to wait for the restored track to load before seeking
 QUEUE_MAX_ITEMS = 10000
@@ -584,7 +724,12 @@ class QueueStore:
                 except OSError:
                     pass
 
-    def snapshot(self, autoplay_enabled):
+    def snapshot(self, autoplay_enabled, shuffle_state=None):
+        # shuffle_state ({"enabled": bool, "order": [urls]}) is shared with the
+        # web handler; snapshot prunes its order in place to the remaining
+        # queue so the saved file and the in-memory mode stay in sync. Callers
+        # hold the player lock, as documented above.
+        shuffle_enabled = bool(shuffle_state and shuffle_state.get("enabled"))
         if self.restoring:
             return
         try:
@@ -594,7 +739,10 @@ class QueueStore:
                 if playlist:
                     # Played entries are retained after EOF/stop: queue finished.
                     self._write({"version": 1, "items": [], "position": None,
-                                 "paused": False, "autoplay": bool(autoplay_enabled)})
+                                 "paused": False, "autoplay": bool(autoplay_enabled),
+                                 "shuffle": shuffle_enabled, "shuffle_order": []})
+                    if shuffle_state is not None:
+                        shuffle_state["order"] = []
                 return
             items = []
             position = None
@@ -611,14 +759,25 @@ class QueueStore:
                 paused = self.player("get_property", "pause") is True
             except ValueError:
                 paused = False
+            if shuffle_enabled:
+                order = _original_order(items, shuffle_state.get("order"))
+            else:
+                order = list(items)
+            if shuffle_state is not None:
+                shuffle_state["order"] = order
             self._write({"version": 1, "items": items, "position": position,
-                         "paused": paused, "autoplay": bool(autoplay_enabled)})
+                         "paused": paused, "autoplay": bool(autoplay_enabled),
+                         "shuffle": shuffle_enabled, "shuffle_order": order})
         except (OSError, ValueError, AttributeError, TypeError):
             pass
 
-    def clear(self, autoplay_enabled):
+    def clear(self, autoplay_enabled, shuffle_state=None):
+        if shuffle_state is not None:
+            shuffle_state["order"] = []
         self._write({"version": 1, "items": [], "position": None,
-                     "paused": False, "autoplay": bool(autoplay_enabled)})
+                     "paused": False, "autoplay": bool(autoplay_enabled),
+                     "shuffle": bool(shuffle_state and shuffle_state.get("enabled")),
+                     "shuffle_order": []})
 
     def load(self):
         try:
@@ -640,11 +799,17 @@ class QueueStore:
             if position is None:
                 return None
         paused, autoplay = data.get("paused", False), data.get("autoplay", False)
-        if not isinstance(paused, bool) or not isinstance(autoplay, bool):
+        shuffle, shuffle_order = data.get("shuffle", False), data.get("shuffle_order", items)
+        if not isinstance(paused, bool) or not isinstance(autoplay, bool) or not isinstance(shuffle, bool):
             return None
-        return {"items": items, "position": position, "paused": paused, "autoplay": autoplay}
+        if (not isinstance(shuffle_order, list) or len(shuffle_order) > QUEUE_MAX_ITEMS
+                or not all(valid_url(url) for url in shuffle_order)):
+            return None
+        return {"items": items, "position": position, "paused": paused, "autoplay": autoplay,
+                "shuffle": shuffle,
+                "shuffle_order": _original_order(items, shuffle_order) if shuffle else list(items)}
 
-    def restore(self, autoplay, lock):
+    def restore(self, autoplay, lock, shuffle_state=None):
         """Reload a saved unfinished queue into a pristine player.
 
         Returns the seek/pause thread (None when nothing was restored). The
@@ -673,14 +838,17 @@ class QueueStore:
                 self.restoring = False
                 return None
             autoplay.enabled = saved["autoplay"]
+            if shuffle_state is not None:
+                shuffle_state["enabled"] = saved["shuffle"]
+                shuffle_state["order"] = list(saved["shuffle_order"])
         self.thread = threading.Thread(
-            target=self._finish_restore, args=(saved, autoplay, lock),
+            target=self._finish_restore, args=(saved, autoplay, lock, shuffle_state),
             name="musicbox-queue-restore", daemon=True,
         )
         self.thread.start()
         return self.thread
 
-    def _finish_restore(self, saved, autoplay, lock):
+    def _finish_restore(self, saved, autoplay, lock, shuffle_state=None):
         try:
             expected = saved["items"][0]
             position = saved["position"]
@@ -718,7 +886,7 @@ class QueueStore:
         finally:
             self.restoring = False
             with lock:
-                self.snapshot(autoplay.enabled)
+                self.snapshot(autoplay.enabled, shuffle_state)
 
 
 class Autoplay:
@@ -731,13 +899,14 @@ class Autoplay:
         self.queue_store = queue_store
         self.on_connect = None
         self.enabled = False
+        self.shuffle_state = None  # shared dict owned by make_handler, if any
         self.track = None
         self.finished = None
 
     def _snapshot(self):
         # Callers hold the player lock; snapshot() reads a consistent playlist.
         if self.queue_store is not None:
-            self.queue_store.snapshot(self.enabled)
+            self.queue_store.snapshot(self.enabled, self.shuffle_state)
 
     def player(self, *command):
         return mpv_command(self.socket_path, list(command))
@@ -836,13 +1005,18 @@ def make_handler(socket_path, html, live_html=None, *, monitor_player=False, eq_
     titles = TitleResolver(bandcamp_cookie_file)
     search = Search(bandcamp_cookie_file)
     queue_store = QueueStore(state_path, socket_path) if state_path else None
+    # Shuffle mode: enabled flag plus the queue's original (pre-shuffle) URL
+    # order, kept in sync by QueueStore.snapshot pruning. Off means the
+    # playback order itself is the original order.
+    shuffle_state = {"enabled": False, "order": []}
     autoplay = Autoplay(socket_path, player_lock, search, queue_store=queue_store)
+    autoplay.shuffle_state = shuffle_state
     if queue_store is not None:
-        autoplay.on_connect = lambda: queue_store.restore(autoplay, player_lock)
+        autoplay.on_connect = lambda: queue_store.restore(autoplay, player_lock, shuffle_state)
     # Runtime EQ lives only in the player; a player restart reloads the Nix
     # defaults, so the restart action resets this back to initial_eq below.
-    initial_eq = dict(eq_defaults) if eq_defaults is not None else dict(EQ_DEFAULTS)
-    eq_state = {"gains": dict(initial_eq)}
+    initial_eq = valid_eq_state(eq_defaults) if eq_defaults is not None else valid_eq_state(EQ_DEFAULTS)
+    eq_state = {"state": initial_eq}
     if monitor_player:
         threading.Thread(target=autoplay.monitor, name="musicbox-autoplay", daemon=True).start()
         if queue_store is not None:
@@ -852,11 +1026,12 @@ def make_handler(socket_path, html, live_html=None, *, monitor_player=False, eq_
                 while True:
                     time.sleep(QUEUE_SAVE_INTERVAL)
                     with player_lock:
-                        queue_store.snapshot(autoplay.enabled)
+                        queue_store.snapshot(autoplay.enabled, shuffle_state)
 
             threading.Thread(target=save_queue_periodically, name="musicbox-queue-saver", daemon=True).start()
 
     class Handler(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
         def user(self):
             user = self.headers.get("Remote-User")
             if self.client_address[0] not in TRUSTED_PROXIES or not user or len(user) > 200 or any(ord(c) < 32 for c in user):
@@ -879,6 +1054,150 @@ def make_handler(socket_path, html, live_html=None, *, monitor_player=False, eq_
             self.send_header("Referrer-Policy", "no-referrer")
             self.end_headers()
             self.wfile.write(body)
+
+        def _websocket_meter(self):
+            # Realtime push: observe mpv properties on one persistent IPC
+            # connection and forward each change immediately (no polling).
+            # Falls back to a 40 Hz read loop if the IPC connect fails.
+            key = self.headers.get("Sec-WebSocket-Key")
+            if not key:
+                return self.respond(400, {"error": "Ungültige Anfrage"})
+            accept = base64.b64encode(
+                hashlib.sha1((key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").encode()).digest()
+            ).decode()
+            self.send_response(101, "Switching Protocols")
+            self.send_header("Upgrade", "websocket")
+            self.send_header("Connection", "Upgrade")
+            self.send_header("Sec-WebSocket-Accept", accept)
+            self.end_headers()
+            self.close_connection = True
+
+            def prop(name):
+                try:
+                    return mpv_command(socket_path, ["get_property", name])
+                except ValueError:
+                    return None
+
+            def send_frame(body):
+                if len(body) < 126:
+                    header = bytes([0x81, len(body)])
+                elif len(body) < 65536:
+                    header = bytes([0x81, 126]) + struct.pack(">H", len(body))
+                else:
+                    header = bytes([0x81, 127]) + struct.pack(">Q", len(body))
+                self.wfile.write(header + body)
+                self.wfile.flush()
+
+            conn = None
+            try:
+                conn = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+                conn.settimeout(0.25)
+                conn.connect(socket_path)
+                for prop_id, name in ((1, "af-metadata/meter"), (2, "pause"), (3, "volume"),
+                                      (4, "time-pos"), (5, "duration"), (6, "idle-active")):
+                    conn.sendall(json.dumps({"command": ["observe_property", prop_id, name]}).encode() + b"\n")
+            except OSError:
+                if conn is not None:
+                    conn.close()
+                conn = None
+            try:
+                if conn is None:
+                    last_body, since_send = None, 0
+                    while True:
+                        with player_lock:
+                            paused, idle, volume = prop("pause"), prop("idle-active"), prop("volume")
+                            raw_meter = prop("af-metadata/meter")
+                            meter = meter_from(raw_meter, volume, paused, idle)
+                            payload = {
+                                "meter": meter,
+                                "clip": clip_from(meter),
+                                "rta": rta_from(raw_meter, volume, paused, idle),
+                                "volume": volume,
+                                "paused": paused,
+                                "idle": idle,
+                                "position": prop("time-pos"),
+                                "duration": prop("duration"),
+                                "eq": eq_state["state"],
+                            }
+                        body = json.dumps(payload).encode()
+                        since_send += 1
+                        if body != last_body or since_send >= 40:  # dedupe, 1 s heartbeat
+                            send_frame(body)
+                            last_body, since_send = body, 0
+                        time.sleep(0.025)
+                else:
+                    cache = {
+                        "raw": prop("af-metadata/meter"),
+                        "paused": prop("pause"),
+                        "idle": prop("idle-active"),
+                        "volume": prop("volume"),
+                        "position": prop("time-pos"),
+                        "duration": prop("duration"),
+                    }
+                    last_body, last_sent_at = None, 0.0
+
+                    def send_payload(force=False):
+                        nonlocal last_body, last_sent_at
+                        meter = meter_from(cache["raw"], cache["volume"], cache["paused"], cache["idle"])
+                        payload = {
+                            "meter": meter,
+                            "clip": clip_from(meter),
+                            "rta": rta_from(cache["raw"], cache["volume"], cache["paused"], cache["idle"]),
+                            "volume": cache["volume"],
+                            "paused": cache["paused"],
+                            "idle": cache["idle"],
+                            "position": cache["position"],
+                            "duration": cache["duration"],
+                            "eq": eq_state["state"],
+                        }
+                        body = json.dumps(payload).encode()
+                        if not force and body == last_body and time.time() - last_sent_at < 1.0:
+                            return
+                        send_frame(body)
+                        last_body, last_sent_at = body, time.time()
+
+                    send_payload(force=True)
+                    buf = b""
+                    while True:
+                        try:
+                            chunk = conn.recv(65536)
+                        except socket.timeout:
+                            send_payload()  # heartbeat / catch-up if events paused
+                            continue
+                        if not chunk:
+                            break  # player went away; client reconnects
+                        buf += chunk
+                        while b"\n" in buf:
+                            line, buf = buf.split(b"\n", 1)
+                            if not line.strip():
+                                continue
+                            try:
+                                msg = json.loads(line)
+                            except ValueError:
+                                continue
+                            if msg.get("event") != "property-change":
+                                continue
+                            name = msg.get("name")
+                            if name == "af-metadata/meter":
+                                cache["raw"] = msg.get("data")
+                            elif name == "pause":
+                                cache["paused"] = msg.get("data")
+                            elif name == "idle-active":
+                                cache["idle"] = msg.get("data")
+                            elif name == "volume":
+                                cache["volume"] = msg.get("data")
+                            elif name == "time-pos":
+                                cache["position"] = msg.get("data")
+                            elif name == "duration":
+                                cache["duration"] = msg.get("data")
+                            else:
+                                continue
+                            send_payload()
+            except (OSError, ValueError):
+                pass  # client disconnected
+            finally:
+                if conn is not None:
+                    conn.close()
 
         def do_GET(self):
             if self.path == "/":
@@ -903,6 +1222,26 @@ def make_handler(socket_path, html, live_html=None, *, monitor_player=False, eq_
                     return self.respond(400, {"error": str(error)})
                 except RuntimeError as error:
                     return self.respond(503, {"error": str(error)})
+            if urlsplit(self.path).path == "/api/ws":
+                return self._websocket_meter()
+            if self.path == "/api/meter":
+                # Lightweight level-meter poll (the Live UI polls this at
+                # 4 Hz; the full status above stays at 1 Hz).
+                try:
+                    def prop(name):
+                        try:
+                            return mpv_command(socket_path, ["get_property", name])
+                        except ValueError:
+                            return None
+
+                    with player_lock:
+                        paused, idle, volume = prop("pause"), prop("idle-active"), prop("volume")
+                        raw_meter = prop("af-metadata/meter")
+                        meter = meter_from(raw_meter, volume, paused, idle)
+                        rta = rta_from(raw_meter, volume, paused, idle)
+                    return self.respond(200, {"meter": meter, "clip": clip_from(meter), "rta": rta})
+                except (OSError, json.JSONDecodeError):
+                    return self.respond(503, {"error": "Player nicht erreichbar"})
             if self.path != "/api/status":
                 return self.respond(404, {"error": "Nicht gefunden"})
             try:
@@ -916,6 +1255,8 @@ def make_handler(socket_path, html, live_html=None, *, monitor_player=False, eq_
                     playlist = prop("playlist") or []
                     current = next((i for i, item in enumerate(playlist) if item.get("current")), -1)
                     paused, idle, volume = prop("pause"), prop("idle-active"), prop("volume")
+                    raw_meter = prop("af-metadata/meter")
+                    meter_value = meter_from(raw_meter, volume, paused, idle)
                     state = {
                         "user": self.user(),
                         "permissions": {"queue": True, "control": self.user() is not None},
@@ -929,9 +1270,12 @@ def make_handler(socket_path, html, live_html=None, *, monitor_player=False, eq_
                         "queue": len(playlist),
                         "can_previous": current > 0,
                         "autoplay": autoplay.enabled,
+                        "shuffle": shuffle_state["enabled"],
                         "autoplay_searching": autoplay.finished is not None,
-                        "eq": dict(eq_state["gains"]),
-                        "meter": meter_from(prop("af-metadata/meter"), volume, paused, idle),
+                        "eq": eq_state["state"],
+                        "meter": meter_value,
+                        "clip": clip_from(meter_value),
+                        "rta": rta_from(raw_meter, volume, paused, idle),
                     }
                 exhausted = current < 0 and state["idle"] is True
                 state["items"] = [
@@ -984,6 +1328,10 @@ def make_handler(socket_path, html, live_html=None, *, monitor_player=False, eq_
                     if type(request.get("value")) is not bool:
                         raise ValueError("Ungültiger Autoplay-Wert")
                     command = None
+                elif action == "shuffle":
+                    if type(request.get("value")) is not bool:
+                        raise ValueError("Ungültiger Shuffle-Wert")
+                    command = None
                 elif action == "restart":
                     command = None
                 elif action == "volume":
@@ -994,7 +1342,7 @@ def make_handler(socket_path, html, live_html=None, *, monitor_player=False, eq_
                 elif action == "eq":
                     # Strict validation is the only guard: mpv accepts a broken
                     # lavfi graph with "success" and then plays unfiltered.
-                    new_eq = valid_eq_gains(request.get("value"))
+                    new_eq = valid_eq_state(request.get("value"))
                     command = ["set_property", "af", eq_lavfi(new_eq)]
                 elif action in ("play-item", "remove-item", "move-up", "move-down", "seek"):
                     command = None  # Validated against live player state under the lock below.
@@ -1003,7 +1351,7 @@ def make_handler(socket_path, html, live_html=None, *, monitor_player=False, eq_
                 if action == "restart":
                     if queue_store is not None:
                         with player_lock:
-                            queue_store.snapshot(autoplay.enabled)
+                            queue_store.snapshot(autoplay.enabled, shuffle_state)
                     try:
                         subprocess.run(
                             ["systemctl", "restart", "musicbox-player.service"],
@@ -1013,11 +1361,11 @@ def make_handler(socket_path, html, live_html=None, *, monitor_player=False, eq_
                         return self.respond(503, {"error": "Player konnte nicht neu gestartet werden"})
                     with player_lock:
                         autoplay.track = autoplay.finished = None
-                    eq_state["gains"] = dict(initial_eq)  # player reloads the Nix --af defaults
+                    eq_state["state"] = valid_eq_state(initial_eq)  # player reloads the Nix --af defaults
                     if queue_store is not None:
                         # The monitor's reconnect hook retries this if the fresh
                         # player's socket is not up yet.
-                        queue_store.restore(autoplay, player_lock)
+                        queue_store.restore(autoplay, player_lock, shuffle_state)
                     return self.respond(200, {"ok": True})
                 with player_lock:
                     if action == "autoplay":
@@ -1025,7 +1373,36 @@ def make_handler(socket_path, html, live_html=None, *, monitor_player=False, eq_
                         if not autoplay.enabled:
                             autoplay.finished = None
                     was_idle = action == "queue" and mpv_command(socket_path, ["get_property", "idle-active"])
-                    if action == "clear-queue":
+                    if action == "shuffle":
+                        playlist = mpv_command(socket_path, ["get_property", "playlist"]) or []
+                        current = next((i for i, item in enumerate(playlist) if item.get("current")), -1)
+                        upcoming = playlist[current + 1:] if current >= 0 else []
+                        if request["value"] and not shuffle_state["enabled"]:
+                            # Remember the pre-shuffle order (current onward, as
+                            # snapshot saves it) so disabling can restore it.
+                            shuffle_state["order"] = [
+                                item.get("filename") for item in playlist[current:]
+                                if valid_url(item.get("filename"))
+                            ] if current >= 0 else []
+                            desired = [item["id"] for item in upcoming]
+                            random.shuffle(desired)
+                            reorder_upcoming(socket_path, playlist, current, desired)
+                            shuffle_state["enabled"] = True
+                        elif not request["value"] and shuffle_state["enabled"]:
+                            by_url = {}
+                            for item in upcoming:
+                                by_url.setdefault(item.get("filename"), []).append(item["id"])
+                            desired = []
+                            for url in shuffle_state["order"]:
+                                ids = by_url.get(url)
+                                if ids:
+                                    desired.append(ids.pop(0))
+                            chosen = set(desired)
+                            desired += [item["id"] for item in upcoming if item["id"] not in chosen]
+                            reorder_upcoming(socket_path, playlist, current, desired)
+                            shuffle_state["enabled"] = False
+                            shuffle_state["order"] = []
+                    elif action == "clear-queue":
                         playlist = mpv_command(socket_path, ["get_property", "playlist"])
                         current = next((i for i, item in enumerate(playlist) if item.get("current")), -1)
                         current_id = playlist[current]["id"] if current >= 0 else None
@@ -1073,7 +1450,17 @@ def make_handler(socket_path, html, live_html=None, *, monitor_player=False, eq_
                     if command is not None:
                         mpv_command(socket_path, command)
                     if action == "eq":
-                        eq_state["gains"] = new_eq
+                        eq_state["state"] = new_eq
+                    if action == "queue" and shuffle_state["enabled"]:
+                        # New tracks join at a random upcoming slot instead of
+                        # the end; snapshot() records them last in the
+                        # original order, so disabling puts them there.
+                        playlist = mpv_command(socket_path, ["get_property", "playlist"]) or []
+                        current = next((i for i, item in enumerate(playlist) if item.get("current")), -1)
+                        if current >= 0 and len(playlist) - 1 > current:
+                            slot = random.randint(current + 1, len(playlist) - 1)
+                            if slot != len(playlist) - 1:
+                                mpv_command(socket_path, ["playlist-move", len(playlist) - 1, slot])
                     if action in ("play", "queue", "stop", "next", "previous", "play-item"):
                         autoplay.finished = None
                     if action == "stop":
@@ -1083,9 +1470,11 @@ def make_handler(socket_path, html, live_html=None, *, monitor_player=False, eq_
                         mpv_command(socket_path, ["set_property", "pause", False])
                     if queue_store is not None:
                         if action == "stop":
-                            queue_store.clear(autoplay.enabled)  # explicit stop ends the session
-                        else:
-                            queue_store.snapshot(autoplay.enabled)
+                            queue_store.clear(autoplay.enabled, shuffle_state)  # explicit stop ends the session
+                        elif action not in ("eq", "volume"):
+                            # EQ/volume don't mutate the queue; their snapshot
+                            # would fsync under the player lock on every send.
+                            queue_store.snapshot(autoplay.enabled, shuffle_state)
                 return self.respond(200, {"ok": True})
             except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as error:
                 return self.respond(400, {"error": str(error)})
@@ -1107,7 +1496,7 @@ def main():
     parser.add_argument("--bandcamp-cookie-file")
     args = parser.parse_args()
     try:
-        eq_defaults = parse_eq_defaults(args.eq_defaults) if args.eq_defaults else None
+        eq_defaults = parse_eq_state(args.eq_defaults) if args.eq_defaults else None
     except ValueError as error:
         parser.error(str(error))
     handler = make_handler(

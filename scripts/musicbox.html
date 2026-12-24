@@ -99,7 +99,7 @@
     .quiet-button { padding: 8px 10px; background: transparent; }
     .autoplay-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 16px; }
     #autoplay { flex-shrink: 0; }
-    #autoplay[aria-pressed=true]:not(:disabled) { color: #a9dec0; border-color: #a9dec0; }
+    #autoplay[aria-pressed=true]:not(:disabled), #shuffle[aria-pressed=true]:not(:disabled) { color: #a9dec0; border-color: #a9dec0; }
     .queue-list { list-style: none; margin: 16px 0 0; padding: 0; }
     .queue-item { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 10px 12px; align-items: center; padding: 18px 0; border-top: 1px solid #ffffff0d; }
     .queue-index { flex: 0 0 24px; color: #8c9a8f; font-size: 12px; text-align: center; font-variant-numeric: tabular-nums; }
@@ -190,6 +190,7 @@
       <section class="panel queue-panel" aria-labelledby="queue-title">
         <div class="section-heading"><div><h2 id="queue-title">Als Nächstes</h2><p id="queue-meta" class="queue-meta">Noch keine Titel</p></div><button id="queue-clear" class="quiet-button" type="button" disabled>Leeren</button></div>
         <div class="autoplay-row"><p id="autoplay-hint" class="queue-meta">Spielt ähnliche Titel, wenn die Warteschlange endet.</p><button id="autoplay" class="quiet-button" type="button" aria-label="Autoplay" aria-pressed="false" aria-describedby="autoplay-hint" disabled>Autoplay: Aus</button></div>
+        <div class="autoplay-row"><p id="shuffle-hint" class="queue-meta">Spielt die Warteschlange in zufälliger Reihenfolge. Ausschalten stellt die ursprüngliche Reihenfolge wieder her.</p><button id="shuffle" class="quiet-button" type="button" aria-label="Zufällige Reihenfolge" aria-pressed="false" aria-describedby="shuffle-hint" disabled>Shuffle: Aus</button></div>
         <ol id="queue-list" class="queue-list" aria-label="Aktueller und nächste Titel"></ol>
         <p id="queue-empty" class="queue-empty">Deine nächsten Titel erscheinen hier.</p>
       </section>
@@ -242,6 +243,7 @@
   let searchVersion = 0;
   let canControl = false;
   let autoplayEnabled = false;
+  let shuffleEnabled = false;
   function applyPermissions(state) {
     canControl = state.permissions?.control === true && typeof state.user === 'string' && !!state.user;
     $('account-label').textContent = canControl ? 'Angemeldet als ' + state.user : 'Gastmodus';
@@ -251,12 +253,17 @@
     $('play-now').hidden = !canControl;
     $('play-now').disabled = !canControl;
     $('choice-note').textContent = canControl ? 'Direkt abspielen ersetzt die aktuelle Warteschlange.' : 'Der Titel wird hinten angehängt. Die aktuelle Wiedergabe läuft weiter.';
-    for (const id of ['pause', 'stop', 'restart', 'volume', 'autoplay']) $(id).disabled = !canControl;
+    for (const id of ['pause', 'stop', 'restart', 'volume', 'autoplay', 'shuffle']) $(id).disabled = !canControl;
   }
   function renderAutoplay(enabled) {
     autoplayEnabled = enabled === true;
     $('autoplay').setAttribute('aria-pressed', String(autoplayEnabled));
     $('autoplay').textContent = autoplayEnabled ? 'Autoplay: An' : 'Autoplay: Aus';
+  }
+  function renderShuffle(enabled) {
+    shuffleEnabled = enabled === true;
+    $('shuffle').setAttribute('aria-pressed', String(shuffleEnabled));
+    $('shuffle').textContent = shuffleEnabled ? 'Shuffle: An' : 'Shuffle: Aus';
   }
   function chooseTrack(url, title = '') {
     pendingUrl = url;
@@ -521,6 +528,7 @@
       const state = await api('/api/status');
       applyPermissions(state);
       renderAutoplay(state.autoplay);
+      renderShuffle(state.shuffle);
       $('title').textContent = state.idle ? 'Nichts wird abgespielt' : (state.title || 'Wird geladen …');
       $('status').textContent = state.paused ? 'Pausiert' : state.idle ? 'Wartet auf Musik' : 'Wiedergabe läuft';
       $('state-dot').dataset.state = state.paused ? 'paused' : state.idle ? 'idle' : 'playing';
@@ -565,6 +573,7 @@
     if (confirm('Musicbox-Player neu starten? Die aktuelle Wiedergabe wird beendet.')) send('restart');
   });
   $('autoplay').addEventListener('click', () => send('autoplay', {value: !autoplayEnabled}));
+  $('shuffle').addEventListener('click', () => send('shuffle', {value: !shuffleEnabled}));
   $('queue-clear').addEventListener('click', () => {
     if (confirm('Alle wartenden Titel entfernen? Der aktuelle Titel läuft weiter.')) send('clear-queue');
   });

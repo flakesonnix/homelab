@@ -41,6 +41,7 @@ Gäste dürfen nur Titel zur Warteschlange hinzufügen. Alle weiteren Steuerunge
 | ↑ / ↓ | wartenden Titel verschieben |
 | × | einzelnen wartenden Titel entfernen |
 | „Leeren“ | noch wartende Titel entfernen; laufender Titel bleibt |
+| „Shuffle“ | wartende Titel in zufälliger Reihenfolge spielen; neue Titel kommen an zufällige Positionen. Ausschalten stellt die ursprüngliche Reihenfolge wieder her (später hinzugefügte Titel ans Ende) |
 
 Die Steuerung ist gemeinsam genutzt: andere berechtigte Benutzer sehen und beeinflussen dieselbe Wiedergabe. Die Warteschlange ist keine garantierte dauerhafte Playlist; Neustarts können Laufzeitzustand verwerfen.
 
