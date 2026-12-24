@@ -13,6 +13,11 @@
       name = "NFS";
       info = "/data → 10.8.0.0/24";
     };
+    # Jellyfin runs on the mireo host (not auto-detected either).
+    jellyfin = {
+      name = "Jellyfin";
+      info = "10.8.0.1:8096 (via Caddy jellyfin.home.arpa)";
+    };
   };
 
   # --- CUPS VM: manual service (no extractor) ---
@@ -39,15 +44,6 @@
     services.uptime-kuma = {
       name = "Uptime Kuma";
       info = "10.8.0.9:3001 (via Caddy uptime-kuma.home.arpa)";
-    };
-  };
-
-  # --- Jellyfin VM: manual service (jellyfin is not auto-detected) ---
-  nodes.jellyfin = {
-    deviceType = "nixos";
-    services.jellyfin = {
-      name = "Jellyfin";
-      info = "10.8.0.10:8096 (via Caddy jellyfin.home.arpa)";
     };
   };
 

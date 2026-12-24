@@ -13,11 +13,8 @@
 }:
 let
   cfg = config.lucy.services.mopidy;
-  jellyfinUnits = lib.optional (lib.hasAttrByPath [
-    "microvm"
-    "vms"
-    "jellyfin"
-  ] config) "microvm@jellyfin.service";
+  # Jellyfin runs directly on mireo (host service, no microVM).
+  jellyfinUnits = lib.optional (config.services.jellyfin.enable or false) "jellyfin.service";
 in
 {
   config = lib.mkIf cfg.enable {
@@ -53,8 +50,8 @@ in
       extraConfigFiles = [ config.sops.templates."mopidy/jellyfin".path ];
     };
 
-    # The host can start before Jellyfin's VM has finished booting. Its Mopidy
-    # backend otherwise gives up permanently after a few connection attempts.
+    # Mopidy can start before Jellyfin is ready; its backend otherwise
+    # gives up permanently after a few connection attempts.
     systemd.services.mopidy = {
       after = [ "network-online.target" ] ++ jellyfinUnits;
       wants = [ "network-online.target" ] ++ jellyfinUnits;

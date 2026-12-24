@@ -626,14 +626,14 @@ in
         prometheus = "10.8.0.2:9090";
         cups = "10.8.0.6:631";
         sshkeys = "10.8.0.7:80";
-        # IP from vm-ips.nix (single source) instead of a literal like above.
-        jellyfin = "${(import ../../../hosts/mireo/vm-ips.nix).jellyfin}:8096";
+        # Jellyfin runs directly on the host (services.jellyfin).
+        jellyfin = "127.0.0.1:8096";
         # Hydra CI in der DevOps-VM (woodpecker-IP .17, gleicher Gast).
         hydra = "${(import ../../../hosts/mireo/vm-ips.nix).woodpecker}:3000";
         # LLDAP-UI (Verzeichnis nur fuer smolkitten-POSIX/SSSD).
         lldap = "${(import ../../../hosts/mireo/vm-ips.nix).lldap}:17170";
         # Alias vhost (same target as jellyfin; DNS CNAME above).
-        media = "${(import ../../../hosts/mireo/vm-ips.nix).jellyfin}:8096";
+        media = "127.0.0.1:8096";
         # Homelab dashboard (Homepage) + startpage alias.
         dash = "${(import ../../../hosts/mireo/vm-ips.nix).dash}:8082";
         start = "${(import ../../../hosts/mireo/vm-ips.nix).dash}:8082";
@@ -672,8 +672,8 @@ in
         vpn = "unix//run/lan-vpn.sock";
         iventoy = "127.0.0.1:26000";
         uptime-kuma = "${(import ../../../hosts/mireo/vm-ips.nix).uptime-kuma}:3001";
-        jellyfin = "${(import ../../../hosts/mireo/vm-ips.nix).jellyfin}:8096";
-        media = "${(import ../../../hosts/mireo/vm-ips.nix).jellyfin}:8096";
+        jellyfin = "127.0.0.1:8096";
+        media = "127.0.0.1:8096";
         hydra = "${(import ../../../hosts/mireo/vm-ips.nix).woodpecker}:3000";
       };
       # Vanity URL for the declarative status page (302 to the real path so
@@ -1010,6 +1010,8 @@ in
     # grub.pxe/grubx64.efi/boot-grub-cfg/*.ipxe, per scp hierher syncen;
     # Caddy serviert /boot/*; unabhaengig von Pixiecores netboot.xyz-Start).
     "d /data/pxe 0755 - - - -"
+    # Jellyfin library (host service; was the microVM virtiofs share source).
+    "d /data/Jellyfin 0755 - - - -"
   ];
 
   services.avahi = {

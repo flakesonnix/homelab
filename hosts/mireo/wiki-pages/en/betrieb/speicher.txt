@@ -12,7 +12,7 @@ Begin with read-only checks on mireo:
 findmnt --mountpoint /data
 lsblk -f
 journalctl -k -b -p warning --no-pager
-systemctl status mireo-data-setup nfs-server microvm@jellyfin --no-pager
+systemctl status mireo-data-setup nfs-server jellyfin --no-pager
 </code>
 
 Do not test damaged ext4 by attempting writes. Perform filesystem repair only offline, on an unambiguously identified device and after a backup or recovery decision.

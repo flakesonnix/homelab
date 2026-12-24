@@ -7,7 +7,7 @@
   cups = "10.8.0.6";
   sshkeys = "10.8.0.7";
   uptime-kuma = "10.8.0.9";
-  jellyfin = "10.8.0.10";
+  # .10 freed 2026-12-24: Jellyfin VM retired (host service on 10.8.0.1:8096).
   ntp = "10.8.0.11";
   lldap = "10.8.0.12"; # POSIX/SSSD for smolkitten only; no app auth (SSO = Pocket ID)
   pocket-id = "10.8.0.13";

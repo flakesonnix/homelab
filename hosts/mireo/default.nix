@@ -13,7 +13,8 @@
     ./cups-microvm.nix
     ./sshkeys-microvm.nix
     ./uptime-kuma-microvm.nix
-    ./jellyfin-microvm.nix
+    # Jellyfin runs directly on the host (data/hosts/mireo/services.nix);
+    # the retired guest's volume images stay on disk for data migration.
     ./nixarr-microvm.nix
     ./ntp-microvm.nix
     ./lldap-microvm.nix # POSIX/SSSD directory for smolkitten only (no app auth)

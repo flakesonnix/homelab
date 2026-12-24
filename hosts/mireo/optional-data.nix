@@ -18,6 +18,9 @@ let
     "nfs-server"
     "nfs-mountd"
   ]
+  # Host Jellyfin reads its library from /data/Jellyfin (was the retired
+  # guest's virtiofs share): same mount guard, no writable check (reader).
+  ++ lib.optional (config.services.jellyfin.enable or false) "jellyfin"
   ++ lib.concatMap (name: [
     "microvm@${name}"
     "microvm-virtiofsd@${name}"

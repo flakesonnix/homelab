@@ -501,7 +501,7 @@
             };
             jellyfinHost = lib.mkOption {
               type = lib.types.nonEmptyStr;
-              default = "10.8.0.10:8096";
+              default = "10.8.0.1:8096";
             };
             jellyfinUser = lib.mkOption {
               type = lib.types.nonEmptyStr;

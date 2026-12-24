@@ -7,8 +7,8 @@ let
   consumers = [
     "nfs-server"
     "nfs-mountd"
-    "microvm@jellyfin"
-    "microvm-virtiofsd@jellyfin"
+    "microvm@data-vm"
+    "microvm-virtiofsd@data-vm"
   ];
 in
 pkgs.testers.runNixOSTest {
@@ -39,7 +39,7 @@ pkgs.testers.runNixOSTest {
     };
     config = {
       microvm.vms = {
-        jellyfin.config.config.microvm.shares = [ { source = "/data/Jellyfin"; } ];
+        "data-vm".config.config.microvm.shares = [ { source = "/data/DataVm"; } ];
         unrelated.config.config.microvm.shares = [ { source = "/database"; } ];
       };
       fileSystems = lib.mkVMOverride {
@@ -92,7 +92,7 @@ pkgs.testers.runNixOSTest {
         "d /data/fax/inbox 0755 root root - -"
         "d /var/lib/optional-data-test 0755 root root - -"
       ];
-      systemd.tmpfiles.settings."10-microvm"."/data/Jellyfin".d = {
+      systemd.tmpfiles.settings."10-microvm"."/data/DataVm".d = {
         mode = "0755";
         user = "root";
         group = "root";
@@ -104,7 +104,7 @@ pkgs.testers.runNixOSTest {
           serviceConfig.Type = "simple";
           script = ''
             set -eu
-            test -d /data/pxe -a -d /data/fax/inbox -a -d /data/Jellyfin
+            test -d /data/pxe -a -d /data/fax/inbox -a -d /data/DataVm
             mkdir -p /data/writers
             touch /data/writers/${lib.escapeShellArg name}
             exec ${pkgs.coreutils}/bin/sleep infinity

@@ -535,8 +535,7 @@ let
   mireoDataUnits = [
     "nfs-server"
     "nfs-mountd"
-    "microvm@jellyfin"
-    "microvm-virtiofsd@jellyfin"
+    "jellyfin"
   ];
   # Asterisk/voip are parked until the voice stack is back in prod; keep this
   # pinned so a re-enable is deliberate (and updates both lists above).
@@ -1064,6 +1063,9 @@ let
     && forceB (
       mopidyEnabled.services.mopidy.settings.local.media_dir == "/data/Jellyfin/Music"
     ) "mopidy: music on /data"
+    && forceB (
+      mopidyEnabled.services.mopidy.settings.jellyfin.hostname == "10.8.0.1:8096"
+    ) "mopidy: jellyfin on the mireo host (no microVM)"
     && forceB (builtins.elem "audio" mopidyEnabled.users.users.mopidy.extraGroups) "mopidy: audio group for USB interface"
     && forceB (lib.hasInfix "snd-usb-audio" (builtins.toString mopidyEnabled.boot.kernelModules)) "mopidy: USB audio module loaded"
     && forceB (
@@ -1086,7 +1088,11 @@ let
     ) "epg: never wanted by multi-user (timer-driven only)"
     && forceB (
       epgEnabled.systemd.timers.epg-refresh.timerConfig.OnCalendar == "daily"
-    ) "epg: daily convergence timer";
+    ) "epg: daily convergence timer"
+    && forceB (
+      epgEnabled.services.epg-refresh.epgHost == "mireo.home.arpa"
+    ) "epg: jellyfin host is mireo (host service, no microVM)"
+    && forceB (lib.hasInfix "/data/Jellyfin/TV/tvsd.m3u" epgEnabled.services.epg-refresh.m3uPaths) "epg: m3us under the host library path";
 
   # ---- minecraft module unit tests (eval-time, no game) ----
   minecraftEnabled = nixosEval [

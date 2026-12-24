@@ -22,7 +22,7 @@
 # such as fox.kdbx in the pool root. The guards in
 # hosts/mireo/optional-data.nix (ConditionPathIsMountPoint=/data,
 # mireo-data-setup tmpfiles) then initialize and gate the /data
-# consumers (NFS re-export, Jellyfin virtiofs share) as before.
+# consumers (NFS re-export, host Jellyfin library) as before.
 _: {
   fileSystems."/merrick-g" = {
     device = "smolkitten.home.arpa:/merrick-g";

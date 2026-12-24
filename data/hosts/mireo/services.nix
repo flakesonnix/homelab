@@ -228,6 +228,20 @@
     "olm-3.2.16"
   ];
 
+  # --- Jellyfin media server (directly on mireo, no microVM) ---
+  # Moved off the retired jellyfin guest (2026-12-24): state and cache now
+  # live on the host rootfs (/var/lib/jellyfin, /var/cache/jellyfin,
+  # nixpkgs defaults), reachable via Caddy (jellyfin/media.home.arpa ->
+  # 127.0.0.1:8096, data/hosts/mireo/settings.nix). The library stays at
+  # /data/Jellyfin — point the Jellyfin UI library there (the guest path
+  # /media no longer exists). One-off data migration before first start:
+  # copy the old guest volumes (/var/lib/microvms/jellyfin/*.img) into
+  # /var/lib/jellyfin resp. /var/cache/jellyfin, or start fresh and rescan;
+  # the images stay on disk until migrated. Software transcoding only,
+  # as in the guest. The unit is /data-guarded like the old virtiofs share
+  # (hosts/mireo/optional-data.nix).
+  services.jellyfin.enable = true;
+
   # Retain the credential for the existing seeded Jellyfin account; the host
   # Mopidy service is replaced by the musicbox VM.
   sops.secrets."mopidy/jellyfin-password" = { };
@@ -389,7 +403,7 @@
       # --- Apps: media, gaming, documents, dashboards ---
       jellyfin = {
         type = "http";
-        target = "http://10.8.0.10:8096/";
+        target = "http://10.8.0.1:8096/";
         group = "Apps";
         tags.role = "media";
       };

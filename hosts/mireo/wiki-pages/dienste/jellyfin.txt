@@ -1,32 +1,34 @@
 ====== Jellyfin ======
 
-[[https://jellyfin.home.arpa/|Jellyfin öffnen]] · VM ''jellyfin'', ''10.8.0.10:8096'', native SSO-Anmeldung.
+[[https://jellyfin.home.arpa/|Jellyfin öffnen]] · Host-Dienst auf ''mireo'', ''127.0.0.1:8096'' hinter Caddy, native Anmeldung. Früher MicroVM ''jellyfin'' (''10.8.0.10''), seit dem 24.12.2026 direkt auf dem Host.
 
-**Derzeitige Einschränkung:** Die Mediensammlung liegt auf dem offline Host-''/data''. Der Gast wird durch Mount-Schutzbedingungen übersprungen. Das ist beabsichtigt; den Gast nicht durch Entfernen der Bedingung erzwingen.
+**Derzeitige Einschränkung:** Die Mediensammlung liegt auf dem offline Host-''/data''. Mount-Schutzbedingungen überspringen den Dienst. Das ist beabsichtigt; nicht durch Entfernen der Bedingung erzwingen.
 
 ===== Datenwege =====
 
-^ Host / Image ^ Pfad im Gast ^ Inhalt ^
-| Host ''/data/Jellyfin'' | ''/media'', read-only | Medienbibliothek |
-| ''jellyfin-data.img'', 16 GiB | ''/var/lib/jellyfin'' | Datenbank, Einstellungen und weitere Anwendungsdaten |
-| ''jellyfin-cache.img'', 4 GiB | ''/var/cache/jellyfin'' | Cache und Transcoding |
+^ Pfad auf mireo ^ Inhalt ^
+| ''/data/Jellyfin'' | Medienbibliothek (in der Jellyfin-Oberfläche als Bibliothekspfad eintragen) |
+| ''/var/lib/jellyfin'' | Datenbank, Einstellungen und weitere Anwendungsdaten (Host-Rootfs) |
+| ''/var/cache/jellyfin'' | Cache und Transcoding (Host-Rootfs) |
 
-Nach Wiederherstellung des Host-Mounts zuerst prüfen, ob ''/data/Jellyfin'' wirklich die erwarteten Dateien enthält. Danach den Gast starten und die Bibliothek ''/media'' prüfen. Ein leerer Ersatzordner darf nicht als neue Bibliothek eingescannt werden.
+Umzug von der früheren MicroVM: Deren Image-Dateien ''jellyfin-data.img'' (16 GiB) und ''jellyfin-cache.img'' (4 GiB) liegen weiter unter ''/var/lib/microvms/jellyfin/''. Vor dem allerersten Start des Host-Dienstes entweder die Inhalte nach ''/var/lib/jellyfin'' beziehungsweise ''/var/cache/jellyfin'' kopieren (Dienst gestoppt) oder frisch starten und neu einscannen. Der alte Bibliothekspfad ''/media'' existiert auf dem Host nicht — in der Oberfläche auf ''/data/Jellyfin'' umstellen.
+
+Nach Wiederherstellung des Host-Mounts zuerst prüfen, ob ''/data/Jellyfin'' wirklich die erwarteten Dateien enthält. Ein leerer Ersatzordner darf nicht als neue Bibliothek eingescannt werden.
 
 ===== Wiedergabeprobleme =====
 
-Nach Login und Bibliotheksprüfung ein bekanntes kleines Medium testen. Software-Transcoding benötigt CPU; Hardwarebeschleunigung nicht ohne passende Gastgeräte voraussetzen.
+Nach Login und Bibliotheksprüfung ein bekanntes kleines Medium testen. Software-Transcoding benötigt CPU; Hardwarebeschleunigung ist nicht deklariert.
 
 <code bash>
-# Im laufenden Jellyfin-Gast:
+# Auf mireo:
 systemctl status jellyfin --no-pager
 journalctl -u jellyfin -b -n 100 --no-pager
 df -h /var/lib/jellyfin /var/cache/jellyfin
-findmnt /media
+findmnt /data
 </code>
 
-Jellyfin verweigert bei zu wenig freiem Cacheplatz den Start. Cache- und Datenvolume nicht verwechseln und keine Datenbankdateien zum Freimachen von Platz löschen.
+Jellyfin verweigert bei zu wenig freiem Cacheplatz den Start. Cache- und Datenverzeichnis nicht verwechseln und keine Datenbankdateien zum Freimachen von Platz löschen.
 
 Weiter: [[:betrieb:speicher|Host-Speicher]] · [[:dienste:nixarr|Medienverwaltung]].
 
-Quellen: ''hosts/mireo/jellyfin-microvm.nix'', ''hosts/mireo/optional-data.nix''.
+Quellen: ''data/hosts/mireo/services.nix'', ''hosts/mireo/optional-data.nix''.

@@ -12,7 +12,7 @@ Auf mireo zunächst ausschließlich lesen:
 findmnt --mountpoint /data
 lsblk -f
 journalctl -k -b -p warning --no-pager
-systemctl status mireo-data-setup nfs-server microvm@jellyfin --no-pager
+systemctl status mireo-data-setup nfs-server jellyfin --no-pager
 </code>
 
 Fehlerhaftes ext4 nicht durch einen Testschreibzugriff prüfen. Dateisystemreparaturen nur offline, mit eindeutig identifiziertem Gerät und nach Sicherung beziehungsweise Rettungsentscheidung.

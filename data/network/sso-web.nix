@@ -46,8 +46,8 @@ in
         "/manifest.json"
       ];
     };
-    "jellyfin.home.arpa".upstream = "http://${ips.jellyfin}:8096";
-    "media.home.arpa".upstream = "http://${ips.jellyfin}:8096";
+    "jellyfin.home.arpa".upstream = "http://127.0.0.1:8096";
+    "media.home.arpa".upstream = "http://127.0.0.1:8096";
     "hydra.home.arpa".upstream = "http://${ips.woodpecker}:3000";
     # LDAP login (Pocket ID) in front; nanobot's own token still guards
     # the websocket channel behind it.

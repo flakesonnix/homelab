@@ -1,7 +1,7 @@
 # nixarr media stack microVM (br0, behind Caddy on mireo).
 # Prowlarr/Sonarr/Radarr/Bazarr + qBittorrent + FlareSolverr. Media and app
 # state live in dedicated microVM volumes, independent of /data.
-# Jellyfin playback itself stays in jellyfin-microvm.nix.
+# Jellyfin playback runs directly on the mireo host (services.jellyfin).
 #
 # VPN: all services run in nixarr's WireGuard namespace. Mullvad discontinued
 # port forwarding in 2023, so there is no inbound port to publish. The host

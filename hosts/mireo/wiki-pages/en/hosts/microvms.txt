@@ -8,7 +8,6 @@ Guests run with QEMU on mireo and connect to ''br0'' through taps. VM name, DNS 
 | cups | 10.8.0.6 | 384 | print queue |
 | sshkeys | 10.8.0.7 | 256 | public SSH keys |
 | uptime-kuma | 10.8.0.9 | 512 | availability monitors |
-| jellyfin | 10.8.0.10 | 2304 | requires host ''/data'', currently conditionally skipped |
 | ntp | 10.8.0.11 | 256 | chrony / UDP 123 |
 | lldap | 10.8.0.12 | 384 | POSIX/SSSD directory (smolkitten only) |
 | pocket-id | 10.8.0.13 | 512 | Pocket ID (OIDC/SSO) |

@@ -1,32 +1,34 @@
 ====== Jellyfin ======
 
-[[https://jellyfin.home.arpa/|Open Jellyfin]] · ''jellyfin'' VM, ''10.8.0.10:8096'', native SSO sign-in.
+[[https://jellyfin.home.arpa/|Open Jellyfin]] · Host service on ''mireo'', ''127.0.0.1:8096'' behind Caddy, native sign-in. Formerly the ''jellyfin'' microVM (''10.8.0.10''), running directly on the host since 24 December 2026.
 
-**Current limitation:** The media collection is on offline host ''/data''. Mount-protection conditions skip the guest. This is deliberate; do not force it to run by removing the condition.
+**Current limitation:** The media collection is on offline host ''/data''. Mount-protection conditions skip the service. This is deliberate; do not force it to run by removing the condition.
 
 ===== Data paths =====
 
-^ Host / image ^ Guest path ^ Contents ^
-| Host ''/data/Jellyfin'' | ''/media'', read-only | media library |
-| ''jellyfin-data.img'', 16 GiB | ''/var/lib/jellyfin'' | database, settings and other application data |
-| ''jellyfin-cache.img'', 4 GiB | ''/var/cache/jellyfin'' | cache and transcoding |
+^ Path on mireo ^ Contents ^
+| ''/data/Jellyfin'' | media library (enter this path as the library in the Jellyfin UI) |
+| ''/var/lib/jellyfin'' | database, settings and other application data (host root filesystem) |
+| ''/var/cache/jellyfin'' | cache and transcoding (host root filesystem) |
 
-After restoring the host mount, first verify that ''/data/Jellyfin'' contains the expected files. Then start the guest and inspect the ''/media'' library. Do not scan an empty substitute directory as a new library.
+Moving from the former microVM: its image files ''jellyfin-data.img'' (16 GiB) and ''jellyfin-cache.img'' (4 GiB) remain under ''/var/lib/microvms/jellyfin/''. Before the host service's very first start, either copy their contents into ''/var/lib/jellyfin'' and ''/var/cache/jellyfin'' respectively (service stopped) or start fresh and rescan. The old library path ''/media'' does not exist on the host — change it to ''/data/Jellyfin'' in the UI.
+
+After restoring the host mount, first verify that ''/data/Jellyfin'' contains the expected files. Do not scan an empty substitute directory as a new library.
 
 ===== Playback problems =====
 
-After checking sign-in and the library, test a known small item. Software transcoding consumes CPU; do not assume hardware acceleration without the appropriate guest devices.
+After checking sign-in and the library, test a known small item. Software transcoding consumes CPU; hardware acceleration is not declared.
 
 <code bash>
-# Inside the running Jellyfin guest:
+# On mireo:
 systemctl status jellyfin --no-pager
 journalctl -u jellyfin -b -n 100 --no-pager
 df -h /var/lib/jellyfin /var/cache/jellyfin
-findmnt /media
+findmnt /data
 </code>
 
-Jellyfin refuses to start with insufficient cache space. Distinguish cache and data volumes; never delete database files to free space.
+Jellyfin refuses to start with insufficient cache space. Distinguish the cache and data directories; never delete database files to free space.
 
 Next: [[:en:betrieb:speicher|Host storage]] · [[:en:dienste:nixarr|Media management]].
 
-Sources: ''hosts/mireo/jellyfin-microvm.nix'', ''hosts/mireo/optional-data.nix''.
+Sources: ''data/hosts/mireo/services.nix'', ''hosts/mireo/optional-data.nix''.

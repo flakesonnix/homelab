@@ -19,9 +19,11 @@
     mode = "0400";
   };
 
-  # Täglicher XMLTV-Guide für die Jellyfin-MicroVM (iptv-org/epg, host-seitig
-  # gebaut, per SSH geschoben). API-Token liegt in hosts/p53/secrets.yaml
-  # (jellyfin/epg-api-token), Key auf der VM als `epg-setup` angelegt.
+  # Täglicher XMLTV-Guide für Jellyfin auf mireo (Host-Dienst, iptv-org/epg
+  # host-seitig gebaut, per SSH geschoben). API-Token liegt in
+  # hosts/p53/secrets.yaml (jellyfin/epg-api-token), Key auf mireo als
+  # `epg-setup` angelegt (root via lucy.base.sshKey; mireo-Host-Key in
+  # known_hosts nötig).
   sops.secrets."jellyfin/epg-api-token" = { };
   services.epg-refresh = {
     enable = true;

@@ -2,9 +2,9 @@
   * Aktueller XMLTV-EPG für Jellyfin (iptv-org/epg, host-seitig)
   *
   * Baut aus iptv-org/epg-Quellen einen Guide, dessen `channel id`s exakt zu
-  * den `tvg-id`s der M3Us auf der Jellyfin-MicroVM passen, und schiebt ihn
-  * per SSH auf die VM. Läuft auf DIESEM Host (nicht in der VM): Repo-Clone,
-  * npm und SSH-Key leben hier, das Davies-`/media` der VM ist read-only.
+  * den `tvg-id`s der M3Us auf dem Jellyfin-Host (mireo) passen, und schiebt
+  * ihn per SSH dorthin. Läuft auf DIESEM Host (z.B. p53): Repo-Clone, npm
+  * und SSH-Key leben hier.
   *
   * Ablauf pro Lauf (alles geloggt, `journalctl -u epg-refresh`):
   *   1. iptv-org/epg frisch per `git clone --depth 1` (kein Snapshot!),
@@ -16,7 +16,7 @@
   *      je >= 1 Sendung — sonst ABBRUCH, kein Push (schützt vor
   *      Juli-2026-Feed wie freeepg.xml).
   *   5. Push per scp nach remoteGuidePath (jellyfin:jellyfin, 0644).
-  *   6. Jellyfin-XMLTV-Cache auf der VM löschen
+  *   6. Jellyfin-XMLTV-Cache auf dem Jellyfin-Host löschen
   *      (/var/cache/jellyfin/xmltv/*.xml — Key ist die Provider-ID, sonst
   *      liest Jellyfin nach Pfadwechsel still die ALTE Datei, 0 Programme,
   *      keine Fehlermeldung!).
@@ -27,7 +27,8 @@
   * Secrets: NUR der Jellyfin-API-Token, via sops
   *   (hosts/<host>/secrets.yaml: `jellyfin/epg-api-token`, Key auf dem
   *   Jellyfin-Host als `epg-setup` angelegt). SSH läuft über den User-Key
-  *   (BatchMode, StrictHostKeyChecking bleibt an).
+  *   (BatchMode, StrictHostKeyChecking bleibt an; Host-Key von mireo muss
+  *   in known_hosts stehen).
   *
   * Debugging: systemctl status epg-refresh; manuell: systemctl start epg-refresh
   * Timer: täglich + Persistent (holt Boot-Lücken nach).
@@ -93,14 +94,14 @@ let
     M3US="${cfg.m3uPaths}"
     SSH_ERR="$STATE/ssh.err"
 
-    # --- 2. Drift-Check (M3U auf VM vs. channels.xml) ---
+    # --- 2. Drift-Check (M3U auf dem Jellyfin-Host vs. channels.xml) ---
     # SSH separat vorab prüfen: sonst verschlucken pipefail/2>/dev/null die
     # eigentliche Ursache (z.B. "Host key verification failed" bei fehlendem
     # known_hosts-Eintrag) und im Journal steht nur "M3Us nicht lesbar".
     if ! $SSH true 2>"$SSH_ERR"; then
       log "SSH-Details (${cfg.remoteUser}@${cfg.epgHost}):"
       cat "$SSH_ERR" >&2 || true
-      die "Jellyfin-VM per SSH nicht erreichbar — known_hosts-Key? User-Key autorisiert? VM down?"
+      die "Jellyfin-Host per SSH nicht erreichbar — known_hosts-Key? User-Key autorisiert? Host down?"
     fi
     M3U_IDS=$($SSH "grep -h '^#EXTINF' ''${M3US}" 2>"$SSH_ERR" | ${pkgs.gnused}/bin/sed -n 's/.*tvg-id="\([^"]*\)".*/\1/p' | sort -u) || {
       log "SSH-Details:"
@@ -138,7 +139,7 @@ let
     $SSH "chown jellyfin:jellyfin '${cfg.remoteGuidePath}' && chmod 644 '${cfg.remoteGuidePath}'" || die "remote chown failed"
     log "gepusht: ${cfg.remoteGuidePath}"
 
-    # --- 6. Jellyfin XMLTV-Cache busten (Pfadwechsel greift sonst NICHT) ---
+    # --- 6. Jellyfin XMLTV-Cache auf dem Host busten (Pfadwechsel greift sonst NICHT) ---
     $SSH "rm -f /var/cache/jellyfin/xmltv/*.xml" || die "cache-bust failed"
 
     # --- 7. Refresh triggern ---
@@ -172,14 +173,14 @@ in
 
     epgHost = lib.mkOption {
       type = lib.types.str;
-      default = "jellyfin.home.arpa";
-      description = "Jellyfin-MicroVM (SSH-Ziel).";
+      default = "mireo.home.arpa";
+      description = "Jellyfin-Host (mireo; SSH-Ziel für M3U-Lesen, Guide-Push, Cache-Bust).";
     };
 
     remoteUser = lib.mkOption {
       type = lib.types.str;
       default = "root";
-      description = "SSH-User auf der MicroVM.";
+      description = "SSH-User auf dem Jellyfin-Host.";
     };
 
     jellyfinUrl = lib.mkOption {
@@ -200,14 +201,14 @@ in
 
     m3uPaths = lib.mkOption {
       type = lib.types.str;
-      default = "/media/TV/tvsd.m3u /media/TV/tvhd.m3u";
-      description = "M3U-Pfade AUF der MicroVM (nur gelesen, Drift-Check).";
+      default = "/data/Jellyfin/TV/tvsd.m3u /data/Jellyfin/TV/tvhd.m3u";
+      description = "M3U-Pfade AUF dem Jellyfin-Host (nur gelesen, Drift-Check).";
     };
 
     remoteGuidePath = lib.mkOption {
       type = lib.types.str;
       default = "/var/lib/jellyfin/guide.xml";
-      description = "Zielpfad des Guides AUF der MicroVM (muss schreibbar + von Jellyfin lesbar sein; /media ist dort read-only). Muss zum Pfad im Jellyfin-ListingProvider passen.";
+      description = "Zielpfad des Guides AUF dem Jellyfin-Host (muss schreibbar + von Jellyfin lesbar sein). Muss zum Pfad im Jellyfin-ListingProvider passen.";
     };
 
     days = lib.mkOption {

@@ -87,7 +87,7 @@ in
       # idle and 1.8 GiB after a couple of chats (tested 2026-12-14 on
       # p53 against mireo Ollama; --max-old-space-size=1024 did not
       # bound it). 1024 MiB OOMs, and exactly 2048 hangs QEMU in early
-      # kernel KASLR (microvm.nix#171 — same note as jellyfin/documents;
+      # kernel KASLR (microvm.nix#171 — same note as documents;
       # verified live: guest spun at 99% CPU printing nothing past
       # "Poking KASLR"). 2304 leaves guest-OS headroom on top of the
       # observed 1.8 GiB. QEMU mem is a guest cap — host RAM is only

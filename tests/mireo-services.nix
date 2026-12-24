@@ -328,8 +328,8 @@ assert host.systemd.services ? enable-ksm;
 assert lib.all (name: lib.elem "enable-ksm.service" host.systemd.services."microvm@${name}".after) (
   lib.attrNames host.microvm.vms
 );
-# Autostart RAM budget (declared MiB, jellyfin spec included though
-# /data-gated): round-3 total after V6 reverts, minus media/Immich
+# Autostart RAM budget (declared MiB): round-3 total after V6 reverts,
+# minus jellyfin VM 2304 (host service since 2026-12-24), minus media/Immich
 # (dropped 2026-12-17) and nixlfs 8G (dropped 2026-12-23),
 # minus i2p dropped and nixarr 3072->1792 (both 2026-12-23 RAM trim),
 # plus devops 4096 (2026-12-23, Hydra/Woodpecker), minus RAM audit
@@ -341,7 +341,7 @@ assert lib.all (name: lib.elem "enable-ksm.service" host.systemd.services."micro
 assert (
   lib.foldl' (acc: n: acc + (vm n).microvm.mem) 0 (
     lib.attrNames (lib.filterAttrs (_: v: v.autostart) host.microvm.vms)
-  ) == 18688
+  ) == 16384
 );
 assert !(host.services.uptime-kuma-sync.monitors ? network-services);
 assert !lib.any (p: p ? name && lib.hasPrefix "gpu-switch" p.name) host.environment.systemPackages; # gpu-switch dropped with the gaming guests
@@ -379,6 +379,19 @@ assert lib.hasInfix "reverse_proxy 10.8.0.13:1411"
 assert host.lucy.services.sso.protectedHosts ? "jellyfin.home.arpa";
 assert host.lucy.services.sso.protectedHosts ? "media.home.arpa";
 assert host.lucy.services.sso.protectedHosts ? "hydra.home.arpa";
+# Jellyfin: host service on mireo since 2026-12-24 (retired microVM at .10).
+assert host.services.jellyfin.enable;
+assert !(host.microvm.vms ? jellyfin);
+assert !(import ../hosts/mireo/vm-ips.nix ? jellyfin);
+assert lib.hasInfix "reverse_proxy 127.0.0.1:8096"
+  host.services.caddy.virtualHosts."http://jellyfin.home.arpa".extraConfig;
+assert lib.hasInfix "reverse_proxy 127.0.0.1:8096"
+  host.services.caddy.virtualHosts."https://jellyfin.home.arpa".extraConfig;
+assert lib.hasInfix "reverse_proxy 127.0.0.1:8096"
+  host.services.caddy.virtualHosts."http://media.home.arpa".extraConfig;
+assert host.services.uptime-kuma-sync.monitors.jellyfin.target == "http://10.8.0.1:8096/";
+assert host.systemd.services.jellyfin.unitConfig.ConditionPathIsMountPoint == "/data";
+assert lib.elem "mireo-data-setup.service" host.systemd.services.jellyfin.requires;
 assert lib.all (
   name: name == "music.home.arpa" || (web.gateway.${name}.loginBypassNetworks or [ ]) == [ ]
 ) (lib.attrNames web.gateway);
