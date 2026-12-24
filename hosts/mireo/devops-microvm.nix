@@ -78,12 +78,18 @@
         # creates the source dir — tmpfiles would run before the
         # volume mount and be shadowed by it (same trap as the
         # Hydra PG dir in modules/nixos/hydra.nix).
+        # Ordering: setup runs in the local-fs transaction right after
+        # the overlay volume mount; the bind mount follows it there.
+        # No `before = nix-daemon.socket` — that cycles against
+        # sockets.target (socket -> basic.target -> setup -> socket)
+        # and systemd breaks it by deleting jobs. The daemon only
+        # starts on socket activation (first nix command, long after
+        # local-fs), so the mount is in place by then regardless.
         systemd.services.nix-var-db-setup = {
           description = "Create persistent Nix DB directory on the writable store overlay volume";
           after = [ "local-fs.target" ];
           requires = [ "local-fs.target" ];
-          before = [ "nix-daemon.socket" ];
-          wantedBy = [ "multi-user.target" ];
+          wantedBy = [ "local-fs.target" ];
           serviceConfig.Type = "oneshot";
           serviceConfig.RemainAfterExit = true;
           script = "install -d -m 0755 /nix/.rw-store/var/nix/db";
