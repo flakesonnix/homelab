@@ -391,7 +391,7 @@ class NoRedirect(HTTPRedirectHandler):
 
 
 class TitleResolver:
-    """Fetch public oEmbed titles in the background, without account tokens."""
+    """Fetch public titles in the background, without account tokens."""
 
     def __init__(self, cookie_file=None):
         self.lock = threading.Lock()
@@ -401,7 +401,7 @@ class TitleResolver:
         self.opener = build_opener(NoRedirect())
         self.cookie_file = cookie_file
 
-    def metadata(self, url):
+    def title(self, url):
         if not valid_url(url):
             return None
         now = time.monotonic()
@@ -409,39 +409,27 @@ class TitleResolver:
             cached = self.cache.get(url)
             if cached and cached[0] > now:
                 self.cache.move_to_end(url)
-                return dict(cached[1])
+                return cached[1]
             if url not in self.pending and len(self.pending) < 32:
                 self.pending.add(url)
                 self.executor.submit(self.resolve, url)
         return None
 
-    def title(self, url):
-        meta = self.metadata(url)
-        return meta["title"] if meta is not None else None
-
     def resolve(self, url):
-        meta = {"title": None, "thumbnail": None, "embed": None}
+        title = None
         try:
             host = urlsplit(url).hostname
             if host and (host == "bandcamp.com" or host.endswith(".bandcamp.com")):
+                # Bandcamp has no usable oEmbed here; the title is in og:title.
                 request = Request(url, headers=bandcamp_headers(self.cookie_file))
                 with self.opener.open(request, timeout=4) as response:
                     data = response.read(1024 * 1024 + 1)
                 if len(data) <= 1024 * 1024:
-                    text = data.decode("utf-8", "replace")
-                    og_title = re.search(r'property="og:title" content="([^"]*)"', text)
+                    og_title = re.search(r'property="og:title" content="([^"]*)"', data.decode("utf-8", "replace"))
                     if og_title:
                         value = " ".join(html_unescape(og_title.group(1)).split())
                         value = re.sub(r",\s*by(?:\s+.*)?$", "", value)
-                        meta["title"] = value[:300] or None
-                    og_image = re.search(r'property="og:image" content="([^"]*)"', text)
-                    if og_image:
-                        thumbnail = html_unescape(og_image.group(1))
-                        if valid_thumbnail(thumbnail):
-                            meta["thumbnail"] = thumbnail
-                    embed = re.search(r"EmbeddedPlayer/(?:v=2/)?(track|album)=([0-9]+)", text)
-                    if embed:
-                        meta["embed"] = f"{embed.group(1)}={embed.group(2)}"
+                        title = value[:300] or None
             else:
                 endpoint = "https://soundcloud.com/oembed" if host.endswith("soundcloud.com") else "https://www.youtube.com/oembed"
                 request = Request(endpoint + "?" + urlencode({"url": url, "format": "json"}), headers={"User-Agent": "musicbox/1.0"})
@@ -450,17 +438,16 @@ class TitleResolver:
                 if len(data) <= 65536:
                     value = json.loads(data).get("title")
                     if isinstance(value, str):
-                        meta["title"] = " ".join(value.split())[:300] or None
+                        title = " ".join(value.split())[:300] or None
         except (OSError, ValueError, UnicodeError, AttributeError):
             pass
         finally:
             with self.lock:
                 self.pending.discard(url)
-                self.cache[url] = (time.monotonic() + (3600 if meta["title"] else 120), meta)
+                self.cache[url] = (time.monotonic() + (3600 if title else 120), title)
                 self.cache.move_to_end(url)
                 while len(self.cache) > 200:
                     self.cache.popitem(last=False)
-
 
 def valid_url(value):
     if not isinstance(value, str) or not value or len(value) > 4096:
@@ -513,33 +500,6 @@ def track_url(value):
     if re.fullmatch(r"[A-Za-z0-9_-]+", video):
         return "https://www.youtube.com/watch?v=" + video
     return None
-
-
-def video_info(url):
-    """Video-sync metadata for a (possibly non-canonical) track URL."""
-    empty = {"source": None, "video_id": None, "url": None, "thumbnail": None}
-    canonical = track_url(url)
-    if canonical is None:
-        return empty
-    try:
-        hostname = urlsplit(canonical).hostname or ""
-    except ValueError:
-        return empty
-    if hostname.endswith("youtube.com") or hostname.endswith("youtu.be"):
-        video_id = parse_qs(urlsplit(canonical).query).get("v", [""])[0] or None
-        if video_id is None:
-            return empty
-        return {
-            "source": "youtube",
-            "video_id": video_id,
-            "url": canonical,
-            "thumbnail": f"https://i.ytimg.com/vi/{video_id}/hqdefault.jpg",
-        }
-    if hostname == "bandcamp.com" or hostname.endswith(".bandcamp.com"):
-        return {"source": "bandcamp", "video_id": None, "url": canonical, "thumbnail": None}
-    if hostname.endswith("soundcloud.com"):
-        return {"source": "soundcloud", "video_id": None, "url": canonical, "thumbnail": None}
-    return empty
 
 
 def mpv_messages(stream):
@@ -915,7 +875,7 @@ def make_handler(socket_path, html, live_html=None, *, monitor_player=False, eq_
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
-            self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline' https://www.youtube.com https://w.soundcloud.com; style-src 'unsafe-inline'; connect-src 'self'; img-src https://*.ytimg.com https://*.sndcdn.com https://*.bcbits.com; base-uri 'none'; frame-ancestors 'none'; frame-src https://www.youtube-nocookie.com https://www.youtube.com https://w.soundcloud.com")
+            self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src https://*.ytimg.com https://*.sndcdn.com https://*.bcbits.com; base-uri 'none'; frame-ancestors 'none'")
             self.send_header("Referrer-Policy", "no-referrer")
             self.end_headers()
             self.wfile.write(body)
@@ -956,18 +916,6 @@ def make_handler(socket_path, html, live_html=None, *, monitor_player=False, eq_
                     playlist = prop("playlist") or []
                     current = next((i for i, item in enumerate(playlist) if item.get("current")), -1)
                     paused, idle, volume = prop("pause"), prop("idle-active"), prop("volume")
-                    video = (
-                        video_info(track_url(playlist[current].get("filename")))
-                        if current >= 0 and not idle
-                        else {"source": None, "video_id": None, "url": None, "thumbnail": None}
-                    )
-                    if video.get("source") == "bandcamp" and video.get("url"):
-                        meta = titles.metadata(video["url"])
-                        if meta:
-                            if meta.get("thumbnail"):
-                                video["thumbnail"] = meta["thumbnail"]
-                            if meta.get("embed"):
-                                video["video_id"] = meta["embed"]
                     state = {
                         "user": self.user(),
                         "permissions": {"queue": True, "control": self.user() is not None},
@@ -984,8 +932,6 @@ def make_handler(socket_path, html, live_html=None, *, monitor_player=False, eq_
                         "autoplay_searching": autoplay.finished is not None,
                         "eq": dict(eq_state["gains"]),
                         "meter": meter_from(prop("af-metadata/meter"), volume, paused, idle),
-                        "server_time": time.time(),
-                        "video": video,
                     }
                 exhausted = current < 0 and state["idle"] is True
                 state["items"] = [

@@ -849,75 +849,7 @@ class MusicboxTest(unittest.TestCase):
             server.server_close()
             thread.join()
 
-    def test_status_video_and_server_time_track_current_item(self):
-        player = FakePlayer()
-        server = ThreadingHTTPServer(("127.0.0.1", 0), musicbox.make_handler("unused", b"musicbox"))
-        thread = threading.Thread(target=server.serve_forever, daemon=True)
-        thread.start()
-        base = f"http://127.0.0.1:{server.server_port}"
-
-        def status():
-            with urlopen(base + "/api/status") as response:
-                return json.load(response)
-
-        none_video = {"source": None, "video_id": None, "url": None, "thumbnail": None}
-        cases = (
-            ("youtube current",
-             [{"id": 1, "filename": "https://youtu.be/abc123", "current": True}],
-             {"source": "youtube", "video_id": "abc123",
-              "url": "https://www.youtube.com/watch?v=abc123",
-              "thumbnail": "https://i.ytimg.com/vi/abc123/hqdefault.jpg"}),
-            ("soundcloud current",
-             [{"id": 1, "filename": "https://soundcloud.com/artist/track", "current": True}],
-             {"source": "soundcloud", "video_id": None,
-              "url": "https://soundcloud.com/artist/track", "thumbnail": None}),
-            ("empty playlist / idle", [], none_video),
-            ("no current item / idle",
-             [{"id": 1, "filename": "https://youtu.be/abc123"}], none_video),
-        )
-        try:
-            with patch.object(musicbox, "mpv_command", player), patch.object(musicbox.TitleResolver, "title", return_value=None):
-                for name, playlist, expected in cases:
-                    with self.subTest(name=name):
-                        player.playlist = playlist
-                        state = status()
-                        self.assertIsInstance(state["server_time"], float)
-                        self.assertGreater(state["server_time"], 0)
-                        self.assertEqual(state["video"], expected)
-        finally:
-            server.shutdown()
-            server.server_close()
-            thread.join()
-
-    def test_video_info_helper(self):
-        if not hasattr(musicbox, "video_info"):
-            self.skipTest("musicbox.video_info is not available")
-        none_video = {"source": None, "video_id": None, "url": None, "thumbnail": None}
-        youtube = {"source": "youtube", "video_id": "abc123",
-                   "url": "https://www.youtube.com/watch?v=abc123",
-                   "thumbnail": "https://i.ytimg.com/vi/abc123/hqdefault.jpg"}
-        soundcloud = {"source": "soundcloud", "video_id": None,
-                      "url": "https://soundcloud.com/artist/track", "thumbnail": None}
-        for url, expected in (
-            ("https://www.youtube.com/watch?v=abc123", youtube),
-            ("https://www.youtube.com/watch?v=abc123&list=PLabc&si=xyz", youtube),
-            ("https://youtu.be/abc123?si=xyz", youtube),
-            ("https://www.youtube.com/shorts/abc123", youtube),
-            ("https://soundcloud.com/artist/track", soundcloud),
-            ("https://soundcloud.com/artist/track?si=xyz", soundcloud),
-        ):
-            with self.subTest(url=url):
-                self.assertEqual(musicbox.video_info(url), expected)
-        for url in (
-            "https://www.youtube.com/playlist?list=PLabc",
-            "https://soundcloud.com/artist/sets/songs",
-            "https://example.com/track", "not-a-url", "file:///etc/passwd", "",
-        ):
-            with self.subTest(url=url):
-                info = musicbox.video_info(url)
-                self.assertEqual(none_video if info is None else info, none_video)
-
-    def test_bandcamp_valid_url_track_url_video_info_and_fallback(self):
+    def test_bandcamp_valid_url_track_url_and_fallback(self):
         for url in (
             "https://artist.bandcamp.com/track/my-song",
             "https://artist.bandcamp.com/album/my-album",
@@ -949,26 +881,6 @@ class MusicboxTest(unittest.TestCase):
         ):
             with self.subTest(url=url):
                 self.assertEqual(musicbox.track_url(url), expected)
-        none_video = {"source": None, "video_id": None, "url": None, "thumbnail": None}
-        for url, canonical in (
-            ("https://artist.bandcamp.com/track/my-song", "https://artist.bandcamp.com/track/my-song"),
-            ("https://artist.bandcamp.com/album/my-album?from=search", "https://artist.bandcamp.com/album/my-album"),
-            ("https://www.bandcamp.com/track/my-song", "https://www.bandcamp.com/track/my-song"),
-            ("https://bandcamp.com/track/my-song", "https://bandcamp.com/track/my-song"),
-        ):
-            with self.subTest(url=url):
-                self.assertEqual(musicbox.video_info(url),
-                                 {"source": "bandcamp", "video_id": None, "url": canonical, "thumbnail": None})
-        for url in (
-            "https://evilbandcamp.com/track/my-song",
-            "https://bandcamp.com.evil.test/track/my-song",
-            "https://artist.bandcamp.com/discover",
-            "https://artist.bandcamp.com/",
-            "https://artist.bandcamp.com/track/a/b",
-            "http://artist.bandcamp.com/track/my-song",
-        ):
-            with self.subTest(url=url):
-                self.assertEqual(musicbox.video_info(url), none_video)
         self.assertEqual(musicbox.fallback_title("https://artist.bandcamp.com/track/my-cool-song"),
                          "Bandcamp · artist – my cool song")
         self.assertEqual(musicbox.fallback_title("https://artist.bandcamp.com/album/great-album?from=search"),
@@ -1031,11 +943,8 @@ class MusicboxTest(unittest.TestCase):
         opener = _FakeOpener(html)
         resolver.opener = opener
         url = "https://artist.bandcamp.com/track/song"
-        self.assertIsNone(resolver.metadata(url))
+        self.assertIsNone(resolver.title(url))
         resolver.executor.shutdown(wait=True)
-        self.assertEqual(resolver.metadata(url),
-                         {"title": "Song", "thumbnail": "https://f4.bcbits.com/img/a1_5.jpg",
-                          "embed": "track=331836143"})
         self.assertEqual(resolver.title(url), "Song")
         self.assertEqual(len(opener.calls), 1)
         request, timeout = opener.calls[0]
@@ -1079,7 +988,7 @@ class MusicboxTest(unittest.TestCase):
             resolver_opener = _FakeOpener(html)
             resolver.opener = resolver_opener
             url = "https://artist.bandcamp.com/track/song"
-            self.assertIsNone(resolver.metadata(url))
+            self.assertIsNone(resolver.title(url))
             resolver.executor.shutdown(wait=True)
             self.assertEqual(resolver.title(url), "Song")
             resolver_request, _timeout = resolver_opener.calls[0]
@@ -1117,43 +1026,3 @@ class MusicboxTest(unittest.TestCase):
             self.assertEqual(loads, [("loadfile", "https://other.bandcamp.com/track/follow-up", "append-play")])
             self.assertIsNone(autoplay.finished)
 
-    def test_bandcamp_status_video_uses_resolver_metadata(self):
-        player = FakePlayer()
-        player.playlist = [{"id": 1, "filename": "https://artist.bandcamp.com/track/my-song?from=search",
-                            "current": True}]
-        server = ThreadingHTTPServer(("127.0.0.1", 0), musicbox.make_handler("unused", b"musicbox"))
-        thread = threading.Thread(target=server.serve_forever, daemon=True)
-        thread.start()
-        base = f"http://127.0.0.1:{server.server_port}"
-
-        def status():
-            with urlopen(base + "/api/status") as response:
-                return json.load(response)
-
-        try:
-            with patch.object(musicbox, "mpv_command", player), \
-                    patch.object(musicbox.TitleResolver, "title", return_value=None), \
-                    patch.object(musicbox.TitleResolver, "metadata",
-                                 return_value={"title": "My Song",
-                                               "thumbnail": "https://f4.bcbits.com/img/a1_5.jpg",
-                                               "embed": "track=123"}) as metadata:
-                self.assertEqual(status()["video"],
-                                 {"source": "bandcamp", "video_id": "track=123",
-                                  "url": "https://artist.bandcamp.com/track/my-song",
-                                  "thumbnail": "https://f4.bcbits.com/img/a1_5.jpg"})
-                self.assertTrue(any("https://artist.bandcamp.com/track/my-song" in str(call)
-                                    for call in metadata.call_args_list))
-            with patch.object(musicbox, "mpv_command", player), \
-                    patch.object(musicbox.TitleResolver, "title", return_value=None), \
-                    patch.object(musicbox.TitleResolver, "metadata", return_value=None):
-                self.assertEqual(status()["video"],
-                                 {"source": "bandcamp", "video_id": None,
-                                  "url": "https://artist.bandcamp.com/track/my-song", "thumbnail": None})
-        finally:
-            server.shutdown()
-            server.server_close()
-            thread.join()
-
-
-if __name__ == "__main__":
-    unittest.main()

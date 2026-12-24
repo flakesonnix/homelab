@@ -41,12 +41,6 @@
     .track { min-width: 0; }
     #title { margin: 0 0 7px; overflow-wrap: anywhere; font-size: clamp(18px, 3vw, 23px); line-height: 1.25; letter-spacing: -.035em; font-weight: 650; }
     #status { color: #a2b1a6; font-size: 13px; line-height: 1.5; margin: 0; }
-    .video-pane { position: relative; width: 100%; aspect-ratio: 16 / 9; margin: 0 0 20px; overflow: hidden; border: 1px solid #303b33; border-radius: 16px; background: #0d100e; }
-    .video-frame, .video-fallback { position: absolute; inset: 0; width: 100%; height: 100%; }
-    .video-frame iframe { display: block; width: 100% !important; height: 100% !important; border: 0; }
-    .video-pane.is-soundcloud { aspect-ratio: auto; height: 300px; }
-    .video-fallback { display: block; object-fit: cover; }
-    .video-hint { position: absolute; left: 12px; right: 12px; bottom: 12px; margin: 0; padding: 8px 10px; border-radius: 10px; background: #101311d9; color: #d7e3d8; font-size: 12px; line-height: 1.5; }
     .timeline { margin: 0 0 20px; }
     .time-labels { display: flex; justify-content: space-between; margin-top: 8px; color: #a2b1a6; font-size: 12px; font-variant-numeric: tabular-nums; }
     .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
@@ -148,8 +142,6 @@
       .player, .add, .queue-panel { padding: 22px 18px; border-radius: 20px; }
       .now { gap: 16px; margin: 24px 0; }
       .cover { flex-basis: 68px; width: 68px; height: 68px; }
-      .video-pane { margin-bottom: 16px; border-radius: 14px; }
-      .video-hint { left: 10px; right: 10px; bottom: 10px; font-size: 11px; }
       .search-form input { flex-basis: 100%; order: -1; }
       #search-source { flex: 1 1 auto; }
       #search-submit { flex: 1 1 auto; }
@@ -177,11 +169,6 @@
         <div class="now">
           <div class="cover" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M5 13v6M10 9v14M15 5v22M20 10v12M25 13v6"/></svg></div>
           <div class="track" aria-live="polite"><h2 id="title">Nichts wird abgespielt</h2><p id="status">Verbinde …</p></div>
-        </div>
-        <div id="video-pane" class="video-pane" hidden>
-          <div id="video-frame" class="video-frame"></div>
-          <img id="video-fallback" class="video-fallback" alt="" hidden>
-          <p id="video-hint" class="video-hint" hidden>Das Video kann hier nicht eingebettet werden. Der Ton läuft im Raum weiter – hier bleibt nur das Vorschaubild.</p>
         </div>
         <div class="timeline">
           <label class="sr-only" for="seek">Wiedergabeposition</label>
@@ -527,231 +514,11 @@
       await refresh();
     } catch (error) { $('message').textContent = error.message || 'Anfrage fehlgeschlagen'; }
   }
-  const VIDEO_FALLBACK_TEXT = 'Das Video kann hier nicht eingebettet werden. Der Ton läuft im Raum weiter – hier bleibt nur das Vorschaubild.';
-  let clockOffset = null;
-  let videoKey = null;
-  let videoSource = null;
-  let videoReady = false;
-  let videoFallbackMessage = '';
-  let videoGeneration = 0;
-  let lastVideoState = null;
-  let lastVideoSeekAt = 0;
-  let videoThumbnail = null;
-  let ytPlayer = null;
-  let scWidget = null;
-  let ytApiPromise = null;
-  let scApiPromise = null;
-  function updateVideoClock(serverTime, requestStart, requestEnd) {
-    if (!Number.isFinite(serverTime) || !Number.isFinite(requestStart) || !Number.isFinite(requestEnd)) return;
-    const offset = serverTime - (requestStart + requestEnd) / 2;
-    clockOffset = clockOffset === null ? offset : (clockOffset + offset) / 2;
-  }
-  function videoTargetPosition(state) {
-    if (!state || !Number.isFinite(state.position)) return null;
-    let target = state.position;
-    if (!state.paused && Number.isFinite(state.server_time) && clockOffset !== null) {
-      target += Math.max(0, Date.now() / 1000 + clockOffset - state.server_time);
-    }
-    if (Number.isFinite(state.duration) && state.duration > 0) target = Math.min(target, state.duration);
-    return target;
-  }
-  function showVideoLoading() {
-    $('video-frame').hidden = true;
-    const image = $('video-fallback');
-    if (videoThumbnail) {
-      if (image.getAttribute('src') !== videoThumbnail) image.src = videoThumbnail;
-      image.hidden = false;
-    } else image.hidden = true;
-    $('video-hint').hidden = true;
-  }
-  function hideVideoFallback() {
-    videoFallbackMessage = '';
-    $('video-frame').hidden = false;
-    $('video-fallback').hidden = true;
-    $('video-hint').hidden = true;
-  }
-  function showVideoFallback(message) {
-    videoFallbackMessage = message;
-    videoReady = false;
-    $('video-frame').hidden = true;
-    const image = $('video-fallback');
-    if (videoThumbnail) {
-      if (image.getAttribute('src') !== videoThumbnail) image.src = videoThumbnail;
-      image.hidden = false;
-    } else image.hidden = true;
-    const hint = $('video-hint');
-    hint.textContent = message;
-    hint.hidden = !message;
-  }
-  function loadYouTubeApi() {
-    if (window.YT && typeof window.YT.Player === 'function') return Promise.resolve();
-    if (ytApiPromise) return ytApiPromise;
-    ytApiPromise = new Promise((resolve, reject) => {
-      let settled = false;
-      const fail = () => { if (settled) return; settled = true; clearTimeout(timer); ytApiPromise = null; reject(new Error('YouTube-API nicht geladen')); };
-      const timer = setTimeout(fail, 8000);
-      const previous = window.onYouTubeIframeAPIReady;
-      window.onYouTubeIframeAPIReady = () => {
-        if (typeof previous === 'function') { try { previous(); } catch (_) {} }
-        if (!settled) { settled = true; clearTimeout(timer); resolve(); }
-      };
-      const script = document.createElement('script');
-      script.src = 'https://www.youtube.com/iframe_api';
-      script.async = true;
-      script.onerror = fail;
-      document.head.appendChild(script);
-    });
-    return ytApiPromise;
-  }
-  function loadSoundCloudApi() {
-    if (window.SC && typeof window.SC.Widget === 'function') return Promise.resolve();
-    if (scApiPromise) return scApiPromise;
-    scApiPromise = new Promise((resolve, reject) => {
-      let settled = false;
-      const fail = () => { if (settled) return; settled = true; clearTimeout(timer); scApiPromise = null; reject(new Error('SoundCloud-API nicht geladen')); };
-      const timer = setTimeout(fail, 8000);
-      const script = document.createElement('script');
-      script.src = 'https://w.soundcloud.com/player/api.js';
-      script.async = true;
-      script.onload = () => {
-        if (window.SC && typeof window.SC.Widget === 'function') { if (!settled) { settled = true; clearTimeout(timer); resolve(); } }
-        else fail();
-      };
-      script.onerror = fail;
-      document.head.appendChild(script);
-    });
-    return scApiPromise;
-  }
-  function pauseVideoWidget() {
-    if (!videoReady) return;
-    try {
-      if (videoSource === 'youtube' && ytPlayer) ytPlayer.pauseVideo();
-      else if (videoSource === 'soundcloud' && scWidget) scWidget.pause();
-    } catch (_) {}
-  }
-  function maybeSeekVideo(target, widgetPosition, seek) {
-    if (!Number.isFinite(target) || !Number.isFinite(widgetPosition)) return;
-    if (Math.abs(widgetPosition - target) <= 0.8) return;
-    const now = Date.now();
-    if (now - lastVideoSeekAt < 1500) return;
-    lastVideoSeekAt = now;
-    seek(target);
-  }
-  function applyVideoSync(state) {
-    if (!videoReady || !state || state.idle || !videoSource) return;
-    const generation = videoGeneration;
-    const target = videoTargetPosition(state);
-    try {
-      if (videoSource === 'youtube' && ytPlayer) {
-        try { ytPlayer.mute(); } catch (_) {}
-        if (state.paused) ytPlayer.pauseVideo(); else ytPlayer.playVideo();
-        if (seeking || target === null) return;
-        maybeSeekVideo(target, ytPlayer.getCurrentTime(), position => ytPlayer.seekTo(position, true));
-      } else if (videoSource === 'soundcloud' && scWidget) {
-        try { scWidget.setVolume(0); } catch (_) {}
-        if (state.paused) scWidget.pause(); else scWidget.play();
-        if (seeking || target === null) return;
-        scWidget.getPosition(positionMs => {
-          if (generation !== videoGeneration || !videoReady || videoSource !== 'soundcloud') return;
-          maybeSeekVideo(target, Number(positionMs) / 1000, position => scWidget.seekTo(Math.round(position * 1000)));
-        });
-      }
-    } catch (_) {}
-  }
-  async function buildYouTubeVideo(video, generation) {
-    const holder = $('video-frame');
-    const iframe = document.createElement('iframe');
-    iframe.src = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(video.video_id) + '?enablejsapi=1&autoplay=0&mute=1&playsinline=1&rel=0';
-    iframe.title = 'Video zum aktuellen Titel (stumm)';
-    iframe.referrerPolicy = 'strict-origin-when-cross-origin';
-    iframe.allow = 'autoplay; encrypted-media; picture-in-picture';
-    iframe.allowFullscreen = true;
-    holder.replaceChildren(iframe);
-    try { await loadYouTubeApi(); } catch (_) { if (generation === videoGeneration) showVideoFallback(VIDEO_FALLBACK_TEXT); return; }
-    if (generation !== videoGeneration || !holder.contains(iframe)) return;
-    if (!window.YT || typeof window.YT.Player !== 'function') { showVideoFallback(VIDEO_FALLBACK_TEXT); return; }
-    try {
-      ytPlayer = new window.YT.Player(iframe, {events: {
-        onReady: event => {
-          if (generation !== videoGeneration) return;
-          try { event.target.mute(); } catch (_) {}
-          videoReady = true;
-          hideVideoFallback();
-          applyVideoSync(lastVideoState);
-        },
-        onError: () => { if (generation === videoGeneration) showVideoFallback(VIDEO_FALLBACK_TEXT); },
-      }});
-    } catch (_) { if (generation === videoGeneration) showVideoFallback(VIDEO_FALLBACK_TEXT); }
-  }
-  async function buildSoundCloudVideo(video, generation) {
-    const holder = $('video-frame');
-    const iframe = document.createElement('iframe');
-    iframe.src = 'https://w.soundcloud.com/player/?url=' + encodeURIComponent(video.url) + '&auto_play=false&hide_related=true&show_comments=false&show_user=true&visual=true';
-    iframe.title = 'Video zum aktuellen Titel (stumm)';
-    iframe.allow = 'autoplay; encrypted-media';
-    iframe.allowFullscreen = true;
-    holder.replaceChildren(iframe);
-    try { await loadSoundCloudApi(); } catch (_) { if (generation === videoGeneration) showVideoFallback(VIDEO_FALLBACK_TEXT); return; }
-    if (generation !== videoGeneration || !holder.contains(iframe)) return;
-    if (!window.SC || typeof window.SC.Widget !== 'function') { showVideoFallback(VIDEO_FALLBACK_TEXT); return; }
-    try {
-      scWidget = window.SC.Widget(iframe);
-      const events = window.SC.Widget.Events || {};
-      const ready = () => {
-        if (generation !== videoGeneration) return;
-        try { scWidget.setVolume(0); } catch (_) {}
-        videoReady = true;
-        hideVideoFallback();
-        applyVideoSync(lastVideoState);
-      };
-      if (events.READY && typeof scWidget.bind === 'function') scWidget.bind(events.READY, ready);
-      else ready();
-      if (events.ERROR && typeof scWidget.bind === 'function') scWidget.bind(events.ERROR, () => { if (generation === videoGeneration) showVideoFallback(VIDEO_FALLBACK_TEXT); });
-    } catch (_) { if (generation === videoGeneration) showVideoFallback(VIDEO_FALLBACK_TEXT); }
-  }
-  function buildBandcampVideo(video, generation) {
-    videoFallbackMessage = 'Bandcamp-Titel – der Ton läuft im Raum weiter.';
-    showVideoFallback(videoFallbackMessage);
-  }
-  function hideVideoPane() {
-    $('video-pane').hidden = true;
-    pauseVideoWidget();
-  }
-  function updateVideoPane(state) {
-    lastVideoState = state || null;
-    const video = state && !state.idle ? state.video : null;
-    const valid = video && ((video.source === 'youtube' && typeof video.video_id === 'string' && video.video_id) || (video.source === 'soundcloud' && typeof video.url === 'string' && video.url) || (video.source === 'bandcamp' && typeof video.url === 'string' && video.url));
-    if (!valid) { hideVideoPane(); return; }
-    videoThumbnail = typeof video.thumbnail === 'string' && /^https:\/\/(?:[a-z0-9-]+\.)*(?:ytimg|sndcdn|bcbits)\.com\//i.test(video.thumbnail) ? video.thumbnail : null;
-    $('video-pane').classList.toggle('is-soundcloud', video.source === 'soundcloud');
-    $('video-pane').hidden = false;
-    const key = video.source + '|' + (video.video_id || '') + '|' + (video.url || '');
-    if (key === videoKey) {
-      if (!videoReady) { if (videoFallbackMessage) showVideoFallback(videoFallbackMessage); else showVideoLoading(); }
-      applyVideoSync(state);
-      return;
-    }
-    videoKey = key;
-    videoSource = video.source;
-    videoReady = false;
-    videoFallbackMessage = '';
-    ytPlayer = null;
-    scWidget = null;
-    lastVideoSeekAt = 0;
-    const generation = ++videoGeneration;
-    $('video-frame').replaceChildren();
-    showVideoLoading();
-    if (video.source === 'youtube') buildYouTubeVideo(video, generation);
-    else if (video.source === 'bandcamp') buildBandcampVideo(video, generation);
-    else buildSoundCloudVideo(video, generation);
-  }
   async function refresh() {
     if (refreshing) return;
     refreshing = true;
-    const requestStart = Date.now() / 1000;
     try {
       const state = await api('/api/status');
-      updateVideoClock(state.server_time, requestStart, Date.now() / 1000);
       applyPermissions(state);
       renderAutoplay(state.autoplay);
       $('title').textContent = state.idle ? 'Nichts wird abgespielt' : (state.title || 'Wird geladen …');
@@ -775,7 +542,6 @@
         $('volume').value = Math.round(state.volume);
         $('volume-value').textContent = $('volume').value + ' %';
       }
-      updateVideoPane(state);
     } catch (error) {
       applyPermissions({});
       renderQueue([]);
@@ -783,7 +549,6 @@
       $('seek').disabled = true;
       $('status').textContent = error.message || 'Player nicht erreichbar';
       $('state-dot').dataset.state = 'disconnected';
-      pauseVideoWidget();
     }
     finally { refreshing = false; }
   }
