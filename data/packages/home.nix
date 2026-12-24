@@ -49,6 +49,25 @@
     ];
   };
 
+  teamspeak6-client = {
+    description = "TeamSpeak 6 client (native; nixpkgs pins 6.0.0-beta5.2 whose upstream tarball was removed, hence the beta5.3 override)";
+    targets = [ "home" ];
+    packages.home = [
+      (pkgs.teamspeak6-client.overrideAttrs (old: {
+        version = "6.0.0-beta5.3";
+        src = pkgs.fetchurl {
+          url = "https://files.teamspeak-services.com/pre_releases/client/6.0.0-beta5.3/teamspeak-client.tar.xz";
+          hash = "sha256-huSjPe8suSKbhvvaNLsRKYVfu76YcM6oIUGZFL83jTU=";
+        };
+      }))
+    ];
+    tags = [
+      "desktop"
+      "chat"
+      "voip"
+    ];
+  };
+
   android-studio = {
     description = "Android Studio";
     targets = [ "home" ];
