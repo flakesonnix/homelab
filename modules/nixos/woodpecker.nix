@@ -121,6 +121,10 @@ in
         WOODPECKER_BACKEND = "local";
         WOODPECKER_HOSTNAME = "devops";
         WOODPECKER_AGENT_CONFIG_FILE = "${cfg.dataDir}/agent/agent.conf";
+        # Upstream agent healthcheck defaults to :3000 — Hydra's WebUI
+        # port on this VM. Loopback-only on 3001 avoids the collision
+        # (whoever binds first wins; the loser restart-loops).
+        WOODPECKER_HEALTHCHECK_ADDR = "127.0.0.1:3001";
         HOME = "${cfg.dataDir}/agent";
       };
       environmentFile = [ "${secretsDir}/woodpecker-agent.env" ];

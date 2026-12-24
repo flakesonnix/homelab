@@ -131,6 +131,9 @@ assert lib.hasInfix "install -d -o woodpecker -g woodpecker -m0750 /data/woodpec
   guest.systemd.services.woodpecker-secrets-setup.script;
 assert lib.elem "/data/woodpecker/server"
   guest.systemd.services.woodpecker-server.serviceConfig.ReadWritePaths;
+# Agent healthcheck must not steal Hydra's :3000 (boot race, loser
+# restart-loops on "Address already in use").
+assert guest.systemd.services.woodpecker-agent-local.environment.WOODPECKER_HEALTHCHECK_ADDR == "127.0.0.1:3001";
 pkgs.runCommand "hydra-check" { } ''
   touch "$out"
 ''
