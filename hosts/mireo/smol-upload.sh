@@ -4,9 +4,10 @@
 #   1. rsync to a staging dir on smolkitten's local NVMe (raw LAN speed)
 #   2. move the staged files into the pool locally on smolkitten
 #      (sequential local copy, ~100 MB/s measured)
-# A direct cp to the /merrick-g or /data NFS mount is sync-bound
+# Writing into the pool over an NFS mount would be sync-bound
 # (~10-20 MB/s): every WRITE RPC must commit to the HDD mirror
-# (no SLOG) before the server replies.
+# (no SLOG) before the server replies. mireo mounts no pool; the
+# staging path below needs no mount at all.
 #
 # Usage: smol-upload FILE... DEST
 #   DEST = path inside the pool, as seen from smolkitten:

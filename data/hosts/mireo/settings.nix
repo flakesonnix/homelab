@@ -1010,11 +1010,13 @@ in
   # whole deploy, so it is removed here and in hosts/mireo/optional-data.nix
   # until the disk is back. Consumers stay guarded by ConditionPathIsMountPoint
   # and simply skip meanwhile. Re-add both blocks when the disk is restored.
+  # mireo must not fall back to the smolkitten merrick-g pool for /data
+  # either (removed 2026-12-25): boot/deploy stay independent of smolkitten.
 
   systemd.tmpfiles.rules = [
-    # /data is the NFS-backed merrick-g bind (all_squash): the squash
-    # identity owns everything and any chown EPERMs — create dirs only,
-    # never recurse (Z chowned the whole tree and exited 73).
+    # /data rules apply only via mireo-data-setup once a real /data mount
+    # exists (boot tmpfiles excludes /data) — create dirs only, never
+    # chown/recurse: a squash-backed mount EPERMs on chown (Z exited 73).
     "d /data 0755 - - - -"
     # PXE-Netboot-Ablage (aus `nix build .#pxe-desktop-boot`: bzImage/initrd,
     # grub.pxe/grubx64.efi/boot-grub-cfg/*.ipxe, per scp hierher syncen;

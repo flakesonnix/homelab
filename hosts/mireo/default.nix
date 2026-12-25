@@ -6,7 +6,6 @@
     ./microvm-wait.nix
     ./microvm-packages.nix
     ./optional-data.nix
-    ./merrick-g.nix
     ./smol-upload.nix # SSD-staged uploads into the smolkitten pool (bypasses NFS sync)
     ./soju.nix
     ./xmpp.nix
