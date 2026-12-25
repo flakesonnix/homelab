@@ -69,16 +69,18 @@ assert guest.nix.gc.automatic;
 assert lib.hasInfix "--delete-older-than 14d" guest.nix.gc.options;
 assert guest.systemd.services.nix-daemon.enable;
 assert guest.systemd.sockets.nix-daemon.enable;
-assert toString guest.lucy.services.hydra.builderTokenFile == "/run/hydra-secrets/hydra-builder-token";
+assert
+  toString guest.lucy.services.hydra.builderTokenFile == "/run/hydra-secrets/hydra-builder-token";
 assert lib.hasInfix
   "install -D -o hydra-queue-runner -g hydra -m0440 /run/secrets/devops/hydra-builder-token /run/hydra-secrets/hydra-builder-token"
   setupScript;
 # Failure mode 7: runner must be reachable + authenticated for builders.
 assert guest.services.hydra.queueRunner.grpc.address == "0.0.0.0";
 assert lib.elem 50051 guest.networking.firewall.allowedTCPPorts;
-assert map toString guest.services.hydra.queueRunner.settings.tokenPaths == [
-  "/run/hydra-secrets/hydra-builder-token"
-];
+assert
+  map toString guest.services.hydra.queueRunner.settings.tokenPaths == [
+    "/run/hydra-secrets/hydra-builder-token"
+  ];
 assert host.sops.secrets ? "devops/hydra-builder-token";
 # Builder side (p53): gRPC agent advertising the FreeBSD cross target.
 assert p53.services.hydra-builder.enable;
@@ -133,7 +135,9 @@ assert lib.elem "/data/woodpecker/server"
   guest.systemd.services.woodpecker-server.serviceConfig.ReadWritePaths;
 # Agent healthcheck must not steal Hydra's :3000 (boot race, loser
 # restart-loops on "Address already in use").
-assert guest.systemd.services.woodpecker-agent-local.environment.WOODPECKER_HEALTHCHECK_ADDR == "127.0.0.1:3001";
+assert
+  guest.systemd.services.woodpecker-agent-local.environment.WOODPECKER_HEALTHCHECK_ADDR
+  == "127.0.0.1:3001";
 pkgs.runCommand "hydra-check" { } ''
   touch "$out"
 ''
