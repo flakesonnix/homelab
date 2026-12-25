@@ -26,6 +26,10 @@
           flatpak = import ../tests/flatpak.nix { inherit pkgs self; };
           firefox-theme = import ../tests/firefox-theme.nix { inherit pkgs self; };
           repository = import ../tests/repository.nix { inherit pkgs self; };
+          p53-pxe = import ../tests/p53-pxe.nix {
+            inherit pkgs self;
+            lib = pkgs.lib;
+          };
         };
       dwlScroll = pkgs.callPackage ../pkgs/dwl-scroll { };
       dwlScrollChecks = {

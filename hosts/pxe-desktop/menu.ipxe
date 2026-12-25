@@ -25,22 +25,23 @@ chain tftp://10.8.0.1/grubx64.efi || goto failed
 chain tftp://10.8.0.1/grub.pxe || goto failed
 
 :macos-oc
-# OpenCore-EFI als FAT-ESP-Image (EFI/ + com.apple.recovery.boot) von mireo
-# per HTTP mounten und BOOTX64.efi daraus chainen. esp-p53.img wird im
-# hackintosh-p53-Repo gebaut (pxe/build-esp.sh) und nach /data/pxe/oc sync.
-# Inhalt ist die ThinkPad-P53-OpenCore-EFI (20QQ) - nicht auf anderen Geraeten booten.
+# OpenCore als GPT-Disk-Image (ESP: EFI/ + com.apple.recovery.boot/) per HTTP
+# sanbooten: iPXE stellt ein BlockIo-Device wie eine lokale Platte bereit,
+# OpenCore findet config.plist + Recovery darueber. NICHT imgfetch/mount/chain
+# aus dem iPXE-FlatFS: ohne echtes FS-DeviceHandle schlaegt BOOTX64.efi fehl
+# (kein config.plist) und 2 GiB imgfetch sprengt iPXEs contiguous-allocation.
+# disk-p53.img wird im hackintosh-p53-Repo gebaut (pxe/build-esp.sh, laeuft
+# auf mireo) und nach /data/pxe/oc sync. Inhalt: ThinkPad-P53-EFI (20QQ).
 echo OpenCore NUR fuer ThinkPad P53 (20QQ, i7-9750H/UHD630)
 echo Ziel bei Installation: Samsung 970 EVO Plus (nvme0) - Linux-nvme1 (990 PRO) nicht waehlen!
-imgfetch http://10.8.0.1/boot/oc/esp-p53.img espfull || goto failed
-mount espfull || goto failed
-chain espfull:///EFI/BOOT/BOOTX64.efi || goto failed
+echo Secure Boot am P53 muss AUS sein (iPXE/OpenCore unsigniert).
+sanboot --filename \EFI\OC\OpenCore.efi http://10.8.0.1/boot/oc/disk-p53.img || goto failed
 goto failed
 
 :macos-oc-small
 echo OpenCore NUR fuer ThinkPad P53 (20QQ, i7-9750H/UHD630)
-imgfetch http://10.8.0.1/boot/oc/esp-p53-oc.img espsmall || goto failed
-mount espsmall || goto failed
-chain espsmall:///EFI/BOOT/BOOTX64.efi || goto failed
+echo Secure Boot am P53 muss AUS sein (iPXE/OpenCore unsigniert).
+sanboot --filename \EFI\OC\OpenCore.efi http://10.8.0.1/boot/oc/disk-p53-oc.img || goto failed
 goto failed
 
 :netbootxyz

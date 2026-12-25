@@ -21,7 +21,7 @@ Secure Boot support also depends on client firmware and boot chain; do not indis
 
 ===== macOS/OpenCore (ThinkPad P53) =====
 
-For the P53 Hackintosh, an OpenCore ESP image (EFI + Sequoia recovery) is stored at ''/data/pxe/oc/esp-p53.img'' (EFI only: ''esp-p53-oc.img''), built from the ''hackintosh-p53'' repo (''pxe/build-esp.sh'' runs on mireo in ''/data/pxe/oc-src''). The PXE menu (''/data/pxe/menu.ipxe'', source ''hosts/pxe-desktop/menu.ipxe'') mounts the image via iPXE and chains ''BOOTX64.efi'' from it. On the device: iVentoy iPXE shell (''Ctrl+B'') → ''chain http://10.8.0.1/boot/menu.ipxe'' → entry "macOS OpenCore + Recovery". Secure Boot must be off on the P53 for this.
+For the P53 Hackintosh, an OpenCore GPT disk image (ESP with EFI + Sequoia recovery) is stored at ''/data/pxe/oc/disk-p53.img'' (EFI only: ''disk-p53-oc.img''), built from the ''hackintosh-p53'' repo (''pxe/build-esp.sh'' runs on mireo in ''/data/pxe/oc-src''). The PXE menu (''/data/pxe/menu.ipxe'', source ''hosts/pxe-desktop/menu.ipxe'') HTTP-sanboots the image (''sanboot --filename \EFI\OC\OpenCore.efi http://10.8.0.1/boot/oc/disk-p53.img'') — iPXE exposes it as a BlockIo disk, so OpenCore finds ''config.plist'' and recovery on it. Do not ''imgfetch/mount/chain BOOTX64.efi'' from the iPXE FlatFS (no real FS device handle → no ''config.plist''; 2 GiB flat images exceed iPXE contiguous allocation). On the device: iVentoy iPXE shell (''Ctrl+B'') → ''chain http://10.8.0.1/boot/menu.ipxe'' → entry "macOS OpenCore + Recovery". Secure Boot must be off on the P53 for this (iPXE/OpenCore unsigned; re-enable afterwards for the NixOS Lanzaboote EFI if needed).
 
 ===== Diagnostics on mireo =====
 
