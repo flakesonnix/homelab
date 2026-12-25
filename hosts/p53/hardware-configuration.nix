@@ -24,8 +24,9 @@
   boot.initrd.luks.devices."luks-90b17531-753e-4576-a453-a7d81be1d09e".device = "/dev/disk/by-uuid/90b17531-753e-4576-a453-a7d81be1d09e";
 
   # /boot: 8.8G ESP auf nvme1p3 (ehem. Swap-Partition am Plattenende; die
-  # alte 1G-ESP nvme1p1 bleibt als Fallback ungenutzt liegen). Hibernation-
-  # Swap ist /swapfile in data/hosts/p53/power.nix, keine Swap-Partition mehr.
+  # alte 1G-ESP nvme1p1 wurde entfernt, damit Firmware-Fallbacks nicht
+  # mehr auf Gen<=286 landen). Hibernation-Swap ist /swapfile in
+  # data/hosts/p53/power.nix, keine Swap-Partition mehr.
   fileSystems."/boot" = {
     device = "/dev/disk/by-uuid/B75A-AD86";
     fsType = "vfat";
