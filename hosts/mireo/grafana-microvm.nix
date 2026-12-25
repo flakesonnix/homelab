@@ -31,12 +31,12 @@ let
         };
         targets = [
           {
-            expr = "rate(node_network_receive_bytes_total{instance=\"router\",device=\"enp4s0\"}[5m]) * 8 / 1000000";
+            expr = "rate(node_network_receive_bytes_total{instance=\"router\",device=~\"enp[34]s0\"}[5m]) * 8 / 1000000";
             legendFormat = "WAN RX";
             refId = "A";
           }
           {
-            expr = "rate(node_network_transmit_bytes_total{instance=\"router\",device=\"enp4s0\"}[5m]) * 8 / 1000000";
+            expr = "rate(node_network_transmit_bytes_total{instance=\"router\",device=~\"enp[34]s0\"}[5m]) * 8 / 1000000";
             legendFormat = "WAN TX";
             refId = "B";
           }
@@ -368,7 +368,7 @@ let
         };
         targets = [
           {
-            expr = "increase(node_network_receive_bytes_total{instance=\"router\",device=\"enp4s0\"}[24h])";
+            expr = "increase(node_network_receive_bytes_total{instance=\"router\",device=~\"enp[34]s0\"}[24h])";
             refId = "A";
           }
         ];
@@ -411,7 +411,7 @@ let
         };
         targets = [
           {
-            expr = "increase(node_network_transmit_bytes_total{instance=\"router\",device=\"enp4s0\"}[24h])";
+            expr = "increase(node_network_transmit_bytes_total{instance=\"router\",device=~\"enp[34]s0\"}[24h])";
             refId = "A";
           }
         ];
@@ -454,7 +454,7 @@ let
         };
         targets = [
           {
-            expr = "increase(node_network_receive_bytes_total{instance=\"router\",device=\"enp4s0\"}[30d])";
+            expr = "increase(node_network_receive_bytes_total{instance=\"router\",device=~\"enp[34]s0\"}[30d])";
             refId = "A";
           }
         ];
@@ -497,7 +497,7 @@ let
         };
         targets = [
           {
-            expr = "increase(node_network_transmit_bytes_total{instance=\"router\",device=\"enp4s0\"}[30d])";
+            expr = "increase(node_network_transmit_bytes_total{instance=\"router\",device=~\"enp[34]s0\"}[30d])";
             refId = "A";
           }
         ];

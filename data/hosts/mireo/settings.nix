@@ -69,8 +69,11 @@ in
   # to router mode. Under forwarding the kernel ignores RAs with accept_ra=1,
   # so WAN lives purely on SLAAC (renewed by FritzBox RAs). IPv4, ULA,
   # DHCPv4/DNS on br0 are unaffected either way.
+  # Match by MAC: interface names shift with PCI enumeration (SAS card
+  # at 01:00.0 present: RTL8125 = enp4s0, absent: enp3s0). Name-based
+  # matching silently dropped WAN+LAN on 2026-12-25 when the card died.
   systemd.network.networks."10-wan" = {
-    matchConfig.Name = "enp4s0";
+    matchConfig.MACAddress = "90:de:80:b7:77:97";
     address = [ "192.168.178.25/24" ];
     routes = [
       {
@@ -86,17 +89,23 @@ in
       DHCP = "ipv6";
       DHCPPrefixDelegation = true;
     };
+    # :self makes this link the PD consumer and solicits immediately
+    # (no RA needed). br0 assigns a subnet via :auto (see there), so
+    # no interface name is pinned anywhere in the PD path.
+    dhcpPrefixDelegationConfig = {
+      UplinkInterface = ":self";
+    };
   };
-  systemd.network.networks."20-lan-enp9s0" = {
-    matchConfig.Name = "enp9s0";
+  systemd.network.networks."20-lan-onboard" = {
+    matchConfig.MACAddress = "4c:ed:fb:3c:aa:88";
     networkConfig.Bridge = "br0";
   };
-  systemd.network.networks."21-lan-enp3s0f0" = {
-    matchConfig.Name = "enp3s0f0";
+  systemd.network.networks."21-lan-x550-f0" = {
+    matchConfig.MACAddress = "3c:ec:ef:28:0a:8a";
     networkConfig.Bridge = "br0";
   };
-  systemd.network.networks."22-lan-enp3s0f1" = {
-    matchConfig.Name = "enp3s0f1";
+  systemd.network.networks."22-lan-x550-f1" = {
+    matchConfig.MACAddress = "3c:ec:ef:28:0a:8b";
     networkConfig.Bridge = "br0";
   };
   systemd.network.netdevs."30-br0" = {
@@ -123,36 +132,48 @@ in
       # Router mode for the delegated GUA (also flips all.forwarding, which is
       # what routes LAN<->WAN v6; firewall filterForward is off by default).
       IPv6Forwarding = true;
-      # Take a /64 from the enp4s0 delegation (Assign=yes by default, EUI-64).
+      # Take a /64 from the WAN delegation (Assign=yes by default, EUI-64).
+      # No UplinkInterface here: :auto assigns from the first ready PD
+      # lease (the MAC-matched WAN above, :self), which survives the
+      # enp3s0/enp4s0 enumeration shift when the SAS card returns.
+      # FritzBox IA_PD delegation was enabled 2026-12-25.
       # Announce is inert here (upstream requests PD, no networkd SendRA).
       DHCPPrefixDelegation = true;
     };
-    dhcpPrefixDelegationConfig = {
-      UplinkInterface = "enp4s0";
-    };
   };
 
-  networking.nat = {
-    enable = true;
-    externalInterface = "enp4s0";
-    internalInterfaces = [ "br0" ];
-  };
+  # NAT v4 lives in the nftables nat-lan table below, not
+  # networking.nat: externalInterface is name-based and the WAN nic's
+  # name depends on PCI enumeration (enp3s0 without SAS card, enp4s0
+  # with). The old nixos-nat rule silently stopped masquerading LAN
+  # traffic on 2026-12-25 when the card dropped off the bus.
 
   # --- NAT66 outbound (primärer v6-Egress, VPS-unabhängig) ---
-  # Masquerade LAN ULA behind whatever GUA is currently on enp4s0.
+  # Masquerade LAN ULA behind whatever GUA is currently on the WAN nic.
   # Prefix-change-proof (no hardcoded GUA). Falls FritzBox-PD je landet,
   # geht das delegierte GUA nativ raus (längeres Präfix schlägt NAT), ULA
   # bleibt per NAT66 erreichbar. Native nftables (networking.nat is v4-only).
   # NOTE: br0's IPv6Forwarding only flips the per-link flag — LAN→WAN
   # forward needs all.forwarding=1 (was 0, v6 egress dead, 2026-09-14).
   boot.kernel.sysctl."net.ipv6.conf.all.forwarding" = 1;
+  boot.kernel.sysctl."net.ipv4.ip_forward" = 1;
   networking.nftables.enable = true;
+  # Both WAN names: enp4s0 with SAS card at 01:00.0, enp3s0 without.
+  networking.nftables.tables.nat-lan = {
+    family = "ip";
+    content = ''
+      chain postrouting {
+        type nat hook postrouting priority srcnat; policy accept;
+        iifname "br0" oifname { "enp3s0", "enp4s0" } masquerade
+      }
+    '';
+  };
   networking.nftables.tables.nat66 = {
     family = "ip6";
     content = ''
       chain postrouting {
         type nat hook postrouting priority srcnat; policy accept;
-        oifname "enp4s0" ip6 saddr fd00:cafe:1::/64 masquerade
+        oifname { "enp3s0", "enp4s0" } ip6 saddr fd00:cafe:1::/64 masquerade
       }
     '';
   };

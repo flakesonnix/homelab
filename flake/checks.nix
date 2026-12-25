@@ -28,7 +28,11 @@
           repository = import ../tests/repository.nix { inherit pkgs self; };
           p53-pxe = import ../tests/p53-pxe.nix {
             inherit pkgs self;
-            lib = pkgs.lib;
+            inherit (pkgs) lib;
+          };
+          mireo-network = import ../tests/mireo-network.nix {
+            inherit pkgs self;
+            inherit (pkgs) lib;
           };
         };
       dwlScroll = pkgs.callPackage ../pkgs/dwl-scroll { };
