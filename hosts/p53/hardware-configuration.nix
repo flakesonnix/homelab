@@ -23,13 +23,14 @@
 
   boot.initrd.luks.devices."luks-90b17531-753e-4576-a453-a7d81be1d09e".device = "/dev/disk/by-uuid/90b17531-753e-4576-a453-a7d81be1d09e";
 
+  # /boot: 8.8G ESP auf nvme1p3 (ehem. Swap-Partition am Plattenende; die
+  # alte 1G-ESP nvme1p1 bleibt als Fallback ungenutzt liegen). Hibernation-
+  # Swap ist /swapfile in data/hosts/p53/power.nix, keine Swap-Partition mehr.
   fileSystems."/boot" = {
-    device = "/dev/disk/by-uuid/83D6-5343";
+    device = "/dev/disk/by-uuid/B75A-AD86";
     fsType = "vfat";
     options = ["fmask=0077" "dmask=0077"];
   };
-
-  swapDevices = [{device = "/dev/disk/by-uuid/fcd9218a-b52f-4550-be7f-fab90b56d504";}];
 
   nixpkgs.hostPlatform = lib.mkDefault "x86_64-linux";
   hardware.cpu.intel.updateMicrocode = lib.mkDefault config.hardware.enableRedistributableFirmware;

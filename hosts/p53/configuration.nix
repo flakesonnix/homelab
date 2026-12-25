@@ -24,9 +24,8 @@
       boot.lanzaboote = {
         enable = true;
         pkiBundle = "/var/lib/sbctl";
-        # /boot ist nur 1 GB, ein initrd allein ~218 MB: höchstens 3
-        # Generationen behalten, sonst läuft die ESP wieder voll (ENOSPC
-        # bei Gen 240, Okt 2026).
+        # /boot ist 8.8 GB (ehem. 1 GB, ENOSPC bei Gen 240, Okt 2026):
+        # 3 Generationen reichen dicke, Rest ist OpenCore-Installer.
         configurationLimit = 3;
       };
     })
