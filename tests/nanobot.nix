@@ -53,14 +53,13 @@ assert lib.hasInfix "/etc/nanobot/config.json" guest.systemd.services.nanobot-se
 # Config template: OpenAI-compatible Ollama API on the host, local
 # model primary, websocket secret via env substitution.
 assert lib.hasInfix "http://10.8.0.1:11434/v1" guest.environment.etc."nanobot/config.json".text;
-assert lib.hasInfix "qwen2.5-coder:7b-instruct-q4_K_M"
-  guest.environment.etc."nanobot/config.json".text;
+assert lib.hasInfix "qwen3:8b" guest.environment.etc."nanobot/config.json".text;
 assert lib.hasInfix "\${NANOBOT_WEBSOCKET_SECRET}" guest.environment.etc."nanobot/config.json".text;
 assert lib.hasInfix "\"websocketRequiresToken\":true"
   guest.environment.etc."nanobot/config.json".text;
 pkgs.runCommand "nanobot-check" { nativeBuildInputs = [ pkgs.jq ]; } ''
   jq -e '.providers.ollama.apiBase == "http://10.8.0.1:11434/v1"' ${configFile} >/dev/null
-  jq -e '.modelPresets.primary.model == "qwen2.5-coder:7b-instruct-q4_K_M"' ${configFile} >/dev/null
+  jq -e '.modelPresets.primary.model == "qwen3:8b"' ${configFile} >/dev/null
   jq -e '.agents.defaults.modelPreset == "primary"' ${configFile} >/dev/null
   jq -e '.channels.websocket.port == 8765 and .channels.websocket.websocketRequiresToken == true' ${configFile} >/dev/null
   touch "$out"

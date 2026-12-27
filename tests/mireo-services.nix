@@ -85,6 +85,15 @@ assert lib.any (
   share: share.source == "/run/secrets/rendered/communication" && share.readOnly
 ) (vm "communication").microvm.shares;
 assert host.sops.templates ? "communication/lldap-bind-password";
+# Rendered templates must land in the guest share source dir
+# (/run/secrets/rendered/communication), not at sops-nix's
+# version-dependent default path.
+assert
+  host.sops.templates."communication/turn.yaml".path
+  == "/run/secrets/rendered/communication/turn.yaml";
+assert
+  host.sops.templates."communication/lldap-bind-password".path
+  == "/run/secrets/rendered/communication/lldap-bind-password";
 assert !(host.sops.templates ? "communication/matrix-oidc-secret");
 assert builtins.elem 8008 (vm "communication").networking.firewall.allowedTCPPorts;
 assert !(builtins.elem 8448 (vm "communication").networking.firewall.allowedTCPPorts);
@@ -261,8 +270,8 @@ assert !lib.any (p: p ? name && lib.hasPrefix "gpu-switch" p.name) host.environm
 # via local-SSD staging instead of the sync-bound NFS mount.
 assert lib.any (p: p ? name && p.name == "smol-upload") host.environment.systemPackages;
 assert !(host.systemd.services ? pixiecore); # disabled (iVentoy): no dangling unit without ExecStart
-# nanobot guest (replaces openclaw): lightweight gateway, sleep mode.
-assert !host.microvm.vms.nanobot.autostart && !host.microvm.vms.openclaw.autostart;
+# nanobot guest (sibling of openclaw): lightweight gateway, sleep mode.
+assert !host.microvm.vms.nanobot.autostart && host.microvm.vms.openclaw.autostart;
 assert (vm "nanobot").microvm.mem == 1536 && (vm "nanobot").microvm.vcpu == 2;
 assert (vm "nanobot").users.users.nanobot.isSystemUser;
 assert lib.any (
@@ -270,8 +279,8 @@ assert lib.any (
 ) (vm "nanobot").microvm.volumes;
 assert lib.any (p: lib.hasPrefix "nanobot-ai" (p.name or ""))
   (vm "nanobot").environment.systemPackages;
-# OpenClaw guest (.38, former gaming slot): upstream gateway, sleep mode.
-assert !host.microvm.vms.openclaw.autostart;
+# OpenClaw guest (.38, former gaming slot): upstream gateway, autostart on.
+assert host.microvm.vms.openclaw.autostart;
 assert (vm "openclaw").microvm.mem == 2304 && (vm "openclaw").microvm.vcpu == 2;
 assert (vm "openclaw").users.users.openclaw.isSystemUser;
 assert lib.any (
@@ -313,8 +322,9 @@ assert (vm "pocket-id").microvm.mem == 512;
 assert (vm "radius").microvm.mem == 256;
 # network-services is a retired empty stub: not imported (IP reserved).
 assert !(host.microvm.vms ? "network-services");
-# nanobot/nanoclaw sleep until manually started (no channels configured).
-assert !host.microvm.vms.nanobot.autostart && !host.microvm.vms.openclaw.autostart;
+# nanobot sleeps until manually started (no channels configured);
+# openclaw autostarts since 2026-12-27.
+assert !host.microvm.vms.nanobot.autostart && host.microvm.vms.openclaw.autostart;
 # Guests: systemd-resolved enabled — networkd hands it the DNS servers
 # and resolved owns /etc/resolv.conf; without it guests get a
 # nameserver-less resolv.conf (glibc falls back to 127.0.0.1, silently
@@ -340,11 +350,12 @@ assert lib.all (name: lib.elem "enable-ksm.service" host.systemd.services."micro
 # plus communication 768->1920 for the Matrix bridges (heisenbridge,
 # mautrix-whatsapp/-discord) (2026-12-23), plus SSO migration:
 # pocket-id VM (512) added; lldap VM (384) retained for smolkitten
-# POSIX/SSSD only. Plus musicbox 512->1536 (deno OOM fix). Guards creep.
+# POSIX/SSSD only. Plus musicbox 512->1536 (deno OOM fix), plus
+# openclaw 2304 autostart again (2026-12-27). Guards creep.
 assert (
   lib.foldl' (acc: n: acc + (vm n).microvm.mem) 0 (
     lib.attrNames (lib.filterAttrs (_: v: v.autostart) host.microvm.vms)
-  ) == 16384
+  ) == 18688
 );
 assert !(host.services.uptime-kuma-sync.monitors ? network-services);
 assert !lib.any (p: p ? name && lib.hasPrefix "gpu-switch" p.name) host.environment.systemPackages; # gpu-switch dropped with the gaming guests
@@ -422,9 +433,21 @@ assert
     ips = map (r: builtins.elemAt (lib.splitString "," r) 1) reservations;
   in
   builtins.length (lib.unique ips) == builtins.length ips;
-assert lib.any (
-  r: lib.elem "10.8.0.15" (lib.splitString "," r)
-) host.services.dnsmasq.settings.dhcp-host;
+# Retired slots (.3/.14/.15/.18/.19/.21/.26/.27/.28) have no
+# reservations anymore (stub guests + phantom management deleted).
+assert lib.all
+  (ip: !lib.any (r: lib.elem ip (lib.splitString "," r)) host.services.dnsmasq.settings.dhcp-host)
+  [
+    "10.8.0.3"
+    "10.8.0.14"
+    "10.8.0.15"
+    "10.8.0.18"
+    "10.8.0.19"
+    "10.8.0.21"
+    "10.8.0.26"
+    "10.8.0.27"
+    "10.8.0.28"
+  ];
 assert lib.all (name: host.services.caddy.virtualHosts ? "http://${name}.home.arpa") [
   "ntfy"
   "attic"
@@ -677,8 +700,6 @@ assert lib.all (name: !(builtins.hasAttr name dashboardTiles)) [
 # LAN inventory keeps reserved IPs, but only real WebUIs have links.
 assert lib.all (name: !(dashboardTiles."${name}.home.arpa" ? href)) [
   "ntp"
-  "nextcloud"
-  "syncthing"
   "woodpecker"
 ];
 assert lib.all (name: dashboardTiles.${name}.href == "https://${name}/") (
@@ -846,7 +867,7 @@ pkgs.testers.runNixOSTest {
         ])
         for host in ${builtins.toJSON (lib.attrNames (web.gateway // web.native))}:
             assert tiles[host]["href"] == f"https://{host}/"
-        for name in ["ntp", "nextcloud", "syncthing", "woodpecker"]:
+        for name in ["ntp", "woodpecker"]:
             assert not tiles[f"{name}.home.arpa"].get("href")
 
     machine.wait_until_succeeds("curl -fsS http://127.0.0.2/v1/health")

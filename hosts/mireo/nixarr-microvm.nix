@@ -20,16 +20,38 @@ let
     mkdir -p $out
     ln -s /run/secrets/nixarr/wg.conf $out/wg.conf
   '';
-  # Deterministic tap MAC from microvm-base.nix for 10.8.0.33. Restrict the
+  vmIp = (import ./vm-ips.nix).nixarr;
+  # Deterministic tap MAC, same formula as microvm-base.nix. Restrict the
   # guest's LAN network to it: matching Type=ether would also claim the VPN
   # veth and detach it from wg-br, killing all DNATed WebUIs.
-  lanMac = "02:00:00:10:08:21";
+  hexDigit =
+    d:
+    builtins.elemAt [
+      "0"
+      "1"
+      "2"
+      "3"
+      "4"
+      "5"
+      "6"
+      "7"
+      "8"
+      "9"
+      "a"
+      "b"
+      "c"
+      "d"
+      "e"
+      "f"
+    ] d;
+  lastOctet = lib.toInt (lib.last (lib.splitString "." vmIp));
+  lanMac = "02:00:00:10:08:${hexDigit (builtins.div lastOctet 16)}${hexDigit (lib.mod lastOctet 16)}";
 in
 {
   imports = [
     (import ./mk-microvm.nix {
       name = "nixarr";
-      ip = (import ./vm-ips.nix).nixarr;
+      ip = vmIp;
       # Never exactly 2048 MB (QEMU hangs, microvm.nix#171).
       mem = 1792; # minimum tier (2026-12-23): live guest used ~1.1G idle; with the *arr services running the anon floor is ~1.5G, so 1024/1536 would OOM
       vcpu = 4;

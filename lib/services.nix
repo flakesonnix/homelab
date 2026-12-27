@@ -25,21 +25,24 @@ rec {
   # database + user + password secret + pg_hba entry.
   mkPostgresDatabase =
     spec:
-    checked dbSpec spec
+    let
+      s = checked dbSpec spec;
+    in
+    s
     // {
-      inherit (spec) passwordSecret;
+      inherit (s) passwordSecret;
       ensureDatabases = [
         {
-          inherit (spec) name owner port;
+          inherit (s) name owner port;
         }
       ];
       ensureUsers = [
         {
-          name = spec.owner;
+          name = s.owner;
           ensurePermissions = {
-            "DATABASE ${spec.name}" = "ALL";
+            "DATABASE ${s.name}" = "ALL";
           };
-          passwordFile = "/run/secrets/${spec.passwordSecret}";
+          passwordFile = "/run/secrets/${s.passwordSecret}";
         }
       ];
     };

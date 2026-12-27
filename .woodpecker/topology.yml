@@ -8,6 +8,7 @@ when:
 steps:
   - name: build
     image: bash
+    timeout: 30m
     commands:
       - nix build .#topology
       - |

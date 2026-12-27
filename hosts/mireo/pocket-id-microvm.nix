@@ -36,6 +36,10 @@ in
   # (no _FILE variant), so render a tiny env file via sops instead of putting
   # the key in the Nix store; used to create the `homelab` OIDC client by API.
   sops.templates."pocket-id/environment" = {
+    # Explicit path: share source is /run/secrets/rendered/pocket-id
+    # (sops-nix default path changed across versions, see
+    # communication-microvm.nix).
+    path = "/run/secrets/rendered/pocket-id/environment";
     content = "STATIC_API_KEY=${config.sops.placeholder."pocket-id/static-api-key"}\n";
   };
   imports = [

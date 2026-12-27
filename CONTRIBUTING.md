@@ -71,7 +71,7 @@ The layout above is a repository convention, not an RFC requirement.
   authorize deployment, partitioning, service enrollment or secret rotation.
 - Preserve public flake output names and existing uncommitted work during cleanup.
 - Never commit private keys or plaintext credentials. Public CA certificates and
-  SSH public keys are not private keys; see [secrets](docs/secrets.tex).
+  SSH public keys are not private keys; see [secrets](hosts/mireo/wiki-pages/referenz/).
 - Change the Nix sources for topology diagrams, not their generated SVG copies.
   CI refreshes those artifacts.
 - Keep build products outside source directories or ignored; do not delete

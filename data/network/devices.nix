@@ -56,8 +56,8 @@ in
         fxsync = "10.8.0.1";
         music = "10.8.0.1";
         ntfy = vmIps.matrix;
-        registry = vmIps.attic;
-        status = vmIps.uptime-kuma;
+        # status.* is the host Caddy redirect vhost, not the kuma guest.
+        status = "10.8.0.1";
         # NOTE: the old ff-bb Freifunk reservation (10.8.0.193) is not
         # currently deployed, so it is deliberately not inventoried.
       };

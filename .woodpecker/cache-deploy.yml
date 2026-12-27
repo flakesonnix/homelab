@@ -13,10 +13,12 @@ steps:
         from_secret: cachix_auth_token
       CACHIX_ACTIVATE_TOKEN:
         from_secret: cachix_activate_token
+    timeout: 3h
     commands:
       - |
+        set -euo pipefail
         p53=$(nix build .#nixosConfigurations.p53.config.system.build.toplevel --no-link --print-out-paths)
         mireo=$(nix build .#nixosConfigurations.mireo.config.system.build.toplevel --no-link --print-out-paths)
-        spec=$(nix build .#cachix-deploy --print-out-paths)
+        spec=$(nix build .#cachix-deploy --no-link --print-out-paths)
         cachix push meow "$p53" "$mireo" "$spec"
         cachix deploy activate "$spec"

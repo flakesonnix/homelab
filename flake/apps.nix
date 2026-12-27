@@ -68,7 +68,11 @@ let
       choice=$(printf '%s\n' "$entries" | fzf --delimiter='|' --with-nth=2 --prompt='run> ')
       [ -z "$choice" ] && exit 0
       name=''${choice%%|*}
-      exec nix run ".#$name"
+      # topology is a package, not an app: `nix run` can never work for it.
+      case "$name" in
+        topology) exec nix build ".#topology" ;;
+        *) exec nix run ".#$name" ;;
+      esac
     '';
   };
 in

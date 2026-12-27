@@ -28,17 +28,10 @@
     ./gpu.nix
     ./documents-microvm.nix
     ./wiki-microvm.nix
-    # DISABLED (stub VMs without real services, they only cost RAM/build time;
-    # uncomment to activate — IPs/DNS stay reserved in vm-ips.nix, so there is
-    # no address conflict):
-    # ./network-services-microvm.nix # self-described empty stub (2026-12-16)
-    # ./media-microvm.nix # Immich dropped 2026-12-17; data volume retained on host
-    # ./identity-microvm.nix
-    # ./postgres-microvm.nix
+    # Grafana/Prometheus guest (imported here, not only in
+    # configuration.nix, so default.nix alone yields the full VM set).
+    ./grafana-microvm.nix
     ./devops-microvm.nix
-    # ./cloud-microvm.nix
-    # ./sync-microvm.nix
-    # ./maps-microvm.nix # Unimplemented maps stack; retain existing disk images.
     ./fxsync-microvm.nix
     ./nanobot-microvm.nix
     ./openclaw-microvm.nix

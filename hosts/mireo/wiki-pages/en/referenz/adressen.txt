@@ -17,8 +17,8 @@ See [[:en:hosts:microvms|MicroVMs]] for active guest inventory, RAM and VM names
 ^ Reservation ^ IP ^ Classification ^
 | nextcloud | 10.8.0.14 | reserved, cloud guest disabled |
 | librenms | 10.8.0.15 | retired (management VM removed); ''.15'' stays reserved, ''.16'' free |
-| woodpecker | 10.8.0.17 | DevOps guest disabled |
-| hydra | 10.8.0.18 | DevOps guest disabled |
+| woodpecker | 10.8.0.17 | DevOps guest (Woodpecker + Hydra) |
+| hydra | 10.8.0.1 (Caddy) | Alias name onto the DevOps guest, no guest of its own |
 | registry | 10.8.0.19 | reserved; artifacts currently runs Attic |
 | ntfy | 10.8.0.24 | name/reservation; service shares communication with Matrix at ''.23'' |
 | syncthing | 10.8.0.26 | sync guest disabled |

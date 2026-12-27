@@ -22,27 +22,6 @@ in
           mkdir -p "$out"
         '';
 
-    webui-unit =
-      pkgs.runCommand "webui-unit"
-        {
-          nativeBuildInputs = [
-            pkgs.rustc
-            pkgs.stdenv.cc
-          ];
-          src = self;
-        }
-        ''
-          rustc --test "$src/webui/src/http.rs" -o http-tests
-          ./http-tests
-          rustc --test "$src/webui/src/model.rs" -o model-tests
-          ./model-tests
-          rustc --test "$src/webui/src/state.rs" -o state-tests
-          ./state-tests
-          rustc --test "$src/webui/src/tests.rs" -o webui-tests
-          ./webui-tests
-          mkdir -p "$out"
-        '';
-
     framework-validation =
       pkgs.runCommand "framework-validation"
         {

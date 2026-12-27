@@ -56,6 +56,10 @@ class NftRedirect:
         self.proxy_port = proxy_port
 
     def on(self):
+        # Start from a clean table: `add rule` appends a duplicate on
+        # every call (the watch loop calls on() every minute while the
+        # server is stopped), accumulating rules indefinitely.
+        run([self.nft, "delete", "table", "ip", "mc-idle"])
         commands = [
             [self.nft, "add", "table", "ip", "mc-idle"],
             [
@@ -189,7 +193,11 @@ def watch(args):
     if properties.get("rcon.enabled", "").lower() != "true" or not password:
         log("RCON disabled or password empty in server.properties; idle-stop inactive")
         return 0
-    port = int(properties.get("rcon.port", "25575"))
+    try:
+        port = int(properties.get("rcon.port", "25575"))
+    except ValueError:
+        log(f"invalid rcon.port in {args.properties!r}; idle-stop inactive")
+        return 0
     response = rcon_execute("127.0.0.1", port, password, "list")
     count = player_count(response)
     if count is None:
@@ -269,17 +277,21 @@ async def proxy(args):
 
     async def handle(reader, writer):
         peer = writer.get_extra_info("peername")
+        upstream_writer = None
         try:
-            if not await ensure_server():
-                return
-            upstream_reader, upstream_writer = await asyncio.open_connection(
-                "127.0.0.1", JAVA_PORT
-            )
+            ok = await ensure_server()
+            if ok:
+                upstream_reader, upstream_writer = await asyncio.open_connection(
+                    "127.0.0.1", JAVA_PORT
+                )
         except OSError as error:
             log(f"cannot reach minecraft: {error}")
+            ok = False
+        if upstream_writer is None:
+            # Wake failed: close the client socket instead of leaving
+            # the player hanging on a dead connection.
+            writer.close()
             return
-        finally:
-            pass
         log(f"proxied connection from {peer}")
         try:
             await asyncio.gather(

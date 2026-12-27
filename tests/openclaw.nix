@@ -20,8 +20,12 @@ assert builtins.elem "openclaw-${ocVersion}" host.nixpkgs.config.permittedInsecu
 # (2026-12-14), and exactly 2048 hangs QEMU (microvm.nix#171).
 assert guest.microvm.mem == 2304;
 assert guest.microvm.vcpu == 2;
-# Sleep mode: no autostart until a messaging channel exists.
-assert !host.microvm.vms.openclaw.autostart;
+# Autostart on (2026-12-27): gateway wanted usable by default.
+assert host.microvm.vms.openclaw.autostart;
+# Gateway sandboxing (agent parses untrusted content).
+assert guest.systemd.services.openclaw-gateway.serviceConfig.ProtectSystem == "strict";
+assert guest.systemd.services.openclaw-gateway.serviceConfig.NoNewPrivileges;
+assert lib.hasInfix "install -d -m 0700" guest.systemd.services.openclaw-setup.script;
 assert
   guest.networking.firewall.allowedTCPPorts == [
     22
@@ -49,14 +53,13 @@ assert lib.hasInfix "/etc/openclaw/openclaw.json" guest.systemd.services.opencla
 # gateway token via env substitution (never a secret in the store).
 assert lib.hasInfix "http://10.8.0.1:11434" guest.environment.etc."openclaw/openclaw.json".text;
 assert lib.hasInfix "\"api\":\"ollama\"" guest.environment.etc."openclaw/openclaw.json".text;
-assert lib.hasInfix "ollama/qwen2.5-coder:7b-instruct-q4_K_M"
-  guest.environment.etc."openclaw/openclaw.json".text;
+assert lib.hasInfix "ollama/qwen3:8b" guest.environment.etc."openclaw/openclaw.json".text;
 assert lib.hasInfix "\${OPENCLAW_GATEWAY_TOKEN}"
   guest.environment.etc."openclaw/openclaw.json".text;
 pkgs.runCommand "openclaw-check" { nativeBuildInputs = [ pkgs.jq ]; } ''
   jq -e '.gateway.mode == "local" and .gateway.bind == "lan" and .gateway.port == 18789' ${configFile} >/dev/null
   jq -e '.models.providers.ollama.baseUrl == "http://10.8.0.1:11434"' ${configFile} >/dev/null
-  jq -e '.agents.defaults.model.primary == "ollama/qwen2.5-coder:7b-instruct-q4_K_M"' ${configFile} >/dev/null
+  jq -e '.agents.defaults.model.primary == "ollama/qwen3:8b"' ${configFile} >/dev/null
   jq -e '.models.providers.ollama.models[0].params.num_ctx == 16384' ${configFile} >/dev/null
   touch "$out"
 ''

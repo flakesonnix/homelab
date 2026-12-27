@@ -43,8 +43,16 @@ def selected():
 
 def persist(devices):
     staged = STATE.with_suffix(".new")
-    staged.write_text("".join(mac + "\n" for mac in sorted(devices)))
+    with staged.open("w") as f:
+        f.write("".join(mac + "\n" for mac in sorted(devices)))
+        f.flush()
+        os.fsync(f.fileno())
     staged.replace(STATE)
+    dirfd = os.open(STATE.parent, os.O_DIRECTORY)
+    try:
+        os.fsync(dirfd)
+    finally:
+        os.close(dirfd)
 
 
 def nft(script):
@@ -85,8 +93,13 @@ class Handler(BaseHTTPRequestHandler):
         if self.path != "/":
             self.send_error(404)
             return
-        with locked():
-            active = selected()
+        try:
+            with locked():
+                active = selected()
+        except (OSError, ValueError) as error:
+            print(error, file=sys.stderr)
+            self.send_error(503, "Could not read VPN selection")
+            return
         known = leases()
         rows = []
         for mac in sorted(active | known.keys(), key=lambda m: (known.get(m, ("", "")), m)):
@@ -155,6 +168,12 @@ Prüfe den Ausgang auf dem Gerät mit <a href="https://mullvad.net/check">Mullva
                         nft("".join(set_commands(new)))
                     except (OSError, subprocess.CalledProcessError):
                         persist(old)
+                        # Resync nftables with the rolled-back state
+                        # (best effort: the file is authoritative again).
+                        try:
+                            nft("".join(set_commands(old)))
+                        except Exception:
+                            pass
                         raise
         except (OSError, ValueError, subprocess.CalledProcessError) as error:
             print(error, file=sys.stderr)
@@ -168,6 +187,10 @@ Prüfe den Ausgang auf dem Gerät mit <a href="https://mullvad.net/check">Mullva
         self.request.settimeout(10)
         super().setup()
 
+
+if len(sys.argv) != 2 or sys.argv[1] not in ("load", "unload", "serve"):
+    print("usage: lan-vpn.py {load|unload|serve}", file=sys.stderr)
+    sys.exit(2)
 
 if sys.argv[1] == "load":
     with locked():

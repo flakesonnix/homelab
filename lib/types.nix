@@ -5,8 +5,9 @@ let
   inherit (lib) mkOption types;
 in
 rec {
-  # IPv4 address, e.g. "10.8.0.5".
-  ipv4 = types.strMatching "^([0-9]{1,3}\\.){3}[0-9]{1,3}$";
+  # IPv4 address, e.g. "10.8.0.5". Strict octets: 0-255, no leading zeros
+  # (the loose form accepted 999.010.8.300, which only fails at runtime).
+  ipv4 = types.strMatching "^((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\.){3}(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])$";
 
   # Evaluates a raw attrset through a submodule option type: defaults are
   # applied, unknown or ill-typed fields abort evaluation.

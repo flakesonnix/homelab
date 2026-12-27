@@ -8,7 +8,10 @@ let
   inherit (import ../../lib/types.nix { inherit lib; }) checked dataDirectorySpec;
 in
 rec {
-  # Central storage definitions for the homelab.
+  # TEST FIXTURE ONLY (tests/repository.nix), like data/services:
+  # production storage layout lives in the *-microvm.nix volume specs
+  # and modules/nixos/lucy-services.nix. Editing this file changes
+  # no deployed configuration.
   # Each service gets its data directory specification.
   #
   # /data/nextcloud - Nextcloud application state, config, data

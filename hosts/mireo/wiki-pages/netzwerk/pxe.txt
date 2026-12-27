@@ -34,7 +34,7 @@ networkctl status br0
 
 Kein Menü bei funktionierendem DHCP deutet auf ProxyDHCP/TFTP, Client-Firmware oder Netzwerkfilter hin. Ein Menü mit fehlendem Download kann dagegen DNS oder Internetzugriff betreffen. Ohne gespeicherte ''config.dat'' läuft nur die Weboberfläche, noch kein PXE — dann die Ersteinrichtung oben abschließen.
 
-Rollback auf Pixiecore/netboot.xyz: ''services.pixiecore.enable'' in ''data/hosts/mireo/settings.nix'' auf ''true'' und ''lucy.services.iventoy.enable'' in ''data/hosts/mireo/services.nix'' auf ''false'' setzen. Beide Anbieter gleichzeitig sind nicht möglich (beide beanspruchen UDP 4011 und 69 auf ''10.8.0.1'').
+Rollback auf Pixiecore/netboot.xyz: den gelöschten pixiecore-Block aus der Git-Historie wiederherstellen (services.pixiecore in data/hosts/mireo/settings.nix), enable auf true setzen und lucy.services.iventoy.enable in data/hosts/mireo/services.nix auf false setzen. Beide Anbieter gleichzeitig sind nicht möglich (beide beanspruchen UDP 4011 und 69 auf ''10.8.0.1'').
 
 Weiter: [[:netzwerk:dns|DHCP]] · [[:hilfe:netzwerk|Netzwerkdiagnose]].
 

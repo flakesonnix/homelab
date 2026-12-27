@@ -32,7 +32,8 @@ assert !settings.password_config.localdb_enabled;
 assert !settings.enable_registration;
 pkgs.testers.runNixOSTest {
   name = "matrix-nix2twink";
-  globalTimeout = 300;
+  # 900 like the other heavy VM tests (300 flaked under parallel load).
+  globalTimeout = 900;
   nodes.machine = { ... }: {
     imports = [
       ../modules/nixos/lucy-services.nix

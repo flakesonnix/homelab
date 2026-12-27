@@ -190,9 +190,6 @@ let
   };
   _devShellDeps = {
     shell-default = depAttr "shell-default" self.devShells.${pkgs.stdenv.hostPlatform.system}.default;
-    shell-gtarp = depAttr "shell-gtarp" (
-      self.devShells.${pkgs.stdenv.hostPlatform.system}.gtarp or null
-    );
   };
   _appDeps = builtins.listToAttrs (
     map
@@ -818,7 +815,9 @@ let
           };
           aptcache = {
             type = "port";
-            target = "10.8.0.8";
+            # apt-cacher-ng runs on the mireo host (.1:3142) since the
+            # .8 VM retired 2026-10-05.
+            target = "10.8.0.1";
             port = 3142;
           };
         };
@@ -1353,7 +1352,6 @@ in
   mastodon-proxy = import ./mastodon-proxy.nix { inherit pkgs lib self; };
   mireo-optional-data-vm = import ./mireo-optional-data.nix {
     inherit pkgs;
-    pixiecore = mireoCfg.services.pixiecore;
   };
   desktop-regressions = import ./desktop-regressions.nix { inherit pkgs lib self; };
   plasma-desktop = import ./plasma-desktop.nix { inherit pkgs lib self; };
@@ -1372,6 +1370,7 @@ in
   nanobot = import ./nanobot.nix { inherit pkgs lib self; };
   openclaw = import ./openclaw.nix { inherit pkgs lib self; };
   ssh-activation = import ./ssh-activation.nix { inherit pkgs lib self; };
+  waydroid-network = import ./waydroid-network.nix { inherit pkgs lib self; };
   iventoy-pxe =
     let
       cfg = mireoCfg.lucy.services.iventoy;

@@ -147,6 +147,7 @@ let
 in
 {
   sops.templates."lldap/mopidy-password".content = config.sops.placeholder."mopidy/jellyfin-password";
+  sops.templates."lldap/mopidy-password".path = "/run/secrets/rendered/lldap/mopidy-password";
 
   imports = [
     (import ./mk-microvm.nix {
@@ -263,7 +264,7 @@ in
             if [ ! -e "$dir/ldaps.crt" ] && [ ! -e "$dir/ldaps.key" ]; then
               openssl req -x509 -newkey rsa:3072 -nodes -sha256 -days 3650 \
                 -subj /CN=lldap.home.arpa \
-                -addext "subjectAltName=DNS:lldap.home.arpa,IP:10.8.0.12" \
+                -addext "subjectAltName=DNS:lldap.home.arpa,IP:${ip}" \
                 -addext "basicConstraints=critical,CA:FALSE" \
                 -keyout "$dir/ldaps.key.new" -out "$dir/ldaps.crt.new"
               mv "$dir/ldaps.key.new" "$dir/ldaps.key"

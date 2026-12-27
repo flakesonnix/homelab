@@ -7,6 +7,7 @@ when:
 steps:
   - name: check-light
     image: bash
+    timeout: 20m
     commands:
       - nix eval .#formatter.x86_64-linux.drvPath --raw
       - nix eval .#devShells.x86_64-linux.default.drvPath --raw
@@ -15,6 +16,7 @@ steps:
 
   - name: eval
     image: bash
+    timeout: 30m
     depends_on: [check-light]
     commands:
       - nix eval .#nixosConfigurations.p53.config.system.build.toplevel.outPath --raw
@@ -22,6 +24,7 @@ steps:
 
   - name: check-full
     image: bash
+    timeout: 2h
     depends_on: [check-light, eval]
     commands:
       - nix build .#full-ci-checks --fallback

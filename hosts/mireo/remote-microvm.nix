@@ -1,10 +1,14 @@
 # Remote microVM: RustDesk
 # Remote desktop server.
-{ pkgs, ... }: {
+{ pkgs, ... }:
+let
+  vmIp = (import ./vm-ips.nix).rustdesk;
+in
+{
   imports = [
     (import ./mk-microvm.nix {
       name = "remote";
-      ip = (import ./vm-ips.nix).rustdesk;
+      ip = vmIp;
       mem = 256; # RAM audit 3 (2026-12-16): guest used 98M, avail 231M of 330M
       vcpu = 1;
       tcpPorts = [
@@ -64,7 +68,7 @@
     ];
     serviceConfig = {
       User = "lucy";
-      ExecStart = "${pkgs.openssh}/bin/ssh -N -o BatchMode=yes -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -o StrictHostKeyChecking=yes -R ':21115:10.8.0.25:21115' -R ':21116:10.8.0.25:21116' -R ':21117:10.8.0.25:21117' -R ':21118:10.8.0.25:21118' -R ':21119:10.8.0.25:21119' root@gelbetasse.org";
+      ExecStart = "${pkgs.openssh}/bin/ssh -N -o BatchMode=yes -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -o StrictHostKeyChecking=yes -R ':21115:${vmIp}:21115' -R ':21116:${vmIp}:21116' -R ':21117:${vmIp}:21117' -R ':21118:${vmIp}:21118' -R ':21119:${vmIp}:21119' root@gelbetasse.org";
       Restart = "always";
       RestartSec = "10s";
     };

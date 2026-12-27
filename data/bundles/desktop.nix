@@ -21,10 +21,7 @@
     zathura.enable = true;
   };
 
-  settings.stylix = {
-    enable = true;
-    targets.alacritty.enable = false;
-  };
+  settings.stylix.enable = true;
 
   packageToggles = [
     "geist-mono"

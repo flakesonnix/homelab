@@ -191,6 +191,9 @@ in
 
     apiTokenFile = lib.mkOption {
       type = lib.types.str;
+      # Empty default turns "option used but not defined" into the
+      # module's own assertion message when enabled without a token.
+      default = "";
       description = ''
         Absoluter Laufzeitpfad zum Jellyfin-API-Token (nur der Pfad landet
         im Store, nie das Secret):

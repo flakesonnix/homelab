@@ -88,7 +88,9 @@
       allowedTCPPorts = [
         22
       ]
-      ++ lib.optionals (!config.lucy.base.isServer) ([ 24800 ] ++ lib.range 5555 5585);
+      # ADB wireless debugging range (desktop hosts). Deskflow's 24800
+      # lives in deskflow.nix, gated on hq.deskflow.enable.
+      ++ lib.optionals (!config.lucy.base.isServer) (lib.range 5555 5585);
       allowedUDPPorts = lib.optionals (!config.lucy.base.isServer) [
         5555
         5585

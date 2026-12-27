@@ -5,7 +5,7 @@
   # The full config below is kept so re-enabling is a one-line flip of both
   # `enable` flags. Secrets: only sops KEY NAMES are referenced here;
   # passwords live encrypted in hosts/mireo/secrets.yaml and decrypted in
-  # /run/secrets (tmpfs, never in the Nix store). See docs/secrets.tex.
+  # /run/secrets (tmpfs, never in the Nix store). See the secrets page in hosts/mireo/wiki-pages/.
   # No firewall changes: br0 is trusted, SIP/RTP are outbound-initiated.
   services.asteriskLocal = {
     enable = false;
@@ -209,7 +209,7 @@
   # Media: UDP 10000. Der VPS DNATet UDP 10000 auf diese Tailnet-Adresse;
   # publicAddress ist die radmobil.casa-A (VPS), damit Remote-Clients den
   # Public-Endpunkt als ICE-Kandidaten bekommen (iptables-Regel auf dem VPS,
-  # siehe wiki/10-Hosts/mireo.tex).
+  # siehe die Wiki-Seiten in hosts/mireo/wiki-pages/).
   services.jitsi-videobridge = {
     openFirewall = false; # br0 trusted, tailnet see above, WAN via VPS DNAT
     nat.localAddress = "100.97.199.70"; # mireo Tailscale-IP
@@ -260,8 +260,8 @@
     statusPage.enable = true; # /status/homelab, public via status.helianthus.jetzt
     # Groups: Homelab (host/network) / Platform (identity, management,
     # observability, devops) / Apps (user-facing) / Internet / Remote.
-    # Disabled stub VMs (identity, postgres, devops, cloud, sync, media,
-    # documents, maps) are deliberately NOT monitored — no false DOWNs.
+    # Retired/sleeping guests (nanobot sleep mode, deleted stub VMs)
+    # are deliberately NOT monitored — no false DOWNs.
     monitors = {
       # --- Homelab: host, network, storage ---
       mireo = {
@@ -432,12 +432,8 @@
         group = "Apps";
         tags.role = "gaming";
       };
-      nanobot = {
-        type = "http";
-        target = "http://10.8.0.39:8765/";
-        group = "Apps";
-        tags.role = "llm";
-      };
+      # No nanobot monitor: the guest is in sleep mode (autostart=off),
+      # so a monitor would be a permanent false DOWN.
       ollama = {
         type = "port";
         target = "10.8.0.1";
@@ -457,13 +453,7 @@
         group = "Apps";
         tags.role = "dashboard";
       };
-      mpd = {
-        type = "port";
-        target = "10.8.0.1";
-        port = 6600;
-        group = "Apps";
-        tags.role = "media";
-      };
+      # No mpd monitor: host Mopidy/MPD was replaced by the musicbox VM.
       music = {
         type = "http";
         target = "http://music.home.arpa/";

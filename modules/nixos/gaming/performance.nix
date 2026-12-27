@@ -16,8 +16,8 @@ in
       lib.mkDefault true
     );
 
-    services.power-profiles-daemon.enable = lib.mkIf cfg.performance.disablePowerProfilesDaemon (
-      lib.mkForce false
-    );
+    services.power-profiles-daemon.enable = lib.mkIf (
+      cfg.performance.enable && cfg.performance.disablePowerProfilesDaemon
+    ) (lib.mkForce false);
   };
 }

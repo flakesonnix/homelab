@@ -7,7 +7,6 @@
     ./default.nix
     ./mullvad-wg.nix # separate sops-backed tunnels for nixarr and the LAN
     ./lan-vpn.nix
-    ./grafana-microvm.nix
     ../../modules/nixos/cups.nix
     ../../modules/nixos/asterisk.nix
     ../../modules/nixos/voip.nix # services.voip SIP abstraction (eventphone 4309 live)

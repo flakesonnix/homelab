@@ -551,6 +551,9 @@ in
     group_dn = "cn=users,ou=groups,dc=home,dc=arpa"
     org_role = "Editor"
   '';
+  # Explicit path (see communication-microvm.nix): share source is
+  # /run/secrets/rendered/grafana.
+  sops.templates."grafana/ldap-config".path = "/run/secrets/rendered/grafana/ldap-config";
   imports = [
     (import ./mk-microvm.nix {
       name = "grafana";
@@ -624,11 +627,6 @@ in
             install -D -o grafana -g grafana -m0400 \
               /run/secrets-src/grafana/ldap-config /run/secrets/grafana/ldap.toml
           '';
-        };
-
-        services.journald.settings.Journal = {
-          ForwardToConsole = true;
-          MaxLevelConsole = "debug";
         };
 
         environment.etc."grafana-dashboards/mireo-router.json".text = dashboard;

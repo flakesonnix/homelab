@@ -37,8 +37,13 @@ assert guest.services.paperless.settings.PAPERLESS_DISABLE_REGULAR_LOGIN;
 assert !(guest.services.paperless.settings ? PAPERLESS_AUTO_LOGIN_USERNAME);
 assert !(guest.systemd.services ? paperless);
 assert lib.hasInfix "web-only" guest.networking.firewall.extraCommands;
-# SSO gateway retired 2026-12-23 (abf0a02): plain proxy, no header
-# stripping on the host vhost (same as tests/dokuwiki.nix).
+# Paperless trusts Remote-User with regular login disabled, so the
+# host vhost must strip client-supplied identity headers and mint
+# them via ldap-guard forward_auth (Token API bypass aside).
+assert lib.hasInfix "request_header -Remote-User"
+  host.services.caddy.virtualHosts."https://paperless.home.arpa".extraConfig;
+assert lib.hasInfix "forward_auth 127.0.0.1:9099"
+  host.services.caddy.virtualHosts."https://paperless.home.arpa".extraConfig;
 assert lib.hasInfix "reverse_proxy ${(import ../hosts/mireo/vm-ips.nix).paperless}:28981"
   host.services.caddy.virtualHosts."https://paperless.home.arpa".extraConfig;
 assert lib.any (

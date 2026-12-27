@@ -180,7 +180,7 @@ let
                   password = f.read().splitlines()[0]
           except (OSError, IndexError):
               log(f"password file {args.password_file} missing or empty "
-                  f"(sops.secrets not declared? see docs/secrets.tex)")
+                  f"(sops.secrets not declared? see wiki secrets page)")
               return 1
           with open(args.monitors, encoding="utf-8") as f:
               desired = json.load(f)

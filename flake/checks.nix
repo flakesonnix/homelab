@@ -5,15 +5,11 @@
     let
       dotfilesLib = import ../lib pkgs;
       formatting = import ../lib/formatting.nix { inherit pkgs; };
-      # Framework template checks for components this repo doesn't ship stay
-      # outside the aggregate CI bundle.
       frameworkChecks =
-        builtins.removeAttrs
-          (import ../lib/framework/flake/checks.nix {
-            inherit self pkgs;
-            p53-config = self.nixosConfigurations.p53;
-          }).checks
-          [ "webui-unit" ];
+        (import ../lib/framework/flake/checks.nix {
+          inherit self pkgs;
+          p53-config = self.nixosConfigurations.p53;
+        }).checks;
       deployChecks = inputs.deploy-rs.lib.${system}.deployChecks self.deploy;
       dotfilesChecks =
         import ../tests {
@@ -55,12 +51,16 @@
           inherit (pkgs) lib;
         };
       };
+      # `nix flake check` == CI bundle surface (framework + deploy
+      # checks included; they used to be bundle-only, so a plain
+      # flake check silently skipped them).
+      allChecks = frameworkChecks // deployChecks // dotfilesChecks // dwlScrollChecks;
     in
     {
-      checks = dotfilesChecks // dwlScrollChecks;
+      checks = allChecks;
 
       packages.full-ci-checks = dotfilesLib.ciScripts.mkCiCheckBundle {
-        checks = frameworkChecks // deployChecks // dotfilesChecks // dwlScrollChecks;
+        checks = allChecks;
       };
     };
 }

@@ -8,7 +8,7 @@ It started as some dotfiles and somehow turned into a small framework for managi
 
 * ❄️ NixOS + Home Manager
 * 🖥️ `p53` — my ThinkPad P53 desktop/laptop
-* 🏠 `mireo` — my home server/router with 17 configured microVMs; nine more specs are disabled
+* 🏠 `mireo` — my home server/router with 21 configured microVMs
 * 📦 roles, bundles and presets for composing hosts
 * 🔐 sops-nix / age for secrets
 * 🌐 networking, NFS, PXE, microVMs (via microvm.nix)
@@ -31,19 +31,19 @@ Same setup, reproduced without a physical session — headless backend + pixman,
 
 The `p53` configuration targets a ThinkPad P53 with an i7-9750H, Intel UHD 630 and a Quadro T1000. PRIME offload keeps the verified NVIDIA 580 driver.
 
-SDDM defaults to KDE Plasma 6 with the macOS-inspired profile (`lucy.plasma.macos`, see `docs/modules.tex`); [dwl-scroll](docs/dwl-scroll.tex) stays installed and selectable in the session menu. Fingerprint login, Iosevka fonts, gaming and Sunshine streaming remain.
+SDDM defaults to KDE Plasma 6 with the macOS-inspired profile (`lucy.plasma.macos`); dwl-scroll stays installed and selectable in the session menu. Fingerprint login, Iosevka fonts, gaming and Sunshine streaming remain.
 
 ### mireo
 
 My little home server/router.
 
-It handles DHCP/DNS, IPv4 NAT, IPv6 via the FritzBox, NFS, Pixiecore/netboot.xyz PXE and a bunch of services and microVMs. `/data` is optional at boot, so a missing data disk does not take down the router. Firefox Sync uses LAN-only HTTPS; the shared `lucy-ca` package/module distributes its public trust anchor. A CA-signed wildcard cert for `home.arpa`/`*.home.arpa` is deployed via `lucy-wildcard`; Ubuntu/Fedora clients can install the same root with `nix build .#lucy-ca-deb` / `.#lucy-ca-rpm`.
+It handles DHCP/DNS, IPv4 NAT, IPv6 via the FritzBox, NFS, iVentoy PXE and a bunch of services and microVMs. `/data` is optional at boot, so a missing data disk does not take down the router. Firefox Sync uses LAN-only HTTPS; the shared `lucy-ca` package/module distributes its public trust anchor. A CA-signed wildcard cert for `home.arpa`/`*.home.arpa` is deployed via `lucy-wildcard`; Ubuntu/Fedora clients can install the same root with `nix build .#lucy-ca-deb` / `.#lucy-ca-rpm`.
 
 ## Common commands
 
 Run from the repository root. Rebuild and deploy commands activate configurations; checks do not.
 
-Pushing to `master` does not activate Cachix Deploy. To deploy both hosts through GitHub Actions, manually run **CI** on `master` with **Activate Cachix Deploy for p53 and mireo** enabled. Activation requires the CI checks in that run to pass.
+Pushing to `master` does not activate Cachix Deploy. To deploy both hosts, manually run the Woodpecker **cache-deploy** pipeline on `master` (CI is on mireo's Woodpecker, not GitHub Actions). Activation requires the CI checks in that run to pass.
 
 ```sh
 nix develop                 # tools, including just, nixfmt and statix

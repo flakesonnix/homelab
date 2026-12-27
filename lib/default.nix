@@ -41,8 +41,6 @@ in
     mkStorageShare
     mkDataDirectoryHost
     mkBackupPolicy
-    as
-    mkBackupPolicyStorage
     mkPostgreSQLBackup
     mkQuota
     ;

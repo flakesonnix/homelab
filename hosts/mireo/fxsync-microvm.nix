@@ -2,13 +2,14 @@
 # Self-hosted Mozilla Sync in singleNode mode: Firefox clients set
 # identity.sync.tokenserver.uri to https://fxsync.home.arpa/1.0/sync/1.5
 # (desktop via about:config, Android via the sync-debug menu; served via
-# the host Caddy vhost; trust its internal public CA first, see docs/hosts.tex).
+# the host Caddy vhost; trust its internal public CA first, see the wiki
+# pages under hosts/mireo/wiki-pages/).
 # The FxA account itself stays at Mozilla - only data storage + token
 # issuance run here.
 # Secrets (SYNC_MASTER_SECRET + metrics hash secret) are generated in-guest
 # on first boot into the data volume — never in the store, no host sops
 # needed (hence "fxsync" in secretlessVMs in tests/default.nix).
-{ pkgs, ... }: {
+{ pkgs, lib, ... }: {
   imports = [
     (import ./mk-microvm.nix {
       name = "fxsync";
@@ -26,6 +27,20 @@
         }
       ];
       config = {
+        # Static service user (DynamicUser trap on the mysql-owned
+        # volume, same pattern as uptime-kuma/dash): upstream's
+        # DynamicUser unit would get a fresh UID that cannot read
+        # secrets.env or write state on this volume.
+        users.users.firefox-syncserver = {
+          isSystemUser = true;
+          group = "firefox-syncserver";
+        };
+        users.groups.firefox-syncserver = { };
+        systemd.services.firefox-syncserver.serviceConfig = {
+          DynamicUser = lib.mkForce false;
+          User = "firefox-syncserver";
+          Group = "firefox-syncserver";
+        };
         networking.firewall.extraCommands = ''
           iptables -w -A nixos-fw -p tcp -s 10.8.0.1 --dport 5000 -j nixos-fw-accept
           ip6tables -w -A nixos-fw -p tcp -s fd00:cafe:1::1 --dport 5000 -j nixos-fw-accept
@@ -57,8 +72,9 @@
               metrics=$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')
               printf 'SYNC_MASTER_SECRET=%s\nSYNC_TOKENSERVER__FXA_METRICS_HASH_SECRET=%s\n' \
                 "$master" "$metrics" > "$dir/secrets.env"
-              chmod 0400 "$dir/secrets.env"
             fi
+            chgrp firefox-syncserver "$dir/secrets.env"
+            chmod 0440 "$dir/secrets.env"
           '';
         };
         services.firefox-syncserver = {

@@ -48,7 +48,9 @@ done
 mkdir -p "$ISO_DIR" || die "cannot create ISO dir: $ISO_DIR"
 
 # Single instance (timer + manual runs must not race downloads).
-exec 9>"/tmp/iventoy-fetch-isos.lock"
+# Lockfile inside the (root-owned) ISO dir, never world-writable /tmp:
+# a pre-planted symlink there would be truncated/opened as root.
+exec 9>"$ISO_DIR/.iventoy-fetch-isos.lock"
 if command -v flock >/dev/null 2>&1; then
   flock -n 9 || { log "another fetch is already running, exiting"; exit 0; }
 fi

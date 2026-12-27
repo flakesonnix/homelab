@@ -17,6 +17,7 @@ in
   sops.secrets."radius/local-secret" = { };
   sops.secrets."radius/ap515-secret" = { };
   sops.templates."radius/clients.conf" = {
+    path = "/run/secrets/rendered/radius/clients.conf";
     content = ''
       client localhost {
         ipaddr = 127.0.0.1

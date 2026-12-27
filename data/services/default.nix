@@ -8,12 +8,15 @@ let
   inherit (import ../../lib/types.nix { inherit lib; }) checked serviceDefSpec;
 in
 rec {
-  # Central service definitions for the homelab.
+  # Typed service-definition fixtures for the homelab.
   # Each service gets a typed spec with IP, ports, dependencies,
   # data directories, databases, and SOPS secrets.
   #
-  # This drives: firewall rules, DNS records, reverse proxy,
-  # monitoring, and microVM definitions.
+  # TEST FIXTURE ONLY (tests/repository.nix): production firewall,
+  # DNS, reverse-proxy, monitoring and microVM definitions come from
+  # hosts/mireo/vm-ips.nix + data/hosts/mireo/settings.nix + the
+  # *-microvm.nix specs. Editing this file changes no deployed
+  # configuration.
   services = {
     # Platform services
     postgres = {

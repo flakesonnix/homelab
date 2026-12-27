@@ -1,4 +1,8 @@
 { pkgs }:
+# NOTE: plain firefox/discord/ollama-cuda entries were removed
+# 2026-12-27 — firefox and vesktop (Discord client) come from the
+# home layer, ollama from the per-host services.ollama services;
+# the duplicates only shadowed/collided in the profiles.
 let
   devTools = with pkgs; [
     gcc
@@ -16,25 +20,6 @@ let
   ];
 in
 {
-  firefox = {
-    description = "Firefox browser";
-    targets = [ "user" ];
-    packages.user = [ pkgs.firefox ];
-    tags = [
-      "desktop"
-      "browser"
-    ];
-  };
-
-  discord = {
-    description = "Discord";
-    targets = [ "user" ];
-    packages.user = [ pkgs.discord ];
-    tags = [
-      "desktop"
-      "chat"
-    ];
-  };
 
   clion = {
     description = "CLion IDE";
@@ -43,16 +28,6 @@ in
     tags = [
       "dev"
       "jetbrains"
-    ];
-  };
-
-  ollama = {
-    description = "Ollama (CUDA)";
-    targets = [ "system" ];
-    packages.system = [ pkgs.ollama-cuda ];
-    tags = [
-      "llm"
-      "gpu"
     ];
   };
 

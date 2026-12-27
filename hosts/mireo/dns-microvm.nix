@@ -16,10 +16,18 @@ let
   aliases = lib.filterAttrs (name: _: !(loginHosts ? ${name})) {
     prometheus = "grafana";
     media = "jellyfin";
-    status = "uptime-kuma";
+    # status.* is the host Caddy redirect vhost (.1), not the kuma guest.
+    status = "mireo";
     adguard = "dns";
     music = "mireo";
     ntfy = "matrix";
+    # Guest hostnames (mk-microvm sets networking.hostName = spec name)
+    # for renamed VMs whose DNS key differs from the spec name.
+    artifacts = "attic";
+    communication = "matrix";
+    documents = "paperless";
+    devops = "woodpecker";
+    remote = "rustdesk";
   };
   aliasNamesFor =
     host:
@@ -90,8 +98,8 @@ in
             # IPs of the never-started standalone VMs.
             base =
               builtins.removeAttrs vmIps [
+                # Alias reservation only (ntfy lives in the comm guest).
                 "ntfy"
-                "registry"
               ]
               // loginHosts
               // {
@@ -124,8 +132,8 @@ in
         # list REPLACES base's, so both families are listed explicitly.
         systemd.network.networks."20-lan" = {
           address = [
-            "10.8.0.30/24"
-            "fd00:cafe:1::30/64"
+            "${vmIps.dns}/24"
+            "fd00:cafe:1::${lastOctetOf vmIps.dns}/64"
           ];
           routes = [ { Gateway = "10.8.0.1"; } ];
           networkConfig = {

@@ -117,13 +117,13 @@ lib.optionalAttrs (toggles.gnomeTheme.enable or false) {
   dconf = {
     "org/gnome/desktop/interface" = {
       color-scheme = "prefer-dark";
-      gtk-theme = "Adwaita-dark";
+      gtk-theme = "adw-gtk3";
       icon-theme = "Papirus-Dark";
       font-name = "Iosevka 11";
       document-font-name = "Iosevka 11";
       monospace-font-name = "Iosevka 11";
       accent-color = "pink";
-      cursor-size = 24;
+      cursor-size = 32;
     };
 
     "org/gnome/desktop/background" = {

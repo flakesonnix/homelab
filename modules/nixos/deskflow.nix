@@ -130,6 +130,9 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    # Deskflow's own port, opened only when the service is on (it used
+    # to be in base.nix's always-on desktop range).
+    networking.firewall.allowedTCPPorts = [ 24800 ];
     environment.systemPackages = [ pkgs.deskflow ];
 
     environment.etc = {

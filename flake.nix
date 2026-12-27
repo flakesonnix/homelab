@@ -82,15 +82,7 @@
     nix-topology = {
       url = "github:oddlama/nix-topology";
       inputs.nixpkgs.follows = "nixpkgs";
-    };
-
-    # EWM (Emacs Wayland Manager) compositor + NixOS module, pinned 2026-10-14.
-    # Tarball input: lib.fileset.gitTracked evaluates store paths without
-    # filtering, so no git checkout is needed.
-    # Deliberately NOT following our nixpkgs (July 2026, libdisplay-info 0.2):
-    # EWM pins libdisplay-info 0.3, which only its own locked nixpkgs provides.
-    ewm = {
-      url = "https://codeberg.org/ezemtsov/ewm/archive/a26d17f885f86b3e3adde7315c9720283820286f.tar.gz";
+      inputs.flake-parts.follows = "flake-parts";
     };
   };
 
@@ -99,6 +91,6 @@
   # - topology (nix-topology): flake.topology for `nix build .#topology`
   # Warnings about "unknown flake output" for these are expected and can be ignored;
   # they are not standard outputs like `packages` or `checks` but are required by
-  # their respective tools. See docs/data-model.tex.
+  # their respective tools. See the repository wiki page (hosts/mireo/wiki-pages/).
   outputs = inputs: inputs.flake-parts.lib.mkFlake { inherit inputs; } ./flake;
 }

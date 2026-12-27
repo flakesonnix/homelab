@@ -5,26 +5,64 @@
 # channels are added later via the writable config in the data volume.
 # Dashboard: http://openclaw.home.arpa:18789 (token auth).
 #
-# Known issues (verified live 2026-12-14):
+# Known issues (verified live 2026-12-14, still open 2026-12-27):
 # - Control UI returns 503 "assets could not be prepared": the nixpkgs
 #   openclaw build stamps its bundled UI assets with a build timestamp
 #   that mismatches the expected one ("Stale Control UI assets ...
-#   Reinstall OpenClaw"). TUI/CLI (`openclaw agent`, infer) work; the
-#   dashboard needs a nixpkgs fix or a custom controlUi.root.
-# - The 7B coder model sometimes emits raw tool-call JSON as its reply
-#   in agent turns (native Ollama tool calling with a weak tool model);
-#   plain inference (`openclaw infer model run`) is clean. A stronger
-#   tool-trained local model would fix this — config-only change.
+#   Reinstall OpenClaw"). Pinned and upstream-master nixpkgs ship the
+#   identical 2026.10.5 package, so a flake update alone will not fix
+#   it. TUI/CLI (`openclaw agent`, infer) work over SSH; the dashboard
+#   needs a nixpkgs override (build UI before the stamp) or a custom
+#   controlUi.root pointing at a consistently-stamped prebuilt UI.
+# - The previous 7B coder model sometimes emitted raw tool-call JSON
+#   as its reply in agent turns (weak tool model); plain inference
+#   (`openclaw infer model run`) was clean. Default model is now
+#   qwen3:8b — retest an agent (tool) turn after the next deploy.
+# - Template-vs-volume trap: openclaw-setup copies the template to the
+#   data volume only if missing, and the gateway rewrites its config
+#   there. Template changes (model, bind, channels) reach a running
+#   guest only after deleting
+#   /var/lib/openclaw/.openclaw/openclaw.json on the volume (the token
+#   file survives) or merging via `openclaw config set` in-guest.
 {
   pkgs,
   lib,
   ...
 }:
 let
-  # The only model installed on the host Ollama (2026-12-14, pulled for
-  # the GPU test). Context is capped at 16k: the host serves it at 4k by
+  vmIp = (import ./vm-ips.nix).openclaw;
+  # Host Ollama models (2026-12-27): qwen3:8b (pulled 2026-12-15) and
+  # qwen2.5-coder:7b-instruct-q4_K_M. Default is qwen3:8b (stronger
+  # tool caller; the coder model emitted raw tool-call JSON, see
+  # header). Context is capped at 16k: the host serves it at 4k by
   # default, and 16k of KV cache still fits the 8 GiB GTX 1070 easily.
-  ollamaModel = "qwen2.5-coder:7b-instruct-q4_K_M";
+  ollamaModel = "qwen3:8b";
+  # Control UI 503 fix attempt: nixpkgs runs `pnpm build` before
+  # `pnpm ui:build`, so the gateway embeds a build stamp that predates
+  # the UI assets and rejects them as stale. Build the UI first so
+  # both stamps agree. The assert fails eval (not silently) if the
+  # nixpkgs buildPhase shape changes — then update the pattern or
+  # drop the override once upstream fixes the order.
+  openclaw = pkgs.openclaw.overrideAttrs (old: {
+    buildPhase =
+      let
+        # Indented-string stripping removes the source indentation, so
+        # the phase lines have no leading whitespace in the value.
+        swapped =
+          lib.replaceStrings
+            [
+              "pnpm build\npnpm ui:build"
+            ]
+            [
+              "pnpm ui:build\npnpm build"
+            ]
+            old.buildPhase;
+      in
+      if swapped == old.buildPhase then
+        throw "openclaw-ui-fix: nixpkgs buildPhase pattern changed — update the swap override in openclaw-microvm.nix"
+      else
+        swapped;
+  });
   # Deployed to the data volume on first boot (openclaw-setup) because
   # the gateway rewrites its config (meta stamp, last-good copy) and
   # requires a writable regular file. The gateway token is injected via
@@ -44,7 +82,7 @@ let
       # the VM's own names explicitly.
       controlUi.allowedOrigins = [
         "http://openclaw.home.arpa:18789"
-        "http://10.8.0.38:18789"
+        "http://${vmIp}:18789"
       ];
     };
     models.providers.ollama = {
@@ -82,7 +120,11 @@ in
   imports = [
     (import ./mk-microvm.nix {
       name = "openclaw";
-      ip = (import ./vm-ips.nix).openclaw;
+      ip = vmIp;
+      # Autostart enabled 2026-12-27 (was sleep mode since the
+      # 2026-12-16 RAM audit): the gateway is wanted usable by
+      # default. Cost is the measured ~1.6 GiB idle guest RSS.
+      autostart = true;
       # Measured need: the nixpkgs gateway process sits at 1.3 GiB RSS
       # idle and 1.8 GiB after a couple of chats (tested 2026-12-14 on
       # p53 against mireo Ollama; --max-old-space-size=1024 did not
@@ -115,7 +157,7 @@ in
         };
         users.groups.openclaw = { };
 
-        environment.systemPackages = [ pkgs.openclaw ];
+        environment.systemPackages = [ openclaw ];
         environment.etc."openclaw/openclaw.json".text = lib.generators.toJSON { } openclawConfig;
 
         # First-boot provisioning (fxsync pattern): generate the gateway
@@ -133,7 +175,8 @@ in
           script = ''
             set -eu
             dir=/var/lib/openclaw/.openclaw
-            mkdir -p "$dir" /var/lib/openclaw/workspace
+            install -d -m 0700 "$dir"
+            mkdir -p /var/lib/openclaw/workspace
             if [ ! -f "$dir/token.env" ]; then
               umask 077
               token=$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')
@@ -164,22 +207,20 @@ in
               "OPENCLAW_CONFIG_PATH=/var/lib/openclaw/.openclaw/openclaw.json"
             ];
             WorkingDirectory = "/var/lib/openclaw";
-            ExecStart = "${pkgs.openclaw}/bin/openclaw gateway run";
+            ExecStart = "${openclaw}/bin/openclaw gateway run";
             Restart = "on-failure";
             RestartSec = 5;
+            # Agent gateway parses untrusted content with tools: keep
+            # it off the guest filesystem outside its data volume.
+            ProtectSystem = "strict";
+            ReadWritePaths = [ "/var/lib/openclaw" ];
+            PrivateTmp = true;
+            NoNewPrivileges = true;
           };
         };
       };
     })
   ];
-
-  # Sleep mode (RAM audit 2026-12-16): no messaging channels configured
-  # and nothing connects inbound today, so the gateway need not idle
-  # at ~1.6 GiB guest RSS around the clock. Start on demand with
-  # `systemctl start microvm@openclaw` on mireo.
-  # Revisit the moment a chat channel is configured — then it must
-  # autostart again to receive messages.
-  microvm.vms.openclaw.autostart = lib.mkForce false;
 
   # The shared base expects host-provisioned SSH keys. Create only this
   # guest's keys, idempotently and before virtiofsd opens its source

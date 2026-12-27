@@ -23,6 +23,8 @@ in
     # `aplay -L` on the host, adjust lucy.services.mopidy.alsaDevice.
     users.users.mopidy.extraGroups = [ "audio" ];
     boot.kernelModules = [ "snd-usb-audio" ];
+    # MPD control port (the Iris HTTP UI stays on loopback behind Caddy).
+    networking.firewall.allowedTCPPorts = [ 6600 ];
 
     services.mopidy = {
       enable = true;

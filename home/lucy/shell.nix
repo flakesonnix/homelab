@@ -155,8 +155,8 @@ lib.optionalAttrs bashEnabled {
 
   sessionVariables = {
     SHELL = "${pkgs.bashInteractive}/bin/bash";
-    EDITOR = "${pkgs.neovim}/bin/nvim";
-    VISUAL = "${pkgs.neovim}/bin/nvim";
+    # EDITOR/VISUAL live in editor.nix (wrapped neovim with the full
+    # LSP/formatter PATH suffix — the plain pkgs binary loses them).
     # Ollama client on p53 talks to mireo's GPU daemon (GTX 1070,
     # LAN-only br0:11434, see hosts/mireo/gpu.nix) instead of the
     # local p53 service, which stays on 127.0.0.1:11434 — unset
@@ -192,7 +192,7 @@ lib.optionalAttrs bashEnabled {
   # package, followed by programs.bash.sessionVariables (unset) and
   # profileExtra (unset).
   profileBase = ''
-    . "$HOME/.local/state/home-env/session-vars.sh"
+    [ -r "$HOME/.local/state/home-env/session-vars.sh" ] && . "$HOME/.local/state/home-env/session-vars.sh"
   '';
 
   bashrcExtra = "";

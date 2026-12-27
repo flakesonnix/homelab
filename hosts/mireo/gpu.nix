@@ -2,8 +2,9 @@
 # proprietary NVIDIA driver for host Ollama (CUDA sm_61), permanently.
 # The VFIO time-share with gaming guests (gpu-switch gaming|windows)
 # was dropped 2026-12-23 together with both gaming VMs — the GPU now
-# exclusively serves LLM inference for the nanobot guest (and LAN
-# clients), so no driver rebinding, IOMMU params, or vfio groups remain.
+# exclusively serves LLM inference for the nanobot + openclaw
+# guests (and LAN clients), so no driver rebinding, IOMMU params, or
+# vfio groups remain.
 {
   config,
   lib,

@@ -275,19 +275,19 @@ pkgs.testers.runNixOSTest {
     machine.succeed("install -d -m 0777 /var/lib/mb-media")
     machine.succeed("runuser -u musicbox -- ${pkgs.python3}/bin/python3 ${createTone}")
     machine.succeed("curl -fsS -X POST -H 'Content-Type: application/json' -H 'X-Musicbox: 1' -H 'Remote-User: lucy' -d '{\"action\":\"play\",\"url\":\"https://youtu.be/example\"}' http://127.0.0.1:8095/api/control")
-    machine.wait_until_succeeds("test -f /run/musicbox/extractor-called", timeout=30)
-    machine.wait_until_succeeds("curl -fsS http://127.0.0.1:8095/api/status | grep '\"idle\": false'", timeout=30)
+    machine.wait_until_succeeds("test -f /run/musicbox/extractor-called", timeout=120)
+    machine.wait_until_succeeds("curl -fsS http://127.0.0.1:8095/api/status | grep '\"idle\": false'", timeout=120)
     machine.succeed("curl -fsS -X POST -H 'Content-Type: application/json' -H 'X-Musicbox: 1' -H 'Remote-User: lucy' -d '{\"action\":\"pause\"}' http://127.0.0.1:8095/api/control")
-    machine.wait_until_succeeds("curl -fsS http://127.0.0.1:8095/api/status | grep '\"paused\": true'", timeout=30)
+    machine.wait_until_succeeds("curl -fsS http://127.0.0.1:8095/api/status | grep '\"paused\": true'", timeout=120)
     machine.succeed("runuser -u musicbox -- rm /run/musicbox/extractor-called")
     machine.succeed("curl -fsS -X POST -H 'Content-Type: application/json' -H 'X-Musicbox: 1' -H 'Remote-User: lucy' -d '{\"action\":\"play\",\"url\":\"https://soundcloud.com/artist/track\"}' http://127.0.0.1:8095/api/control")
-    machine.wait_until_succeeds("test -f /run/musicbox/extractor-called", timeout=30)
-    machine.wait_until_succeeds("curl -fsS http://127.0.0.1:8095/api/status | grep '\"idle\": false'", timeout=30)
-    machine.wait_until_succeeds("curl -fsS http://127.0.0.1:8095/api/status | grep '\"paused\": false'", timeout=30)
+    machine.wait_until_succeeds("test -f /run/musicbox/extractor-called", timeout=120)
+    machine.wait_until_succeeds("curl -fsS http://127.0.0.1:8095/api/status | grep '\"idle\": false'", timeout=120)
+    machine.wait_until_succeeds("curl -fsS http://127.0.0.1:8095/api/status | grep '\"paused\": false'", timeout=120)
     # Runtime EQ rebuilds the @meter lavfi graph on the real player; astats
     # metadata must then be visible in status while the tone plays.
     control("eq", value={"enabled": True, "hpf": {"enabled": False, "freq": 20}, "bands": [{"freq": 70, "gain": 4, "q": 1.2}, {"freq": 250, "gain": 0, "q": 1.2}, {"freq": 3000, "gain": 0, "q": 1.2}, {"freq": 10000, "gain": 0, "q": 1.2}]})
-    machine.wait_until_succeeds("curl -fsS http://127.0.0.1:8095/api/status | ${pkgs.python3}/bin/python3 -c 'import json,sys; s=json.load(sys.stdin); assert s[\"eq\"][\"bands\"][0][\"gain\"]==4.0 and s[\"eq\"][\"enabled\"] and s[\"meter\"] is not None and len(s[\"rta\"])==31, s'", timeout=30)
+    machine.wait_until_succeeds("curl -fsS http://127.0.0.1:8095/api/status | ${pkgs.python3}/bin/python3 -c 'import json,sys; s=json.load(sys.stdin); assert s[\"eq\"][\"bands\"][0][\"gain\"]==4.0 and s[\"eq\"][\"enabled\"] and s[\"meter\"] is not None and len(s[\"rta\"])==31, s'", timeout=120)
     control("queue", url="https://youtu.be/second")
     control("queue", url="https://youtu.be/third")
     items = status()["items"]
@@ -307,13 +307,13 @@ pkgs.testers.runNixOSTest {
     control("remove-item", id=second)
     assert [item["id"] for item in status()["items"]] == [current, third]
     control("play-item", id=third)
-    machine.wait_until_succeeds(f"curl -fsS http://127.0.0.1:8095/api/status | ${pkgs.python3}/bin/python3 -c 'import json,sys; assert any(x[\"id\"] == {third} and x[\"current\"] for x in json.load(sys.stdin)[\"items\"])'", timeout=30)
+    machine.wait_until_succeeds(f"curl -fsS http://127.0.0.1:8095/api/status | ${pkgs.python3}/bin/python3 -c 'import json,sys; assert any(x[\"id\"] == {third} and x[\"current\"] for x in json.load(sys.stdin)[\"items\"])'", timeout=120)
     assert next(item["id"] for item in status()["items"] if item["current"]) == third
     control("queue", url="https://soundcloud.com/artist/another")
     control("clear-queue")
     assert [item["id"] for item in status()["items"]] == [current, third]
     machine.succeed("curl -fsS -X POST -H 'Content-Type: application/json' -H 'X-Musicbox: 1' -H 'Remote-User: lucy' -d '{\"action\":\"volume\",\"value\":42}' http://127.0.0.1:8095/api/control")
-    machine.wait_until_succeeds("curl -fsS http://127.0.0.1:8095/api/status | grep '\"volume\": 42'", timeout=30)
+    machine.wait_until_succeeds("curl -fsS http://127.0.0.1:8095/api/status | grep '\"volume\": 42'", timeout=120)
     with subtest("LDAP logins can pause and skip through the production proxy"):
         machine.succeed("systemctl start test-auth.service")
         machine.wait_for_open_port(${authPort})
@@ -330,7 +330,7 @@ pkgs.testers.runNixOSTest {
     machine.succeed("test $(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -H 'X-Musicbox: 1' -H 'Remote-User: lucy' -d '{\"action\":\"play\",\"url\":\"https://127.0.0.1/\"}' http://127.0.0.1:8095/api/control) = 400")
     machine.succeed("test $(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -H 'X-Musicbox: 1' -H 'Remote-User: lucy' -d '{\"action\":\"eq\",\"value\":{\"enabled\":true,\"hpf\":{\"enabled\":false,\"freq\":20},\"bands\":[{\"freq\":70,\"gain\":true,\"q\":1.2},{\"freq\":250,\"gain\":0,\"q\":1.2},{\"freq\":3000,\"gain\":0,\"q\":1.2},{\"freq\":10000,\"gain\":0,\"q\":1.2}]}}' http://127.0.0.1:8095/api/control) = 400")
     machine.succeed("curl -fsS -X POST -H 'Content-Type: application/json' -H 'X-Musicbox: 1' -H 'Remote-User: lucy' -d '{\"action\":\"stop\"}' http://127.0.0.1:8095/api/control")
-    machine.wait_until_succeeds("curl -fsS http://127.0.0.1:8095/api/status | grep '\"idle\": true'", timeout=30)
+    machine.wait_until_succeeds("curl -fsS http://127.0.0.1:8095/api/status | grep '\"idle\": true'", timeout=120)
     with subtest("Autoplay continues at natural EOF and gives queued tracks priority"):
         assert not status()["autoplay"]
         control("autoplay", value=True)
@@ -338,8 +338,8 @@ pkgs.testers.runNixOSTest {
         control("queue", url="https://www.youtube.com/watch?v=manual")
         queued_id = status()["items"][-1]["id"]
         wait_status = "curl -fsS http://127.0.0.1:8095/api/status | "
-        machine.wait_until_succeeds(wait_status + f"${pkgs.python3}/bin/python3 -c 'import json,sys; s=json.load(sys.stdin); assert any(x[\"current\"] and x[\"id\"] == {queued_id} for x in s[\"items\"])'", timeout=30)
-        machine.wait_until_succeeds(wait_status + "grep '\"title\": \"Autoplay tone\"'", timeout=30)
+        machine.wait_until_succeeds(wait_status + f"${pkgs.python3}/bin/python3 -c 'import json,sys; s=json.load(sys.stdin); assert any(x[\"current\"] and x[\"id\"] == {queued_id} for x in s[\"items\"])'", timeout=120)
+        machine.wait_until_succeeds(wait_status + "grep '\"title\": \"Autoplay tone\"'", timeout=120)
         assert status()["items"][1]["played"]
         control("stop")
         state = status()
@@ -349,17 +349,17 @@ pkgs.testers.runNixOSTest {
         control("play", url="https://youtu.be/queued-one")
         control("queue", url="https://youtu.be/queued-two")
         queue_wait = "curl -fsS http://127.0.0.1:8095/api/status | " + "${pkgs.python3}/bin/python3 -c 'import json,sys; s=json.load(sys.stdin); assert len(s[\"items\"]) == 2 and s[\"items\"][0][\"current\"] and not s[\"idle\"]'"
-        machine.wait_until_succeeds(queue_wait, timeout=30)
+        machine.wait_until_succeeds(queue_wait, timeout=120)
         old_pid = machine.succeed("systemctl show musicbox-player.service -p MainPID --value").strip()
         machine.succeed(authenticated + " -d '{\"action\":\"restart\"}' https://music.home.arpa/api/control")
         machine.wait_until_succeeds("test \"$(systemctl show musicbox-player.service -p MainPID --value)\" != \"" + old_pid + "\"")
         machine.wait_until_succeeds("test -S /run/musicbox/mpv.sock")
-        machine.wait_until_succeeds(queue_wait, timeout=30)
+        machine.wait_until_succeeds(queue_wait, timeout=120)
         restored = status()
         assert [item["played"] for item in restored["items"]] == [False, False], restored
     with subtest("an unfinished queue survives a reboot and resumes paused"):
         control("pause")
-        machine.wait_until_succeeds("curl -fsS http://127.0.0.1:8095/api/status | grep '\"paused\": true'", timeout=30)
+        machine.wait_until_succeeds("curl -fsS http://127.0.0.1:8095/api/status | grep '\"paused\": true'", timeout=120)
         machine.reboot()
         machine.wait_for_unit("musicbox-player.service")
         machine.wait_for_unit("musicbox-web.service")

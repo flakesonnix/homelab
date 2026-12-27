@@ -49,7 +49,14 @@ in
   );
   services.openssh = {
     enable = true;
-    settings.PermitRootLogin = "yes";
+    # Same policy as hosts (modules/nixos/base.nix): key-only root login.
+    # Guests have no root password hash, so password auth could never
+    # succeed — disabling it just shrinks the sshd surface on the LAN.
+    settings = {
+      PermitRootLogin = "prohibit-password";
+      PasswordAuthentication = false;
+      KbdInteractiveAuthentication = false;
+    };
   };
 
   microvm.hypervisor = "qemu";

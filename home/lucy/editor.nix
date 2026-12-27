@@ -8,10 +8,11 @@
 let
   # Replaces HM programs.neovim (pinned HM modules/programs/neovim/default.nix)
   # with plain nixpkgs, mirroring HM's generation exactly (see finalPackage
-  # below). Dropped vs HM: defaultEditor (EDITOR/VISUAL="nvim") —
-  # home/lucy/shell.nix already forces EDITOR/VISUAL to a pkgs binary;
-  # coc (was disabled), vimdiffAlias (was false). vi/vim aliases are kept
-  # via the wrapper's viAlias/vimAlias.
+  # below). EDITOR/VISUAL point at finalPackage (below): the plain pkgs
+  # neovim binary lacks the wrapper's PATH suffix with all LSP servers,
+  # formatters and linters. Dropped vs HM: coc (was disabled),
+  # vimdiffAlias (was false). vi/vim aliases are kept via the wrapper's
+  # viAlias/vimAlias.
   extraPackages = with pkgs; [
     tree-sitter
     ripgrep
@@ -910,6 +911,8 @@ lib.optionalAttrs (toggles.neovim.enable or false) {
   };
   # rust-analyzer finds stdlib sources here (no rustup in Nix).
   sessionVariables.RUST_SRC_PATH = "${pkgs.rustPlatform.rustLibSrc}";
+  sessionVariables.EDITOR = lib.getExe finalPackage;
+  sessionVariables.VISUAL = lib.getExe finalPackage;
   systemdUserServices = { };
   dconf = { };
 }

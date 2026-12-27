@@ -10,7 +10,7 @@
 
 ===== Host responsibilities =====
 
-dnsmasq assigns LAN addresses, answers local DNS queries and sends IPv6 router advertisements. Caddy terminates HTTPS; the SSO gateway also runs on the host. Pixiecore provides PXE entry. Minecraft, Mumble and Jitsi are host services; most applications run in [[:en:hosts:microvms|MicroVMs]].
+dnsmasq assigns LAN addresses, answers local DNS queries and sends IPv6 router advertisements. Caddy terminates HTTPS. iVentoy provides PXE entry. Minecraft, Mumble and Jitsi are host services; most applications run in [[:en:hosts:microvms|MicroVMs]].
 
 ===== Daily diagnostics =====
 

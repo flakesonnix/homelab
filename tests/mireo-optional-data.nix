@@ -1,6 +1,5 @@
 {
   pkgs,
-  pixiecore,
   ...
 }:
 let
@@ -65,26 +64,9 @@ pkgs.testers.runNixOSTest {
           dhcp-range = "192.168.1.100,192.168.1.200,255.255.255.0,1h";
         };
       };
-      services.pixiecore = {
-        # VM template: mireo host now runs iVentoy, so enable the
-        # inherited pixiecore config explicitly in this test node.
-        enable = true;
-        inherit (pixiecore)
-          mode
-          kernel
-          initrd
-          extraArguments
-          dhcpNoBind
-          port
-          statusPort
-          openFirewall
-          ;
-        listen = "192.168.1.1";
-      };
       environment.systemPackages = [
         pkgs.dig
         pkgs.curl
-        pkgs.atftp
       ];
 
       systemd.tmpfiles.rules = [
@@ -158,34 +140,6 @@ pkgs.testers.runNixOSTest {
         machine.succeed("systemctl start systemd-tmpfiles-resetup.service")
         assert_root_data_empty()
 
-    with subtest("Pixiecore serves BIOS/UEFI loaders and netboot.xyz without data storage"):
-        machine.wait_for_unit("pixiecore.service")
-        for arch in [0, 1]:
-            machine.succeed(
-                f"curl --fail --retry 10 --retry-connrefused --retry-delay 1 "
-                f"'http://192.168.1.1:${toString pixiecore.port}/_/ipxe?mac=52:54:00:12:34:56&arch={arch}' "
-                "| grep -F 'boot kernel'"
-            )
-        machine.succeed(
-            "curl -fsS 'http://192.168.1.1:${toString pixiecore.port}/_/file?name=kernel&type=kernel&mac=52:54:00:12:34:56' "
-            "-o /tmp/pixiecore-bootstrap.ipxe"
-        )
-        machine.succeed("cmp /tmp/pixiecore-bootstrap.ipxe '${pixiecore.kernel}'")
-        for index, source in enumerate(["${pixiecore.initrd}", "${builtins.head pixiecore.extraArguments}"]):
-            machine.succeed(
-                f"curl -fsS 'http://192.168.1.1:${toString pixiecore.port}/_/file?name=initrd-{index}&type=initrd&mac=52:54:00:12:34:56' "
-                f"-o /tmp/pixiecore-loader-{index} && cmp /tmp/pixiecore-loader-{index} '{source}'"
-            )
-        for firmware in [0, 2]:
-            machine.succeed(
-                f"atftp --get --local-file /tmp/pixiecore-{firmware} "
-                f"--remote-file 52:54:00:12:34:56/{firmware} 192.168.1.1 "
-                f"&& test -s /tmp/pixiecore-{firmware}"
-            )
-        machine.fail("cmp -s /tmp/pixiecore-0 /tmp/pixiecore-2")
-        machine.succeed("systemctl is-active --quiet dnsmasq.service")
-        assert_root_data_empty()
-
     with subtest("explicit starts skip missing storage without dependency failures"):
         for _ in range(2):
             machine.succeed(f"systemctl start mireo-data-setup.service {units}")
@@ -202,7 +156,7 @@ pkgs.testers.runNixOSTest {
         )
         assert_consumers_stopped()
         assert_root_data_empty()
-        for name in ["dnsmasq", "pixiecore", "sshd", "microvm@unrelated"]:
+        for name in ["dnsmasq", "sshd", "microvm@unrelated"]:
             machine.succeed(f"systemctl is-active --quiet {name}.service")
 
     with subtest("mounting data initializes it before any consumer writes"):
@@ -228,7 +182,7 @@ pkgs.testers.runNixOSTest {
         assert_root_data_empty()
         machine.succeed("systemctl restart systemd-tmpfiles-resetup.service")
         assert_root_data_empty()
-        for name in ["dnsmasq", "pixiecore", "sshd", "microvm@unrelated"]:
+        for name in ["dnsmasq", "sshd", "microvm@unrelated"]:
             machine.succeed(f"systemctl is-active --quiet {name}.service")
 
     with subtest("external unmount also stops consumers without pulling data back in"):
@@ -256,7 +210,7 @@ pkgs.testers.runNixOSTest {
             )
         machine.succeed("test ! -e /data/pxe && test ! -e /data/writers")
         machine.succeed("test -z \"$(systemctl --failed --no-legend)\"")
-        for name in ["dnsmasq", "pixiecore", "sshd", "microvm@unrelated"]:
+        for name in ["dnsmasq", "sshd", "microvm@unrelated"]:
             machine.succeed(f"systemctl is-active --quiet {name}.service")
   '';
 }

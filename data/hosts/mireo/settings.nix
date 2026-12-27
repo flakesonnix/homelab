@@ -38,7 +38,7 @@ in
 
   # --- sops-nix service secrets ---
   # Prerequisite: age key deployed at /etc/sops/age/keys.txt BEFORE first
-  # activation with this enabled, or activation fails. See docs/secrets.tex.
+  # activation with this enabled, or activation fails. See the secrets page in hosts/mireo/wiki-pages/.
   # Rollback: set enable = false and redeploy.
   lucy.secrets = {
     enable = true;
@@ -245,10 +245,11 @@ in
     '';
   };
 
-  # --- USB audio interface for MPD (host ALSA, no VM) ---
+  # --- USB audio interface (host ALSA, no VM) ---
   # Behringer Xenyx 302USB (TI PCM2902, 08bb:2902): default ALSA nodes
-  # are already root:audio, the mpd user just joins the audio group
-  # (see modules/nixos/mpd.nix). No manual udev rule needed.
+  # are already root:audio. No manual udev rule needed. (Host MPD was
+  # replaced by the musicbox VM; the mixer path is retained for the
+  # host's audio group members.)
 
   # --- libvirtd (virt-manager remote target, Weg A) ---
   # Desktop-Client (p53) verbindet via qemu+ssh://root@10.8.0.1/system.
@@ -310,11 +311,18 @@ in
           # TLS terminates on the host, not on the Sync guest (.31).
           fxsync = "10.8.0.1";
           attic = "10.8.0.1";
+          # wiki/paperless: ldap-guard forward_auth on host Caddy mints
+          # the Remote-* headers their guests trust.
+          wiki = "10.8.0.1";
+          paperless = "10.8.0.1";
           # Static apt repo for the public lucy-ca .deb (host Caddy vhost).
           apt = "10.8.0.1";
           music = "10.8.0.1";
           # These services share guests; their reserved standalone IPs are unused.
-          ntfy = (import ../../../hosts/mireo/vm-ips.nix).matrix;
+          ntfy = vmIps.matrix;
+          # Woodpecker LAN entry terminates on host Caddy (vhost below),
+          # like pocket-id — direct guest DNS would bypass it.
+          woodpecker = "10.8.0.1";
           # nixarr apps share one guest; give each WebUI its own name so mireo's
           # Caddy can route by host header instead of fragile URL subpaths.
           pocket-id = "10.8.0.1"; # Pocket ID UI/issuer alias; Caddy proxies to the pocket-id guest (:1411)
@@ -380,9 +388,9 @@ in
           # AdGuard (filtering frontend) first, host second: clients get
           # adblock via .30 and keep resolving (unfiltered) if the dns VM
           # is ever down. glibc falls through on timeout/refused.
-          "option:dns-server,10.8.0.30,10.8.0.1"
+          "option:dns-server,${vmIps.dns},10.8.0.1"
           # NTP server (chrony VM, hosts/mireo/ntp-microvm.nix, UDP 123).
-          "option:ntp-server,10.8.0.11"
+          "option:ntp-server,${vmIps.ntp}"
           # Same explicitly for DHCPv6 + RA (RDNSS/DNSSL): without this,
           # clients only learn the link-local address via RA default, which
           # some stubs can't use (missing %iface scope). ULA is static.
@@ -401,13 +409,16 @@ in
         dhcp-host =
           let
             vmIps = import ../../../hosts/mireo/vm-ips.nix;
-            # netbox/librenms in vm-ips share .15 (reserved, currently unused).
-            # dnsmasq rejects two dhcp-host entries with the same IP
-            # ("duplicate dhcp-host IP address") and the whole daemon dies —
-            # taking LAN DNS down with it. One reservation per IP; both names
-            # remain in host-record below (multiple A records for one IP are
-            # fine), so both vhosts still resolve.
-            firstServiceFor = ip: lib.head (lib.attrNames (lib.filterAttrs (_: v: v == ip) vmIps));
+            # vm-ips IPs must be unique: dnsmasq rejects two dhcp-host
+            # entries with the same IP ("duplicate dhcp-host IP address")
+            # and the whole daemon dies — taking LAN DNS down with it.
+            # Fail at eval time instead of at deploy time.
+            uniqueIps = lib.unique (lib.attrValues vmIps) == lib.attrValues vmIps;
+            assertUnique =
+              if uniqueIps then
+                true
+              else
+                throw "vm-ips.nix: duplicate IP addresses — dnsmasq would refuse to start and take LAN DNS down";
             hex =
               n:
               builtins.elemAt [
@@ -429,14 +440,14 @@ in
                 "f"
               ] n;
           in
-          map (
-            ip:
+          assert assertUnique;
+          lib.mapAttrsToList (
+            name: ip:
             let
-              name = firstServiceFor ip;
               lastOctet = lib.toInt (lib.last (lib.splitString "." ip));
             in
             "02:00:00:10:08:${hex (builtins.div lastOctet 16)}${hex (lib.mod lastOctet 16)},${ip},${name}"
-          ) (lib.unique (lib.attrValues vmIps))
+          ) vmIps
           # Freifunk box (real hardware, not a microVM): pins its current .193
           # so monitoring/DNS stay stable. Named ff-bb — its own hostname is
           # "mireo", which collides with ours (seen 2026-10-04 in leases).
@@ -445,7 +456,7 @@ in
             # Physical Lexmark MX410de: keep CUPS independent of lease changes.
             "00:21:b7:9d:18:72,10.8.0.198,lexmark"
           ];
-        # Pixiecore handles ProxyDHCP/TFTP; dnsmasq only assigns leases.
+        # iVentoy handles ProxyDHCP/TFTP; dnsmasq only assigns leases.
         # Everyone else gets dynamic addresses via DHCPv4/DHCPv6. dnsmasq
         # serves DNS names for its leases automatically, so clients stay
         # reachable as <hostname>.home.arpa.
@@ -467,10 +478,10 @@ in
           ]
           # Do not override id.helianthus.jetzt: its public TLS certificate
           # lives on the VPS, while mireo only serves that host over HTTP.
-          # Status page vanity name (points at the uptime-kuma VM; the
-          # transparent :80 redirect + Caddy redir below route it to
-          # /status/homelab — same pattern as the other webUIs).
-          ++ [ "status.${lanDomain},status,10.8.0.9,fd00:cafe:1::9" ];
+          # Status page vanity name (points at the host Caddy redirect
+          # vhost below, which routes to /status/homelab on the kuma
+          # guest — same pattern as the other webUIs).
+          ++ [ "status.${lanDomain},status,10.8.0.1,fd00:cafe:1::1" ];
         server = [
           "9.9.9.9"
           "1.1.1.1"
@@ -480,105 +491,16 @@ in
       };
     };
 
-  services.pixiecore =
-    let
-      netbootVersion = "3.0.3";
-      ipxeCA = pkgs.fetchurl {
-        url = "https://ca.ipxe.org/ca.crt";
-        hash = "sha256-DXVHxibSR53rA0Vf/EflY4VbuVZdjT00irctHun4fJY=";
-      };
-      # The signed menu includes its public root CA. Pin that input and
-      # extract the first (self-signed) certificate, not the signing leaf.
-      netbootSignature = pkgs.fetchurl {
-        url = "https://boot.netboot.xyz/${netbootVersion}/sigs/linux.ipxe.sig";
-        hash = "sha256-1fklGAOeMsMOEcWB8bYmTG/3pM43crIfmyi0FTzgGcU=";
-      };
-      netbootCA = pkgs.runCommand "netboot-xyz-ca.pem" { nativeBuildInputs = [ pkgs.openssl ]; } ''
-        openssl pkcs7 -inform DER -in ${netbootSignature} -print_certs |
-          openssl x509 -out "$out"
-      '';
-      netbootMenu = pkgs.writeText "netboot-xyz-menu.ipxe" ''
-        #!ipxe
-        dhcp || exit
-        set ipxe_version ''${version}
-        set version ${netbootVersion}
-        # Override inherited DHCPv6/RDNSS after this loader's own DHCP.
-        set dns6:hex 00
-        chain --autofree https://boot.netboot.xyz/${netbootVersion}/menu.ipxe
-      '';
-      netbootIpxe =
-        (pkgs.ipxe.override {
-          embedScript = netbootMenu;
-          additionalOptions = [
-            "DIGEST_CMD"
-            "NTP_CMD"
-          ];
-          enableDefaultPlatformTargets = false;
-          additionalTargets = {
-            "bin/undionly.kpxe" = null;
-            "bin-x86_64-efi/snp.efi" = null;
-          };
-          firmwareBinary = "snp.efi";
-        }).overrideAttrs
-          (old: {
-            makeFlags = old.makeFlags ++ [ "TRUST=${ipxeCA},${netbootCA}" ];
-            postInstall = (old.postInstall or "") + ''
-              cp ${netbootMenu} "$out/menu.ipxe"
-            '';
-          });
-    in
-    {
-      # Disabled: replaced by lucy.services.iventoy (ProxyDHCP) in
-      # services.nix. Both claim UDP 4011+69 on 10.8.0.1, so they
-      # cannot co-run. Roll back by flipping these two enables.
-      enable = false;
-      # quick xyz hardcodes a BIOS-only .lkrn; select a full iPXE loader
-      # for each firmware instead. Pixiecore's embedded iPXE lacks imgverify
-      # and netboot.xyz's signing CA, so chaining menu.ipxe directly breaks
-      # every installer while signature checks are enabled.
-      mode = "boot";
-      kernel = toString (
-        pkgs.writeText "pixiecore-netboot.xyz.ipxe" ''
-          #!ipxe
-          # Keep iPXE's version separate from the pinned netboot.xyz menu release.
-          set ipxe_version ''${version}
-          set version ${netbootVersion}
-          # iPXE 2.0 inherits DHCPv6/RDNSS after clear. This root override has
-          # zero complete IPv6 DNS addresses, so it keeps the DHCPv4 DNS list.
-          set dns6:hex 00
-          iseq ''${platform} efi && set netboot_loader initrd1 || set netboot_loader initrd0
-          chain --autofree ''${netboot_loader}
-        ''
-      );
-      # Pixiecore exposes these as named iPXE images (initrd0/initrd1).
-      # Its first-stage loader lacks HTTPS too: build complete loaders
-      # with Nix, then serve them locally via Pixiecore.
-      initrd = "${netbootIpxe}/undionly.kpxe";
-      # Reuse the parent loader's SNP; native drivers cannot reclaim a NIC
-      # that the first iPXE instance still owns during EFI chainloading.
-      extraArguments = [ "${netbootIpxe}/snp.efi" ];
-      dhcpNoBind = true;
-      listen = "10.8.0.1";
-      # Caddy owns port 80. br0 is already trusted; do not expose WAN.
-      port = 8080;
-      statusPort = 8080;
-      openFirewall = false;
-    };
-  # Guarded by enable: with pixiecore disabled (iVentoy replaced it) the
-  # upstream module emits no serviceConfig, so an unguarded override
-  # creates a unit without ExecStart= ("bad unit file setting") that
-  # fails every mireo activation.
-  systemd.services.pixiecore = lib.mkIf config.services.pixiecore.enable {
-    after = [
-      "network-online.target"
-      "sys-devices-virtual-net-br0.device"
-    ];
-    wants = [ "network-online.target" ];
-    bindsTo = [ "sys-devices-virtual-net-br0.device" ];
-  };
+  # Pixiecore PXE was replaced by iVentoy (lucy.services.iventoy in
+  # services.nix); the disabled pixiecore block was deleted 2026-12-27
+  # (see git history) — both claimed UDP 4011+69 and cannot co-run.
 
   # AdGuard normally maps VM names directly to their guest IPs. Keep the
-  # HTTPS service name on Caddy's host in this resolver as well.
+  # HTTPS service names on Caddy's host in this resolver as well.
+  # Host-terminated set (must match the dnsmasq staticHosts overrides
+  # above): fxsync, attic, pocket-id, woodpecker, wiki, paperless.
+  # Missing one here silently breaks LAN HTTPS on the primary
+  # (AdGuard) resolver.
   microvm.vms.dns.config.networking.hosts = {
     "10.8.0.198" = [
       "lexmark.home.arpa"
@@ -588,17 +510,41 @@ in
     "fd00:cafe:1::20" = lib.mkForce [ ];
     "10.8.0.31" = lib.mkForce [ ];
     "fd00:cafe:1::31" = lib.mkForce [ ];
+    "10.8.0.13" = lib.mkForce [ ];
+    "fd00:cafe:1::13" = lib.mkForce [ ];
+    "10.8.0.17" = lib.mkForce [ ];
+    "fd00:cafe:1::17" = lib.mkForce [ ];
+    "10.8.0.36" = lib.mkForce [ ];
+    "fd00:cafe:1::36" = lib.mkForce [ ];
+    "10.8.0.22" = lib.mkForce [ ];
+    "fd00:cafe:1::22" = lib.mkForce [ ];
     "10.8.0.1" = [
       "fxsync.home.arpa"
       "fxsync"
       "attic.home.arpa"
       "attic"
+      "pocket-id.home.arpa"
+      "pocket-id"
+      "woodpecker.home.arpa"
+      "woodpecker"
+      "wiki.home.arpa"
+      "wiki"
+      "paperless.home.arpa"
+      "paperless"
     ];
     "fd00:cafe:1::1" = [
       "fxsync.home.arpa"
       "fxsync"
       "attic.home.arpa"
       "attic"
+      "pocket-id.home.arpa"
+      "pocket-id"
+      "woodpecker.home.arpa"
+      "woodpecker"
+      "wiki.home.arpa"
+      "wiki"
+      "paperless.home.arpa"
+      "paperless"
     ];
   };
 
@@ -637,16 +583,17 @@ in
   # Direct ports (CUPS :631 IPP, …) keep working untouched.
   services.caddy =
     let
-      nixarrIp = (import ../../../hosts/mireo/vm-ips.nix).nixarr;
+      vmIps = import ../../../hosts/mireo/vm-ips.nix;
+      nixarrIp = vmIps.nixarr;
       aptRepo = pkgs.callPackage ../../../pkgs/lucy-ca/apt-repo.nix { };
       web = import ../../network/sso-web.nix;
       # SSO gateway retired 2026-12-23: former gateway hosts are plain
       # http proxies here now; only native (https) names stay excluded.
       webUIs = lib.filterAttrs (name: _: !(web.native ? "${name}.home.arpa")) {
-        grafana = "10.8.0.2:3000";
-        prometheus = "10.8.0.2:9090";
-        cups = "10.8.0.6:631";
-        sshkeys = "10.8.0.7:80";
+        grafana = "${vmIps.grafana}:3000";
+        prometheus = "${vmIps.grafana}:9090";
+        cups = "${vmIps.cups}:631";
+        sshkeys = "${vmIps.sshkeys}:80";
         # Jellyfin runs directly on the host (services.jellyfin).
         jellyfin = "127.0.0.1:8096";
         # Hydra CI in der DevOps-VM (woodpecker-IP .17, gleicher Gast).
@@ -663,8 +610,9 @@ in
         # Kuma (own login since gateway retirement; status page stays
         # public via the status.helianthus.jetzt vhost below).
         uptime-kuma = "${(import ../../../hosts/mireo/vm-ips.nix).uptime-kuma}:3001";
-        wiki = "${(import ../../../hosts/mireo/vm-ips.nix).wiki}:8080";
-        paperless = "${(import ../../../hosts/mireo/vm-ips.nix).paperless}:28981";
+        # wiki + paperless are NOT here: their guests trust Remote-*
+        # identity headers with local login disabled, so they must sit
+        # behind the ldap-guard vhosts below (explicit https + 308).
         vpn = "unix//run/lan-vpn.sock";
         iventoy = "127.0.0.1:26000";
         ntfy = "${(import ../../../hosts/mireo/vm-ips.nix).matrix}:80";
@@ -679,14 +627,12 @@ in
       # front — each app has its own login; TLS kept so existing
       # https:// bookmarks and dashboard tiles keep working).
       formerGatewayHttps = {
-        wiki = "${(import ../../../hosts/mireo/vm-ips.nix).wiki}:8080";
-        paperless = "${(import ../../../hosts/mireo/vm-ips.nix).paperless}:28981";
         prowlarr = "${nixarrIp}:9696";
         sonarr = "${nixarrIp}:8989";
         radarr = "${nixarrIp}:7878";
         bazarr = "${nixarrIp}:6767";
         qbittorrent = "${nixarrIp}:5252";
-        prometheus = "10.8.0.2:9090";
+        prometheus = "${vmIps.grafana}:9090";
         adguard = "${(import ../../../hosts/mireo/vm-ips.nix).dns}:3000";
         dash = "${(import ../../../hosts/mireo/vm-ips.nix).dash}:8082";
         start = "${(import ../../../hosts/mireo/vm-ips.nix).dash}:8082";
@@ -879,6 +825,56 @@ in
               }
             }
           '';
+          # wiki (Dokuwiki authgateway) + paperless trust Remote-*
+          # headers with local login disabled — without a guard any LAN
+          # client could spoof Remote-User/Groups (wiki superuser!).
+          # Strip client-supplied identity headers, then let
+          # ldap-guard mint them after a real LDAP bind (nanobot
+          # pattern, plus Remote-Groups for wiki's @admins).
+          "http://wiki.home.arpa".extraConfig = "redir https://wiki.home.arpa{uri} 308";
+          "https://wiki.home.arpa".extraConfig = ''
+            tls ${certs.wildcardCertPath} ${certs.wildcardKeyPath}
+            route {
+              request_header -Remote-User
+              request_header -Remote-Groups
+              request_header -Remote-Email
+              request_header -Remote-Name
+              request_header -X-Forwarded-User
+              request_header -X-Auth-Request-User
+              request_header -X-Auth-Request-Groups
+              forward_auth 127.0.0.1:9099 {
+                uri /auth
+                copy_headers Remote-User Remote-Groups
+              }
+              reverse_proxy ${vmIps.wiki}:8080
+            }
+          '';
+          "http://paperless.home.arpa".extraConfig = "redir https://paperless.home.arpa{uri} 308";
+          "https://paperless.home.arpa".extraConfig = ''
+            tls ${certs.wildcardCertPath} ${certs.wildcardKeyPath}
+            route {
+              request_header -Remote-User
+              request_header -Remote-Groups
+              request_header -Remote-Email
+              request_header -Remote-Name
+              request_header -X-Forwarded-User
+              request_header -X-Auth-Request-User
+              request_header -X-Auth-Request-Groups
+              # API-token clients keep working without a browser login;
+              # the token is verified by paperless itself.
+              @apitoken header Authorization "Token *"
+              handle @apitoken {
+                reverse_proxy ${vmIps.paperless}:28981
+              }
+              handle {
+                forward_auth 127.0.0.1:9099 {
+                  uri /auth
+                  copy_headers Remote-User
+                }
+                reverse_proxy ${vmIps.paperless}:28981
+              }
+            }
+          '';
           "http://attic.home.arpa".extraConfig = "redir https://attic.home.arpa{uri} 308";
           "https://attic.home.arpa".extraConfig = ''
             tls ${certs.wildcardCertPath} ${certs.wildcardKeyPath}
@@ -1041,7 +1037,7 @@ in
     "d /data 0755 - - - -"
     # PXE-Netboot-Ablage (aus `nix build .#pxe-desktop-boot`: bzImage/initrd,
     # grub.pxe/grubx64.efi/boot-grub-cfg/*.ipxe, per scp hierher syncen;
-    # Caddy serviert /boot/*; unabhaengig von Pixiecores netboot.xyz-Start).
+    # Caddy serviert /boot/*; unabhaengig vom iVentoy-Start).
     "d /data/pxe 0755 - - - -"
     # Jellyfin library (host service; was the microVM virtiofs share source).
     "d /data/Jellyfin 0755 - - - -"
@@ -1085,10 +1081,6 @@ in
       /data 10.8.0.0/28(rw,sync,no_subtree_check,all_squash,anonuid=1000,anongid=100,insecure,mountpoint) 10.8.0.16/28(rw,sync,no_subtree_check,all_squash,anonuid=1000,anongid=100,insecure,mountpoint) 10.8.0.32/29(rw,sync,no_subtree_check,all_squash,anonuid=1000,anongid=100,insecure,mountpoint) 10.8.0.42/31(rw,sync,no_subtree_check,all_squash,anonuid=1000,anongid=100,insecure,mountpoint) 10.8.0.44/30(rw,sync,no_subtree_check,all_squash,anonuid=1000,anongid=100,insecure,mountpoint) 10.8.0.48/28(rw,sync,no_subtree_check,all_squash,anonuid=1000,anongid=100,insecure,mountpoint) 10.8.0.64/26(rw,sync,no_subtree_check,all_squash,anonuid=1000,anongid=100,insecure,mountpoint) 10.8.0.128/25(rw,sync,no_subtree_check,all_squash,anonuid=1000,anongid=100,insecure,mountpoint)
     '';
   };
-
-  # netdata dropped 2026-09-16 (replaced by Grafana/Prometheus +
-  # uptime-kuma). See git history for the old block.
-  services.netdata.enable = false;
 
   # --- Tailscale network unit (mark as unmanaged) ---
   systemd.network.networks."50-tailscale" = {

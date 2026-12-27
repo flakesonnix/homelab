@@ -66,9 +66,15 @@ assert lib.elem "d ${site.stateDir} 0750 dokuwiki caddy - -" guest.systemd.tmpfi
 assert lib.hasInfix "php_fastcgi" guest.services.caddy.virtualHosts."wiki.home.arpa".extraConfig;
 assert lib.hasSuffix ":8080" guest.services.caddy.virtualHosts."wiki.home.arpa".hostName;
 assert lib.hasInfix "web-only" guest.networking.firewall.extraCommands;
-# SSO gateway retired 2026-12-23 (abf0a02): the host vhost is a plain
-# proxy to the wiki guest now, without header stripping/forward-auth.
-# The VM test below still stubs a gateway to pin the authgateway plugin.
+# The wiki guest trusts Remote-* headers with local login disabled,
+# so the host vhost strips client-supplied identity headers and
+# mints them via ldap-guard forward_auth (SSO gateway retired
+# 2026-12-23; plain-proxy interlude reverted 2026-12-27). The VM
+# test below stubs the same guard shape to pin the authgateway plugin.
+assert lib.hasInfix "request_header -Remote-User"
+  host.services.caddy.virtualHosts."https://wiki.home.arpa".extraConfig;
+assert lib.hasInfix "forward_auth 127.0.0.1:9099"
+  host.services.caddy.virtualHosts."https://wiki.home.arpa".extraConfig;
 assert lib.hasInfix "reverse_proxy ${(import ../hosts/mireo/vm-ips.nix).wiki}:8080"
   host.services.caddy.virtualHosts."https://wiki.home.arpa".extraConfig;
 assert lib.elem "wiki.home.arpa,wiki,10.8.0.1,fd00:cafe:1::1"
@@ -129,11 +135,10 @@ pkgs.testers.runNixOSTest {
       services.caddy.globalConfig = lib.mkForce ''
         auto_https disable_redirects
       '';
-      # SSO gateway stand-in: real oauth2-proxy needs a Pocket ID issuer,
-      # so this vhost mirrors the production gateway shape (strip browser
-      # identity headers, forward-auth to /sso/oauth2/auth, copy_headers)
-      # against the stub auth server below. Production gateway wiring is
-      # pinned by tests/sso-login.nix and tests/mireo-services.nix.
+      # Guard stand-in: this vhost mirrors the production ldap-guard
+      # shape (strip browser identity headers, forward-auth, copy
+      # headers) against the stub auth server below. Production
+      # wiring is pinned by the asserts above and tests/paperless.nix.
       services.caddy.virtualHosts."https://wiki.home.arpa".extraConfig = ''
         tls internal
         route {

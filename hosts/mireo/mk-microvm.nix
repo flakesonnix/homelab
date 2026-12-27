@@ -28,6 +28,11 @@ let
 
   vmSpecType = types.submodule {
     options = {
+      autostart = mkOption {
+        type = types.bool;
+        default = true;
+        description = "Start the guest with the host (sleep-mode guests set false).";
+      };
       name = mkOption { type = types.nonEmptyStr; };
       ip = mkOption { type = ipv4; };
       mem = mkOption { type = types.ints.positive; };
@@ -53,7 +58,9 @@ let
         default = [ ];
       };
       interfaceId = mkOption {
-        type = types.nullOr types.nonEmptyStr;
+        # Linux IFNAMSIZ is 15 chars; the default "vm-<name>" silently
+        # exceeds it for names >12 chars, so bound it in the type.
+        type = types.nullOr (types.strMatching "^[A-Za-z0-9@_.-]{1,15}$");
         default = null;
       };
       shares = mkOption {
@@ -90,6 +97,17 @@ let
   s = checked vmSpecType spec;
   specConfig = s.config;
   inherit (s) extraDns volumes;
+  # Cross-field check the submodule type cannot express: the generated
+  # tmpfiles rule interpolates ${user} ${group} together, so exactly one
+  # set used to crash eval with an opaque null error (group alone was
+  # silently ignored).
+  checkedVolumes = map (
+    v:
+    if (v.user == null) != (v.group == null) then
+      throw "microvm '${s.name}' volume ${v.image}: user and group must both be set or both null"
+    else
+      v
+  ) volumes;
   baseConfig = {
     imports = [
       (import ./microvm-base.nix {
@@ -115,7 +133,7 @@ let
         "user"
         "group"
       ]
-    ) volumes;
+    ) checkedVolumes;
     systemd.tmpfiles.rules =
       s.tmpfiles
       ++ lib.concatLists (
@@ -124,7 +142,7 @@ let
           lib.optionals (v.user != null) [
             "d ${v.mountPoint} 0750 ${v.user} ${v.group} - -"
           ]
-        ) volumes
+        ) checkedVolumes
       );
   };
 in
@@ -132,11 +150,14 @@ in
   # autostart list is derived by microvm.nix from vms.<name>.autostart
   # Deep merge so spec `config` can extend nested base keys (e.g. adding
   # systemd.services.* must not drop base systemd.tmpfiles.rules).
-  # No existing spec overlaps base on nested keys, so this is a no-op
-  # for all current VMs (verified: only users.*/services.*/imports used).
+  # CAUTION: recursiveUpdate REPLACES list leaves — a spec must not set
+  # base list-valued keys (networking.firewall.allowed*TCPPorts,
+  # systemd.tmpfiles.rules, microvm.shares) or they silently lose the
+  # base entries. Known safe overlaps today: users.*/services.* (attrsets,
+  # merged), dns guest's systemd.network (module-system merge).
   # `imports` still concatenates explicitly (lists would replace).
   microvm.vms.${s.name} = {
-    autostart = true;
+    inherit (s) autostart;
     config =
       lib.recursiveUpdate (baseConfig // { _module.args.inputs = inputs; }) specConfig
       // lib.optionalAttrs (specConfig ? imports) {

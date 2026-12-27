@@ -1,8 +1,9 @@
 # nanobot agent gateway (microVM on br0), the lightweight OpenClaw-inspired
 # fork (HKUDS/nanobot, single Python gateway process, pkgs/nanobot) talking
 # to host-local Ollama on mireo's GTX 1070 (gpu.nix) at 10.8.0.1:11434/v1
-# (OpenAI-compatible API). Replaces the OpenClaw guest (10.8.0.39): the
-# upstream gateway idled at ~1.3-1.8 GiB RSS, nanobot is a fraction of that.
+# (OpenAI-compatible API). Sibling of the OpenClaw guest (.38, still
+# imported): the upstream gateway idled at ~1.3-1.8 GiB RSS, nanobot is a
+# fraction of that.
 # No messaging channels are configured — WebUI (websocket channel on
 # 8765, token auth) and CLI only; channels are added later via the
 # writable config in the data volume.
@@ -14,9 +15,12 @@
 }:
 let
   nanobot = pkgs.callPackage ../../pkgs/nanobot { };
-  # The only model installed on the host Ollama (2026-12-14, pulled for
-  # the GPU test). Context capped at 16k like the former OpenClaw config.
-  ollamaModel = "qwen2.5-coder:7b-instruct-q4_K_M";
+  vmIp = (import ./vm-ips.nix).nanobot;
+  # Host Ollama models (2026-12-27): qwen3:8b (pulled 2026-12-15) and
+  # qwen2.5-coder:7b. The coder model emitted raw tool-call JSON in
+  # agent turns (see openclaw-microvm.nix); qwen3:8b is the stronger
+  # tool caller. Context capped at 16k like the OpenClaw config.
+  ollamaModel = "qwen3:8b";
   # Deployed to the data volume on first boot (nanobot-setup) because the
   # gateway rewrites its config and requires a writable regular file.
   # The websocket token-issue secret is injected via env substitution
@@ -32,7 +36,7 @@ let
     };
     agents.defaults.modelPreset = "primary";
     channels.websocket = {
-      host = "10.8.0.39";
+      host = vmIp;
       port = 8765;
       tokenIssueSecret = "\${NANOBOT_WEBSOCKET_SECRET}";
       websocketRequiresToken = true;
@@ -48,7 +52,13 @@ in
   imports = [
     (import ./mk-microvm.nix {
       name = "nanobot";
-      ip = (import ./vm-ips.nix).nanobot;
+      ip = vmIp;
+      # Sleep mode: no messaging channels configured and nothing connects
+      # inbound today, so the gateway need not idle around the clock.
+      # Start on demand with `systemctl start microvm@nanobot` on mireo.
+      # Revisit the moment a chat channel is configured — then it must
+      # autostart again to receive messages.
+      autostart = false;
       # nanobot is one Python gateway process (smoke-tested 2026-12-23
       # against host Ollama); 1536 MiB leaves headroom for chats without
       # approaching the upstream OpenClaw guest's 2304 MiB. QEMU mem is a
@@ -94,7 +104,8 @@ in
           script = ''
             set -eu
             dir=/var/lib/nanobot/.nanobot
-            mkdir -p "$dir" "$dir/workspace"
+            install -d -m 0700 "$dir"
+            mkdir -p "$dir/workspace"
             if [ ! -f "$dir/secret.env" ]; then
               umask 077
               secret=$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')
@@ -125,23 +136,21 @@ in
             ExecStart = "${nanobot}/bin/nanobot gateway";
             Restart = "on-failure";
             RestartSec = 5;
+            # Agent gateway parses untrusted content: keep it off the
+            # guest filesystem outside its data volume.
+            ProtectSystem = "strict";
+            ReadWritePaths = [ "/var/lib/nanobot" ];
+            PrivateTmp = true;
+            NoNewPrivileges = true;
           };
         };
       };
     })
   ];
 
-  # Sleep mode (like the former OpenClaw guest): no messaging channels
-  # configured and nothing connects inbound today, so the gateway need
-  # not idle around the clock. Start on demand with
-  # `systemctl start microvm@nanobot` on mireo.
-  # Revisit the moment a chat channel is configured — then it must
-  # autostart again to receive messages.
-  microvm.vms.nanobot.autostart = lib.mkForce false;
-
   # The shared base expects host-provisioned SSH keys. Create only this
   # guest's keys, idempotently and before virtiofsd opens its source
-  # directory (same pattern as the former openclaw guest).
+  # directory (same pattern as the openclaw guest).
   systemd.services.nanobot-host-keys = {
     description = "Provision stable SSH host keys for the nanobot guest";
     requiredBy = [ "microvm-virtiofsd@nanobot.service" ];

@@ -66,7 +66,7 @@ in
         services.homepage-dashboard = {
           enable = true;
           listenPort = 8082;
-          allowedHosts = "localhost:8082,127.0.0.1:8082,dash.home.arpa,start.home.arpa,10.8.0.32:8082";
+          allowedHosts = "localhost:8082,127.0.0.1:8082,dash.home.arpa,start.home.arpa,${(import ./vm-ips.nix).dash}:8082";
           settings = {
             title = "Homelab";
             description = "Services, downloads and LAN inventory";
@@ -184,7 +184,7 @@ in
                   Ollama = {
                     icon = "mdi-brain";
                     href = "http://mireo.home.arpa:11434/";
-                    description = "Model API qwen2.5-coder:7b (LAN only)";
+                    description = "Model API qwen3:8b (LAN only)";
                   };
                 }
               ];

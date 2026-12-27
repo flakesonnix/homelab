@@ -28,9 +28,6 @@
           readOnly = true;
         }
       ];
-      tmpfiles = [
-        "d /data/attic 0750 attic attic - -"
-      ];
       config = {
         imports = [
           (import ../../modules/nixos/attic.nix)
@@ -40,13 +37,6 @@
         lucy.services.attic = {
           enable = true;
           dataDir = "/data/attic";
-        };
-        # Add pci-setup script to satisfy ConditionPathExists in microvm-pci-devices@.service
-        systemd.services."pci-setup-artifacts" = {
-          serviceConfig = {
-            Type = "oneshot";
-            ExecStart = "/bin/true";
-          };
         };
       };
     })

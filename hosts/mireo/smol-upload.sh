@@ -44,9 +44,22 @@ files=("$@")
 dest="${files[-1]}"
 unset 'files[-1]'
 
+# Directory sources given with a trailing slash must lose it, or rsync
+# copies their *contents* into the staging root while the move step
+# expects "$staging/<dir>/".
+for i in "${!files[@]}"; do
+  while [ "${files[i]}" != "/" ] && [ "${files[i]}" != "${files[i]%/}" ]; do
+    files[i]="${files[i]%/}"
+  done
+done
+
 total=0
+declare -A seen_basenames=()
 for f in "${files[@]}"; do
   [ -e "$f" ] || die "no such file: $f"
+  base=$(basename -- "$f")
+  [ -z "${seen_basenames[$base]+x}" ] || die "duplicate basename in sources: $base (staging would overwrite)"
+  seen_basenames[$base]=1
   if [ -d "$f" ]; then
     size=$(du -sb -- "$f" | cut -f1)
   else

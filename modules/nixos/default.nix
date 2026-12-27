@@ -11,16 +11,12 @@
     ./dwl-scroll.nix
     ./packages.nix
     ./lucy-services.nix
-    ./postgres.nix
     ./dns-adguard.nix
     ./apt-cache.nix
     ./iventoy.nix
     ./reverse-proxy.nix
     ./sso.nix
     ./mastodon.nix
-    ./nextcloud.nix
-    ./syncthing.nix
-    ./immich.nix
     ./paperless.nix
     ./woodpecker.nix
     ./hydra.nix
@@ -33,7 +29,6 @@
     ./rustdesk.nix
     ./minecraft.nix
     ./mopidy.nix
-    ./osm.nix
     ./ap515.nix
   ];
 }

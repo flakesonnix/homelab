@@ -1,4 +1,8 @@
-{ lib, ... }: {
+{ lib, ... }:
+let
+  vmIps = import ./hosts/mireo/vm-ips.nix;
+in
+{
   # --- Internet gateway ---
   nodes.internet = {
     name = "Internet";
@@ -25,7 +29,7 @@
     deviceType = "nixos";
     services.cups = {
       name = "CUPS";
-      info = "Epson ET-2860 · 10.8.0.6:631";
+      info = "Lexmark MX410de · ${vmIps.cups}:631";
     };
   };
 
@@ -34,7 +38,7 @@
     deviceType = "nixos";
     services.sshkeys = {
       name = "SSH Public Keys";
-      info = "10.8.0.7:80";
+      info = "${vmIps.sshkeys}:80";
     };
   };
 
@@ -43,7 +47,7 @@
     deviceType = "nixos";
     services.uptime-kuma = {
       name = "Uptime Kuma";
-      info = "10.8.0.9:3001 (via Caddy uptime-kuma.home.arpa)";
+      info = "${vmIps.uptime-kuma}:3001 (via Caddy uptime-kuma.home.arpa)";
     };
   };
 
@@ -52,7 +56,7 @@
     deviceType = "nixos";
     services.ntp = {
       name = "chrony NTP";
-      info = "10.8.0.11:123/udp (via DHCP option 42)";
+      info = "${vmIps.ntp}:123/udp (via DHCP option 42)";
     };
   };
 
@@ -61,7 +65,7 @@
     deviceType = "nixos";
     services.openclaw = {
       name = "OpenClaw agent";
-      info = "10.8.0.38 · gateway :18789 · host Ollama (GTX 1070)";
+      info = "${vmIps.openclaw} · gateway :18789 · host Ollama (GTX 1070)";
     };
   };
 
@@ -70,7 +74,7 @@
     deviceType = "nixos";
     services.nanobot = {
       name = "nanobot agent";
-      info = "10.8.0.39 · WebUI :8765 · host Ollama (GTX 1070)";
+      info = "${vmIps.nanobot} · WebUI :8765 · host Ollama (GTX 1070)";
     };
   };
 }

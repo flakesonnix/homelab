@@ -46,6 +46,14 @@ def main() -> int:
         WLR_RENDERER="pixman",
     )
 
+    def home_path(p):
+        # Shell path relative to $HOME when possible; absolute otherwise
+        # (relative_to() raises ValueError for paths outside $HOME).
+        try:
+            return "~/" + str(p.relative_to(Path.home()))
+        except ValueError:
+            return str(p)
+
     def cmd(*args):
         return subprocess.check_output(args, env=env, text=True, stderr=subprocess.STDOUT)
 
@@ -99,7 +107,7 @@ def main() -> int:
         enter()
         time.sleep(9)
 
-        type_text(f"emacs ~/{lang.relative_to(Path.home())}/{example} --eval '(c-mode)' >/dev/null 2>&1 &")
+        type_text(f"emacs {home_path(lang)}/{example} --eval '(c-mode)' >/dev/null 2>&1 &")
         enter()
         time.sleep(6)
 
@@ -111,7 +119,7 @@ def main() -> int:
         time.sleep(1.2)
         keysym("ctrl", symbol="a")
         keysym("ctrl", symbol="k")
-        type_text(f"cd ~/{lang.relative_to(Path.home())} && ./build/l run {example} --manifest examples/package.json")
+        type_text(f"cd {home_path(lang)} && ./build/l run {example} --manifest examples/package.json")
         enter()
         time.sleep(3)
 
@@ -138,7 +146,8 @@ def main() -> int:
         print(f"wrote {out} ({out.stat().st_size} bytes)")
         return 0
     finally:
-        subprocess.run(["pkill", "-f", "emacs.*fibonacci"], check=False)
+        # No pkill: it could kill a user's real Emacs session. The
+        # headless dwl session (and its child Emacs) dies with comp.
         for proc in (st, comp):
             if proc and proc.poll() is None:
                 proc.terminate()
@@ -146,6 +155,7 @@ def main() -> int:
                     proc.wait(timeout=5)
                 except subprocess.TimeoutExpired:
                     proc.kill()
+        shutil.rmtree(root, ignore_errors=True)
 
 
 if __name__ == "__main__":

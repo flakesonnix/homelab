@@ -31,3 +31,16 @@ CLAUDE.md
 # Node/JS
 node_modules/
 
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local tooling / misc
+.claude/
+.opencode/
+.env
+*.log
+

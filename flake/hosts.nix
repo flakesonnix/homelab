@@ -7,7 +7,6 @@ let
     nix-flatpak
     nixos-hardware
     nixGaming
-    ewm
     ;
   frameworkLib = import ../lib/framework;
   mkHost =
@@ -40,7 +39,6 @@ let
       nixos-hardware
       nixGaming
       frameworkLib
-      ewm
       ;
   };
   mireoSpecialArgs = {

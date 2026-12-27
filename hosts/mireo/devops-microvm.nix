@@ -60,10 +60,6 @@
           readOnly = true;
         }
       ];
-      tmpfiles = [
-        "d /data/woodpecker 0750 woodpecker woodpecker - -"
-        "d /data/hydra 0750 hydra hydra - -"
-      ];
       config = {
         # Without a writable store overlay microvm.nix masks nix-daemon
         # (mkDefault false: "nix-daemon works only with a writable

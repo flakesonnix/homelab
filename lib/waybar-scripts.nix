@@ -10,6 +10,8 @@ in
       playerctl
       curl
       libnotify
+      coreutils
+      gnused
     ];
     text = ''
       title=$(playerctl metadata title 2>/dev/null)
@@ -27,20 +29,21 @@ in
       if [ -n "$art_url" ]; then
         case "$art_url" in
           file://*)
-            art_file="''${art_url#file://}"
+            # file:// paths may be percent-encoded (spaces as %20).
+            art_file=$(printf '%s' "''${art_url#file://}" | sed 's/%20/ /g')
             ;;
           http*)
-            art_file="/tmp/waybar-media-art.jpg"
-            curl -sf "$art_url" -o "$art_file" 2>/dev/null
+            art_file=$(mktemp /tmp/waybar-media-art.XXXXXX.jpg)
+            curl --max-time 10 --proto '=http,https' -sf "$art_url" -o "$art_file" 2>/dev/null \
+              || art_file=""
             ;;
         esac
       fi
 
-      icon_arg=""
-      [ -n "$art_file" ] && [ -f "$art_file" ] && icon_arg="-i $art_file"
+      icon_args=()
+      [ -n "$art_file" ] && [ -f "$art_file" ] && icon_args=(-i "$art_file")
 
-      # shellcheck disable=SC2086
-      notify-send $icon_arg \
+      notify-send "''${icon_args[@]}" \
         -t 4000 \
         -h string:x-canonical-private-synchronous:media-popup \
         "$title" "$(printf '%b' "$body")"
@@ -55,7 +58,8 @@ in
     ];
     text = ''
       players=$(playerctl -l 2>/dev/null)
-      count=$(printf '%s\n' "$players" | grep -c . || echo 0)
+      count=$(printf '%s' "$players" | grep -c . || true)
+      count=''${count:-0}
 
       if [ "$count" -le 1 ]; then
         playerctl next
@@ -95,8 +99,7 @@ in
         jq
       ];
       text = ''
-        output=$(makoctl list 2>&1 || true)
-        if printf '%s' "$output" | grep -q "DBus\|does not exist\|Error"; then
+        if ! output=$(makoctl list 2>/dev/null); then
           printf '{"text":"${s.icons.inactive}","class":"inactive","tooltip":"No notifications"}\n'
           exit 0
         fi

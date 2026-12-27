@@ -28,7 +28,8 @@
       lucy-ca = import ../modules/nixos/lucy-ca.nix;
       dwl-scroll = import ../modules/nixos/dwl-scroll.nix;
       nixos = import ../modules/nixos;
-      home = import ../modules/home;
+      # No "home" export: modules/home has no aggregator default.nix
+      # (the real one is modules/nixos/home-env.nix, p53-only).
     };
   };
 }

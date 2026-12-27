@@ -93,7 +93,7 @@ assert
     pkgs.hello
   ];
 assert systemModule.config.users.users.lucy.packages == [ ];
-assert fallbackModule.options.lucy ? firefox;
+assert fallbackModule.options.lucy ? clion;
 assert homeModule.options.lucy.programs ? fixture;
 assert homeModule.config.home.packages == [ pkgs.hello ];
 # Both thin host entry points must forward all data-model inputs unchanged.
@@ -128,7 +128,7 @@ assert lib.all (
   && host.presetRoot == ../data/presets
 ) hosts;
 # Sharing must retain typed defaults and the existing library entry point.
-assert systemRegistry.firefox.packages.home == [ ];
+assert systemRegistry.clion.packages.home == [ ];
 assert homeRegistry.comma.packages.system == [ ];
 assert libraryRegistry.comma.description == homeRegistry.comma.description;
 # Host/home role loading must keep identical targeting and import semantics.

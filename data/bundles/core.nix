@@ -12,10 +12,7 @@
     fzf.enable = true;
     ssh.enable = true;
     opencode.enable = true;
-    nh = {
-      enable = true;
-      flake = "/home/lucy/Documents/dotfiles";
-    };
+    nh.enable = true;
   };
 
   packageToggles = [
@@ -24,21 +21,8 @@
     "nix-output-monitor"
   ];
 
-  home = {
-    username = "lucy";
-    homeDirectory = "/home/lucy";
-    stateVersion = "26.05";
-    pointerCursor = {
-      enable = true;
-      gtk.enable = true;
-      x11.enable = true;
-      name = "HelloKittyPeachMilkDonut";
-      size = 32;
-    };
-  };
-
-  nix.settings.experimental-features = [
-    "nix-command"
-    "flakes"
-  ];
+  # NOTE: home.username/homeDirectory/stateVersion/pointerCursor and
+  # nix.settings.experimental-features used to live here but were
+  # silently ignored by homeEnv (real values: profiles/base.nix
+  # stateVersion, modules/home/stylix.nix cursor, nix-settings.nix).
 }

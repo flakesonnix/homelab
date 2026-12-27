@@ -18,15 +18,9 @@
     nerd-fonts.symbols-only
     noto-fonts-color-emoji
   ];
-  fonts.fontconfig.defaultFonts = {
-    serif = [ "Iosevka" ];
-    sansSerif = [ "Iosevka" ];
-    monospace = [
-      "Iosevka"
-      "Symbols Nerd Font Mono"
-    ];
-    emoji = [ "Noto Color Emoji" ];
-  };
+  # fontconfig.defaultFonts comes from the stylix module (it also
+  # provides the emoji default) — duplicating it here only doubled
+  # entries in the evaluated config.
 
   services.pipewire = {
     enable = lib.mkDefault true;

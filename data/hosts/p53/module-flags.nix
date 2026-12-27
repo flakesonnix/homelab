@@ -1,7 +1,7 @@
 {
   # dwl-scroll stays installed and selectable in SDDM; the macOS-inspired
   # Plasma profile (dark theme, default accent) is the default session.
-  # See docs/modules.tex for the Qt/Kvantum workaround.
+  # See the wiki pages for the Qt/Kvantum workaround.
   lucy.dwlScroll.enable = true;
   lucy.plasma.enable = true;
   lucy.plasma.macos.enable = true;

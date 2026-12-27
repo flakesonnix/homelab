@@ -6,17 +6,17 @@ Two lightweight agent guests talk to host Ollama:
 
 ^ Guest ^ Address ^ Purpose ^ Start ^
 | ''nanobot'' microVM | 10.8.0.39 | HKUDS/nanobot (Python, single gateway process, WebUI :8765 with token) | ''systemctl start microvm@nanobot'' |
-| ''openclaw'' microVM | 10.8.0.38 | upstream OpenClaw gateway (token), TUI/CLI | ''systemctl start microvm@openclaw'' |
+| ''openclaw'' microVM | 10.8.0.38 | upstream OpenClaw gateway (token), TUI/CLI | autostart (since 2026-12-27) |
 
-Both have autostart off (sleep mode, start on demand). Shared model: ''qwen2.5-coder:7b-instruct-q4_K_M'' (only pulled host model, 16k context).
+nanobot has autostart off (sleep mode, start on demand); OpenClaw autostarts since 2026-12-27. Shared model: ''qwen3:8b'' (context capped at 16k; ''qwen2.5-coder:7b-instruct-q4_K_M'' is also pulled).
 
 ===== nanobot =====
 
-Lightweight OpenClaw-inspired agent (''pkgs/nanobot/default.nix'', PyPI sdist incl. WebUI assets; relaxed version pins against nixpkgs). Replaces the former OpenClaw VM (upstream gateway ~1.3-1.8 GiB RSS): 1536 MiB/2 vCPU are enough. Config (''hosts/mireo/nanobot-microvm.nix''): Ollama OpenAI-compatible ''http://10.8.0.1:11434/v1'', WebSocket/WebUI on :8765 with token from the first-boot secret (''/var/lib/nanobot/.nanobot/secret.env''), no chat channels. Access via SSL at ''https://nanobot.home.arpa'' (Caddy wildcard TLS on mireo, HTTP redirects; the app token is still required). Smoke-tested 2026-12-23 (''nanobot agent'' against GPU Ollama).
+Lightweight OpenClaw-inspired agent (''pkgs/nanobot/default.nix'', PyPI sdist incl. WebUI assets; relaxed version pins against nixpkgs). Sibling guest of the OpenClaw VM (.38, upstream gateway ~1.3-1.8 GiB RSS): 1536 MiB/2 vCPU are enough. Config (''hosts/mireo/nanobot-microvm.nix''): Ollama OpenAI-compatible ''http://10.8.0.1:11434/v1'', WebSocket/WebUI on :8765 with token from the first-boot secret (''/var/lib/nanobot/.nanobot/secret.env''), no chat channels. Access via SSL at ''https://nanobot.home.arpa'' (Caddy wildcard TLS on mireo, HTTP redirects; the app token is still required). Smoke-tested 2026-12-23 (''nanobot agent'' against GPU Ollama).
 
 ===== OpenClaw =====
 
-Upstream agent gateway (''openclaw/openclaw'', token auth) — deliberately simple instead of container/VPN special paths. Replaces the discarded NanoClaw attempt (Docker-in-VM + Mullvad + wizard setup). Configuration (''hosts/mireo/openclaw-microvm.nix''): gateway ''gateway run'' on :18789 (LAN bind, token from the first-boot secret in the data volume), host-Ollama model natively (''http://10.8.0.1:11434'', ''qwen2.5-coder:7b-instruct-q4_K_M'', 16k context), no chat channels (control UI/TUI/CLI), 2304 MiB/2 vCPU, sleep mode (start via ''systemctl start microvm@openclaw''). Known issue (verified 2026-12-14): the control UI returns 503 (“Stale Control UI assets”) — TUI/CLI (''openclaw agent'', ''openclaw infer'') work.
+Upstream agent gateway (''openclaw/openclaw'', token auth) — deliberately simple instead of container/VPN special paths. Replaces the discarded NanoClaw attempt (Docker-in-VM + Mullvad + wizard setup). Configuration (''hosts/mireo/openclaw-microvm.nix''): gateway ''gateway run'' on :18789 (LAN bind, token from the first-boot secret in the data volume), host-Ollama model natively (''http://10.8.0.1:11434'', ''qwen3:8b'', 16k context), no chat channels (control UI/TUI/CLI), 2304 MiB/2 vCPU, autostart since 2026-12-27. Known issue (verified 2026-12-14): the control UI returns 503 (“Stale Control UI assets”) — TUI/CLI (''openclaw agent'', ''openclaw infer'') work.
 
 ===== Operations =====
 

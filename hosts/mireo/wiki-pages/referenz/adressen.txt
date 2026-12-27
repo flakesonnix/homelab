@@ -18,8 +18,8 @@ Das aktive Gastinventar mit RAM und VM-Namen steht unter [[:hosts:microvms|Micro
 ^ Reservierung ^ IP ^ Einordnung ^
 | nextcloud | 10.8.0.14 | reserviert, Cloud-Gast deaktiviert |
 | librenms | 10.8.0.15 | stillgelegt (management-VM entfernt); ''.15'' bleibt reserviert, ''.16'' frei |
-| woodpecker | 10.8.0.17 | DevOps-Gast deaktiviert |
-| hydra | 10.8.0.18 | DevOps-Gast deaktiviert |
+| woodpecker | 10.8.0.17 | DevOps-Gast (Woodpecker + Hydra) |
+| hydra | 10.8.0.1 (Caddy) | Aliasname auf den DevOps-Gast, kein eigener Gast |
 | registry | 10.8.0.19 | reserviert; artifacts betreibt aktuell Attic |
 | ntfy | 10.8.0.24 | Name/Reservierung; Dienst läuft gemeinsam mit Matrix in communication auf ''.23'' |
 | syncthing | 10.8.0.26 | Sync-Gast deaktiviert |
