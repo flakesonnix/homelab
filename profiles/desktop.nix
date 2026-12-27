@@ -18,9 +18,19 @@
     nerd-fonts.symbols-only
     noto-fonts-color-emoji
   ];
-  # fontconfig.defaultFonts comes from the stylix module (it also
-  # provides the emoji default) — duplicating it here only doubled
-  # entries in the evaluated config.
+  # Explicit defaultFonts on top of stylix's: adds the Symbols Nerd
+  # Font Mono icon fallback to monospace (stylix defaults to Hack/Noto
+  # Sans Mono there). Duplicate Iosevka heads from the merge are
+  # harmless; tests/desktop-regressions.nix pins this shape.
+  fonts.fontconfig.defaultFonts = {
+    serif = [ "Iosevka" ];
+    sansSerif = [ "Iosevka" ];
+    monospace = [
+      "Iosevka"
+      "Symbols Nerd Font Mono"
+    ];
+    emoji = [ "Noto Color Emoji" ];
+  };
 
   services.pipewire = {
     enable = lib.mkDefault true;
