@@ -958,11 +958,8 @@ let
   # Re-adding a share requires landing the host secret in the same commit
   # — then drop the name from this list.
   secretlessVMs = [
-    "cloud"
     "documents"
     "fxsync"
-    "media"
-    "sync"
   ];
   checkMicrovmSecretsShares = builtins.all builtins.isBool (
     map (
