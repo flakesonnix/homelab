@@ -28,4 +28,4 @@ Der Gateway entfernt vom Client gelieferte Identitätsheader und setzt sie nach 
 
 Bei HTTP 502 kann sowohl der Gateway als auch das Backend ausgefallen sein. [[:hilfe:webdienste|HTTP-Fehler eingrenzen]] beschreibt die Schichten.
 
-Quellen: ''modules/nixos/sso.nix'', ''hosts/mireo/pocket-id-microvm.nix'', ''lib/certs.nix'', ''hosts/mireo/media-microvm.nix''.
+Quellen: ''modules/nixos/sso.nix'', ''hosts/mireo/pocket-id-microvm.nix'', ''lib/certs.nix''.

@@ -28,4 +28,4 @@ The gateway strips client-supplied identity headers and replaces them after auth
 
 HTTP 502 can mean either the gateway or backend has failed. [[:en:hilfe:webdienste|Isolating HTTP failures]] explains the layers.
 
-Sources: ''modules/nixos/sso.nix'', ''hosts/mireo/pocket-id-microvm.nix'', ''lib/certs.nix'', ''hosts/mireo/media-microvm.nix''.
+Sources: ''modules/nixos/sso.nix'', ''hosts/mireo/pocket-id-microvm.nix'', ''lib/certs.nix''.

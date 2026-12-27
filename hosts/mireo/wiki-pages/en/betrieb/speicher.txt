@@ -36,4 +36,4 @@ Increasing ''size'' in the repository does not universally prove that an existin
 
 Next: [[:en:betrieb:sicherung|Manual backup]] · [[:en:betrieb:wiederherstellung|Restore]].
 
-Sources: ''hosts/mireo/optional-data.nix'', ''data/hosts/mireo/settings.nix'', ''hosts/mireo/media-microvm.nix'', ''hosts/mireo/nixarr-microvm.nix''.
+Sources: ''hosts/mireo/optional-data.nix'', ''data/hosts/mireo/settings.nix'', ''hosts/mireo/nixarr-microvm.nix''.

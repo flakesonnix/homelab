@@ -36,4 +36,4 @@ Eine höhere ''size''-Angabe im Repository ist kein allgemeingültiger Beleg, da
 
 Weiter: [[:betrieb:sicherung|Manuell sichern]] · [[:betrieb:wiederherstellung|Restore]].
 
-Quellen: ''hosts/mireo/optional-data.nix'', ''data/hosts/mireo/settings.nix'', ''hosts/mireo/media-microvm.nix'', ''hosts/mireo/nixarr-microvm.nix''.
+Quellen: ''hosts/mireo/optional-data.nix'', ''data/hosts/mireo/settings.nix'', ''hosts/mireo/nixarr-microvm.nix''.
