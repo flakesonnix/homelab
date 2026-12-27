@@ -163,7 +163,23 @@ in
         };
         users.groups.openclaw = { };
 
-        environment.systemPackages = [ openclaw ];
+        # Full agent environment: the gateway's exec/shell tools run
+        # in this guest, so give them the standard toolset on PATH
+        # (git, HTTP, JSON, search, scripting) instead of a bare OS.
+        environment.systemPackages = with pkgs; [
+          openclaw
+          git
+          curl
+          jq
+          ripgrep
+          fd
+          less
+          procps
+          file
+          tree
+          nodejs_22
+          python3
+        ];
         environment.etc."openclaw/openclaw.json".text = lib.generators.toJSON { } openclawConfig;
 
         # First-boot provisioning (fxsync pattern): generate the gateway
