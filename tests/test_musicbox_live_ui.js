@@ -66,7 +66,7 @@ for (const id of ['form', 'url', 'choice', 'pending-url', 'pending-title', 'choi
   'eq-band1-gain', 'eq-band1-gain-value', 'eq-band1-freq', 'eq-band1-freq-value', 'eq-band1-q', 'eq-band1-q-value',
   'eq-band2-gain', 'eq-band2-gain-value', 'eq-band2-freq', 'eq-band2-freq-value', 'eq-band2-q', 'eq-band2-q-value',
   'eq-band3-gain', 'eq-band3-gain-value', 'eq-band3-freq', 'eq-band3-freq-value', 'eq-band3-q', 'eq-band3-q-value', 'eq-band3-type-shelf', 'eq-band3-type-peak',
-  'meter-l', 'meter-r', 'meter-readout', 'meter-peak', 'meter-hold', 'meter-rms', 'meter-crest', 'clip-led', 'clip-count', 'clip-live', 'meter-history', 'meter-reset', 'mode-tabs', 'eq-polk', 'eq-night', 'eq-rta', 'eq-rta-group', 'eq-rta-wave', 'eq-rta-area', 'eq-rta-hold', 'eq-preset-name', 'eq-selection-note', 'eq-band-card0', 'eq-band-card1', 'eq-band-card2', 'eq-band-card3', 'video-pane', 'video-frame', 'video-fallback', 'video-hint',
+  'meter-l', 'meter-r', 'meter-readout', 'meter-peak', 'meter-hold', 'meter-rms', 'meter-crest', 'clip-led', 'clip-count', 'clip-live', 'meter-history', 'meter-reset', 'mode-tabs', 'eq-polk', 'eq-night', 'autogain', 'autogain-value', 'eq-rta', 'eq-rta-group', 'eq-rta-wave', 'eq-rta-area', 'eq-rta-hold', 'eq-preset-name', 'eq-selection-note', 'eq-band-card0', 'eq-band-card1', 'eq-band-card2', 'eq-band-card3', 'video-pane', 'video-frame', 'video-fallback', 'video-hint',
   'search-clear', 'search-limit', 'recent-searches']) {
   elements[id] = element();
 }
@@ -244,6 +244,14 @@ async function main() {
   await tick();
   assert.deepEqual(calls.at(-1), {action: 'volume', value: 44});
   state.volume = 44;
+  // Auto-Gain toggle sends the enabled flag (server boosts quiet tracks)
+  elements.autogain.fire('click');
+  await tick();
+  assert.deepEqual(calls.at(-1), {action: 'autogain', value: false});
+  assert.equal(elements.autogain.attributes['aria-pressed'], 'false');
+  elements.autogain.fire('click');
+  await tick();
+  assert.deepEqual(calls.at(-1), {action: 'autogain', value: true});
 
   // EQ: first input sends leading-edge, rapid follow-ups throttle into one trailing POST
   const eqDefaults = {enabled: true, hpf: {enabled: false, freq: 20}, bands: [

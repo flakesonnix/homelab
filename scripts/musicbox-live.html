@@ -81,6 +81,8 @@
     #clip-led[aria-pressed="true"] { background: #A51F2D; color: #fff; }
     #meter-history { width: 100%; height: 44px; background: var(--inset); border: 1px solid var(--edge); border-radius: 2px; }
     #meter-reset { width: 100%; min-height: 32px; font-size: 11px; }
+    #autogain { width: 100%; min-height: 32px; font-size: 12px; }
+    #autogain[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); border-color: var(--edge); box-shadow: none; }
     #mute { width: 100%; min-height: 48px; background: #3A2320; border-color: #5F3532; color: #E8C4BC; font-weight: 700; letter-spacing: .08em; }
     #mute:hover { background: #472B27; }
     #mute[aria-pressed="true"] { background: var(--tvMute); color: #fff; }
@@ -472,6 +474,7 @@
       <output id="volume-value" for="volume">70 %</output>
       <p id="volume-db" class="db-readout" aria-live="off">−3,1 dB</p>
       <button id="mute" type="button" aria-pressed="false" disabled><span id="mute-label">Stumm</span></button>
+      <button id="autogain" type="button" aria-pressed="true" disabled>Auto-Gain <span id="autogain-value"></span></button>
       </div>
       <div class="master-zone">
       <p id="meter-readout" aria-live="off">Peak — dB</p>
@@ -637,7 +640,7 @@
     $('play-now').hidden = !canControl;
     $('play-now').disabled = !canControl;
     $('choice-note').textContent = canControl ? 'Direkt abspielen ersetzt die aktuelle Warteschlange.' : 'Der Titel wird hinten angehängt. Die aktuelle Wiedergabe läuft weiter.';
-    for (const id of ['pause', 'stop', 'restart', 'volume', 'autoplay', 'shuffle', 'eq-reset', 'eq-in', 'eq-hpf-on', 'eq-hpf-freq', 'eq-rta', 'eq-polk', 'eq-night']) $(id).disabled = !canControl;
+    for (const id of ['pause', 'stop', 'restart', 'volume', 'autoplay', 'shuffle', 'eq-reset', 'eq-in', 'eq-hpf-on', 'eq-hpf-freq', 'eq-rta', 'eq-polk', 'eq-night', 'autogain']) $(id).disabled = !canControl;
     for (let i = 0; i < EQ_BAND_META.length; i++) {
       $('eq-band' + i + '-gain').disabled = !canControl;
       $('eq-band' + i + '-freq').disabled = !canControl;
@@ -896,6 +899,7 @@
           const data = JSON.parse(event.data);
           renderMeter(data.meter && typeof data.meter === 'object' ? data.meter : null, true);
           renderRta(data.rta);
+          renderAutogain(data.autogain);
           if (!muted && Number.isFinite(data.volume) && document.activeElement !== $('volume')) {
             const vol = Math.round(data.volume);
             $('volume').value = vol;
@@ -1392,7 +1396,7 @@
     try {
       const parsed = JSON.parse(localStorage.getItem(RECENT_SEARCHES_KEY) || '[]');
       if (!Array.isArray(parsed)) return [];
-      return parsed.filter(item => item && typeof item.q === 'string' && item.q && (item.source === 'youtube' || item.source === 'soundcloud')).slice(0, 8);
+      return parsed.filter(item => item && typeof item.q === 'string' && item.q && (item.source === 'youtube' || item.source === 'soundcloud' || item.source === 'bandcamp')).slice(0, 8);
     } catch (_) { return []; }
   }
   function saveRecentSearches(items) {
@@ -1420,7 +1424,7 @@
       const main = document.createElement('button');
       main.type = 'button';
       main.className = 'recent-chip-main';
-      main.textContent = item.q + ' · ' + (item.source === 'youtube' ? 'YouTube' : 'SoundCloud');
+      main.textContent = item.q + ' · ' + (item.source === 'youtube' ? 'YouTube' : item.source === 'bandcamp' ? 'Bandcamp' : 'SoundCloud');
       main.setAttribute('aria-label', 'Erneut suchen nach ' + item.q);
       main.addEventListener('click', () => {
         $('search-source').value = item.source;
@@ -1760,6 +1764,7 @@
       const meter = state.meter && typeof state.meter === 'object' ? state.meter : null;
       renderMeter(meter, false);
       renderRta(state.rta);
+      renderAutogain(state.autogain);
       syncEqFromState(state);
     } catch (error) {
       applyPermissions({});
@@ -1806,6 +1811,11 @@
     renderShuffle(!shuffleEnabled);
     if (!(await send('shuffle', {value: shuffleEnabled}))) refresh();
   });
+  $('autogain').addEventListener('click', async () => {
+    if (!canControl) return;
+    renderAutogain({enabled: !autogainEnabled, db: autogainDb});
+    if (!(await send('autogain', {value: autogainEnabled}))) refresh();
+  });
   $('queue-clear').addEventListener('click', () => {
     if (confirm('Alle wartenden Titel entfernen? Der aktuelle Titel läuft weiter.')) send('clear-queue');
   });
@@ -1817,6 +1827,14 @@
   });
   $('seek').addEventListener('change', () => { seeking = false; send('seek', {value: Number($('seek').value)}); });
   $('seek').addEventListener('blur', () => { seeking = false; });
+  let autogainEnabled = true, autogainDb = 0;
+  function renderAutogain(data) {
+    if (!data || typeof data.enabled !== 'boolean') return;
+    autogainEnabled = data.enabled;
+    autogainDb = Number.isFinite(data.db) ? data.db : 0;
+    $('autogain').setAttribute('aria-pressed', String(autogainEnabled));
+    $('autogain-value').textContent = autogainEnabled && autogainDb > 0 ? `+${autogainDb.toFixed(1).replace('.', ',')} dB` : '';
+  }
   let volLastSentAt = 0, volTimer = null;
   function volSendNow() {
     if (volTimer !== null) { clearTimeout(volTimer); volTimer = null; }

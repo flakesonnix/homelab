@@ -166,6 +166,9 @@ class MusicboxTest(unittest.TestCase):
             "https://music.youtube.com/playlist?list=abc",
             "https://soundcloud.com/artist/track",
             "https://on.soundcloud.com/abc",
+            # Plain-HTTP audio on mireo-LAN IP literals only.
+            "http://10.8.0.108:8000/Fotze.mp3",
+            "http://[fd00:cafe:1::50]/track.ogg",
         ):
             with self.subTest(url=url):
                 self.assertTrue(musicbox.valid_url(url))
@@ -176,6 +179,16 @@ class MusicboxTest(unittest.TestCase):
             "https://youtube.com@127.0.0.1/watch", "https://youtube.com:8080/watch?v=abc",
             "https://youtube.com/redirect?q=http://127.0.0.1/", "file:///etc/passwd",
             "https://soundcloud.com/artist/track\nfoo", "https://soundcloud.com/", None,
+            # LAN-HTTP must stay narrow: public IPs, non-audio paths,
+            # credentials, hostnames (DNS rebinding) and non-mireo-LAN nets
+            # (loopback/link-local too: guests must not reach them) stay out.
+            "http://8.8.8.8/song.mp3", "http://10.0.0.5/admin",
+            "http://10.0.0.5/song.mp3.exe", "https://10.0.0.5/song.mp3",
+            "http://user@10.0.0.5/song.mp3", "http://nas.local/song.mp3",
+            "http://192.0.2.1/song.mp3", "http://10.0.0.5/",
+            "http://192.168.1.20:8000/song.flac?x=1",
+            "http://127.0.0.1:8000/local.opus", "http://169.254.1.1/song.mp3",
+            "http://10.8.0.5:99999/song.mp3", "http://10.8.0.5:abc/song.mp3",
         ):
             with self.subTest(url=url):
                 self.assertFalse(musicbox.valid_url(url))
@@ -409,6 +422,8 @@ class MusicboxTest(unittest.TestCase):
         self.assertEqual(resolver.opener.timeout, 4)
         self.assertIsNone(resolver.title("https://127.0.0.1/"))
         self.assertEqual(musicbox.fallback_title("https://youtu.be/abc?secret=hidden"), "YouTube · abc")
+        self.assertEqual(musicbox.fallback_title("http://10.8.0.108:8000/Fotze.mp3"), "LAN · Fotze")
+        self.assertEqual(musicbox.fallback_title("http://192.168.1.20:8000/song.flac"), "Unbekannter Titel")
 
     def test_search_uses_flat_provider_search_and_cache(self):
         search = musicbox.Search()
@@ -617,6 +632,12 @@ class MusicboxTest(unittest.TestCase):
         self.assertEqual(len(musicbox.RTA_FREQS), 31)
         self.assertEqual(musicbox.RTA_FREQS[0], 20)
         self.assertEqual(musicbox.RTA_FREQS[-1], 20000)
+        self.assertEqual(musicbox.autogain_boost(-30.0), 9.0)
+        self.assertEqual(musicbox.autogain_boost(-20.0), 2.0)
+        self.assertEqual(musicbox.autogain_boost(-19.5), 1.5)
+        self.assertEqual(musicbox.autogain_boost(-18.5), 0.0)
+        boosted_graph = musicbox.eq_lavfi(musicbox.EQ_DEFAULTS, auto_gain=6.0)
+        self.assertIn(",volume=6dB,asplit=32", boosted_graph)
 
         def mutated(mutate):
             state = json.loads(json.dumps(musicbox.EQ_DEFAULTS))
@@ -713,7 +734,7 @@ class MusicboxTest(unittest.TestCase):
                 mono = status()["meter"]
                 self.assertEqual((mono["peak_l"], mono["peak_r"]), (-60.0, -60.0))
                 self.assertFalse(status()["clip"])
-                self.assertEqual(meter(), {"meter": mono, "clip": False, "rta": None})
+                self.assertEqual(meter(), {"meter": mono, "clip": False, "rta": None, "autogain": {"enabled": True, "db": 0.0}})
                 properties["af-metadata/meter"] = {"lavfi.astats.1.Peak_level": "6.0", "lavfi.astats.2.Peak_level": "3.0",
                                                    "lavfi.astats.1.RMS_level": "-9.0", "lavfi.astats.2.RMS_level": "-12.0"}
                 self.assertTrue(meter()["clip"])
@@ -727,7 +748,7 @@ class MusicboxTest(unittest.TestCase):
                 properties["af-metadata/meter"] = {}
                 self.assertIsNone(status()["meter"])
                 self.assertFalse(status()["clip"])
-                self.assertEqual(meter(), {"meter": None, "clip": False, "rta": None})
+                self.assertEqual(meter(), {"meter": None, "clip": False, "rta": None, "autogain": {"enabled": True, "db": 0.0}})
                 # WebSocket push: handshake + first meter frame
                 ws_key = base64.b64encode(b"0123456789abcdef").decode()
                 expected_accept = base64.b64encode(
@@ -792,19 +813,25 @@ class MusicboxTest(unittest.TestCase):
                     mutated(lambda s: s["hpf"].update(freq=5000)),
                     [6, 0, -3], None, 50,
                 ):
-                    before = list(commands)
+                    before = [c for c in commands if c[:2] == ["set_property", "af"]]
                     self.assertEqual(post({"action": "eq", "value": bad}), 400, repr(bad))
-                    self.assertEqual(commands, before, "invalid eq must not reach the player: " + repr(bad))
+                    self.assertEqual([c for c in commands if c[:2] == ["set_property", "af"]], before,
+                                     "invalid eq must not reach the player: " + repr(bad))
                 self.assertEqual(status()["eq"], eq_value)
                 # Guests get 403 before validation even runs.
-                before = list(commands)
+                before = [c for c in commands if c[:2] == ["set_property", "af"]]
                 self.assertEqual(post({"action": "eq", "value": {"bass": "bad"}}, guest=True), 403)
-                self.assertEqual(commands, before)
+                self.assertEqual([c for c in commands if c[:2] == ["set_property", "af"]], before)
                 # A player restart reloads the Nix defaults; status must follow.
                 with patch.object(musicbox.subprocess, "run") as restart:
                     self.assertEqual(post({"action": "restart"}), 200)
                     restart.assert_called_once()
                 self.assertEqual(status()["eq"], musicbox.EQ_DEFAULTS)
+                self.assertEqual(status()["autogain"], {"enabled": True, "db": 0.0})
+                self.assertEqual(post({"action": "autogain", "value": False}), 200)
+                self.assertFalse(status()["autogain"]["enabled"])
+                self.assertEqual(post({"action": "autogain", "value": "yes"}), 400)
+                self.assertEqual(post({"action": "autogain", "value": True}), 200)
         finally:
             server.shutdown()
             server.server_close()

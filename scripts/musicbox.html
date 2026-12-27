@@ -314,7 +314,7 @@
     try {
       const parsed = JSON.parse(localStorage.getItem(RECENT_SEARCHES_KEY) || '[]');
       if (!Array.isArray(parsed)) return [];
-      return parsed.filter(entry => entry && typeof entry.q === 'string' && entry.q && (entry.source === 'youtube' || entry.source === 'soundcloud')).slice(0, 8).map(entry => ({source: entry.source, q: entry.q}));
+      return parsed.filter(entry => entry && typeof entry.q === 'string' && entry.q && (entry.source === 'youtube' || entry.source === 'soundcloud' || entry.source === 'bandcamp')).slice(0, 8).map(entry => ({source: entry.source, q: entry.q}));
     } catch (_) { return []; }
   }
   function saveRecentSearches(items) {

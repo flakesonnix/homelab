@@ -4,11 +4,13 @@
 import argparse
 import base64
 import hashlib
+import ipaddress
 import json
 import math
 import os
 import random
 import re
+import select
 import socket
 import struct
 import subprocess
@@ -28,6 +30,18 @@ ALLOWED_HOSTS = {
     "youtu.be", "www.youtu.be", "soundcloud.com", "www.soundcloud.com",
     "m.soundcloud.com", "on.soundcloud.com",
 }
+# Plain-HTTP audio hosted on this LAN by IP literal (e.g.
+# http://10.8.0.108:8000/Fotze.mp3 served from a workstation). Scoped to
+# the mireo LAN only — no loopback/link-local/other RFC1918, so a guest
+# cannot make the player fetch arbitrary internal endpoints. IP literals
+# only (no DNS-rebinding to internal names) and audio suffixes only.
+# Note: mpv/yt-dlp may still follow redirects from an allowed URL; the
+# check is on the initial URL.
+LAN_HTTP_NETWORKS = tuple(
+    ipaddress.ip_network(network)
+    for network in ("10.8.0.0/24", "fd00:cafe:1::/64")
+)
+LAN_AUDIO_SUFFIXES = (".mp3", ".m4a", ".ogg", ".opus", ".flac", ".wav")
 MAX_BODY = 8192
 SEARCH_SOURCES = {"youtube": "ytsearch10", "soundcloud": "scsearch10", "bandcamp": "bcsearch10"}
 IMAGE_HOSTS = ("ytimg.com", "sndcdn.com", "bcbits.com")
@@ -165,15 +179,28 @@ def _rta_graph():
     )
 
 
-def eq_lavfi(state):
+def eq_lavfi(state, auto_gain=0.0):
     parts = []
     if state["hpf"]["enabled"]:
         parts.append(f"highpass=f={state['hpf']['freq']:g}")
     if state["enabled"]:
         for band in state["bands"]:
             parts.append(f"equalizer=f={band['freq']:g}:t=q:w={band['q']:g}:g={band['gain']:g}")
+    if auto_gain:
+        parts.append(f"volume={auto_gain:g}dB")
     parts.append(_rta_graph())
     return "@meter:lavfi=[" + ",".join(parts) + "]"
+
+
+def autogain_boost(mean_rms_db):
+    """Boost (dB) for a quiet track: gentle, boost-only, capped.
+
+    Target RMS is -18 dBFS (typical mastered music); tracks within 1 dB of
+    it stay untouched, quieter tracks get up to +9 dB in 0.5 dB steps.
+    """
+    if mean_rms_db >= -19.0:
+        return 0.0
+    return round(min(9.0, -18.0 - mean_rms_db) * 2) / 2
 
 
 def parse_eq_state(spec):
@@ -277,7 +304,7 @@ def _source_matches(source, hostname):
             "youtu.be", "www.youtu.be",
         }
     if source == "soundcloud":
-        return hostname.endswith("soundcloud.com")
+        return hostname == "soundcloud.com" or hostname.endswith(".soundcloud.com")
     if source == "bandcamp":
         return hostname == "bandcamp.com" or hostname.endswith(".bandcamp.com")
     return False
@@ -475,9 +502,12 @@ def fallback_title(url):
                 if label.strip():
                     return f"Bandcamp · {subdomain} – {label}" if subdomain else f"Bandcamp · {label}"
             return "Bandcamp · Titel"
-        if parts.hostname and parts.hostname.endswith("soundcloud.com"):
+        if parts.hostname and (parts.hostname == "soundcloud.com" or parts.hostname.endswith(".soundcloud.com")):
             path = unquote(parts.path.strip("/"))
             return "SoundCloud · " + (path.replace("/", " – ").replace("-", " ") or "Titel")
+        if _is_lan_audio_url(parts):
+            name = _lan_url_title(parts)
+            return f"LAN · {name}" if name else "LAN-Titel"
     except (ValueError, AttributeError):
         pass
     return "Unbekannter Titel"
@@ -516,8 +546,12 @@ class TitleResolver:
     def resolve(self, url):
         title = None
         try:
-            host = urlsplit(url).hostname
-            if host and (host == "bandcamp.com" or host.endswith(".bandcamp.com")):
+            parts = urlsplit(url)
+            host = parts.hostname
+            if _is_lan_audio_url(parts):
+                # Never send private LAN URLs to public oEmbed endpoints.
+                title = _lan_url_title(parts)
+            elif host and (host == "bandcamp.com" or host.endswith(".bandcamp.com")):
                 # Bandcamp has no usable oEmbed here; the title is in og:title.
                 request = Request(url, headers=bandcamp_headers(self.cookie_file))
                 with self.opener.open(request, timeout=4) as response:
@@ -529,7 +563,7 @@ class TitleResolver:
                         value = re.sub(r",\s*by(?:\s+.*)?$", "", value)
                         title = value[:300] or None
             else:
-                endpoint = "https://soundcloud.com/oembed" if host.endswith("soundcloud.com") else "https://www.youtube.com/oembed"
+                endpoint = "https://soundcloud.com/oembed" if host == "soundcloud.com" or host.endswith(".soundcloud.com") else "https://www.youtube.com/oembed"
                 request = Request(endpoint + "?" + urlencode({"url": url, "format": "json"}), headers={"User-Agent": "musicbox/1.0"})
                 with self.opener.open(request, timeout=4) as response:
                     data = response.read(65537)
@@ -547,6 +581,32 @@ class TitleResolver:
                 while len(self.cache) > 200:
                     self.cache.popitem(last=False)
 
+def _is_lan_audio_url(url):
+    if url.scheme != "http" or url.username is not None or url.password is not None:
+        return False
+    if not url.path or url.path == "/" or not url.path.lower().endswith(LAN_AUDIO_SUFFIXES):
+        return False
+    try:
+        port = url.port
+        address = ipaddress.ip_address(url.hostname or "")
+    except ValueError:
+        return False
+    if port is not None and not 1 <= port <= 65535:
+        return False
+    return any(address.version == network.version and address in network
+               for network in LAN_HTTP_NETWORKS)
+
+
+def _lan_url_title(parts):
+    name = unquote(parts.path.rsplit("/", 1)[-1])
+    lowered = name.lower()
+    for suffix in LAN_AUDIO_SUFFIXES:
+        if lowered.endswith(suffix):
+            name = name[: -len(suffix)]
+            break
+    return " ".join(name.replace("-", " ").replace("_", " ").split())[:300] or None
+
+
 def valid_url(value):
     if not isinstance(value, str) or not value or len(value) > 4096:
         return False
@@ -563,12 +623,15 @@ def valid_url(value):
             if url.path not in {"/watch", "/playlist"} and not url.path.startswith(("/shorts/", "/live/", "/embed/")):
                 return False
         return (
-            url.scheme == "https"
-            and (url.hostname in ALLOWED_HOSTS or is_bandcamp)
-            and url.port in (None, 443)
-            and url.username is None
-            and url.password is None
-            and bool(url.path and url.path != "/")
+            (
+                url.scheme == "https"
+                and (url.hostname in ALLOWED_HOSTS or is_bandcamp)
+                and url.port in (None, 443)
+                and url.username is None
+                and url.password is None
+                and bool(url.path and url.path != "/")
+            )
+            or _is_lan_audio_url(url)
         )
     except ValueError:
         return False
@@ -587,7 +650,7 @@ def track_url(value):
     path = parts.path.strip("/").split("/")
     if parts.hostname in {"youtu.be", "www.youtu.be"}:
         video = path[0] if len(path) == 1 else ""
-    elif parts.hostname.endswith("soundcloud.com"):
+    elif parts.hostname == "soundcloud.com" or parts.hostname.endswith(".soundcloud.com"):
         if parts.hostname != "on.soundcloud.com" and len(path) == 2 and all(path):
             return "https://soundcloud.com/" + "/".join(path)
         return None
@@ -898,6 +961,7 @@ class Autoplay:
         self.search = search
         self.queue_store = queue_store
         self.on_connect = None
+        self.on_track_start = None
         self.enabled = False
         self.shuffle_state = None  # shared dict owned by make_handler, if any
         self.track = None
@@ -947,6 +1011,8 @@ class Autoplay:
             if kind == "start-file":
                 self.track = self.finished = None
                 self._snapshot()  # natural track change: persist from the new current on
+                if self.on_track_start is not None:
+                    self.on_track_start(event.get("playlist_entry_id"))
             elif kind == "file-loaded":
                 playlist = self.player("get_property", "playlist") or []
                 entry = next((item for item in playlist if item.get("current")), None)
@@ -977,6 +1043,8 @@ class Autoplay:
             with self.lock:
                 if self.finished is not finished or not self.exhausted_playlist(entry_id):
                     return
+            if _is_lan_audio_url(urlsplit(url)):
+                return  # No meaningful public search to continue a LAN file with.
             hostname = urlsplit(url).hostname or ""
             source = "bandcamp" if _source_matches("bandcamp", hostname) else "soundcloud" if _source_matches("soundcloud", hostname) else "youtube"
             # Prefer the artist when the player title has the usual Artist - Track form.
@@ -1017,8 +1085,59 @@ def make_handler(socket_path, html, live_html=None, *, monitor_player=False, eq_
     # defaults, so the restart action resets this back to initial_eq below.
     initial_eq = valid_eq_state(eq_defaults) if eq_defaults is not None else valid_eq_state(EQ_DEFAULTS)
     eq_state = {"state": initial_eq}
+    # Auto-gain: after ~5 s of a track, boost quiet titles gently (once per
+    # track, reset on track change). Measured on the pre-volume astats RMS
+    # with any previously applied boost removed by the track reset.
+    autogain_state = {"enabled": True, "db": 0.0, "track_id": None, "power": 0.0, "samples": 0, "applied": False}
+
+    def autogain_reset(track_id):
+        autogain_state.update(track_id=track_id, power=0.0, samples=0, applied=False)
+        if autogain_state["db"] != 0.0:
+            autogain_state["db"] = 0.0
+            mpv_command(socket_path, ["set_property", "af", eq_lavfi(eq_state["state"], 0.0)])
+
+    def autogain_loop():
+        while True:
+            time.sleep(0.5)
+            try:
+                if not autogain_state["enabled"] or autogain_state["applied"]:
+                    continue
+                track = autoplay.track
+                if not track or track[0] != autogain_state["track_id"]:
+                    continue
+                if mpv_command(socket_path, ["get_property", "pause"]) or mpv_command(socket_path, ["get_property", "idle-active"]):
+                    continue
+                raw = mpv_command(socket_path, ["get_property", "af-metadata/meter"])
+                if not isinstance(raw, dict):
+                    continue
+                powers = []
+                for ch in (1, 2):
+                    level = _dbfs(raw, f"lavfi.astats.{ch}.RMS_level", 0.0)
+                    if level is not None and level > -55:
+                        powers.append(10 ** (level / 10))
+                if not powers:
+                    continue
+                autogain_state["power"] += sum(powers) / len(powers)
+                autogain_state["samples"] += 1
+                if autogain_state["samples"] < 10:
+                    continue
+                mean_db = 10 * math.log10(autogain_state["power"] / autogain_state["samples"])
+                boost = autogain_boost(mean_db)
+                if boost < 1.0:
+                    continue
+                with player_lock:
+                    if autogain_state["track_id"] != track[0] or autogain_state["applied"] or not autogain_state["enabled"]:
+                        continue
+                    autogain_state["db"] = boost
+                    autogain_state["applied"] = True
+                    mpv_command(socket_path, ["set_property", "af", eq_lavfi(eq_state["state"], boost)])
+            except (OSError, ValueError):
+                pass
+
+    autoplay.on_track_start = autogain_reset
     if monitor_player:
         threading.Thread(target=autoplay.monitor, name="musicbox-autoplay", daemon=True).start()
+        threading.Thread(target=autogain_loop, name="musicbox-autogain", daemon=True).start()
         if queue_store is not None:
             def save_queue_periodically():
                 # Position/pause drift between events and control actions, so a
@@ -1104,6 +1223,12 @@ def make_handler(socket_path, html, live_html=None, *, monitor_player=False, eq_
                 if conn is None:
                     last_body, since_send = None, 0
                     while True:
+                        try:
+                            readable, _, _ = select.select([self.connection], [], [], 0)
+                            if readable and not self.connection.recv(1, socket.MSG_PEEK):
+                                break  # client went away
+                        except (OSError, ValueError):
+                            break
                         with player_lock:
                             paused, idle, volume = prop("pause"), prop("idle-active"), prop("volume")
                             raw_meter = prop("af-metadata/meter")
@@ -1112,6 +1237,7 @@ def make_handler(socket_path, html, live_html=None, *, monitor_player=False, eq_
                                 "meter": meter,
                                 "clip": clip_from(meter),
                                 "rta": rta_from(raw_meter, volume, paused, idle),
+                                "autogain": {"enabled": autogain_state["enabled"], "db": autogain_state["db"]},
                                 "volume": volume,
                                 "paused": paused,
                                 "idle": idle,
@@ -1143,6 +1269,7 @@ def make_handler(socket_path, html, live_html=None, *, monitor_player=False, eq_
                             "meter": meter,
                             "clip": clip_from(meter),
                             "rta": rta_from(cache["raw"], cache["volume"], cache["paused"], cache["idle"]),
+                            "autogain": {"enabled": autogain_state["enabled"], "db": autogain_state["db"]},
                             "volume": cache["volume"],
                             "paused": cache["paused"],
                             "idle": cache["idle"],
@@ -1239,7 +1366,8 @@ def make_handler(socket_path, html, live_html=None, *, monitor_player=False, eq_
                         raw_meter = prop("af-metadata/meter")
                         meter = meter_from(raw_meter, volume, paused, idle)
                         rta = rta_from(raw_meter, volume, paused, idle)
-                    return self.respond(200, {"meter": meter, "clip": clip_from(meter), "rta": rta})
+                    return self.respond(200, {"meter": meter, "clip": clip_from(meter), "rta": rta,
+                                             "autogain": {"enabled": autogain_state["enabled"], "db": autogain_state["db"]}})
                 except (OSError, json.JSONDecodeError):
                     return self.respond(503, {"error": "Player nicht erreichbar"})
             if self.path != "/api/status":
@@ -1276,6 +1404,7 @@ def make_handler(socket_path, html, live_html=None, *, monitor_player=False, eq_
                         "meter": meter_value,
                         "clip": clip_from(meter_value),
                         "rta": rta_from(raw_meter, volume, paused, idle),
+                        "autogain": {"enabled": autogain_state["enabled"], "db": autogain_state["db"]},
                     }
                 exhausted = current < 0 and state["idle"] is True
                 state["items"] = [
@@ -1312,7 +1441,7 @@ def make_handler(socket_path, html, live_html=None, *, monitor_player=False, eq_
                 if action in ("play", "queue"):
                     url = request.get("url")
                     if not valid_url(url):
-                        raise ValueError("Nur öffentliche HTTPS-Links von YouTube oder SoundCloud")
+                        raise ValueError("Nur HTTPS-Links von YouTube, SoundCloud oder Bandcamp sowie LAN-Audiodateien (http://private-IP/...mp3)")
                     command = ["loadfile", url, "replace" if action == "play" else "append-play"]
                 elif action == "pause":
                     command = ["cycle", "pause"]
@@ -1332,6 +1461,10 @@ def make_handler(socket_path, html, live_html=None, *, monitor_player=False, eq_
                     if type(request.get("value")) is not bool:
                         raise ValueError("Ungültiger Shuffle-Wert")
                     command = None
+                elif action == "autogain":
+                    if type(request.get("value")) is not bool:
+                        raise ValueError("Ungültiger Auto-Gain-Wert")
+                    command = None
                 elif action == "restart":
                     command = None
                 elif action == "volume":
@@ -1342,8 +1475,10 @@ def make_handler(socket_path, html, live_html=None, *, monitor_player=False, eq_
                 elif action == "eq":
                     # Strict validation is the only guard: mpv accepts a broken
                     # lavfi graph with "success" and then plays unfiltered.
+                    # The af command is built under player_lock below so the
+                    # autogain boost is current, not a pre-lock snapshot.
                     new_eq = valid_eq_state(request.get("value"))
-                    command = ["set_property", "af", eq_lavfi(new_eq)]
+                    command = None
                 elif action in ("play-item", "remove-item", "move-up", "move-down", "seek"):
                     command = None  # Validated against live player state under the lock below.
                 else:
@@ -1362,6 +1497,7 @@ def make_handler(socket_path, html, live_html=None, *, monitor_player=False, eq_
                     with player_lock:
                         autoplay.track = autoplay.finished = None
                     eq_state["state"] = valid_eq_state(initial_eq)  # player reloads the Nix --af defaults
+                    autogain_state.update(db=0.0, track_id=None, power=0.0, samples=0, applied=False)
                     if queue_store is not None:
                         # The monitor's reconnect hook retries this if the fresh
                         # player's socket is not up yet.
@@ -1372,6 +1508,13 @@ def make_handler(socket_path, html, live_html=None, *, monitor_player=False, eq_
                         autoplay.enabled = request["value"]
                         if not autoplay.enabled:
                             autoplay.finished = None
+                    if action == "autogain":
+                        autogain_state["enabled"] = request["value"]
+                        if not autogain_state["enabled"]:
+                            # Clear applied too, otherwise re-enabling can
+                            # never boost the current track again.
+                            autogain_state.update(db=0.0, applied=False, power=0.0, samples=0)
+                            mpv_command(socket_path, ["set_property", "af", eq_lavfi(eq_state["state"], 0.0)])
                     was_idle = action == "queue" and mpv_command(socket_path, ["get_property", "idle-active"])
                     if action == "shuffle":
                         playlist = mpv_command(socket_path, ["get_property", "playlist"]) or []
@@ -1447,6 +1590,8 @@ def make_handler(socket_path, html, live_html=None, *, monitor_player=False, eq_
                             if index <= current or index + 1 >= len(playlist):
                                 raise ValueError("Titel kann nicht weiter nach unten")
                             command = ["playlist-move", index + 1, index]
+                    if action == "eq":
+                        command = ["set_property", "af", eq_lavfi(new_eq, autogain_state["db"])]
                     if command is not None:
                         mpv_command(socket_path, command)
                     if action == "eq":
