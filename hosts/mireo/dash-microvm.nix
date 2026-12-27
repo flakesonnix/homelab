@@ -176,7 +176,7 @@ in
                 {
                   OpenClaw = {
                     icon = "mdi-shield-half-full";
-                    href = "http://openclaw.home.arpa:18789/";
+                    href = "https://openclaw.home.arpa/";
                     description = "Agent Gateway (Token) · Host-Ollama GTX 1070";
                   };
                 }

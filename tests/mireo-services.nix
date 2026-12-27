@@ -425,6 +425,7 @@ assert lib.all (name: builtins.elem "${name}.home.arpa" dnsHosts.${serviceNames.
 );
 assert builtins.elem "mireo.home.arpa" dnsHosts."10.8.0.1";
 assert builtins.elem "fxsync.home.arpa" dnsHosts."10.8.0.1";
+assert builtins.elem "openclaw.home.arpa" dnsHosts."10.8.0.1";
 # dnsmasq must emit one DHCP reservation per IP (it aborts on duplicate
 # dhcp-host IPs, taking LAN DNS down).
 assert

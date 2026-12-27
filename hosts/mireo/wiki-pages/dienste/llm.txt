@@ -22,7 +22,7 @@ Upstream-Agent-Gateway (''openclaw/openclaw'', Token-Auth) — bewusst einfach s
 
   * Inferenz prüfen: ''curl 10.8.0.1:11434/api/ps'' (GPU-Auslastung) bzw. ''nvidia-smi'' auf mireo.
   * nanobot WebUI: ''https://nanobot.home.arpa'' (Token-Flow über ''/auth/token'').
-  * OpenClaw: per SSH in den Gast, dann ''openclaw agent'' / ''openclaw tui'' (Gateway läuft als eigener Dienst).
+  * OpenClaw: ''https://openclaw.home.arpa'' (Host-Caddy + LDAP-Guard, danach Gateway-Token) oder per SSH in den Gast: ''openclaw agent'' / ''openclaw tui''.
   * Modellwechsel = Host-Ollama ''ollama pull <modell>'' + Config in beiden Gästen anpassen (''modelPresets''/ollamaModel).
 
 Quellen: ''hosts/mireo/gpu.nix'', ''hosts/mireo/nanobot-microvm.nix'', ''hosts/mireo/openclaw-microvm.nix'', ''pkgs/nanobot/default.nix''.

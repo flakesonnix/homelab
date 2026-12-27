@@ -35,9 +35,16 @@ assert builtins.any (
   v: v.image == "openclaw-data.img" && v.mountPoint == "/var/lib/openclaw" && v.size == 4096
 ) guest.microvm.volumes;
 assert guest.users.users.openclaw.isSystemUser;
-# DNS/DHCP come from vm-ips.nix (= 10.8.0.38).
-assert builtins.elem "openclaw.home.arpa,openclaw,10.8.0.38,fd00:cafe:1::38"
+# DNS terminates on the host (.1): Caddy reverse proxy + ldap-guard
+# in front (dhcp-host reservation still pins the guest IP .38).
+assert builtins.elem "openclaw.home.arpa,openclaw,10.8.0.1,fd00:cafe:1::1"
   host.services.dnsmasq.settings.host-record;
+assert lib.hasInfix "forward_auth 127.0.0.1:9099"
+  host.services.caddy.virtualHosts."https://openclaw.home.arpa".extraConfig;
+assert lib.hasInfix "reverse_proxy 10.8.0.38:18789"
+  host.services.caddy.virtualHosts."https://openclaw.home.arpa".extraConfig;
+assert lib.hasInfix "\"https://openclaw.home.arpa\""
+  guest.environment.etc."openclaw/openclaw.json".text;
 # Gateway service: token from the first-boot generated env file, config
 # from the writable volume copy installed by openclaw-setup.
 assert lib.hasInfix "openclaw gateway run"

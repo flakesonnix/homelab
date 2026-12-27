@@ -3,7 +3,9 @@
 # at 10.8.0.1:11434 over br0 (the host firewall already allows 11434
 # there). No messaging channels are configured — Control UI/TUI only;
 # channels are added later via the writable config in the data volume.
-# Dashboard: http://openclaw.home.arpa:18789 (token auth).
+# Dashboard: https://openclaw.home.arpa via host Caddy (ldap-guard +
+# token auth; DNS terminates on mireo .1), direct :18789 on the guest
+# also works with the token.
 #
 # Known issues (verified live 2026-12-14, still open 2026-12-27):
 # - Control UI returns 503 "assets could not be prepared": the nixpkgs
@@ -79,11 +81,15 @@ let
       };
       # bind=lan only seeds localhost origins by default (gateway log
       # 2026-12-14); the dashboard is opened from LAN browsers, so allow
-      # the VM's own names explicitly.
+      # the VM's own names explicitly. The https origin is the host
+      # Caddy reverse proxy (settings.nix, ldap-guard in front).
       controlUi.allowedOrigins = [
+        "https://openclaw.home.arpa"
         "http://openclaw.home.arpa:18789"
         "http://${vmIp}:18789"
       ];
+      # Caddy on mireo (.1) is the only proxy in front of the gateway.
+      trustedProxies = [ "10.8.0.1" ];
     };
     models.providers.ollama = {
       # Native Ollama API (no /v1 — that breaks tool calling, see

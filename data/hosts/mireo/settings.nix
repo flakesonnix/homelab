@@ -315,6 +315,8 @@ in
           # the Remote-* headers their guests trust.
           wiki = "10.8.0.1";
           paperless = "10.8.0.1";
+          # openclaw: same host-terminated pattern (Caddy + ldap-guard).
+          openclaw = "10.8.0.1";
           # Static apt repo for the public lucy-ca .deb (host Caddy vhost).
           apt = "10.8.0.1";
           music = "10.8.0.1";
@@ -498,9 +500,9 @@ in
   # AdGuard normally maps VM names directly to their guest IPs. Keep the
   # HTTPS service names on Caddy's host in this resolver as well.
   # Host-terminated set (must match the dnsmasq staticHosts overrides
-  # above): fxsync, attic, pocket-id, woodpecker, wiki, paperless.
-  # Missing one here silently breaks LAN HTTPS on the primary
-  # (AdGuard) resolver.
+  # above): fxsync, attic, pocket-id, woodpecker, wiki, paperless,
+  # openclaw. Missing one here silently breaks LAN HTTPS on the
+  # primary (AdGuard) resolver.
   microvm.vms.dns.config.networking.hosts = {
     "10.8.0.198" = [
       "lexmark.home.arpa"
@@ -518,6 +520,8 @@ in
     "fd00:cafe:1::36" = lib.mkForce [ ];
     "10.8.0.22" = lib.mkForce [ ];
     "fd00:cafe:1::22" = lib.mkForce [ ];
+    "10.8.0.38" = lib.mkForce [ ];
+    "fd00:cafe:1::38" = lib.mkForce [ ];
     "10.8.0.1" = [
       "fxsync.home.arpa"
       "fxsync"
@@ -531,6 +535,8 @@ in
       "wiki"
       "paperless.home.arpa"
       "paperless"
+      "openclaw.home.arpa"
+      "openclaw"
     ];
     "fd00:cafe:1::1" = [
       "fxsync.home.arpa"
@@ -545,6 +551,8 @@ in
       "wiki"
       "paperless.home.arpa"
       "paperless"
+      "openclaw.home.arpa"
+      "openclaw"
     ];
   };
 
@@ -819,6 +827,28 @@ in
                 copy_headers Remote-User
               }
               reverse_proxy ${(import ../../../hosts/mireo/vm-ips.nix).nanobot}:8765 {
+                header_up -Remote-User
+                header_up -X-Forwarded-User
+                header_up -X-Auth-Request-User
+              }
+            }
+          '';
+          # OpenClaw gateway: TLS reverse proxy + LDAP guard in front
+          # (nanobot pattern; the app's own token auth still applies
+          # after). Direct :18789 on the guest stays reachable on the
+          # bridge — this vhost is the guarded front door.
+          "http://openclaw.home.arpa".extraConfig = "redir https://openclaw.home.arpa{uri} 308";
+          "https://openclaw.home.arpa".extraConfig = ''
+            tls ${certs.wildcardCertPath} ${certs.wildcardKeyPath}
+            route {
+              request_header -Remote-User
+              request_header -X-Forwarded-User
+              request_header -X-Auth-Request-User
+              forward_auth 127.0.0.1:9099 {
+                uri /auth
+                copy_headers Remote-User
+              }
+              reverse_proxy ${vmIps.openclaw}:18789 {
                 header_up -Remote-User
                 header_up -X-Forwarded-User
                 header_up -X-Auth-Request-User
