@@ -1,4 +1,9 @@
-{ config, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   inherit (import ../../lib/secret-keys.nix pkgs) mkKeyGenService;
   dashboard = builtins.toJSON {
@@ -523,6 +528,735 @@ let
     uid = "mireo-router";
     version = 1;
   };
+
+  # --- Extended monitoring: every VM (node_exporter, hosts/mireo/
+  # microvm-base.nix) + physical LAN devices via blackbox probes.
+  # Physical devices have no agent, so reachability/latency/service
+  # checks come from blackbox_exporter in this guest; the node jobs
+  # only cover hosts we control (mireo, p53, all microVMs incl. this
+  # grafana guest). ntfy is a DNS alias on the communication guest
+  # (.23, see vm-ips.nix) and is not a scrape target of its own.
+  vmIps = import ./vm-ips.nix;
+  nodeVmIps = builtins.removeAttrs vmIps [ "ntfy" ];
+
+  physicalDevices = [
+    {
+      name = "mireo";
+      ip = "10.8.0.1";
+      role = "router";
+    }
+    {
+      name = "p53";
+      ip = "10.8.0.176"; # DHCP reservation in mireo settings.nix
+      role = "laptop";
+    }
+    {
+      name = "smolkitten";
+      ip = "10.8.0.122"; # DHCP reservation in mireo settings.nix
+      role = "workstation";
+    }
+    {
+      name = "ff-bb";
+      ip = "10.8.0.193"; # Freifunk box (DHCP reservation, settings.nix)
+      role = "freifunk";
+    }
+    {
+      name = "ap515";
+      ip = "10.8.0.141"; # Aruba AP515 (lucy.services.ap515)
+      role = "access-point";
+    }
+    {
+      name = "lexmark";
+      ip = "10.8.0.198"; # Lexmark MX410de printer
+      role = "printer";
+    }
+    {
+      name = "fritzbox";
+      ip = "192.168.178.1"; # upstream WAN gateway
+      role = "wan-gateway";
+    }
+  ];
+
+  icmpTargets =
+    physicalDevices
+    ++ (lib.mapAttrsToList (name: ip: {
+      inherit name ip;
+      role = "vm";
+    }) nodeVmIps);
+
+  tcpTargets =
+    (lib.mapAttrsToList (name: ip: {
+      inherit name ip;
+      port = 22;
+      role = "vm";
+    }) nodeVmIps)
+    ++ [
+      {
+        name = "mireo";
+        ip = "10.8.0.1";
+        port = 22;
+        role = "router";
+      }
+      {
+        name = "p53";
+        ip = "10.8.0.176";
+        port = 22;
+        role = "laptop";
+      }
+      {
+        name = "smolkitten";
+        ip = "10.8.0.122";
+        port = 22;
+        role = "workstation";
+      }
+      {
+        name = "smolkitten";
+        ip = "10.8.0.122";
+        port = 2049; # NFS (smolkitten pool)
+        role = "workstation";
+      }
+      {
+        name = "smolkitten";
+        ip = "10.8.0.122";
+        port = 9090; # Cockpit
+        role = "workstation";
+      }
+      {
+        name = "ff-bb";
+        ip = "10.8.0.193";
+        port = 22;
+        role = "freifunk";
+      }
+      {
+        name = "ap515";
+        ip = "10.8.0.141";
+        port = 4343; # Aruba Instant management
+        role = "access-point";
+      }
+      {
+        name = "lexmark";
+        ip = "10.8.0.198";
+        port = 631; # IPP
+        role = "printer";
+      }
+      {
+        name = "cups";
+        ip = vmIps.cups;
+        port = 631;
+        role = "print-server";
+      }
+      {
+        name = "fritzbox";
+        ip = "192.168.178.1";
+        port = 443;
+        role = "wan-gateway";
+      }
+      {
+        name = "grafana";
+        ip = "127.0.0.1";
+        port = 3000;
+        role = "monitoring";
+      }
+      {
+        name = "grafana";
+        ip = "127.0.0.1";
+        port = 9090;
+        role = "monitoring";
+      }
+    ];
+
+  httpTargets = [
+    {
+      name = "ff-bb";
+      url = "https://10.8.0.193/";
+      role = "freifunk";
+    }
+    {
+      name = "lexmark";
+      url = "http://10.8.0.198/";
+      role = "printer";
+    }
+    {
+      name = "ap515";
+      url = "https://10.8.0.141:4343/";
+      role = "access-point";
+    }
+    {
+      name = "cups";
+      url = "http://${vmIps.cups}:631/";
+      role = "print-server";
+    }
+    {
+      name = "fritzbox";
+      url = "https://192.168.178.1/";
+      role = "wan-gateway";
+    }
+    {
+      name = "smolkitten";
+      url = "https://10.8.0.122:9090/";
+      role = "workstation"; # Cockpit
+    }
+  ];
+
+  blackboxRelabel = [
+    {
+      source_labels = [ "__address__" ];
+      target_label = "__param_target";
+    }
+    {
+      target_label = "__address__";
+      replacement = "127.0.0.1:9115";
+    }
+  ];
+
+  blackboxConfigFile = (pkgs.formats.yaml { }).generate "blackbox-exporter.yaml" {
+    modules = {
+      icmp = {
+        prober = "icmp";
+        timeout = "5s";
+      };
+      tcp = {
+        prober = "tcp";
+        timeout = "5s";
+      };
+      http = {
+        prober = "http";
+        timeout = "5s";
+        http = {
+          method = "GET";
+          valid_status_codes = [
+            200
+            301
+            302
+            303
+            307
+            308
+          ];
+          tls_config.insecure_skip_verify = true;
+        };
+      };
+    };
+  };
+
+  # --- Dashboard helpers (schemaVersion 39, same shape as `dashboard`) ---
+  ds = {
+    type = "prometheus";
+    uid = "prometheus";
+  };
+
+  statPanel =
+    {
+      id,
+      title,
+      expr,
+      x,
+      y,
+      w ? 6,
+      h ? 4,
+      unit ? "none",
+      thresholds ? null,
+    }:
+    {
+      datasource = ds;
+      inherit id title;
+      type = "stat";
+      gridPos = {
+        inherit
+          x
+          y
+          w
+          h
+          ;
+      };
+      fieldConfig.defaults = {
+        color.mode = "thresholds";
+        inherit unit;
+        thresholds =
+          if thresholds == null then
+            {
+              mode = "absolute";
+              steps = [
+                {
+                  color = "blue";
+                  value = null;
+                }
+              ];
+            }
+          else
+            thresholds;
+      };
+      options = {
+        colorMode = "value";
+        graphMode = "area";
+        justifyMode = "auto";
+        orientation = "auto";
+        reduceOptions = {
+          calcs = [ "lastNotNull" ];
+          fields = "";
+          values = false;
+        };
+      };
+      targets = [
+        {
+          inherit expr;
+          refId = "A";
+        }
+      ];
+    };
+
+  tsPanel =
+    {
+      id,
+      title,
+      targets,
+      x,
+      y,
+      w ? 12,
+      h ? 8,
+      unit ? "none",
+    }:
+    {
+      datasource = ds;
+      inherit id title;
+      type = "timeseries";
+      gridPos = {
+        inherit
+          x
+          y
+          w
+          h
+          ;
+      };
+      fieldConfig.defaults = {
+        color.mode = "palette-classic";
+        inherit unit;
+      };
+      options.legend = {
+        displayMode = "list";
+        placement = "bottom";
+      };
+      targets = lib.imap0 (i: t: t // { refId = builtins.elemAt [ "A" "B" "C" "D" ] i; }) targets;
+    };
+
+  tablePanel =
+    {
+      id,
+      title,
+      expr,
+      x,
+      y,
+      w ? 12,
+      h ? 10,
+    }:
+    {
+      datasource = ds;
+      inherit id title;
+      type = "table";
+      gridPos = {
+        inherit
+          x
+          y
+          w
+          h
+          ;
+      };
+      fieldConfig.defaults = {
+        color.mode = "thresholds";
+        custom = {
+          align = "left";
+          filterable = false;
+          inspect = false;
+        };
+        mappings = [ ];
+        thresholds = {
+          mode = "absolute";
+          steps = [
+            {
+              color = "green";
+              value = null;
+            }
+          ];
+        };
+      };
+      options.showHeader = true;
+      targets = [
+        {
+          inherit expr;
+          format = "table";
+          instant = true;
+          refId = "A";
+        }
+      ];
+    };
+
+  rowPanel =
+    {
+      id,
+      title,
+      y,
+    }:
+    {
+      inherit id title;
+      type = "row";
+      collapsed = false;
+      gridPos = {
+        h = 1;
+        w = 24;
+        x = 0;
+        inherit y;
+      };
+      panels = [ ];
+    };
+
+  mkDashboard =
+    {
+      uid,
+      title,
+      tags,
+      panels,
+    }:
+    {
+      annotations.list = [ ];
+      editable = true;
+      graphTooltip = 1;
+      id = null;
+      links = [ ];
+      liveNow = false;
+      inherit
+        panels
+        tags
+        title
+        uid
+        ;
+      refresh = "30s";
+      schemaVersion = 39;
+      style = "dark";
+      templating.list = [ ];
+      time = {
+        from = "now-6h";
+        to = "now";
+      };
+      timepicker = { };
+      timezone = "browser";
+      version = 1;
+    };
+
+  upDownThresholds = {
+    mode = "absolute";
+    steps = [
+      {
+        color = "green";
+        value = null;
+      }
+      {
+        color = "orange";
+        value = 1;
+      }
+      {
+        color = "red";
+        value = 3;
+      }
+    ];
+  };
+
+  icmpUpThresholds = {
+    mode = "absolute";
+    steps = [
+      {
+        color = "red";
+        value = null;
+      }
+      {
+        color = "green";
+        value = 1;
+      }
+    ];
+  };
+
+  hostsDashboard = mkDashboard {
+    uid = "homelab-hosts";
+    title = "Homelab Hosts & VMs";
+    tags = [
+      "hosts"
+      "vms"
+      "prometheus"
+    ];
+    panels = [
+      (rowPanel {
+        id = 1;
+        title = "Übersicht";
+        y = 0;
+      })
+      (statPanel {
+        id = 2;
+        title = "Node-Targets down";
+        expr = "sum(up{job=~\"router|hosts|vms\"} == 0)";
+        x = 0;
+        y = 1;
+        thresholds = upDownThresholds;
+      })
+      (statPanel {
+        id = 3;
+        title = "Node-Targets up";
+        expr = "sum(up{job=~\"router|hosts|vms\"})";
+        x = 6;
+        y = 1;
+      })
+      (statPanel {
+        id = 4;
+        title = "ICMP-Ziele down";
+        expr = "sum(probe_success{job=\"blackbox-icmp\"} == 0)";
+        x = 12;
+        y = 1;
+        thresholds = upDownThresholds;
+      })
+      (statPanel {
+        id = 5;
+        title = "ICMP-Ziele gesamt";
+        expr = "count(probe_success{job=\"blackbox-icmp\"})";
+        x = 18;
+        y = 1;
+      })
+      (rowPanel {
+        id = 6;
+        title = "Hostmetriken — alle VMs, Router (mireo) & p53 (node_exporter)";
+        y = 5;
+      })
+      (tsPanel {
+        id = 7;
+        title = "CPU % je Host";
+        unit = "percent";
+        x = 0;
+        y = 6;
+        targets = [
+          {
+            expr = "(1 - avg by (host) (rate(node_cpu_seconds_total{host!=\"\",mode=\"idle\"}[5m]))) * 100";
+            legendFormat = "{{host}}";
+          }
+        ];
+      })
+      (tsPanel {
+        id = 8;
+        title = "RAM % belegt je Host";
+        unit = "percent";
+        x = 12;
+        y = 6;
+        targets = [
+          {
+            expr = "(1 - (node_memory_MemAvailable_bytes{host!=\"\"} / node_memory_MemTotal_bytes{host!=\"\"})) * 100";
+            legendFormat = "{{host}}";
+          }
+        ];
+      })
+      (tsPanel {
+        id = 9;
+        title = "Disk % belegt (/) je Host";
+        unit = "percent";
+        x = 0;
+        y = 14;
+        targets = [
+          {
+            expr = "(1 - (node_filesystem_avail_bytes{host!=\"\",mountpoint=\"/\",fstype!~\"tmpfs|overlay\"} / node_filesystem_size_bytes{host!=\"\",mountpoint=\"/\",fstype!~\"tmpfs|overlay\"})) * 100";
+            legendFormat = "{{host}}";
+          }
+        ];
+      })
+      (tsPanel {
+        id = 10;
+        title = "Load (5m) je Host";
+        unit = "short";
+        x = 12;
+        y = 14;
+        targets = [
+          {
+            expr = "node_load5{host!=\"\"}";
+            legendFormat = "{{host}}";
+          }
+        ];
+      })
+      (tsPanel {
+        id = 11;
+        title = "Netzwerk RX/TX je Host";
+        unit = "Mbps";
+        x = 0;
+        y = 22;
+        w = 24;
+        targets = [
+          {
+            expr = "sum by (host) (rate(node_network_receive_bytes_total{host!=\"\",device!~\"lo|tailscale.*|br.*|vm.*|veth.*\"}[5m])) * 8 / 1000000";
+            legendFormat = "{{host}} RX";
+          }
+          {
+            expr = "sum by (host) (rate(node_network_transmit_bytes_total{host!=\"\",device!~\"lo|tailscale.*|br.*|vm.*|veth.*\"}[5m])) * 8 / 1000000";
+            legendFormat = "{{host}} TX";
+          }
+        ];
+      })
+      (rowPanel {
+        id = 12;
+        title = "Target-Status";
+        y = 30;
+      })
+      (tablePanel {
+        id = 13;
+        title = "node_exporter up je Host";
+        expr = "up{job=~\"router|hosts|vms\"}";
+        x = 0;
+        y = 31;
+      })
+      (tablePanel {
+        id = 14;
+        title = "ICMP probe_success";
+        expr = "probe_success{job=\"blackbox-icmp\"}";
+        x = 12;
+        y = 31;
+      })
+    ];
+  };
+
+  networkDashboard = mkDashboard {
+    uid = "homelab-network";
+    title = "Homelab Netzwerk-Geräte";
+    tags = [
+      "network"
+      "blackbox"
+      "freifunk"
+      "printer"
+    ];
+    panels = [
+      (rowPanel {
+        id = 1;
+        title = "Physische Geräte (ICMP) — Freifunk, smolkitten, AP, Drucker, Gateway, Router";
+        y = 0;
+      })
+      (statPanel {
+        id = 2;
+        title = "ff-bb · Freifunk";
+        expr = "probe_success{job=\"blackbox-icmp\",instance=\"ff-bb\"}";
+        x = 0;
+        y = 1;
+        w = 4;
+        thresholds = icmpUpThresholds;
+      })
+      (statPanel {
+        id = 3;
+        title = "smolkitten";
+        expr = "probe_success{job=\"blackbox-icmp\",instance=\"smolkitten\"}";
+        x = 4;
+        y = 1;
+        w = 4;
+        thresholds = icmpUpThresholds;
+      })
+      (statPanel {
+        id = 4;
+        title = "ap515 · Access Point";
+        expr = "probe_success{job=\"blackbox-icmp\",instance=\"ap515\"}";
+        x = 8;
+        y = 1;
+        w = 4;
+        thresholds = icmpUpThresholds;
+      })
+      (statPanel {
+        id = 5;
+        title = "lexmark · Drucker";
+        expr = "probe_success{job=\"blackbox-icmp\",instance=\"lexmark\"}";
+        x = 12;
+        y = 1;
+        w = 4;
+        thresholds = icmpUpThresholds;
+      })
+      (statPanel {
+        id = 6;
+        title = "fritzbox · WAN-Gateway";
+        expr = "probe_success{job=\"blackbox-icmp\",instance=\"fritzbox\"}";
+        x = 16;
+        y = 1;
+        w = 4;
+        thresholds = icmpUpThresholds;
+      })
+      (statPanel {
+        id = 7;
+        title = "mireo · Router";
+        expr = "probe_success{job=\"blackbox-icmp\",instance=\"mireo\"}";
+        x = 20;
+        y = 1;
+        w = 4;
+        thresholds = icmpUpThresholds;
+      })
+      (rowPanel {
+        id = 8;
+        title = "ICMP-Latenz (alle Geräte & VMs)";
+        y = 5;
+      })
+      (tsPanel {
+        id = 9;
+        title = "ICMP Latenz ms";
+        unit = "ms";
+        x = 0;
+        y = 6;
+        w = 24;
+        targets = [
+          {
+            expr = "probe_duration_seconds{job=\"blackbox-icmp\"} * 1000";
+            legendFormat = "{{instance}}";
+          }
+        ];
+      })
+      (rowPanel {
+        id = 10;
+        title = "TCP-Dienste (SSH, IPP/Drucker, AP-Management, NFS, …)";
+        y = 14;
+      })
+      (tablePanel {
+        id = 11;
+        title = "TCP probe_success je Dienst";
+        expr = "probe_success{job=\"blackbox-tcp\"}";
+        x = 0;
+        y = 15;
+      })
+      (tsPanel {
+        id = 12;
+        title = "TCP Dauer ms je Dienst";
+        unit = "ms";
+        x = 12;
+        y = 15;
+        targets = [
+          {
+            expr = "probe_duration_seconds{job=\"blackbox-tcp\"} * 1000";
+            legendFormat = "{{instance}}:{{port}}";
+          }
+        ];
+      })
+      (rowPanel {
+        id = 13;
+        title = "HTTP-Dienste (Freifunk, Drucker, AP, CUPS, FritzBox)";
+        y = 25;
+      })
+      (tablePanel {
+        id = 14;
+        title = "HTTP Status Code";
+        expr = "probe_http_status_code{job=\"blackbox-http\"}";
+        x = 0;
+        y = 26;
+        h = 8;
+      })
+      (tsPanel {
+        id = 15;
+        title = "HTTP Dauer ms";
+        unit = "ms";
+        x = 12;
+        y = 26;
+        w = 12;
+        h = 8;
+        targets = [
+          {
+            expr = "probe_duration_seconds{job=\"blackbox-http\"} * 1000";
+            legendFormat = "{{instance}}";
+          }
+        ];
+      })
+    ];
+  };
 in
 {
   # Rendered LDAP config (bind password via sops placeholder, never
@@ -630,13 +1364,27 @@ in
         };
 
         environment.etc."grafana-dashboards/mireo-router.json".text = dashboard;
+        environment.etc."grafana-dashboards-network/hosts.json".text = builtins.toJSON hostsDashboard;
+        environment.etc."grafana-dashboards-network/network.json".text = builtins.toJSON networkDashboard;
 
+        # 1 GiB TSDB volume (see volumes above): bounded retention so the
+        # added per-VM/blackbox series cannot fill it. 30s scrapes keep
+        # resolution adequate for a homelab overview.
         services.prometheus = {
           enable = true;
           port = 9090;
+          retentionTime = "14d";
+          extraFlags = [ "--storage.tsdb.retention.size=800MB" ];
+          exporters.blackbox = {
+            enable = true;
+            port = 9115;
+            listenAddress = "127.0.0.1";
+            configFile = blackboxConfigFile;
+          };
           scrapeConfigs = [
             {
               job_name = "router";
+              scrape_interval = "30s";
               static_configs = [
                 {
                   targets = [ "10.8.0.1:9100" ];
@@ -649,8 +1397,11 @@ in
             }
             {
               job_name = "hosts";
+              scrape_interval = "30s";
               static_configs = [
                 {
+                  # DHCP-reserved in mireo settings.nix (p53 WLAN MAC);
+                  # a dynamic lease here silently breaks this target.
                   targets = [ "10.8.0.176:9100" ];
                   labels = {
                     instance = "p53";
@@ -658,6 +1409,64 @@ in
                   };
                 }
               ];
+            }
+            {
+              # Every microVM (nodeVmIps, incl. this grafana guest via
+              # its LAN IP). Exporter + source-restricted firewall rule:
+              # microvm-base.nix. Sleeping guests report `up == 0`.
+              job_name = "vms";
+              scrape_interval = "30s";
+              static_configs = lib.mapAttrsToList (name: ip: {
+                targets = [ "${ip}:9100" ];
+                labels = {
+                  instance = name;
+                  host = name;
+                  role = "vm";
+                };
+              }) nodeVmIps;
+            }
+            {
+              job_name = "blackbox-icmp";
+              scrape_interval = "30s";
+              params.module = [ "icmp" ];
+              static_configs = map (d: {
+                targets = [ d.ip ];
+                labels = {
+                  instance = d.name;
+                  host = d.name;
+                  role = d.role;
+                };
+              }) icmpTargets;
+              relabel_configs = blackboxRelabel;
+            }
+            {
+              job_name = "blackbox-tcp";
+              scrape_interval = "30s";
+              params.module = [ "tcp" ];
+              static_configs = map (d: {
+                targets = [ "${d.ip}:${toString d.port}" ];
+                labels = {
+                  instance = d.name;
+                  host = d.name;
+                  role = d.role;
+                  port = toString d.port;
+                };
+              }) tcpTargets;
+              relabel_configs = blackboxRelabel;
+            }
+            {
+              job_name = "blackbox-http";
+              scrape_interval = "30s";
+              params.module = [ "http" ];
+              static_configs = map (d: {
+                targets = [ d.url ];
+                labels = {
+                  instance = d.name;
+                  host = d.name;
+                  role = d.role;
+                };
+              }) httpTargets;
+              relabel_configs = blackboxRelabel;
             }
           ];
         };
@@ -727,6 +1536,15 @@ in
                   folder = "Router";
                   name = "router";
                   options.path = "/etc/grafana-dashboards";
+                  orgId = 1;
+                  type = "file";
+                }
+                {
+                  disableDeletion = false;
+                  editable = true;
+                  folder = "Netzwerk & Hosts";
+                  name = "network";
+                  options.path = "/etc/grafana-dashboards-network";
                   orgId = 1;
                   type = "file";
                 }

@@ -466,6 +466,17 @@ in
             "44:d4:37:8b:d8:69,10.8.0.193,ff-bb"
             # Physical Lexmark MX410de: keep CUPS independent of lease changes.
             "00:21:b7:9d:18:72,10.8.0.198,lexmark"
+            # p53 (WLAN): pin the long-standing Grafana scrape target
+            # (.176). Without the reservation p53 took dynamic leases
+            # (.108 seen 2026-12-28) and the node_exporter target went
+            # stale. Ethernet MAC f8:75:a4:7f:0e:dd is not reserved.
+            "94:e6:f7:f7:a4:95,10.8.0.176,p53"
+            # smolkitten workstation (NFS/SSH pool host): stable address
+            # for Grafana/blackbox probes (was a dynamic .122 lease).
+            "d0:50:99:95:7b:11,10.8.0.122,smolkitten"
+            # Aruba AP515 access point: management IP for probes
+            # (was coincidental dynamic .141; lucy.services.ap515).
+            "9c:8c:d8:c9:8c:ec,10.8.0.141,ap515"
           ];
         # iVentoy handles ProxyDHCP/TFTP; dnsmasq only assigns leases.
         # Everyone else gets dynamic addresses via DHCPv4/DHCPv6. dnsmasq
@@ -487,13 +498,20 @@ in
             "ff-bb.${lanDomain},ff-bb.home.arpa,ff-bb,10.8.0.193"
             # No invented IPv6 address for the physical printer.
             "lexmark.${lanDomain},lexmark.home.arpa,lexmark,10.8.0.198"
+            # Reserved physical clients (v4 only, same pattern as above):
+            # stable names for Grafana/netwatch regardless of lease state.
+            "p53.${lanDomain},p53.home.arpa,p53,10.8.0.176"
+            "smolkitten.${lanDomain},smolkitten.home.arpa,smolkitten,10.8.0.122"
+            "ap515.${lanDomain},ap515.home.arpa,ap515,10.8.0.141"
           ]
           # Do not override id.helianthus.jetzt: its public TLS certificate
           # lives on the VPS, while mireo only serves that host over HTTP.
           # Status page vanity name (points at the host Caddy redirect
           # vhost below, which routes to /status/homelab on the kuma
           # guest — same pattern as the other webUIs).
-          ++ [ "status.${lanDomain},status.home.arpa,status,10.8.0.1,fd00:cafe:1::1" ];
+          ++ [
+            "status.${lanDomain},status.home.arpa,status,10.8.0.1,fd00:cafe:1::1"
+          ];
         server = [
           "9.9.9.9"
           "1.1.1.1"
@@ -605,9 +623,9 @@ in
   # inventory (script: scripts/netwatch.py, module: netwatch.nix,
   # UI: https://netwatch.home.arpa). Static list = vm-ips guests minus
   # the ntfy alias reservation (.24 is unused; ntfy rides on matrix)
-  # plus host + the two reservation-only physical devices. Dynamic
-  # clients (p53 currently .108, phones, …) deliberately stay out —
-  # they arrive via leases/neigh/sweep under their real names.
+  # plus host + the reservation-only physical devices (ff-bb, lexmark,
+  # p53/smolkitten/ap515). Other dynamic clients (phones, …) deliberately
+  # stay out — they arrive via leases/neigh/sweep under their real names.
   services.netwatch = {
     enable = true;
     interface = "br0";
@@ -617,6 +635,10 @@ in
       mireo = "10.8.0.1";
       ff-bb = "10.8.0.193";
       lexmark = "10.8.0.198";
+      # DHCP-reserved physical clients (see dhcp-host above).
+      p53 = "10.8.0.176";
+      smolkitten = "10.8.0.122";
+      ap515 = "10.8.0.141";
     };
   };
 

@@ -659,6 +659,82 @@ assert
 assert (vm "grafana").services.grafana.settings.auth.login_maximum_lifetime_duration == "180d";
 assert !((vm "grafana").services.grafana.settings.auth.disable_login or false);
 assert !(vm "grafana").services.grafana.settings."auth.anonymous".enabled;
+# Extended monitoring: blackbox exporter + node job for every VM,
+# physical LAN devices (Freifunk, smolkitten, AP, printer, FritzBox)
+# via blackbox jobs, dashboards for hosts + network devices.
+assert (vm "grafana").services.prometheus.exporters.blackbox.enable;
+assert (vm "grafana").services.prometheus.exporters.blackbox.port == 9115;
+assert (vm "grafana").services.prometheus.retentionTime == "14d";
+assert (vm "grafana").environment.etc ? "grafana-dashboards-network/hosts.json";
+assert (vm "grafana").environment.etc ? "grafana-dashboards-network/network.json";
+assert
+  (builtins.fromJSON (vm "grafana").environment.etc."grafana-dashboards-network/hosts.json".text).uid
+  == "homelab-hosts";
+assert
+  (builtins.fromJSON (vm "grafana").environment.etc."grafana-dashboards-network/network.json".text)
+  .uid == "homelab-network";
+assert
+  let
+    jobs = (vm "grafana").services.prometheus.scrapeConfigs;
+    byName = name: lib.findFirst (c: c.job_name == name) { } jobs;
+    vmsJob = byName "vms";
+    icmpJob = byName "blackbox-icmp";
+    tcpJob = byName "blackbox-tcp";
+    httpJob = byName "blackbox-http";
+    tcpTargets = lib.concatMap (s: s.targets) tcpJob.static_configs;
+    inst = job: map (s: s.labels.instance) job.static_configs;
+  in
+  lib.all (job: byName job != { }) [
+    "router"
+    "hosts"
+    "vms"
+    "blackbox-icmp"
+    "blackbox-tcp"
+    "blackbox-http"
+  ]
+  &&
+    lib.length vmsJob.static_configs
+    == lib.length (lib.attrNames (builtins.removeAttrs (import ../hosts/mireo/vm-ips.nix) [ "ntfy" ]))
+  && lib.all (n: builtins.elem n (inst icmpJob)) [
+    "ff-bb"
+    "smolkitten"
+    "ap515"
+    "lexmark"
+    "fritzbox"
+    "mireo"
+    "p53"
+  ]
+  && lib.all (t: builtins.elem t tcpTargets) [
+    "10.8.0.141:4343"
+    "10.8.0.198:631"
+    "10.8.0.122:2049"
+    "10.8.0.122:9090"
+    "10.8.0.193:22"
+    "192.168.178.1:443"
+  ]
+  && lib.all (n: builtins.elem n (inst httpJob)) [
+    "ff-bb"
+    "lexmark"
+    "ap515"
+    "fritzbox"
+    "smolkitten"
+  ];
+# Every microVM guest exports node metrics, scrapable only from the
+# grafana guest (microvm-base.nix firewall rule).
+assert lib.all (name: (vm name).services.prometheus.exporters.node.enable) (
+  lib.attrNames host.microvm.vms
+);
+assert lib.all (
+  name:
+  lib.hasInfix "-s 10.8.0.2 --dport 9100 -j nixos-fw-accept" (vm name)
+  .networking.firewall.extraCommands
+) (lib.attrNames host.microvm.vms);
+# Stable DHCP reservations for the physical scrape/probe targets.
+assert lib.elem "94:e6:f7:f7:a4:95,10.8.0.176,p53" host.services.dnsmasq.settings.dhcp-host;
+assert lib.elem "d0:50:99:95:7b:11,10.8.0.122,smolkitten" host.services.dnsmasq.settings.dhcp-host;
+assert lib.elem "9c:8c:d8:c9:8c:ec,10.8.0.141,ap515" host.services.dnsmasq.settings.dhcp-host;
+assert lib.elem "ap515.intrnl.home.arpa,ap515.home.arpa,ap515,10.8.0.141"
+  host.services.dnsmasq.settings.host-record;
 assert lib.hasInfix "--enable-local-auth" host.systemd.services.uptime-kuma-sync.script;
 assert lib.any (
   r: lib.hasPrefix "auth.intrnl.home.arpa," r

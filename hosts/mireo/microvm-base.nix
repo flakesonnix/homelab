@@ -114,6 +114,21 @@ in
   # playback broken 2026-12-14..16). Measured cost: ~3M per guest.
   services.resolved.enable = true;
 
+  # Node metrics for the Grafana/Prometheus guest (10.8.0.2, vm-ips.nix):
+  # every microVM exports host metrics on its LAN address; the firewall
+  # rule below only accepts scrapes from the grafana guest itself (source
+  # 10.8.0.2 / fd00:cafe:1::2), never LAN-wide. The exporter binds the
+  # guest IPv4 only (ip argument), so it is not reachable on other
+  # interfaces. Sleeping guests (autostart=false) simply report no data.
+  services.prometheus.exporters.node = {
+    enable = true;
+    listenAddress = ip;
+  };
+  networking.firewall.extraCommands = ''
+    iptables -w -A nixos-fw -p tcp -s 10.8.0.2 --dport 9100 -j nixos-fw-accept
+    ip6tables -w -A nixos-fw -p tcp -s fd00:cafe:1::2 --dport 9100 -j nixos-fw-accept
+  '';
+
   systemd.network.enable = true;
   systemd.network.networks."20-lan" = {
     matchConfig.Type = "ether";
