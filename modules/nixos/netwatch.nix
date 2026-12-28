@@ -1,5 +1,6 @@
 /*
-  * netwatch: LAN inventory WebUI (scripts/netwatch.py, stdlib only)
+  * netwatch: cute router dashboard + LAN inventory WebUI
+  * (scripts/netwatch.py, stdlib only)
   *
   * Answers "which IPs are currently active/reachable in the LAN" on
   * mireo: periodic active sweep (ICMP ping + TCP 22/80/443 fallback)
@@ -114,7 +115,7 @@ in
     ];
 
     systemd.services.netwatch = {
-      description = "netwatch: LAN inventory (active IPs on br0)";
+      description = "netwatch: router dashboard + LAN inventory (active IPs on br0)";
       wantedBy = [ "multi-user.target" ];
       after = [
         "network-online.target"

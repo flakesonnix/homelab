@@ -83,7 +83,8 @@ pkgs.runCommand "netwatch-check"
     done
     curl -fs http://127.0.0.1:18911/api/hosts | grep -q '"hostname": "fixturehost"'
     curl -fs http://127.0.0.1:18911/api/hosts | grep -q '"online": false'
-    curl -fs http://127.0.0.1:18911/ | grep -q "Netzwerk-Übersicht"
+    curl -fs http://127.0.0.1:18911/ | grep -q "Geräte im Netz"
+    curl -fs http://127.0.0.1:18911/api/hosts | grep -q '"uptimeSec"'
     code=$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:18911/api/scan)
     test "$code" = 202
 
