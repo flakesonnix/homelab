@@ -1446,7 +1446,7 @@ in
                 labels = {
                   instance = d.name;
                   host = d.name;
-                  role = d.role;
+                  inherit (d) role;
                 };
               }) icmpTargets;
               relabel_configs = blackboxRelabel;
@@ -1461,7 +1461,7 @@ in
                 labels = {
                   instance = d.name;
                   host = d.name;
-                  role = d.role;
+                  inherit (d) role;
                   port = toString d.port;
                 };
               }) tcpTargets;
@@ -1477,7 +1477,7 @@ in
                 labels = {
                   instance = d.name;
                   host = d.name;
-                  role = d.role;
+                  inherit (d) role;
                 };
               }) httpTargets;
               relabel_configs = blackboxRelabel;
