@@ -60,7 +60,7 @@ assert lib.hasInfix "-s 10.8.0.1 --dport 5000 -j nixos-fw-accept"
   guest.networking.firewall.extraCommands;
 assert lib.hasInfix "-s fd00:cafe:1::1 --dport 5000 -j nixos-fw-accept"
   guest.networking.firewall.extraCommands;
-assert lib.elem "fxsync.home.arpa,fxsync,10.8.0.1,fd00:cafe:1::1"
+assert lib.elem "fxsync.intrnl.home.arpa,fxsync.home.arpa,fxsync,10.8.0.1,fd00:cafe:1::1"
   host.services.dnsmasq.settings.host-record;
 assert lib.elem "fxsync.home.arpa" host.microvm.vms.dns.config.config.networking.hosts."10.8.0.1";
 assert lib.elem "fxsync.home.arpa"

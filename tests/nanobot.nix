@@ -36,7 +36,7 @@ assert guest.users.users.nanobot.isSystemUser;
 # DNS: nanobot.home.arpa resolves to mireo (.1) via the sso-web native
 # loginHosts override — Caddy terminates TLS there and proxies to the
 # guest (vm-ips .39); the guest's own address stays DHCP-reserved.
-assert builtins.elem "nanobot.home.arpa,nanobot,10.8.0.1,fd00:cafe:1::1"
+assert builtins.elem "nanobot.intrnl.home.arpa,nanobot.home.arpa,nanobot,10.8.0.1,fd00:cafe:1::1"
   host.services.dnsmasq.settings.host-record;
 assert host.services.caddy.virtualHosts ? "https://nanobot.home.arpa";
 # Gateway service: websocket secret from the first-boot generated env

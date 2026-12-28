@@ -77,7 +77,7 @@ assert lib.hasInfix "forward_auth 127.0.0.1:9099"
   host.services.caddy.virtualHosts."https://wiki.home.arpa".extraConfig;
 assert lib.hasInfix "reverse_proxy ${(import ../hosts/mireo/vm-ips.nix).wiki}:8080"
   host.services.caddy.virtualHosts."https://wiki.home.arpa".extraConfig;
-assert lib.elem "wiki.home.arpa,wiki,10.8.0.1,fd00:cafe:1::1"
+assert lib.elem "wiki.intrnl.home.arpa,wiki.home.arpa,wiki,10.8.0.1,fd00:cafe:1::1"
   host.services.dnsmasq.settings.host-record;
 assert lib.elem "wiki.home.arpa" host.microvm.vms.dns.config.config.networking.hosts."10.8.0.1";
 assert lib.any (

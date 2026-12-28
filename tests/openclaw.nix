@@ -37,7 +37,7 @@ assert builtins.any (
 assert guest.users.users.openclaw.isSystemUser;
 # DNS terminates on the host (.1): Caddy reverse proxy + ldap-guard
 # in front (dhcp-host reservation still pins the guest IP .38).
-assert builtins.elem "openclaw.home.arpa,openclaw,10.8.0.1,fd00:cafe:1::1"
+assert builtins.elem "openclaw.intrnl.home.arpa,openclaw.home.arpa,openclaw,10.8.0.1,fd00:cafe:1::1"
   host.services.dnsmasq.settings.host-record;
 assert lib.hasInfix "forward_auth 127.0.0.1:9099"
   host.services.caddy.virtualHosts."https://openclaw.home.arpa".extraConfig;

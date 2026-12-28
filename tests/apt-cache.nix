@@ -27,7 +27,7 @@ assert
 assert lib.hasInfix "tls ${certs.wildcardCertPath} ${certs.wildcardKeyPath}" vhost;
 assert lib.elem "root * ${repo}" (lib.splitString "\n" vhost);
 assert lib.hasInfix "file_server" vhost;
-assert lib.elem "apt.home.arpa,apt,10.8.0.1,fd00:cafe:1::1"
+assert lib.elem "apt.intrnl.home.arpa,apt.home.arpa,apt,10.8.0.1,fd00:cafe:1::1"
   host.services.dnsmasq.settings.host-record;
 assert lib.elem "apt.home.arpa" host.microvm.vms.dns.config.config.networking.hosts."10.8.0.1";
 assert lib.elem "apt.home.arpa"
