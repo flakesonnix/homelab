@@ -30,6 +30,10 @@
             inherit pkgs self;
             inherit (pkgs) lib;
           };
+          netwatch = import ../tests/netwatch.nix {
+            inherit pkgs self;
+            inherit (pkgs) lib;
+          };
         };
       dwlScroll = pkgs.callPackage ../pkgs/dwl-scroll { };
       dwlScrollChecks = {

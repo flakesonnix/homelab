@@ -309,6 +309,8 @@ in
           "uptime-kuma" = "10.8.0.1";
           # Central SSO login directory.
           sso = "10.8.0.1";
+          # LAN inventory WebUI (host service, loopback behind Caddy).
+          netwatch = "10.8.0.1";
           # TLS terminates on the host, not on the Sync guest (.31).
           fxsync = "10.8.0.1";
           attic = "10.8.0.1";
@@ -509,7 +511,7 @@ in
   # HTTPS service names on Caddy's host in this resolver as well.
   # Host-terminated set (must match the dnsmasq staticHosts overrides
   # above): fxsync, attic, pocket-id, woodpecker, wiki, paperless,
-  # openclaw. Missing one here silently breaks LAN HTTPS on the
+  # openclaw, netwatch. Missing one here silently breaks LAN HTTPS on the
   # primary (AdGuard) resolver.
   microvm.vms.dns.config.networking.hosts = {
     "10.8.0.198" = [
@@ -532,6 +534,9 @@ in
     "10.8.0.38" = lib.mkForce [ ];
     "fd00:cafe:1::38" = lib.mkForce [ ];
     "10.8.0.1" = [
+      "netwatch.intrnl.home.arpa"
+      "netwatch.home.arpa"
+      "netwatch"
       "fxsync.intrnl.home.arpa"
       "fxsync.home.arpa"
       "fxsync"
@@ -555,6 +560,9 @@ in
       "openclaw"
     ];
     "fd00:cafe:1::1" = [
+      "netwatch.intrnl.home.arpa"
+      "netwatch.home.arpa"
+      "netwatch"
       "fxsync.intrnl.home.arpa"
       "fxsync.home.arpa"
       "fxsync"
@@ -589,6 +597,27 @@ in
   systemd.services.prometheus-node-exporter = {
     after = [ "sys-devices-virtual-net-br0.device" ];
     bindsTo = [ "sys-devices-virtual-net-br0.device" ];
+  };
+
+  # --- netwatch: LAN inventory WebUI (loopback, Caddy+ldap-guard front) ---
+  # "Welche IPs sind gerade aktiv/erreichbar?" — periodic sweep of the
+  # LAN subnet merged with neigh table + dnsmasq leases + this static
+  # inventory (script: scripts/netwatch.py, module: netwatch.nix,
+  # UI: https://netwatch.home.arpa). Static list = vm-ips guests minus
+  # the ntfy alias reservation (.24 is unused; ntfy rides on matrix)
+  # plus host + the two reservation-only physical devices. Dynamic
+  # clients (p53 currently .108, phones, …) deliberately stay out —
+  # they arrive via leases/neigh/sweep under their real names.
+  services.netwatch = {
+    enable = true;
+    interface = "br0";
+    subnets = [ "10.8.0.0/24" ];
+    ulaPrefix = "fd00:cafe:1::";
+    knownHosts = builtins.removeAttrs (import ../../../hosts/mireo/vm-ips.nix) [ "ntfy" ] // {
+      mireo = "10.8.0.1";
+      ff-bb = "10.8.0.193";
+      lexmark = "10.8.0.198";
+    };
   };
 
   environment.etc."homelab-portal/index.html".text =
@@ -850,6 +879,28 @@ in
                 copy_headers Remote-User
               }
               reverse_proxy ${(import ../../../hosts/mireo/vm-ips.nix).nanobot}:8765 {
+                header_up -Remote-User
+                header_up -X-Forwarded-User
+                header_up -X-Auth-Request-User
+              }
+            }
+          '';
+          # netwatch LAN inventory: LDAP login (ldap-guard) in front —
+          # a live network map (every device + MAC) is not plain-LAN
+          # material like Grafana's http vhost. App itself is loopback
+          # only (127.0.0.1:8911, services.netwatch above).
+          "http://netwatch.home.arpa".extraConfig = "redir https://netwatch.home.arpa{uri} 308";
+          "https://netwatch.home.arpa".extraConfig = ''
+            tls ${certs.wildcardCertPath} ${certs.wildcardKeyPath}
+            route {
+              request_header -Remote-User
+              request_header -X-Forwarded-User
+              request_header -X-Auth-Request-User
+              forward_auth 127.0.0.1:9099 {
+                uri /auth
+                copy_headers Remote-User
+              }
+              reverse_proxy 127.0.0.1:8911 {
                 header_up -Remote-User
                 header_up -X-Forwarded-User
                 header_up -X-Auth-Request-User
