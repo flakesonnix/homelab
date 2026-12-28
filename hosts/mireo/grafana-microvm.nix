@@ -990,7 +990,10 @@ let
       (statPanel {
         id = 2;
         title = "Node-Targets down";
-        expr = "sum(up{job=~\"router|hosts|vms\"} == 0)";
+        # count, not sum: filtered series all have value 0, so
+        # sum(up == 0) is always 0. `or vector(0)` keeps the panel
+        # at 0 instead of "No data" when nothing is down.
+        expr = "count(up{job=~\"router|hosts|vms\"} == 0) or vector(0)";
         x = 0;
         y = 1;
         thresholds = upDownThresholds;
@@ -1005,7 +1008,7 @@ let
       (statPanel {
         id = 4;
         title = "ICMP-Ziele down";
-        expr = "sum(probe_success{job=\"blackbox-icmp\"} == 0)";
+        expr = "count(probe_success{job=\"blackbox-icmp\"} == 0) or vector(0)";
         x = 12;
         y = 1;
         thresholds = upDownThresholds;
@@ -1050,13 +1053,18 @@ let
       })
       (tsPanel {
         id = 9;
-        title = "Disk % belegt (/) je Host";
+        # Guests have no real "/" disk: their rootfs is a tmpfs
+        # (microvm.nix), so mountpoint="/" + fstype exclusion left
+        # only mireo (ext4 /). Show the fullest real data mount per
+        # host (guest ext4 volumes, mireo /); hosts without a data
+        # volume (ntp, radius, sshkeys) fall back to their tmpfs /.
+        title = "Disk % belegt je Host (Daten-Mount, sonst /)";
         unit = "percent";
         x = 0;
         y = 14;
         targets = [
           {
-            expr = "(1 - (node_filesystem_avail_bytes{host!=\"\",mountpoint=\"/\",fstype!~\"tmpfs|overlay\"} / node_filesystem_size_bytes{host!=\"\",mountpoint=\"/\",fstype!~\"tmpfs|overlay\"})) * 100";
+            expr = "(max by (host) ((1 - (node_filesystem_avail_bytes{host!=\"\",fstype!~\"tmpfs|overlay|virtiofs|ramfs\"} / node_filesystem_size_bytes{host!=\"\",fstype!~\"tmpfs|overlay|virtiofs|ramfs\"})) * 100)) or (max by (host) ((1 - (node_filesystem_avail_bytes{host!=\"\",mountpoint=\"/\"} / node_filesystem_size_bytes{host!=\"\",mountpoint=\"/\"})) * 100))";
             legendFormat = "{{host}}";
           }
         ];
@@ -1427,6 +1435,10 @@ in
             }
             {
               job_name = "blackbox-icmp";
+              # Probe results live at /probe; /metrics only serves
+              # exporter self-metrics (targets looked "up" while every
+              # probe_* panel stayed empty).
+              metrics_path = "/probe";
               scrape_interval = "30s";
               params.module = [ "icmp" ];
               static_configs = map (d: {
@@ -1441,6 +1453,7 @@ in
             }
             {
               job_name = "blackbox-tcp";
+              metrics_path = "/probe";
               scrape_interval = "30s";
               params.module = [ "tcp" ];
               static_configs = map (d: {
@@ -1456,6 +1469,7 @@ in
             }
             {
               job_name = "blackbox-http";
+              metrics_path = "/probe";
               scrape_interval = "30s";
               params.module = [ "http" ];
               static_configs = map (d: {

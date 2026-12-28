@@ -56,8 +56,15 @@
 
   hq.audio.streamTo = "";
 
-  # Scraped by the grafana microvm on mireo (10.8.0.2)
+  # Scraped by the grafana microvm on mireo (10.8.0.2). The exporter
+  # alone is not enough: p53's firewall drops :9100, so accept scrapes
+  # from the grafana guest only (same rule as microvm-base.nix).
   services.prometheus.exporters.node.enable = true;
+  # No ip6tables line: p53's IPv6 firewall is disabled (no nixos-fw
+  # chain there), and the scrape target is the IPv4 address anyway.
+  networking.firewall.extraCommands = ''
+    iptables -w -A nixos-fw -p tcp -s 10.8.0.2 --dport 9100 -j nixos-fw-accept
+  '';
 
   services.ollama = {
     enable = true;

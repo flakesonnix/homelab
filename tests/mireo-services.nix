@@ -719,6 +719,37 @@ assert
     "fritzbox"
     "smolkitten"
   ];
+# Blackbox probe metrics are served at /probe, not /metrics (which
+# only carries exporter self-metrics): without metrics_path the
+# targets report up while every probe_* panel stays empty.
+assert
+  let
+    jobs = (vm "grafana").services.prometheus.scrapeConfigs;
+    byName = name: lib.findFirst (c: c.job_name == name) { } jobs;
+  in
+  lib.all (job: (byName job).metrics_path == "/probe") [
+    "blackbox-icmp"
+    "blackbox-tcp"
+    "blackbox-http"
+  ];
+# Down-counters must count (sum of filtered ==0 values is always 0)
+# and fall back to vector(0) instead of "No data" when nothing is
+# down. The disk panel must not filter on mountpoint="/" fstype:
+# guest roots are tmpfs (microvm.nix), only mireo has a real /.
+assert
+  let
+    hosts =
+      builtins.fromJSON
+        (vm "grafana").environment.etc."grafana-dashboards-network/hosts.json".text;
+    exprOf =
+      title: (lib.head (lib.findFirst (p: p ? title && p.title == title) { } hosts.panels).targets).expr;
+    diskTitle = "Disk % belegt je Host (Daten-Mount, sonst /)";
+  in
+  lib.hasPrefix "count(up{" (exprOf "Node-Targets down")
+  && lib.hasInfix "or vector(0)" (exprOf "Node-Targets down")
+  && lib.hasInfix "or vector(0)" (exprOf "ICMP-Ziele down")
+  && lib.hasInfix "max by (host)" (exprOf diskTitle)
+  && lib.hasInfix "virtiofs|ramfs" (exprOf diskTitle);
 # Every microVM guest exports node metrics, scrapable only from the
 # grafana guest (microvm-base.nix firewall rule).
 assert lib.all (name: (vm name).services.prometheus.exporters.node.enable) (
