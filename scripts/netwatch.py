@@ -10,6 +10,8 @@ Merged per scan (see Store.apply_scan):
 
 Modes:
   server (default)  HTTP on loopback: UI at /, JSON at /api/hosts,
+                    SSE live stream at /api/events (snapshot after
+                    every scan + router tick between scans),
                     POST /api/scan triggers an immediate rescan.
                     Put Caddy + ldap-guard in front (see mireo Caddy).
   --once            one scan, print a table (--json for JSON), exit.
@@ -22,6 +24,7 @@ import argparse
 import ipaddress
 import json
 import os
+import queue
 import re
 import socket
 import subprocess
@@ -568,6 +571,52 @@ class Scanner:
         self.router_info = None
         self._prev_counters = None
         self.traffic_history = deque(maxlen=120)
+        self.subscribers = []  # SSE queues (see subscribe/_publish)
+        self._subs_lock = threading.Lock()
+
+    # --- SSE live updates -------------------------------------------------
+    def subscribe(self):
+        q = queue.Queue(maxsize=8)
+        with self._subs_lock:
+            self.subscribers.append(q)
+        return q
+
+    def unsubscribe(self, q):
+        with self._subs_lock:
+            if q in self.subscribers:
+                self.subscribers.remove(q)
+
+    def _publish(self, payload):
+        with self._subs_lock:
+            subs = list(self.subscribers)
+        for q in subs:
+            try:
+                q.put_nowait(payload)
+            except queue.Full:
+                try:  # slow consumer: drop the oldest snapshot
+                    q.get_nowait()
+                    q.put_nowait(payload)
+                except (queue.Empty, queue.Full):
+                    pass
+
+    def payload(self):
+        with self.lock:
+            hosts = self.store.snapshot()
+        return {
+            "generatedAt": int(time.time()),
+            "scanning": self.scanning.is_set(),
+            "lastScanAt": self.last_scan_at,
+            "scanCount": self.scan_count,
+            "lastError": self.last_error,
+            "router": self.router_snapshot(),
+            "hosts": hosts,
+        }
+
+    def _publish_snapshot(self):
+        try:
+            self._publish(self.payload())
+        except Exception:  # noqa: BLE001 - subscribers must not kill scans
+            pass
 
     def _update_router(self, now: int):
         try:
@@ -595,6 +644,7 @@ class Scanner:
         if self.scanning.is_set():
             return False
         self.scanning.set()
+        self._publish_snapshot()  # let the UI show the busy state now
         try:
             now = int(time.time())
             neigh = read_neigh(self.iface)
@@ -626,10 +676,12 @@ class Scanner:
             self.last_scan_at = now
             self.scan_count += 1
             self.last_error = None
+            self._publish_snapshot()
             return True
         except Exception as e:  # noqa: BLE001 - keep the server alive on scan failures
             self.last_error = str(e)
             print(f"netwatch: scan failed: {e}", file=sys.stderr)
+            self._publish_snapshot()
             return False
         finally:
             self.scanning.clear()
@@ -637,7 +689,17 @@ class Scanner:
     def loop(self, interval):
         while True:
             self.scan_once()
-            time.sleep(max(5, interval))
+            # Live router ticks between scans so traffic/load/mem in
+            # the UI move continuously instead of jumping once a minute.
+            deadline = time.time() + max(5, interval)
+            while True:
+                remaining = deadline - time.time()
+                if remaining <= 0:
+                    break
+                time.sleep(min(5, remaining))
+                if time.time() < deadline and not self.scanning.is_set():
+                    self._update_router(int(time.time()))
+                    self._publish_snapshot()
 
 
 INDEX_HTML = """<!doctype html>
@@ -991,7 +1053,9 @@ function renderDevices(hosts) {
   }
   if (!box.children.length) box.appendChild(el("p", null, "Keine Geräte passen zur Auswahl. 🔍"));
 }
+let lastData = null;
 function render(data) {
+  lastData = data;
   const hosts = data.hosts || [];
   $("stat-online").textContent = hosts.filter(h => h.online).length;
   $("stat-known").textContent = "bekannt: " + hosts.length;
@@ -1023,11 +1087,19 @@ $("rescan").addEventListener("click", async () => {
   try { await fetch("/api/scan", {method: "POST"}); } catch (e) { /* refresh zeigt Fehler */ }
   setTimeout(refresh, 800);
 });
-for (const id of ["q", "only-online", "show-offline"]) $(id).addEventListener("input", refresh);
-window.addEventListener("resize", refresh);
+for (const id of ["q", "only-online", "show-offline"])
+  $(id).addEventListener("input", () => { if (lastData) render(lastData); else refresh(); });
+window.addEventListener("resize", () => { if (lastData) render(lastData); });
 tickClock(); setInterval(tickClock, 1000);
 refresh();
-setInterval(refresh, 5000);
+// Live updates via SSE; fall back to 5s polling if the stream fails.
+let pollTimer = null;
+function startPolling() { if (!pollTimer) pollTimer = setInterval(refresh, 5000); }
+try {
+  const es = new EventSource("/api/events");
+  es.onmessage = ev => { try { render(JSON.parse(ev.data)); } catch (e) { /* ignore */ } };
+  es.onerror = () => startPolling();
+} catch (e) { startPolling(); }
 </script>
 </body>
 </html>
@@ -1048,22 +1120,39 @@ def make_handler(scanner: Scanner):
             self.end_headers()
             self.wfile.write(data)
 
+        def _send_event(self, payload):
+            self.wfile.write(f"data: {json.dumps(payload)}\n\n".encode("utf-8"))
+            self.wfile.flush()
+
+        def _events(self):
+            q = scanner.subscribe()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Connection", "keep-alive")
+            self.end_headers()
+            try:
+                self._send_event(scanner.payload())
+                while True:
+                    try:
+                        payload = q.get(timeout=15)
+                    except queue.Empty:
+                        self.wfile.write(b": hb\n\n")
+                        self.wfile.flush()
+                        continue
+                    self._send_event(payload)
+            except (BrokenPipeError, ConnectionResetError, OSError):
+                pass  # client went away
+            finally:
+                scanner.unsubscribe(q)
+
         def do_GET(self):  # http.server naming
             if self.path == "/":
                 self._send(200, INDEX_HTML, "text/html; charset=utf-8")
             elif self.path == "/api/hosts":
-                with scanner.lock:
-                    hosts = scanner.store.snapshot()
-                payload = {
-                    "generatedAt": int(time.time()),
-                    "scanning": scanner.scanning.is_set(),
-                    "lastScanAt": scanner.last_scan_at,
-                    "scanCount": scanner.scan_count,
-                    "lastError": scanner.last_error,
-                    "router": scanner.router_snapshot(),
-                    "hosts": hosts,
-                }
-                self._send(200, json.dumps(payload), "application/json")
+                self._send(200, json.dumps(scanner.payload()), "application/json")
+            elif self.path == "/api/events":
+                self._events()
             elif self.path == "/healthz":
                 self._send(200, json.dumps({"ok": True}), "application/json")
             else:
@@ -1183,6 +1272,26 @@ def selftest() -> int:
             }
         ]
     ) == {"br0": ["10.8.0.1", "fd00:cafe:1::1"]}
+
+    # --- SSE live updates (subscribe/publish) ---
+    class _Args:
+        interface = "br0"
+        subnet = ["10.8.0.0/24"]
+        probe_ports = "22"
+        leases = "/nonexistent-lease-file"
+        ula_prefix = ""
+        no_sweep = True
+        no_rdns = True
+        known_hosts = ""
+
+    sc = Scanner(_Args())
+    q = sc.subscribe()
+    sc._publish_snapshot()
+    got = q.get(timeout=1)
+    assert got["hosts"] == [] and "router" in got and "generatedAt" in got, got
+    sc.unsubscribe(q)
+    sc._publish_snapshot()  # no subscribers left: must not raise
+    assert sc.subscribers == [], sc.subscribers
     print("netwatch selftest: OK")
     return 0
 
