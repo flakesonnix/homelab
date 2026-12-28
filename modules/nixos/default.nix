@@ -29,6 +29,7 @@
     ./rustdesk.nix
     ./minecraft.nix
     ./mopidy.nix
+    ./tor-relay.nix
     ./ap515.nix
   ];
 }

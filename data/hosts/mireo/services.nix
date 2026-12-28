@@ -162,6 +162,26 @@
     };
   };
 
+  # --- Tor middle relay (public via gelbetasse, modules/nixos/tor-relay.nix) ---
+  # Tor binds loopback on mireo only; the SSH reverse tunnel
+  # (tor-gelbetasse-forward, same pattern as mumble above) exposes
+  # gelbetasse.org:9001 (ORPort) and :9030 (DirPort), and the descriptor
+  # advertises gelbetasse.org — mireo's WAN stays closed (no FritzBox
+  # port forward). Middle relay, not exit: ExitPolicy is reject *:*.
+  # VPS prerequisites beyond the existing tunnel setup: provider
+  # firewall must allow TCP 9001+9030 inbound on gelbetasse.
+  lucy.services.torRelay = {
+    enable = true;
+    nickname = "mireo";
+    contactInfo = "mireo tor relay via gelbetasse.org";
+    orPort = 9001;
+    dirPort = 9030;
+    publicAddress = "gelbetasse.org";
+    forwardHost = "gelbetasse.org";
+    bandwidthRate = "5 MB";
+    bandwidthBurst = "10 MB";
+  };
+
   # --- Jitsi Meet (public: https://radmobil.casa) ---
   # Kompletter NixOS-Stack: Prosody + Jicofo + Videobridge + Web-Assets.
   # hostName MUSS der öffentliche DNS-Name sein (radmobil.casa zeigt auf den
@@ -481,6 +501,16 @@
         port = 21117;
         group = "Remote";
         tags.role = "remote-access";
+      };
+      # Public Tor ORPort on the gelbetasse VPS (SSH tunnel to mireo
+      # loopback): DOWN until TCP 9001 is open in the VPS provider
+      # firewall (see lucy.services.torRelay above).
+      tor-relay = {
+        type = "port";
+        target = "gelbetasse.org";
+        port = 9001;
+        group = "Remote";
+        tags.role = "tor-relay";
       };
     };
   };

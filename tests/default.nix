@@ -471,7 +471,8 @@ let
     && checkNomAliases
     && checkMireoOptionalData
     && checkMireoVoiceDisabled
-    && checkIventoy;
+    && checkIventoy
+    && checkTorRelay;
 
   ollamaCfg = self.nixosConfigurations.p53.config;
   checkOllama =
@@ -609,6 +610,90 @@ let
       && lib.hasInfix "gnused" iventoyFetchEnabled.systemd.services.iventoy-fetch-isos.environment.PATH
       && lib.hasInfix "iventoy-fetch-isos.sh" iventoyFetchEnabled.systemd.services.iventoy-fetch-isos.serviceConfig.ExecStart
     ) "iventoy: daily ISO fetch timer when enabled";
+
+  # ---- tor-relay module unit tests (eval-time, no relay traffic) ----
+  torRelayEnabled = nixosEval [
+    ../modules/nixos/lucy-services.nix
+    ../modules/nixos/tor-relay.nix
+    {
+      lucy.services.torRelay = {
+        enable = true;
+        contactInfo = "mireo tor relay via gelbetasse.org";
+      };
+    }
+  ];
+  torRelayDisabled = nixosEval [
+    ../modules/nixos/lucy-services.nix
+    ../modules/nixos/tor-relay.nix
+  ];
+  torRelayNoDir = nixosEval [
+    ../modules/nixos/lucy-services.nix
+    ../modules/nixos/tor-relay.nix
+    {
+      lucy.services.torRelay = {
+        enable = true;
+        dirPort = null;
+        forwardHost = null;
+      };
+    }
+  ];
+  checkTorRelay =
+    forceB (
+      torRelayDisabled.lucy.services.torRelay.enable == false
+    ) "tor-relay: must be disabled by default"
+    && forceB (
+      !torRelayDisabled.services.tor.enable
+      && !(torRelayDisabled.systemd.services ? tor-gelbetasse-forward)
+    ) "tor-relay: no tor/tunnel units when disabled"
+    && forceB (
+      torRelayEnabled.services.tor.enable
+      && torRelayEnabled.services.tor.relay.enable
+      && torRelayEnabled.services.tor.relay.role == "relay"
+    ) "tor-relay: middle relay role"
+    && forceB (
+      !torRelayEnabled.services.tor.client.enable && !torRelayEnabled.services.tor.openFirewall
+    ) "tor-relay: no SOCKS client, no firewall opening"
+    && forceB (
+      torRelayEnabled.services.tor.settings.ExitPolicy == [ "reject *:*" ]
+    ) "tor-relay: exit policy rejects everything (not an exit)"
+    && forceB (
+      torRelayEnabled.services.tor.settings.Nickname == "mireo"
+      && torRelayEnabled.services.tor.settings.Address == "gelbetasse.org"
+      && torRelayEnabled.services.tor.settings.ContactInfo == "mireo tor relay via gelbetasse.org"
+    ) "tor-relay: descriptor identity (nickname/address/contact)"
+    && forceB (
+      (builtins.head torRelayEnabled.services.tor.settings.ORPort).addr == "127.0.0.1"
+      && (builtins.head torRelayEnabled.services.tor.settings.ORPort).port == 9001
+      && (builtins.head torRelayEnabled.services.tor.settings.DirPort).addr == "127.0.0.1"
+      && (builtins.head torRelayEnabled.services.tor.settings.DirPort).port == 9030
+    ) "tor-relay: ORPort/DirPort loopback only"
+    && forceB (
+      torRelayEnabled.services.tor.settings.BandwidthRate == "5 MB"
+      && torRelayEnabled.services.tor.settings.BandwidthBurst == "10 MB"
+    ) "tor-relay: bandwidth capped"
+    && forceB (
+      !lib.elem 9001 torRelayEnabled.networking.firewall.allowedTCPPorts
+      && !lib.elem 9030 torRelayEnabled.networking.firewall.allowedTCPPorts
+    ) "tor-relay: no WAN/LAN firewall ports"
+    && forceB (
+      torRelayEnabled.systemd.services.tor-gelbetasse-forward.serviceConfig.User == "lucy"
+      && lib.hasInfix "-R ':9001:127.0.0.1:9001'" torRelayEnabled.systemd.services.tor-gelbetasse-forward.serviceConfig.ExecStart
+      && lib.hasInfix "-R ':9030:127.0.0.1:9030' root@gelbetasse.org" torRelayEnabled.systemd.services.tor-gelbetasse-forward.serviceConfig.ExecStart
+    ) "tor-relay: gelbetasse SSH reverse tunnel forwards ORPort+DirPort"
+    && forceB (
+      torRelayNoDir.services.tor.settings.DirPort == [ ]
+      && !(torRelayNoDir.systemd.services ? tor-gelbetasse-forward)
+    ) "tor-relay: dirPort=null drops DirPort and the tunnel"
+    && forceB (
+      mireoCfg.lucy.services.torRelay.enable
+      && mireoCfg.lucy.services.torRelay.publicAddress == "gelbetasse.org"
+      && mireoCfg.lucy.services.torRelay.forwardHost == "gelbetasse.org"
+    ) "tor-relay: enabled on mireo via gelbetasse"
+    && forceB (
+      mireoCfg.services.tor.relay.role == "relay"
+      && mireoCfg.services.uptime-kuma-sync.monitors."tor-relay".port == 9001
+      && mireoCfg.services.uptime-kuma-sync.monitors."tor-relay".target == "gelbetasse.org"
+    ) "tor-relay: mireo role + ORPort monitor";
   checkMireoOptionalData =
     let
       setup = mireoCfg.systemd.services.mireo-data-setup;
