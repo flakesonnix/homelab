@@ -720,6 +720,20 @@ assert
   !lib.any (
     tile: lib.hasPrefix "http://10.8." tile.href || lib.hasPrefix "https://10.8." tile.href
   ) dashboardLinks;
+# Stalwart pull-backup from the gelbetasse VPS (hosts/mireo/stalwart-backup.nix):
+# cold snapshot over SSH, restic repo on the host rootfs (/data is offline),
+# restic password decrypted as lucy, daily persistent timer.
+assert host.systemd.services.stalwart-backup.serviceConfig.User == "lucy";
+assert lib.hasInfix "root@gelbetasse.org" host.systemd.services.stalwart-backup.script;
+assert lib.hasInfix "systemctl stop stalwart" host.systemd.services.stalwart-backup.script;
+assert lib.hasInfix "state=/var/lib/stalwart-backup"
+  host.systemd.services.stalwart-backup.script;
+assert lib.hasInfix "RESTIC_REPOSITORY=\"$state/repo\""
+  host.systemd.services.stalwart-backup.script;
+assert lib.hasInfix "stalwart-gelbetasse" host.systemd.services.stalwart-backup.script;
+assert host.systemd.timers.stalwart-backup.timerConfig.OnCalendar == "daily";
+assert host.systemd.timers.stalwart-backup.timerConfig.Persistent;
+assert host.sops.secrets."backup/stalwart".owner == "lucy";
 pkgs.testers.runNixOSTest {
   name = "mireo-services";
   nodes.machine =

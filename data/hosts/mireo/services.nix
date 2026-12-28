@@ -692,6 +692,9 @@
   sops.secrets."backup/postgres" = { };
   sops.secrets."backup/hydra" = { };
   sops.secrets."backup/nextcloud" = { };
+  # restic repo password for the gelbetasse Stalwart backup
+  # (hosts/mireo/stalwart-backup.nix runs as lucy).
+  sops.secrets."backup/stalwart" = { owner = "lucy"; };
   # Nextcloud admin
   sops.secrets."database/nextcloud-admin" = { };
   # Attic binary cache token secret (artifacts VM, environmentFile).
