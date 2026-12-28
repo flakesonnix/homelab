@@ -4,7 +4,7 @@
 
 ===== Auflösung =====
 
-DHCPv4 verteilt AdGuard als ersten Resolver und mireo als weiteren Resolver. Mehrere Resolver sind je nach Betriebssystem kein striktes Primär-/Sekundärpaar: Clients können den ungefilterten Hostresolver auch im Normalbetrieb verwenden. Die Domain ''home.arpa'' bleibt lokal und wird von dnsmasq nicht an öffentliche Resolver weitergereicht.
+DHCPv4 verteilt AdGuard als ersten Resolver und mireo als weiteren Resolver. Mehrere Resolver sind je nach Betriebssystem kein striktes Primär-/Sekundärpaar: Clients können den ungefilterten Hostresolver auch im Normalbetrieb verwenden. Die Zonen ''intrnl.home.arpa'' (primär, Host-/Lease-Namen, Suchdomain) und ''home.arpa'' (Alias für Webnamen) bleiben lokal und werden von dnsmasq nicht an öffentliche Resolver weitergereicht.
 
 Gateway-Webnamen wie ''wiki.home.arpa'' werden in beiden Resolvern zu ''10.8.0.1'' und ''fd00:cafe:1::1'' aufgelöst. Nicht zum Umgehen eines Proxyfehlers auf die Backend-IP ändern.
 

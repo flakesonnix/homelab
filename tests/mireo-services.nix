@@ -200,8 +200,10 @@ assert
   (builtins.head (vm "cups").hardware.printers.ensurePrinters).deviceUri
   == "ipp://lexmark.home.arpa/ipp/print";
 assert lib.elem "00:21:b7:9d:18:72,10.8.0.198,lexmark" host.services.dnsmasq.settings.dhcp-host;
-assert lib.elem "lexmark.home.arpa,lexmark,10.8.0.198" host.services.dnsmasq.settings.host-record;
+assert lib.elem "lexmark.intrnl.home.arpa,lexmark.home.arpa,lexmark,10.8.0.198"
+  host.services.dnsmasq.settings.host-record;
 assert lib.elem "lexmark.home.arpa" dnsHosts."10.8.0.198";
+assert lib.elem "lexmark.intrnl.home.arpa" dnsHosts."10.8.0.198";
 assert !(dnsHosts ? "fd00:cafe:1::198");
 assert lib.elem "option:ntp-server,10.8.0.11" host.services.dnsmasq.settings.dhcp-option;
 assert (vm "ntp").services.chrony.enable;
@@ -658,7 +660,9 @@ assert (vm "grafana").services.grafana.settings.auth.login_maximum_lifetime_dura
 assert !((vm "grafana").services.grafana.settings.auth.disable_login or false);
 assert !(vm "grafana").services.grafana.settings."auth.anonymous".enabled;
 assert lib.hasInfix "--enable-local-auth" host.systemd.services.uptime-kuma-sync.script;
-assert lib.any (r: lib.hasPrefix "auth.home.arpa," r) host.services.dnsmasq.settings.host-record;
+assert lib.any (
+  r: lib.hasPrefix "auth.intrnl.home.arpa," r
+) host.services.dnsmasq.settings.host-record;
 # SSO enforcement: these names must resolve to Caddy, not to the VM IPs.
 # Homepage startpage: start.home.arpa alias + generated LAN address tiles.
 assert host.services.caddy.virtualHosts ? "http://start.home.arpa";

@@ -35,6 +35,7 @@ let
       lib.mapAttrsToList (
         alias: target:
         lib.optionals (target == host) [
+          "${alias}.intrnl.home.arpa"
           "${alias}.home.arpa"
           alias
         ]
@@ -70,7 +71,7 @@ in
         ];
         lucy.services.dns = {
           enable = true;
-          domain = "home.arpa";
+          domain = "intrnl.home.arpa";
           upstream = [
             "9.9.9.9"
             "1.1.1.1"
@@ -113,6 +114,7 @@ in
               name:
               (
                 [
+                  "${name}.intrnl.home.arpa"
                   "${name}.home.arpa"
                   name
                 ]
@@ -178,7 +180,7 @@ in
                 "2620:fe::9"
                 "2606:4700:4700::1111"
               ];
-              local_domain_name = "home.arpa";
+              local_domain_name = "intrnl.home.arpa";
               hostsfile_enabled = true;
               protection_enabled = true;
               filtering_enabled = true;

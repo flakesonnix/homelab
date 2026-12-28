@@ -288,14 +288,15 @@ in
   # --- dnsmasq: DHCP + DNS for LAN (br0) ---
   # DNS from a single shared map (hosts/mireo/vm-ips.nix): the same
   # file feeds the microVM specs, so declare a VM IP once and its
-  # home.arpa names appear automatically. Plus mireo itself.
+  # intrnl.home.arpa names appear automatically (home.arpa alias kept
+  # for service names). Plus mireo itself.
   # DHCP clients resolve via their lease names.
   # NOTE (2026-10-04): dnsmasq stays authoritative for LAN DHCP+DNS.
   # AdGuard Home (dns VM, 10.8.0.30) is only a filtering frontend
   # (blocklists) — DHCP advertises it first, host second as fallback.
   services.dnsmasq =
     let
-      lanDomain = "home.arpa";
+      lanDomain = "intrnl.home.arpa";
       vmIps = import ../../../hosts/mireo/vm-ips.nix;
       nixarrIp = vmIps.nixarr;
       staticHosts =
@@ -354,14 +355,19 @@ in
         no-hosts = true;
         domain-needed = true;
         bogus-priv = true;
-        # Local DNS domain (RFC 8375): <hostname>.home.arpa resolves for
-        # DHCP leases (automatic), static host-records (FQDN first name
+        # Local DNS domain (RFC 8375): <hostname>.intrnl.home.arpa resolves
+        # for DHCP leases (automatic), static host-records (FQDN first name
         # below) and short names (expand-hosts). local= keeps the whole
-        # domain strictly local — never forwarded upstream. DHCP clients
-        # also receive home.arpa as search domain automatically.
+        # zone strictly local — never forwarded upstream. DHCP clients
+        # also receive intrnl.home.arpa as search domain automatically.
+        # home.arpa stays a local alias zone: service names (Caddy vhosts,
+        # wildcard cert, bookmarks) keep their <name>.home.arpa records.
         domain = lanDomain;
         expand-hosts = true;
-        local = "/${lanDomain}/";
+        local = [
+          "/${lanDomain}/"
+          "/home.arpa/"
+        ];
         # Service aliases (CNAME; target must be known to dnsmasq, so it
         # follows automatically if the target IP ever moves).
         cname = [
@@ -397,15 +403,16 @@ in
           # clients only learn the link-local address via RA default, which
           # some stubs can't use (missing %iface scope). ULA is static.
           "option6:dns-server,[fd00:cafe:1::1]"
-          "option6:domain-search,home.arpa"
+          "option6:domain-search,${lanDomain}"
         ];
         # Static IPs via DHCP reservations (not on-guest statics): every
         # homelab service keeps its vm-ips.nix address, but dnsmasq hands it
         # out, so IPs stay centrally managed in one file. Guest MACs are
         # deterministic (02:00:00:10:08:XX from the last octet — same formula
         # as hosts/mireo/microvm-base.nix). Format MAC,IP,name: dnsmasq pins
-        # the IP AND serves the DNS name for the lease (short + home.arpa via
-        # expand-hosts above; host-record below keeps AAAA + pre-lease A).
+        # the IP AND serves the DNS name for the lease (short + intrnl.home.arpa
+        # FQDN via expand-hosts above; host-record below keeps AAAA/pre-lease A
+        # plus the home.arpa service alias).
         # Reservations live outside the dynamic pool (10.8.0.100-.199), so no
         # collisions. (UCS reservation dropped with UCS itself, 2026-09-16.)
         dhcp-host =
@@ -461,7 +468,8 @@ in
         # iVentoy handles ProxyDHCP/TFTP; dnsmasq only assigns leases.
         # Everyone else gets dynamic addresses via DHCPv4/DHCPv6. dnsmasq
         # serves DNS names for its leases automatically, so clients stay
-        # reachable as <hostname>.home.arpa.
+        # reachable as <hostname>.intrnl.home.arpa (plus <hostname>.home.arpa
+        # alias for static/service names via host-record below).
         host-record =
           lib.mapAttrsToList (
             name: ip:
@@ -470,20 +478,20 @@ in
               # assigns on the guest (10.8.0.N -> fd00:cafe:1::N).
               lastOctet = lib.last (lib.splitString "." ip);
             in
-            "${name}.${lanDomain},${name},${ip},fd00:cafe:1::${lastOctet}"
+            "${name}.${lanDomain},${name}.home.arpa,${name},${ip},fd00:cafe:1::${lastOctet}"
           ) staticHosts
           # Freifunk box as ff-bb (v4 only — no known ULA; see dhcp-host).
           ++ [
-            "ff-bb.${lanDomain},ff-bb,10.8.0.193"
+            "ff-bb.${lanDomain},ff-bb.home.arpa,ff-bb,10.8.0.193"
             # No invented IPv6 address for the physical printer.
-            "lexmark.${lanDomain},lexmark,10.8.0.198"
+            "lexmark.${lanDomain},lexmark.home.arpa,lexmark,10.8.0.198"
           ]
           # Do not override id.helianthus.jetzt: its public TLS certificate
           # lives on the VPS, while mireo only serves that host over HTTP.
           # Status page vanity name (points at the host Caddy redirect
           # vhost below, which routes to /status/homelab on the kuma
           # guest — same pattern as the other webUIs).
-          ++ [ "status.${lanDomain},status,10.8.0.1,fd00:cafe:1::1" ];
+          ++ [ "status.${lanDomain},status.home.arpa,status,10.8.0.1,fd00:cafe:1::1" ];
         server = [
           "9.9.9.9"
           "1.1.1.1"
@@ -505,6 +513,7 @@ in
   # primary (AdGuard) resolver.
   microvm.vms.dns.config.networking.hosts = {
     "10.8.0.198" = [
+      "lexmark.intrnl.home.arpa"
       "lexmark.home.arpa"
       "lexmark"
     ];
@@ -523,34 +532,48 @@ in
     "10.8.0.38" = lib.mkForce [ ];
     "fd00:cafe:1::38" = lib.mkForce [ ];
     "10.8.0.1" = [
+      "fxsync.intrnl.home.arpa"
       "fxsync.home.arpa"
       "fxsync"
+      "attic.intrnl.home.arpa"
       "attic.home.arpa"
       "attic"
+      "pocket-id.intrnl.home.arpa"
       "pocket-id.home.arpa"
       "pocket-id"
+      "woodpecker.intrnl.home.arpa"
       "woodpecker.home.arpa"
       "woodpecker"
+      "wiki.intrnl.home.arpa"
       "wiki.home.arpa"
       "wiki"
+      "paperless.intrnl.home.arpa"
       "paperless.home.arpa"
       "paperless"
+      "openclaw.intrnl.home.arpa"
       "openclaw.home.arpa"
       "openclaw"
     ];
     "fd00:cafe:1::1" = [
+      "fxsync.intrnl.home.arpa"
       "fxsync.home.arpa"
       "fxsync"
+      "attic.intrnl.home.arpa"
       "attic.home.arpa"
       "attic"
+      "pocket-id.intrnl.home.arpa"
       "pocket-id.home.arpa"
       "pocket-id"
+      "woodpecker.intrnl.home.arpa"
       "woodpecker.home.arpa"
       "woodpecker"
+      "wiki.intrnl.home.arpa"
       "wiki.home.arpa"
       "wiki"
+      "paperless.intrnl.home.arpa"
       "paperless.home.arpa"
       "paperless"
+      "openclaw.intrnl.home.arpa"
       "openclaw.home.arpa"
       "openclaw"
     ];

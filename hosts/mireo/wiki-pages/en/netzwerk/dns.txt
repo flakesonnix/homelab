@@ -4,7 +4,7 @@
 
 ===== Name resolution =====
 
-DHCPv4 provides AdGuard first and mireo as another resolver. Depending on the operating system, multiple resolvers are not a strict primary/secondary pair: clients may use the unfiltered host resolver during normal operation too. ''home.arpa'' remains local and dnsmasq does not forward it to public resolvers.
+DHCPv4 provides AdGuard first and mireo as another resolver. Depending on the operating system, multiple resolvers are not a strict primary/secondary pair: clients may use the unfiltered host resolver during normal operation too. ''intrnl.home.arpa'' (primary, host/lease names, search domain) and ''home.arpa'' (alias for web names) remain local and dnsmasq does not forward them to public resolvers.
 
 Gateway web names such as ''wiki.home.arpa'' resolve through both resolvers to ''10.8.0.1'' and ''fd00:cafe:1::1''. Do not change them to backend IPs to work around a proxy failure.
 
