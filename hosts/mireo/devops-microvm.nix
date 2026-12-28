@@ -1,6 +1,7 @@
 # DevOps microVM: Woodpecker + Hydra
 # CI/CD build services.
-{ ... }: {
+{ pkgs, ... }:
+{
   imports = [
     (import ./mk-microvm.nix {
       name = "devops";
@@ -162,4 +163,24 @@
       };
     })
   ];
+
+  # Host-side: strip overlay whiteouts from the writable-store
+  # volume before each guest start. The guest's weekly nix-gc
+  # deletes store paths from the merged view; deleting a lower
+  # (virtiofs host-store) path leaves a whiteout in the upper
+  # volume, which then hides the path from future boots
+  # (2026-12-28: gc removed bash-interactive, the new system's
+  # prepare-root shebang went ENOENT and the guest dropped to
+  # emergency mode). Whiteouts are the mode-20000 char-device
+  # entries in the upper /store. Removing them re-exposes the
+  # immutable lower path; guest DB orphans are harmless here.
+  systemd.services."microvm@devops".preStart = ''
+    IMG=/var/lib/microvms/devops/hydra-nix-overlay.img
+    if [ -f "$IMG" ]; then
+      ${pkgs.e2fsprogs}/bin/debugfs -R "ls -l /store" "$IMG" 2>/dev/null \
+        | awk '$2=="20000"{print $NF}' > /run/devops-whiteouts.txt || true
+      { while read -r n; do echo "rm /store/$n"; done < /run/devops-whiteouts.txt; echo quit; } \
+        | ${pkgs.e2fsprogs}/bin/debugfs -w "$IMG" >/dev/null 2>&1 || true
+    fi
+  '';
 }

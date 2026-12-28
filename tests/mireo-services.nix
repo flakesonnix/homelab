@@ -842,6 +842,11 @@ assert
   !lib.any (
     tile: lib.hasPrefix "http://10.8." tile.href || lib.hasPrefix "https://10.8." tile.href
   ) dashboardLinks;
+# Devops guest: host strips writable-overlay whiteouts before each
+# start (guest nix-gc deletions of lower paths would otherwise hide
+# host-store paths from future boots — 2026-12-28 emergency-mode
+# incident, see devops-microvm.nix).
+assert lib.hasInfix "debugfs" (host.systemd.services."microvm@devops".preStart or "");
 # Stalwart pull-backup from the gelbetasse VPS (hosts/mireo/stalwart-backup.nix):
 # cold snapshot over SSH, restic repo on the host rootfs (/data is offline),
 # restic password decrypted as lucy, daily persistent timer.
