@@ -1450,6 +1450,7 @@ in
   microvm-eval-sharing = import ./microvm-eval-sharing.nix { inherit pkgs lib self; };
   fxsync-proxy = import ./fxsync-proxy.nix { inherit pkgs lib self; };
   nanobot = import ./nanobot.nix { inherit pkgs lib self; };
+  vaultwarden = import ./vaultwarden.nix { inherit pkgs lib self; };
   openclaw = import ./openclaw.nix { inherit pkgs lib self; };
   ssh-activation = import ./ssh-activation.nix { inherit pkgs lib self; };
   waydroid-network = import ./waydroid-network.nix { inherit pkgs lib self; };

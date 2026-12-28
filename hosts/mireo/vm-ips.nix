@@ -34,4 +34,5 @@
   # .38 reused 2026-12-23 by openclaw (former gaming microVM slot).
   openclaw = "10.8.0.38";
   nanobot = "10.8.0.39";
+  vaultwarden = "10.8.0.40";
 }

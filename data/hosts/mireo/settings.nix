@@ -511,6 +511,10 @@ in
           # guest — same pattern as the other webUIs).
           ++ [
             "status.${lanDomain},status.home.arpa,status,10.8.0.1,fd00:cafe:1::1"
+            # Cockpit on smolkitten (physical Fedora workstation, .122):
+            # the name points at mireo's Caddy vhost below, which proxies
+            # to Cockpit's HTTPS :9090 on smolkitten itself.
+            "cockpit.smolkitten.${lanDomain},cockpit.smolkitten.home.arpa,cockpit.smolkitten,10.8.0.1,fd00:cafe:1::1"
           ];
         server = [
           "9.9.9.9"
@@ -576,6 +580,9 @@ in
       "openclaw.intrnl.home.arpa"
       "openclaw.home.arpa"
       "openclaw"
+      "cockpit.smolkitten.intrnl.home.arpa"
+      "cockpit.smolkitten.home.arpa"
+      "cockpit.smolkitten"
     ];
     "fd00:cafe:1::1" = [
       "netwatch.intrnl.home.arpa"
@@ -602,6 +609,9 @@ in
       "openclaw.intrnl.home.arpa"
       "openclaw.home.arpa"
       "openclaw"
+      "cockpit.smolkitten.intrnl.home.arpa"
+      "cockpit.smolkitten.home.arpa"
+      "cockpit.smolkitten"
     ];
   };
 
@@ -801,6 +811,21 @@ in
             root * ${aptRepo}
             file_server
           '';
+          # Cockpit on smolkitten (Fedora workstation, .122:9090 HTTPS
+          # with a self-signed cert): plain-HTTP LAN vhost like webUIs —
+          # the wildcard cert (*.home.arpa) does not cover this two-label
+          # name. Upstream TLS verification is skipped (self-signed);
+          # the Host header must be the public name or Cockpit's
+          # websocket Origin check fails. Login is the SSSD/LDAP user
+          # (lucy, sudo via /etc/sudoers.d/lucy on smolkitten).
+          "http://cockpit.smolkitten.home.arpa".extraConfig = ''
+            reverse_proxy https://10.8.0.122:9090 {
+              header_up Host cockpit.smolkitten.home.arpa
+              transport http {
+                tls_insecure_skip_verify
+              }
+            }
+          '';
           # Woodpecker CI (devops guest :8000): LAN plain HTTP for browsing.
           # Logins + GitHub webhooks use the public name below (there is a
           # single WOODPECKER_HOST), so LAN logins redirect to it.
@@ -813,6 +838,19 @@ in
             reverse_proxy ${(import ../../../hosts/mireo/vm-ips.nix).woodpecker}:8000 {
               header_up X-Forwarded-Proto https
               header_up X-Forwarded-Host ci.gelbetasse.org
+            }
+          '';
+          # Vaultwarden (vaultwarden guest :8222, migrated from the
+          # gelbetasse Docker container 2026-12-28): gelbetasse VPS
+          # terminates TLS and proxies here over Tailscale preserving
+          # Host (hosts/gelbetasse/vault.caddy). The guest firewall
+          # permits 8222 only from mireo (.1) — this vhost is the sole
+          # caller. No LAN vhost: DOMAIN is the public URL, clients
+          # always use vault.gelbetasse.org.
+          "http://vault.gelbetasse.org".extraConfig = ''
+            reverse_proxy ${(import ../../../hosts/mireo/vm-ips.nix).vaultwarden}:8222 {
+              header_up X-Forwarded-Proto https
+              header_up X-Forwarded-Host vault.gelbetasse.org
             }
           '';
           # musicbox WebUI: optional LDAP login (ldap-guard on

@@ -34,6 +34,7 @@
     ./grafana-microvm.nix
     ./devops-microvm.nix
     ./fxsync-microvm.nix
+    ./vaultwarden-microvm.nix
     ./nanobot-microvm.nix
     ./openclaw-microvm.nix
   ];

@@ -353,11 +353,12 @@ assert lib.all (name: lib.elem "enable-ksm.service" host.systemd.services."micro
 # mautrix-whatsapp/-discord) (2026-12-23), plus SSO migration:
 # pocket-id VM (512) added; lldap VM (384) retained for smolkitten
 # POSIX/SSSD only. Plus musicbox 512->1536 (deno OOM fix), plus
-# openclaw 2304 autostart again (2026-12-27). Guards creep.
+# openclaw 2304 autostart again (2026-12-27), plus vaultwarden 512
+# (2026-12-28). Guards creep.
 assert (
   lib.foldl' (acc: n: acc + (vm n).microvm.mem) 0 (
     lib.attrNames (lib.filterAttrs (_: v: v.autostart) host.microvm.vms)
-  ) == 18688
+  ) == 19200
 );
 assert !(host.services.uptime-kuma-sync.monitors ? network-services);
 assert !lib.any (p: p ? name && lib.hasPrefix "gpu-switch" p.name) host.environment.systemPackages; # gpu-switch dropped with the gaming guests
@@ -428,6 +429,20 @@ assert lib.all (name: builtins.elem "${name}.home.arpa" dnsHosts.${serviceNames.
 assert builtins.elem "mireo.home.arpa" dnsHosts."10.8.0.1";
 assert builtins.elem "fxsync.home.arpa" dnsHosts."10.8.0.1";
 assert builtins.elem "openclaw.home.arpa" dnsHosts."10.8.0.1";
+# Cockpit on smolkitten: Caddy vhost proxies to its HTTPS :9090 (.122,
+# self-signed -> skip upstream verification); DNS (both resolvers) sends
+# the name to mireo.
+assert host.services.caddy.virtualHosts ? "http://cockpit.smolkitten.home.arpa";
+assert lib.hasInfix "reverse_proxy https://10.8.0.122:9090"
+  host.services.caddy.virtualHosts."http://cockpit.smolkitten.home.arpa".extraConfig;
+assert lib.hasInfix "tls_insecure_skip_verify"
+  host.services.caddy.virtualHosts."http://cockpit.smolkitten.home.arpa".extraConfig;
+assert lib.hasInfix "header_up Host cockpit.smolkitten.home.arpa"
+  host.services.caddy.virtualHosts."http://cockpit.smolkitten.home.arpa".extraConfig;
+assert builtins.elem "cockpit.smolkitten.home.arpa" dnsHosts."10.8.0.1";
+assert builtins.elem "cockpit.smolkitten.home.arpa" dnsHosts."fd00:cafe:1::1";
+assert lib.any (lib.hasInfix "cockpit.smolkitten.home.arpa")
+  host.services.dnsmasq.settings.host-record;
 # dnsmasq must emit one DHCP reservation per IP (it aborts on duplicate
 # dhcp-host IPs, taking LAN DNS down).
 assert
@@ -833,8 +848,7 @@ assert
 assert host.systemd.services.stalwart-backup.serviceConfig.User == "lucy";
 assert lib.hasInfix "root@gelbetasse.org" host.systemd.services.stalwart-backup.script;
 assert lib.hasInfix "systemctl stop stalwart" host.systemd.services.stalwart-backup.script;
-assert lib.hasInfix "state=/var/lib/stalwart-backup"
-  host.systemd.services.stalwart-backup.script;
+assert lib.hasInfix "state=/var/lib/stalwart-backup" host.systemd.services.stalwart-backup.script;
 assert lib.hasInfix "RESTIC_REPOSITORY=\"$state/repo\""
   host.systemd.services.stalwart-backup.script;
 assert lib.hasInfix "stalwart-gelbetasse" host.systemd.services.stalwart-backup.script;

@@ -525,6 +525,10 @@
   # SSO/OIDC secrets (gateway retired 2026-12-23; grafana/mastodon
   # oidc-client-secret decls removed, keys remain unused in the file).
   sops.secrets."pocket-id/static-api-key" = { };
+  # Vaultwarden guest ADMIN_TOKEN (argon2id hash migrated from the
+  # gelbetasse Docker compose); rendered into the guest via the
+  # vaultwarden-secrets share (hosts/mireo/vaultwarden-microvm.nix).
+  sops.secrets."vaultwarden/admin-token" = { };
   sops.secrets."sso/users/lucy" = {
     key = "lldap/users/lucy";
   };
@@ -724,7 +728,9 @@
   sops.secrets."backup/nextcloud" = { };
   # restic repo password for the gelbetasse Stalwart backup
   # (hosts/mireo/stalwart-backup.nix runs as lucy).
-  sops.secrets."backup/stalwart" = { owner = "lucy"; };
+  sops.secrets."backup/stalwart" = {
+    owner = "lucy";
+  };
   # Nextcloud admin
   sops.secrets."database/nextcloud-admin" = { };
   # Attic binary cache token secret (artifacts VM, environmentFile).

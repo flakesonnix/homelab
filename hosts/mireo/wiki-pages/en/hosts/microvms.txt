@@ -25,6 +25,7 @@ Guests run with QEMU on mireo and connect to ''br0'' through taps. VM name, DNS 
 | radius | 10.8.0.37 | 256 | FreeRADIUS (local accounts) |
 | openclaw | 10.8.0.38 | 2304 | agent gateway (token), autostart off (sleep mode) |
 | nanobot | 10.8.0.39 | 1536 | autostart off (sleep mode; ''systemctl start microvm@nanobot'') |
+| vaultwarden | 10.8.0.40 | 512 | Vaultwarden password manager (Docker on gelbetasse until 2026-12-28; public ''vault.gelbetasse.org'' via VPS Caddy and Tailscale) |
 
 ===== Persistence and addressing =====
 
