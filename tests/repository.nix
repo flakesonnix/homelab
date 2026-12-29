@@ -73,6 +73,34 @@ assert
     "topology"
     "uptime-kuma-api2"
   ];
+# Per-topic builder checks: the full-ci bundle is key-derived, so a dropped
+# builders-<topic> entry would silently lose CI coverage. Pin the exact set.
+assert
+  builtins.filter (lib.hasPrefix "builders-") (
+    builtins.attrNames self.checks.${pkgs.stdenv.hostPlatform.system}
+  ) == [
+    "builders-asterisk-fax"
+    "builders-ci-check-app"
+    "builders-ci-check-bundle"
+    "builders-epg"
+    "builders-iventoy"
+    "builders-keygen"
+    "builders-keygen-raw"
+    "builders-kuma"
+    "builders-kuma-status-page"
+    "builders-microvm-host-keys"
+    "builders-microvm-secrets-shares"
+    "builders-microvm-wait"
+    "builders-minecraft"
+    "builders-mireo-optional-data"
+    "builders-mireo-voice-disabled"
+    "builders-mopidy"
+    "builders-nom-aliases"
+    "builders-ollama"
+    "builders-tor-relay"
+    "builders-voip"
+    "builders-waybar-notifications"
+  ];
 assert serviceData.serviceNames == builtins.attrNames serviceData.services;
 assert (serviceData.getService "postgres").ip == "10.8.0.28";
 assert (storageData.getDataDir "fax").path == "/data/fax";

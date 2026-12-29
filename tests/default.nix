@@ -171,42 +171,18 @@ let
     && checkBundleTargets
     && checkPresetTargets;
 
-  # Derive host/formatting/devShell/app dependencies as string-ref attributes
-  # so Nix includes them as build dependencies.
-  depAttr = name: value: builtins.trace "dep:${name}" (builtins.seq value name);
-  _hostDeps = builtins.listToAttrs (
-    map
-      (host: {
-        name = "host-${host}";
-        value = depAttr host self.nixosConfigurations.${host}.config.system.build.toplevel;
-      })
-      [
-        "p53"
-        "mireo"
-      ]
+  # Eval-surface smoke: force both host toplevel drvPaths plus the
+  # formatter and devShell drvPaths. Plain strings/bools carry no store
+  # context, so nothing builds here -- build smoke lives in the flake
+  # deployChecks and the CI eval step.
+  _evaluateSurface = builtins.seq self.nixosConfigurations.p53.config.system.build.toplevel.drvPath (
+    builtins.seq self.nixosConfigurations.mireo.config.system.build.toplevel.drvPath (
+      builtins.seq self.formatter.${pkgs.stdenv.hostPlatform.system}.drvPath (
+        builtins.seq self.devShells.${pkgs.stdenv.hostPlatform.system}.default.drvPath true
+      )
+    )
   );
-  _formatterDep = {
-    fmt = depAttr "fmt" self.formatter.${pkgs.stdenv.hostPlatform.system};
-  };
-  _devShellDeps = {
-    shell-default = depAttr "shell-default" self.devShells.${pkgs.stdenv.hostPlatform.system}.default;
-  };
-  _appDeps = builtins.listToAttrs (
-    map
-      (name: {
-        inherit name;
-        value = depAttr name self.apps.${pkgs.stdenv.hostPlatform.system}.${name}.program;
-      })
-      [
-        "rebuild"
-        "check"
-        "check-light"
-        "check-full"
-        "update"
-        "deploy-p53"
-        "deploy-mireo"
-      ]
-  );
+
   dotfilesLib = import ../lib/default.nix pkgs;
   fixerScripts = dotfilesLib.topologyScripts;
 
@@ -285,16 +261,11 @@ let
 
   dotfilesTests =
     pkgs.runCommand "dotfiles-tests"
-      (
-        {
-          formattingCheck = (import ../lib/formatting.nix { inherit pkgs; }).check self;
-          dataModelValid = _evaluateDataModel;
-        }
-        // _hostDeps
-        // _formatterDep
-        // _devShellDeps
-        // _appDeps
-      )
+      {
+        formattingCheck = (import ../lib/formatting.nix { inherit pkgs; }).check self;
+        dataModelValid = _evaluateDataModel;
+        surfaceValid = _evaluateSurface;
+      }
       ''
         set -euo pipefail
 
@@ -305,8 +276,8 @@ let
         echo "  all references valid"
 
         echo ""
-        echo "=== Build dependency verification ==="
-        echo "  hosts, formatter, devShells, apps: built as dependencies"
+        echo "=== Eval surface verification ==="
+        echo "  hosts, formatter, devShell: evaluated (drvPaths forced)"
 
         echo ""
         echo "=== Formatting ==="
@@ -387,92 +358,94 @@ let
         touch "$out"
       '';
   # ---- builder unit tests ----
-  # Eval-time module assertions (abort on failure, like the data model
-  # checks) plus runtime script tests; all collected into builders-unit.
-  mkKeyGenService = dotfilesLib.secretKeys.mkKeyGenService;
-  nixosEval =
-    modules:
-    (import "${pkgs.path}/nixos/lib/eval-config.nix" {
-      system = pkgs.stdenv.hostPlatform.system;
-      inherit modules;
-    }).config;
-  forceB = cond: msg: if cond then true else builtins.abort "BUILDER TEST ERROR: ${msg}";
-
-  keygenCfg = nixosEval [
-    (mkKeyGenService {
-      serviceName = "grafana";
-      secretFile = "/var/lib/grafana/secret.key";
-      user = "grafana";
-      group = "grafana";
-      bytes = 48;
-      format = "base64";
-      extraCommands = "chown grafana:grafana /var/lib/grafana/secret.key";
-    })
-  ];
-  keygenScript = keygenCfg.systemd.services."grafana-secret-key".script;
-  checkKeygen =
-    forceB (
-      keygenCfg.systemd.services."grafana-secret-key".before == [ "grafana.service" ]
-    ) "mkKeyGenService: before"
-    && forceB (
-      keygenCfg.systemd.services."grafana-secret-key".requiredBy == [ "grafana.service" ]
-    ) "mkKeyGenService: requiredBy"
-    && forceB (
-      keygenCfg.systemd.services."grafana-secret-key".wantedBy == [ "multi-user.target" ]
-    ) "mkKeyGenService: wantedBy"
-    && forceB (
-      keygenCfg.systemd.services."grafana-secret-key".serviceConfig.Type == "oneshot"
-    ) "mkKeyGenService: Type"
-    && forceB (
-      keygenCfg.systemd.services."grafana-secret-key".serviceConfig.user == "grafana"
-    ) "mkKeyGenService: user"
-    && forceB (
-      keygenCfg.systemd.services."grafana-secret-key".serviceConfig.group == "grafana"
-    ) "mkKeyGenService: group"
-    && forceB (
-      keygenCfg.systemd.services."grafana-secret-key".serviceConfig.UMask == "0077"
-    ) "mkKeyGenService: UMask"
-    && forceB (lib.hasInfix "head -c 48 /dev/urandom | base64 > \"/var/lib/grafana/secret.key\"" keygenScript) "mkKeyGenService: base64 generation"
-    && forceB (lib.hasInfix "chown grafana:grafana" keygenScript) "mkKeyGenService: extraCommands"
-    && forceB (
-      keygenCfg.systemd.services.grafana.after == [ "grafana-secret-key.service" ]
-    ) "mkKeyGenService: target after"
-    && forceB (
-      keygenCfg.systemd.services.grafana.requires == [ "grafana-secret-key.service" ]
-    ) "mkKeyGenService: target requires";
-
-  keygenRawScript =
-    (nixosEval [
-      (mkKeyGenService {
-        serviceName = "fixture-app";
-        secretFile = "/var/lib/fixture-app/client_session_key.aes";
-        user = "fixture-app";
-        group = "fixture-app";
-        bytes = 96;
-      })
-    ]).systemd.services."fixture-app-secret-key".script;
-  checkKeygenRaw =
-    forceB (lib.hasInfix "head -c 96 /dev/urandom > \"/var/lib/fixture-app/client_session_key.aes\"" keygenRawScript) "mkKeyGenService: raw generation"
-    && forceB (!lib.hasInfix "base64" keygenRawScript) "mkKeyGenService: raw must not base64-encode";
-
-  _evaluateBuilders =
-    checkKeygen
-    && checkKeygenRaw
-    && checkVoip
-    && checkKuma
-    && checkAsteriskFax
-    && checkMopidy
-    && checkMinecraft
-    && checkMicrovmSecretsShares
-    && checkMicrovmHostKeys
-    && checkMicrovmWait
-    && checkEpg
-    && checkOllama
-    && checkNomAliases
-    && checkMireoOptionalData
-    && checkMireoVoiceDisabled
-    && checkIventoy
-    && checkTorRelay;
+  # Per-topic stub evals live in tests/builders/<topic>.nix and are
+  # exposed as builders-<topic> checks below. Host-config asserts
+  # (ollama/nom/mireo/tor-tail) stay in this aggregator.
+  inherit (import ./builders/_common.nix { inherit pkgs lib; })
+    nixosEval
+    forceB
+    ;
+  buildersKeygen = import ./builders/keygen.nix {
+    inherit
+      pkgs
+      lib
+      self
+      microvm
+      ;
+  };
+  buildersIventoy = import ./builders/iventoy.nix {
+    inherit
+      pkgs
+      lib
+      self
+      microvm
+      ;
+  };
+  buildersTor = import ./builders/tor.nix {
+    inherit
+      pkgs
+      lib
+      self
+      microvm
+      ;
+  };
+  buildersVoip = import ./builders/voip.nix {
+    inherit
+      pkgs
+      lib
+      self
+      microvm
+      ;
+  };
+  buildersKuma = import ./builders/kuma.nix {
+    inherit
+      pkgs
+      lib
+      self
+      microvm
+      ;
+  };
+  buildersHostkeysWait = import ./builders/hostkeys-wait.nix {
+    inherit
+      pkgs
+      lib
+      self
+      microvm
+      ;
+  };
+  buildersMopidy = import ./builders/mopidy.nix {
+    inherit
+      pkgs
+      lib
+      self
+      microvm
+      ;
+  };
+  buildersEpg = import ./builders/epg.nix {
+    inherit
+      pkgs
+      lib
+      self
+      microvm
+      ;
+  };
+  buildersMinecraft = import ./builders/minecraft.nix {
+    inherit
+      pkgs
+      lib
+      self
+      microvm
+      ;
+  };
+  pythonChecks = import ./python-checks.nix {
+    inherit
+      pkgs
+      lib
+      self
+      microvm
+      ;
+  };
+  inherit (buildersTor) torRelayEnabled torRelayDisabled torRelayNoDir;
 
   ollamaCfg = self.nixosConfigurations.p53.config;
   checkOllama =
@@ -546,91 +519,7 @@ let
       !(mireoCfg.systemd.services ? asterisk) && !(mireoCfg.systemd.services ? fax-poller)
     ) "mireo: no asterisk/fax units";
 
-  # ---- iventoy module unit tests (eval-time, no PXE hardware) ----
-  iventoyEnabled = nixosEval [
-    ../modules/nixos/iventoy.nix
-    { lucy.services.iventoy.enable = true; }
-  ];
-  iventoyDisabled = nixosEval [
-    ../modules/nixos/iventoy.nix
-  ];
-  iventoyFetchEnabled = nixosEval [
-    ../modules/nixos/iventoy.nix
-    {
-      lucy.services.iventoy.enable = true;
-      lucy.services.iventoy.autoFetchIsos = true;
-    }
-  ];
-  checkIventoy =
-    forceB (
-      iventoyDisabled.lucy.services.iventoy.enable == false
-    ) "iventoy: must be disabled by default"
-    && forceB (!(iventoyDisabled.systemd.services ? iventoy)) "iventoy: no service when disabled"
-    && forceB (lib.hasInfix "iventoy-start" iventoyEnabled.systemd.services.iventoy.serviceConfig.ExecStart) "iventoy: start script falls back to WebUI-only without config.dat"
-    && forceB (
-      iventoyEnabled.systemd.services.iventoy.serviceConfig.Type == "forking"
-      && iventoyEnabled.systemd.services.iventoy.serviceConfig.PIDFile == "/var/run/iventoy.pid"
-    ) "iventoy: daemonizing upstream binary tracked via pidfile"
-    && forceB iventoyEnabled.programs.nix-ld.enable "iventoy: nix-ld loader for pristine ELF"
-    && forceB (
-      lib.hasInfix "/lib/ld-linux-x86-64.so.2" (
-        lib.concatStringsSep " " iventoyEnabled.systemd.services.iventoy.serviceConfig.Environment
-      )
-      && !(lib.hasInfix "gcc-" (
-        lib.concatStringsSep " " iventoyEnabled.systemd.services.iventoy.serviceConfig.Environment
-      ))
-    ) "iventoy: NIX_LD points at the glibc loader (not gcc lib)"
-    && forceB (lib.hasInfix "/lib/lin64" (lib.concatStringsSep " " iventoyEnabled.systemd.services.iventoy.serviceConfig.Environment)) "iventoy: bundled libs found via lin64 in library path"
-    && forceB (
-      lib.elem pkgs.pcre2 iventoyEnabled.programs.nix-ld.libraries
-      && lib.elem pkgs.libffi iventoyEnabled.programs.nix-ld.libraries
-    ) "iventoy: bundled libglib deps via nix-ld"
-    && forceB (
-      !lib.elem 26000 iventoyEnabled.networking.firewall.interfaces.br0.allowedTCPPorts
-      && lib.elem 16000 iventoyEnabled.networking.firewall.interfaces.br0.allowedTCPPorts
-      && lib.elem 67 iventoyEnabled.networking.firewall.interfaces.br0.allowedUDPPorts
-      && lib.elem 69 iventoyEnabled.networking.firewall.interfaces.br0.allowedUDPPorts
-      && lib.elem 4011 iventoyEnabled.networking.firewall.interfaces.br0.allowedUDPPorts
-    ) "iventoy: PXE ports on br0, WebUI loopback-only behind SSO gate"
-    && forceB (
-      !lib.elem 26000 iventoyEnabled.networking.firewall.allowedTCPPorts
-      && !lib.elem 69 iventoyEnabled.networking.firewall.allowedUDPPorts
-    ) "iventoy: no WAN exposure"
-    && forceB (
-      !(iventoyEnabled.systemd.timers ? iventoy-fetch-isos)
-    ) "iventoy: no fetch timer by default"
-    && forceB (
-      iventoyFetchEnabled.systemd.timers.iventoy-fetch-isos.timerConfig.OnCalendar == "daily"
-      && iventoyFetchEnabled.systemd.timers.iventoy-fetch-isos.timerConfig.Persistent == false
-      && lib.hasInfix "curl" iventoyFetchEnabled.systemd.services.iventoy-fetch-isos.environment.PATH
-      && lib.hasInfix "unzip" iventoyFetchEnabled.systemd.services.iventoy-fetch-isos.environment.PATH
-      && lib.hasInfix "gnused" iventoyFetchEnabled.systemd.services.iventoy-fetch-isos.environment.PATH
-      && lib.hasInfix "iventoy-fetch-isos.sh" iventoyFetchEnabled.systemd.services.iventoy-fetch-isos.serviceConfig.ExecStart
-    ) "iventoy: daily ISO fetch timer when enabled";
-
   # ---- tor-relay module unit tests (eval-time, no relay traffic) ----
-  torRelayEnabled = nixosEval [
-    ../modules/nixos/tor-relay.nix
-    {
-      lucy.services.torRelay = {
-        enable = true;
-        contactInfo = "mireo tor relay via gelbetasse.org";
-      };
-    }
-  ];
-  torRelayDisabled = nixosEval [
-    ../modules/nixos/tor-relay.nix
-  ];
-  torRelayNoDir = nixosEval [
-    ../modules/nixos/tor-relay.nix
-    {
-      lucy.services.torRelay = {
-        enable = true;
-        dirPort = null;
-        forwardHost = null;
-      };
-    }
-  ];
   checkTorRelay =
     forceB (
       torRelayDisabled.lucy.services.torRelay.enable == false
@@ -761,273 +650,6 @@ let
           "microvm@fxsync"
         ];
 
-  # ---- voip module unit tests (eval-time, no secrets, no network) ----
-  # NOTE: voip.nix integrates with asterisk.nix (localTest assertion +
-  # extraExtensions hook), but asterisk.nix needs the sops-nix module for
-  # standalone eval. The stub below provides the touched options; the real
-  # co-import is covered by the p53 host eval (flake check).
-  asteriskStub = { lib, ... }: {
-    options.services.asteriskLocal = {
-      enable = lib.mkEnableOption "stub";
-      extraExtensions = lib.mkOption {
-        type = lib.types.lines;
-        default = "";
-      };
-      transport.protocol = lib.mkOption {
-        type = lib.types.enum [
-          "udp"
-          "tcp"
-          "tls"
-        ];
-        default = "udp";
-      };
-    };
-  };
-  voipEnabled = nixosEval [
-    asteriskStub
-    ../modules/nixos/voip.nix
-    {
-      services.voip.enable = true;
-      services.voip.clients.easybell-main = {
-        username = "K00000000";
-        passwordFile = "/run/secrets/voip/easybell-main";
-        did = "004930000000";
-        contactUser = "493012345000";
-        inboundExtension = "999";
-      };
-      services.voip.clients.easybell-test = {
-        username = "K00000001";
-        passwordFile = "/run/secrets/voip/easybell-test";
-        did = "004930000001";
-        inboundExtension = "999";
-      };
-      services.voip.clients.eventphone-test = {
-        provider = "eventphone";
-        username = "4309";
-        passwordFile = "/run/secrets/voip/eventphone-test";
-        did = "4309";
-        inboundExtension = "999";
-      };
-      services.voip.clients.eventphone-fax-test = {
-        provider = "eventphone";
-        username = "4310";
-        passwordFile = "/run/secrets/voip/eventphone-fax-test";
-        did = "4310";
-        inboundExtension = null;
-        faxDids = [ "4310" ];
-      };
-    }
-  ];
-  voipDisabled = nixosEval [ ../modules/nixos/voip.nix ];
-  voipLocal = nixosEval [
-    asteriskStub
-    ../modules/nixos/voip.nix
-    {
-      services.asteriskLocal.enable = true;
-      services.voip.enable = true;
-      services.voip.localTest.enable = true;
-      services.voip.clients.testcall = {
-        username = "4309";
-        passwordFile = "/run/secrets/voip/testcall";
-        did = "4309";
-        inboundExtension = "999";
-        localPatterns = [ "_[2-7]XXX" ];
-      };
-    }
-  ];
-  checkVoip =
-    forceB (voipDisabled.services.voip.enable == false) "voip: must be disabled by default"
-    && forceB (
-      voipEnabled.services.voip.providers.easybell.registrar == "voip.easybell.de"
-    ) "voip: easybell registrar default"
-    && forceB (
-      voipEnabled.services.voip.providers.eventphone.registrar == "hg.eventphone.de"
-    ) "voip: eventphone registrar (EPVPN, wiki-verified)"
-    && forceB (
-      voipEnabled.systemd.services.voip-check.serviceConfig.Type == "oneshot"
-    ) "voip: check service is oneshot"
-    && forceB (lib.hasInfix "easybell-main" voipEnabled.systemd.services.voip-check.script) "voip: check script covers the client"
-    && forceB (
-      voipEnabled.environment.etc."voip/clients/easybell-main.conf".text != ""
-    ) "voip: client descriptor rendered"
-    && forceB (lib.hasInfix "voip.easybell.de"
-      voipEnabled.environment.etc."voip/clients/easybell-main.conf".text
-    ) "voip: descriptor carries the registrar"
-    && forceB (lib.hasInfix "contact_user=493012345000"
-      voipEnabled.environment.etc."voip/clients/easybell-main.conf".text
-    ) "voip: descriptor carries explicit contactUser"
-    && forceB (lib.hasInfix "contact_user=004930000001"
-      voipEnabled.environment.etc."voip/clients/easybell-test.conf".text
-    ) "voip: contactUser falls back to did"
-    && forceB (lib.hasInfix "server_uri=sip:voip.easybell.de" voipEnabled.systemd.services.voip-render-trunks.script) "voip: renderer carries the registrar"
-    && forceB (lib.hasInfix "transport=transport-udp" voipEnabled.systemd.services.voip-render-trunks.script) "voip: renderer maps to the asteriskLocal transport object"
-    && forceB (lib.hasInfix "contact_user=493012345000" voipEnabled.systemd.services.voip-render-trunks.script) "voip: renderer carries contact_user"
-    && forceB (lib.hasInfix "qualify_frequency=60" voipEnabled.systemd.services.voip-render-trunks.script) "voip: renderer keeps NAT open via qualify"
-    && forceB (lib.hasInfix "registrar=hg.eventphone.de"
-      voipEnabled.environment.etc."voip/clients/eventphone-test.conf".text
-    ) "voip: second provider renders its own registrar"
-    && forceB (lib.hasInfix "server_uri=sip:hg.eventphone.de" voipEnabled.systemd.services.voip-render-trunks.script) "voip: renderer registers at eventphone"
-    && forceB (lib.hasInfix "exten => 4310,1,Goto(fax-in,s,1)" voipEnabled.systemd.services.voip-render-trunks.script) "voip: faxDids route to fax-in"
-    && forceB (lib.hasInfix "fax_dids=4310"
-      voipEnabled.environment.etc."voip/clients/eventphone-fax-test.conf".text
-    ) "voip: descriptor carries faxDids"
-    && forceB (lib.hasInfix "[easybell-main_in]" voipEnabled.systemd.services.voip-render-trunks.script) "voip: renderer emits the inbound endpoint"
-    && forceB (lib.hasInfix "Dial(PJSIP/999,30)" voipEnabled.systemd.services.voip-render-trunks.script) "voip: renderer routes inbound to inboundExtension"
-    && forceB (lib.hasInfix "enable=yes"
-      voipEnabled.services.asterisk.confFiles."dnsmgr.conf"
-    ) "voip: dnsmgr enabled for SRV registrar"
-    && forceB (lib.hasInfix "999" voipLocal.services.asteriskLocal.extraExtensions) "voip: localTest appends extension 999 via asteriskLocal"
-    && forceB (lib.hasInfix "Dial(PJSIP/testcall/sip:\${EXTEN}@voip.easybell.de)" voipLocal.services.asteriskLocal.extraExtensions) "voip: localPatterns route out via trunk";
-
-  # ---- uptime-kuma-sync module unit tests (eval-time, no server) ----
-  kumaEnabled = nixosEval [
-    ../modules/nixos/uptime-kuma-sync.nix
-    {
-      services.uptime-kuma-sync = {
-        enable = true;
-        passwordFile = "/run/secrets/uptime-kuma/admin-password";
-        statusPage.enable = true;
-        monitors = {
-          grafana = {
-            type = "http";
-            target = "http://10.8.0.2:3000/";
-          };
-          aptcache = {
-            type = "port";
-            # apt-cacher-ng runs on the mireo host (.1:3142) since the
-            # .8 VM retired 2026-10-05.
-            target = "10.8.0.1";
-            port = 3142;
-          };
-        };
-      };
-    }
-  ];
-  kumaDisabled = nixosEval [ ../modules/nixos/uptime-kuma-sync.nix ];
-  # Runtime test for the status-page sync: runs the real function against a
-  # stubbed api2 client (v2 save is native in the lib — no more backport).
-  kumaSyncPy = pkgs.python3.withPackages (ps: [ (ps.callPackage ../pkgs/uptime-kuma-api2 { }) ]);
-  kumaSyncSrc = pkgs.runCommand "uptime-kuma-sync-src" { nativeBuildInputs = [ pkgs.python3 ]; } ''
-    python3 - ${../modules/nixos/uptime-kuma-sync.nix} "$out" <<'PY'
-    import pathlib
-    import sys
-    import textwrap
-
-    lines = pathlib.Path(sys.argv[1]).read_text().splitlines(keepends=True)
-    start = next(i for i, line in enumerate(lines) if line.strip() == "import argparse")
-    end = next(i for i in range(start, len(lines)) if lines[i].strip() == "sys.exit(main())")
-    pathlib.Path(sys.argv[2]).write_text(textwrap.dedent("".join(lines[start:end + 1])))
-    PY
-  '';
-  kumaStatusPageTest = pkgs.writeText "kuma-status-page-test.py" ''
-    import sys
-    import uptime_kuma_api
-
-    with open(sys.argv[1]) as f:
-        src = f.read()
-    g = {"__name__": "kuma_sync_test"}
-    exec(compile(src, "uptime-kuma-sync.py", "exec"), g)
-
-    from engineio.payload import Payload
-    assert len(Payload(encoded_payload="\x1e".join(["4fixture"] * 32)).packets) == 32
-    try:
-        Payload(encoded_payload="\x1e".join(["4fixture"] * 1025))
-    except ValueError:
-        pass
-    else:
-        raise AssertionError("Kuma polling decoder must remain bounded")
-
-    class FakeApi:
-        def __init__(self):
-            self.calls = []
-            self.tag_ids = {}
-            self.pages = [{"slug": "homelab", "id": 7}]
-        def get_status_pages(self):
-            return list(self.pages)
-        def add_status_page(self, slug, title):
-            self.calls.append(("addStatusPage", (slug, title)))
-            self.pages.append({"slug": slug, "id": 7})
-        def save_status_page(self, slug, **kwargs):
-            self.calls.append(("saveStatusPage", (slug, kwargs)))
-        def delete_status_page(self, slug):
-            self.calls.append(("deleteStatusPage", (slug,)))
-        def get_tags(self):
-            return [{"id": i, "name": n} for n, i in self.tag_ids.items()]
-        def add_tag(self, **kwargs):
-            self.calls.append(("addTag", (kwargs,)))
-            self.tag_ids[kwargs["name"]] = 100 + len(self.tag_ids)
-            return {"id": self.tag_ids[kwargs["name"]],
-                    "name": kwargs["name"]}
-        def add_monitor_tag(self, tag_id, monitor_id, value=""):
-            self.calls.append(("addMonitorTag", (tag_id, monitor_id, value)))
-            return {"msg": "Added Successfully."}
-
-    page = {"slug": "homelab", "title": "Homelab Status",
-            "description": "d", "theme": "dark", "showTags": True,
-            "footerText": "Homelab", "monitors": ["a", "b", "ghost"]}
-    live = {"a": 10, "b": 20}
-    existing = {"a": {"tags": []}, "b": {"tags": []}}
-    desired = {"a": {"group": "Remote", "target": "10.8.0.9",
-                     "tags": {"role": "metrics"}},
-               "b": {"group": "Platform", "target": "http://10.8.0.2:3000/"}}
-
-    api = FakeApi()
-    g["sync_status_page"](api, page, live, desired, False)
-    saved = [c for c in api.calls if c[0] == "saveStatusPage"]
-    assert len(saved) == 1, f"expected one save, got: {api.calls}"
-    slug_, kw = saved[0][1]
-    assert slug_ == "homelab" and kw["id"] == 7, kw
-    assert kw["title"] == "Homelab Status" and kw["published"] is True, kw
-    assert kw["theme"] == "dark" and kw["showTags"] is True, kw
-    assert kw["footerText"] == "Homelab", kw
-    assert kw["publicGroupList"] == [
-        {"name": "Platform", "weight": 1, "monitorList": [{"id": 20}]},
-        {"name": "Remote", "weight": 2, "monitorList": [{"id": 10}]},
-    ], kw["publicGroupList"]
-    g["sync_monitor_tags"](api, desired, live, existing, False)
-    assert api.tag_ids == {"target": 100, "role": 101}, api.tag_ids
-    assigned = {(c[1][0], c[1][1], c[1][2]) for c in api.calls
-                if c[0] == "addMonitorTag"}
-    assert assigned == {(100, 10, "10.8.0.9"), (101, 10, "metrics"),
-                        (100, 20, "http://10.8.0.2:3000/")}, assigned
-
-    dry = FakeApi()
-    g["sync_status_page"](dry, page, live, desired, True)
-    assert not [c for c in dry.calls if c[0] == "saveStatusPage"], dry.calls
-    g["sync_monitor_tags"](dry, desired, live, existing, True)
-    assert not [c for c in dry.calls if c[0] in ("addTag", "addMonitorTag")], dry.calls
-    print("kuma status page sync (api2): OK")
-  '';
-  checkKuma =
-    forceB (kumaDisabled.services.uptime-kuma-sync.enable == false) "kuma: must be disabled by default"
-    && forceB (
-      kumaEnabled.systemd.services.uptime-kuma-sync.serviceConfig.Type == "oneshot"
-    ) "kuma: sync service is oneshot"
-    && forceB (
-      kumaEnabled.systemd.timers.uptime-kuma-sync.timerConfig.OnCalendar == "daily"
-    ) "kuma: daily convergence timer"
-    && forceB (
-      kumaEnabled.systemd.timers.uptime-kuma-sync.timerConfig.OnBootSec == "10m"
-    ) "kuma: boot-delayed convergence (no switch-time race)"
-    && forceB (
-      kumaEnabled.systemd.services.uptime-kuma-sync.wantedBy == [ ]
-    ) "kuma: sync never blocks switch/rollback (timer-driven only)"
-    && forceB (lib.hasInfix "http://10.8.0.9:3001" kumaEnabled.systemd.services.uptime-kuma-sync.script) "kuma: script targets the API"
-    && forceB (lib.hasInfix "uptime-kuma-monitors.json" kumaEnabled.systemd.services.uptime-kuma-sync.script) "kuma: monitor data wired into service"
-    && forceB (lib.hasInfix "--status-page" kumaEnabled.systemd.services.uptime-kuma-sync.script) "kuma: status page wired into service"
-    && forceB (
-      kumaEnabled.services.uptime-kuma-sync.monitors.grafana.group == "Homelab"
-    ) "kuma: monitor group defaults to Homelab"
-    && forceB (
-      kumaEnabled.services.uptime-kuma-sync.monitors.grafana.tags == { }
-    ) "kuma: monitor tags default to empty"
-    && forceB (
-      kumaEnabled.systemd.services.uptime-kuma-sync.serviceConfig.Restart == "on-failure"
-    ) "kuma: retries transient login flakes"
-    && forceB (
-      kumaEnabled.systemd.services.uptime-kuma-sync.unitConfig.StartLimitBurst == 3
-    ) "kuma: bounded retries, no infinite loop";
-
   # ---- mireo microvm secrets-share guard (regression 2026-10-04) ----
   # A virtiofs share whose host source dir doesn't exist kills QEMU at
   # start (socket connect refused) and fails the whole switch + rollback.
@@ -1053,217 +675,6 @@ let
     ) secretlessVMs
   );
 
-  # ---- microvm stable host keys (no rotation on rebuild) ----
-  hostKeysCfg = nixosEval [
-    microvm.nixosModules.microvm
-    (import ../hosts/mireo/microvm-base.nix {
-      name = "testvm";
-      ip = "10.8.0.99";
-      interfaceId = "vm-testvm";
-    })
-  ];
-  checkMicrovmHostKeys =
-    forceB (
-      hostKeysCfg.services.openssh.hostKeys == [
-        {
-          path = "/run/vm-host-keys/ssh_host_ed25519_key";
-          type = "ed25519";
-        }
-      ]
-    ) "microvm: stable hostKeys replace ephemeral defaults"
-    && forceB (lib.any (
-      s:
-      s.tag == "ssh-host-keys"
-      && s.source == "/var/lib/microvms/testvm/ssh-host-keys"
-      && s.mountPoint == "/run/vm-host-keys"
-      && s.readOnly
-    ) hostKeysCfg.microvm.shares) "microvm: per-VM host key share is read-only";
-
-  # ---- microvm virtiofsd settle gate (no QEMU-vs-socket race) ----
-  waitCfg = nixosEval [
-    microvm.nixosModules.host
-    ../hosts/mireo/microvm-wait.nix
-    ../hosts/mireo/dns-microvm.nix
-    ../modules/nixos/dns-adguard.nix
-  ];
-  checkMicrovmWait =
-    forceB (
-      waitCfg.systemd.services."microvm@dns".serviceConfig.ExecStartPre != [ ]
-    ) "microvm: dns gated on settled virtiofsd"
-    && forceB (lib.any (c: lib.hasInfix "microvm-wait-virtiofsd dns" c)
-      waitCfg.systemd.services."microvm@dns".serviceConfig.ExecStartPre
-    ) "microvm: gate passes the VM name"
-    && forceB (lib.hasInfix "/proc/net/unix" (builtins.readFile ../hosts/mireo/microvm-wait.nix)) "microvm: bound sockets read from kernel (connect-probes suicide virtiofsd)"
-    && forceB (
-      !(lib.hasInfix "UNIX-CONNECT" (builtins.readFile ../hosts/mireo/microvm-wait.nix))
-    ) "microvm: no connect-probes (killed all daemons, 2026-10-06)"
-    && forceB (lib.hasInfix "--job-mode=ignore-requirements" (builtins.readFile ../hosts/mireo/microvm-wait.nix)) "microvm: gate restart ignores requirements (plain restart stops the gated unit itself via Requires, fail loop 2026-10-11)"
-    && forceB (
-      !(lib.hasInfix "supervisorctl" (builtins.readFile ../hosts/mireo/microvm-wait.nix))
-    ) "microvm: no supervisorctl (unusable without section, failed all VMs)"
-    && forceB (
-      !(lib.hasInfix "awk" (builtins.readFile ../hosts/mireo/microvm-wait.nix))
-    ) "microvm: no tools outside unit PATH (gawk missing failed all VMs, 2026-10-06)";
-
-  # ---- mopidy module unit tests (eval-time, no audio hardware) ----
-  mopidyEnabled = nixosEval [
-    sopsStub
-    ../modules/nixos/mopidy.nix
-    {
-      lucy.services.mopidy.enable = true;
-      sops.placeholder."mopidy/jellyfin-password" = "/run/secrets/mopidy/jellyfin-password";
-    }
-  ];
-  mopidyDisabled = nixosEval [
-    sopsStub
-    ../modules/nixos/mopidy.nix
-  ];
-  checkMopidy =
-    forceB (mopidyDisabled.lucy.services.mopidy.enable == false) "mopidy: must be disabled by default"
-    && forceB (mopidyEnabled.services.mopidy.enable == true) "mopidy: service enabled"
-    && forceB (builtins.elem pkgs.mopidy-mpd mopidyEnabled.services.mopidy.extensionPackages) "mopidy: MPD protocol for M.A.L.P./mpc"
-    && forceB (builtins.elem pkgs.mopidy-local mopidyEnabled.services.mopidy.extensionPackages) "mopidy: local files backend"
-    && forceB (builtins.elem pkgs.mopidy-jellyfin mopidyEnabled.services.mopidy.extensionPackages) "mopidy: jellyfin backend"
-    && forceB (builtins.elem pkgs.mopidy-iris mopidyEnabled.services.mopidy.extensionPackages) "mopidy: iris web client"
-    && forceB (
-      mopidyEnabled.services.mopidy.settings.mpd.hostname == "10.8.0.1"
-    ) "mopidy: MPD on LAN, not 0.0.0.0"
-    && forceB (
-      mopidyEnabled.services.mopidy.settings.http.hostname == "127.0.0.1"
-    ) "mopidy: HTTP loopback only (Caddy in front)"
-    && forceB (lib.hasInfix "alsasink" mopidyEnabled.services.mopidy.settings.audio.output) "mopidy: direct ALSA output (no PipeWire)"
-    && forceB (lib.hasInfix "hw:CARD=CODEC" mopidyEnabled.services.mopidy.settings.audio.output) "mopidy: stable ALSA device (no hw:N,M)"
-    && forceB (
-      mopidyEnabled.services.mopidy.settings.local.media_dir == "/data/Jellyfin/Music"
-    ) "mopidy: music on /data"
-    && forceB (
-      mopidyEnabled.services.mopidy.settings.jellyfin.hostname == "10.8.0.1:8096"
-    ) "mopidy: jellyfin on the mireo host (no microVM)"
-    && forceB (builtins.elem "audio" mopidyEnabled.users.users.mopidy.extraGroups) "mopidy: audio group for USB interface"
-    && forceB (lib.hasInfix "snd-usb-audio" (builtins.toString mopidyEnabled.boot.kernelModules)) "mopidy: USB audio module loaded"
-    && forceB (
-      !(mopidyEnabled.networking.firewall.interfaces ? wg0)
-    ) "mopidy: no retired transit firewall"
-    && forceB (!(mopidyDisabled.systemd.services ? mopidy)) "mopidy: no service when disabled";
-
-  # ---- epg-refresh unit tests (must never block switch/rollback) ----
-  epgEnabled = nixosEval [
-    sopsStub
-    ../modules/nixos/epg-refresh.nix
-    {
-      services.epg-refresh.enable = true;
-      services.epg-refresh.apiTokenFile = "/run/secrets/jellyfin/epg-api-token";
-    }
-  ];
-  checkEpg =
-    forceB (
-      epgEnabled.systemd.services.epg-refresh.wantedBy == [ ]
-    ) "epg: never wanted by multi-user (timer-driven only)"
-    && forceB (
-      epgEnabled.systemd.timers.epg-refresh.timerConfig.OnCalendar == "daily"
-    ) "epg: daily convergence timer"
-    && forceB (
-      epgEnabled.services.epg-refresh.epgHost == "mireo.home.arpa"
-    ) "epg: jellyfin host is mireo (host service, no microVM)"
-    && forceB (lib.hasInfix "/data/Jellyfin/TV/tvsd.m3u" epgEnabled.services.epg-refresh.m3uPaths) "epg: m3us under the host library path";
-
-  # ---- minecraft module unit tests (eval-time, no game) ----
-  minecraftEnabled = nixosEval [
-    ../modules/nixos/minecraft.nix
-    { lucy.services.minecraft.enable = true; }
-  ];
-  minecraftDisabled = nixosEval [
-    ../modules/nixos/minecraft.nix
-  ];
-  checkMinecraft =
-    forceB (
-      minecraftDisabled.lucy.services.minecraft.enable == false
-    ) "minecraft: must be disabled by default"
-    && forceB (
-      minecraftEnabled.systemd.services.minecraft.wantedBy == [ "multi-user.target" ]
-    ) "minecraft: service wanted by multi-user"
-    && forceB (
-      minecraftEnabled.systemd.services.minecraft.serviceConfig.User == "lucy"
-    ) "minecraft: service runs as lucy"
-    && forceB (
-      minecraftEnabled.systemd.services.minecraft.serviceConfig.WorkingDirectory == "/home/lucy/mcserver"
-    ) "minecraft: runs in ~/mcserver"
-    && forceB (lib.hasInfix "nogui" minecraftEnabled.systemd.services.minecraft.serviceConfig.ExecStart) "minecraft: headless flag present"
-    && forceB (lib.hasInfix "server.jar" minecraftEnabled.systemd.services.minecraft.serviceConfig.ExecStart) "minecraft: starts server.jar"
-    && forceB (lib.hasInfix "temurin-jre-bin-25" minecraftEnabled.systemd.services.minecraft.serviceConfig.ExecStart) "minecraft: Java 25 for Paper 26.x"
-    && forceB (
-      minecraftEnabled.systemd.services.minecraft.serviceConfig.Restart == "on-failure"
-    ) "minecraft: restarts only on crash"
-    && forceB (lib.hasInfix "minecraft.service" minecraftEnabled.security.polkit.extraConfig) "minecraft: lucy polkit rule present"
-    && forceB (!(minecraftDisabled.systemd.services ? minecraft)) "minecraft: no service when disabled";
-
-  # ---- asterisk fax unit tests (eval-time, no calls) ----
-  # NOTE: asterisk.nix touches sops options (guarded, but this nixpkgs
-  # checks option paths structurally) — same stub pattern as asteriskStub.
-  sopsStub = { lib, ... }: {
-    options.sops = {
-      secrets = lib.mkOption {
-        type = lib.types.attrs;
-        default = { };
-      };
-      placeholder = lib.mkOption {
-        type = lib.types.attrs;
-        default = { };
-      };
-      templates = lib.mkOption {
-        type = lib.types.attrs;
-        default = { };
-      };
-      defaultSopsFile = lib.mkOption {
-        type = lib.types.nullOr lib.types.path;
-        default = null;
-      };
-    };
-  };
-  faxEnabled = nixosEval [
-    sopsStub
-    ../modules/nixos/asterisk.nix
-    {
-      services.asteriskLocal.enable = true;
-      services.asteriskLocal.fax = {
-        enable = true;
-        inboxDir = "/tmp/fax-inbox-test";
-      };
-      services.asteriskLocal.faxSend = {
-        enable = true;
-        outboxDir = "/tmp/fax-outbox-test";
-        queuedDir = "/tmp/fax-queued-test";
-      };
-    }
-  ];
-  faxVanilla = nixosEval [
-    sopsStub
-    ../modules/nixos/asterisk.nix
-    { services.asteriskLocal.enable = true; }
-  ];
-  checkAsteriskFax =
-    forceB (
-      faxEnabled.services.asterisk.confFiles ? "udptl.conf"
-    ) "fax: udptl.conf rendered when enabled"
-    && forceB (lib.hasInfix "udptlstart=4000"
-      faxEnabled.services.asterisk.confFiles."udptl.conf"
-    ) "fax: UDPTL range present"
-    && forceB (
-      !(faxVanilla.services.asterisk.confFiles ? "udptl.conf")
-    ) "fax: no udptl.conf when disabled"
-    && forceB (
-      faxEnabled.services.asterisk.package.outPath != faxVanilla.services.asterisk.package.outPath
-    ) "fax: spandsp package override active"
-    && forceB (lib.any (
-      r: lib.hasInfix "/tmp/fax-inbox-test" r
-    ) faxEnabled.systemd.tmpfiles.rules) "fax: inbox dir rule present"
-    && forceB (
-      faxEnabled.systemd.services.fax-poller.serviceConfig.Type == "oneshot"
-    ) "fax: poller is oneshot"
-    && forceB (
-      faxEnabled.systemd.timers.fax-poller.timerConfig.OnUnitActiveSec == "2min"
-    ) "fax: poller runs every 2min";
-
   notifCounter = dotfilesLib.waybarScripts.mkNotifCounter { };
   notifCounterCustom = dotfilesLib.waybarScripts.mkNotifCounter {
     icons = {
@@ -1287,87 +698,122 @@ let
     };
   };
 
-  buildersUnit =
-    pkgs.runCommand "builders-unit"
-      {
-        buildersValid = _evaluateBuilders;
-        buildInputs = [
-          pkgs.jq
-          pkgs.gnugrep
-        ];
-      }
-      ''
-        set -euo pipefail
+  mkBuilderCheck =
+    name: valid:
+    pkgs.runCommand "builders-${name}" { buildersValid = valid; } ''
+      touch "$out"
+    '';
 
-        echo "=== waybar notification counter ==="
-        mkdir -p stub
-        cat > stub/makoctl <<'EOF'
-        #!/bin/sh
-        if [ -n "''${MAKO_ERR:-}" ]; then
-          echo "$MAKO_ERR" >&2
-          exit 1
-        fi
-        printf '%s' "''${MAKO_FIXTURE:-}"
-        EOF
-        chmod +x stub/makoctl
-        export PATH="$PWD/stub:$PATH"
+  buildersEvalChecks = {
+    keygen = buildersKeygen.checkKeygen;
+    keygen-raw = buildersKeygen.checkKeygenRaw;
+    voip = buildersVoip.checkVoip;
+    asterisk-fax = buildersVoip.checkAsteriskFax;
+    kuma = buildersKuma.checkKuma;
+    mopidy = buildersMopidy.checkMopidy;
+    minecraft = buildersMinecraft.checkMinecraft;
+    epg = buildersEpg.checkEpg;
+    iventoy = buildersIventoy.checkIventoy;
+    tor-relay = checkTorRelay;
+    microvm-host-keys = buildersHostkeysWait.checkMicrovmHostKeys;
+    microvm-wait = buildersHostkeysWait.checkMicrovmWait;
+    microvm-secrets-shares = checkMicrovmSecretsShares;
+    ollama = checkOllama;
+    nom-aliases = checkNomAliases;
+    mireo-voice-disabled = checkMireoVoiceDisabled;
+    mireo-optional-data = checkMireoOptionalData;
+  };
 
-        empty='{"data":[],"error":null}'
-        two='{"data":[{"notifications":[{"id":1},{"id":2}]}],"error":null}'
+  buildersRuntimeChecks = {
+    waybar-notifications =
+      pkgs.runCommand "builders-waybar-notifications"
+        {
+          buildInputs = [
+            pkgs.jq
+            pkgs.gnugrep
+          ];
+        }
+        ''
+            set -euo pipefail
 
-        # real wrapper: makoctl fails (no DBus) -> must not abort, emits inactive JSON
-        ${notifCounter}/bin/waybar-notifications | jq -e '.class == "inactive"' >/dev/null
-        echo "  OK: wrapper survives makoctl failure"
+          echo "=== waybar notification counter ==="
+          mkdir -p stub
+          cat > stub/makoctl <<'EOF'
+          #!/bin/sh
+          if [ -n "''${MAKO_ERR:-}" ]; then
+            echo "$MAKO_ERR" >&2
+            exit 1
+          fi
+          printf '%s' "''${MAKO_FIXTURE:-}"
+          EOF
+          chmod +x stub/makoctl
+          export PATH="$PWD/stub:$PATH"
 
-        # fixture injection: run the script body with the stub first in PATH
-        sed '/^export PATH=/d' ${notifCounter}/bin/waybar-notifications > counter.sh
-        MAKO_ERR="Failed to connect to DBus" bash counter.sh | grep -q '"class":"inactive"'
-        MAKO_FIXTURE="$empty" bash counter.sh | grep -q '"class":"inactive"'
-        MAKO_FIXTURE="$two" bash counter.sh | grep -q '"class":"active"'
-        MAKO_FIXTURE="$two" bash counter.sh | grep -q '󱅫 2'
-        echo "  OK: error, empty and active states"
+          empty='{"data":[],"error":null}'
+          two='{"data":[{"notifications":[{"id":1},{"id":2}]}],"error":null}'
 
-        echo "=== waybar notification counter (custom icons) ==="
-        sed '/^export PATH=/d' ${notifCounterCustom}/bin/waybar-notifications > counter-custom.sh
-        MAKO_FIXTURE="$empty" bash counter-custom.sh | grep -q '"text":"I"'
-        MAKO_FIXTURE="$two" bash counter-custom.sh | grep -q '"text":"A 2"'
-        echo "  OK: custom icons"
+          # real wrapper: makoctl fails (no DBus) -> must not abort, emits inactive JSON
+          ${notifCounter}/bin/waybar-notifications | jq -e '.class == "inactive"' >/dev/null
+          echo "  OK: wrapper survives makoctl failure"
 
-        echo "=== kuma status page sync (api2, native v2) ==="
-        ${kumaSyncPy}/bin/python3 ${kumaStatusPageTest} ${kumaSyncSrc}
-        echo "  OK: grouped save with theme/tags/footer, dry-run clean"
+          # fixture injection: run the script body with the stub first in PATH
+          sed '/^export PATH=/d' ${notifCounter}/bin/waybar-notifications > counter.sh
+          MAKO_ERR="Failed to connect to DBus" bash counter.sh | grep -q '"class":"inactive"'
+          MAKO_FIXTURE="$empty" bash counter.sh | grep -q '"class":"inactive"'
+          MAKO_FIXTURE="$two" bash counter.sh | grep -q '"class":"active"'
+          MAKO_FIXTURE="$two" bash counter.sh | grep -q '󱅫 2'
+          echo "  OK: error, empty and active states"
 
-        echo "=== ci check app ==="
-        grep -rq 'nix eval --option warn-dirty false a --raw >/dev/null' ${testCheckApp}/
-        grep -rq 'nix eval --option warn-dirty false b --raw >/dev/null' ${testCheckApp}/
-        grep -rq 'nix build --option warn-dirty false c' ${testCheckApp}/
-        echo "  OK: eval and build targets"
+          echo "=== waybar notification counter (custom icons) ==="
+          sed '/^export PATH=/d' ${notifCounterCustom}/bin/waybar-notifications > counter-custom.sh
+          MAKO_FIXTURE="$empty" bash counter-custom.sh | grep -q '"text":"I"'
+          MAKO_FIXTURE="$two" bash counter-custom.sh | grep -q '"text":"A 2"'
+          echo "  OK: custom icons"
 
-        echo "=== ci check bundle ==="
-        [ -L ${testBundle}/foo ] && [ -L ${testBundle}/bar ]
-        case "$(readlink ${testBundle}/foo)" in *hello*) ;; *) echo "FAIL: foo link target" >&2; exit 1 ;; esac
-        case "$(readlink ${testBundle}/bar)" in *git*) ;; *) echo "FAIL: bar link target" >&2; exit 1 ;; esac
-        echo "  OK: named check links"
+            touch "$out"
+        '';
+    kuma-status-page = pythonChecks.kuma-status-page-test;
+    ci-check-app = pkgs.runCommand "builders-ci-check-app" { } ''
+      set -euo pipefail
+      echo "=== ci check app ==="
+      grep -rq 'nix eval --option warn-dirty false a --raw >/dev/null' ${testCheckApp}/
+      grep -rq 'nix eval --option warn-dirty false b --raw >/dev/null' ${testCheckApp}/
+      grep -rq 'nix build --option warn-dirty false c' ${testCheckApp}/
+      echo "  OK: eval and build targets"
 
-        echo ""
-        echo "All builder unit tests passed."
-        touch "$out"
-      '';
+      touch "$out"
+    '';
+    ci-check-bundle = pkgs.runCommand "builders-ci-check-bundle" { } ''
+      set -euo pipefail
+      echo "=== ci check bundle ==="
+      [ -L ${testBundle}/foo ] && [ -L ${testBundle}/bar ]
+      case "$(readlink ${testBundle}/foo)" in *hello*) ;; *) echo "FAIL: foo link target" >&2; exit 1 ;; esac
+      case "$(readlink ${testBundle}/bar)" in *git*) ;; *) echo "FAIL: bar link target" >&2; exit 1 ;; esac
+      echo "  OK: named check links"
+
+      touch "$out"
+    '';
+  };
+
+  buildersChecks =
+    lib.mapAttrs' (n: v: {
+      name = "builders-${n}";
+      value = mkBuilderCheck n v;
+    }) buildersEvalChecks
+    // lib.mapAttrs' (n: v: {
+      name = "builders-${n}";
+      value = v;
+    }) buildersRuntimeChecks;
 in
 {
   dotfiles-tests = dotfilesTests;
   topology-unit = topologyUnit;
-  builders-unit = buildersUnit;
   uptime-kuma = import ./uptime-kuma.nix { inherit pkgs lib self; };
   mireo-services = import ./mireo-services.nix { inherit pkgs lib self; };
   hydra = import ./hydra.nix { inherit pkgs lib self; };
   paperless = import ./paperless.nix { inherit pkgs lib self; };
   dokuwiki = import ./dokuwiki.nix { inherit pkgs lib self; };
-  wiki-content = pkgs.runCommand "wiki-content" { nativeBuildInputs = [ pkgs.python3 ]; } ''
-    python ${../scripts/check-wiki.py} ${../.}
-    python ${../.}/tests/test_wiki_content.py
-    touch "$out"
-  '';
+  inherit (pythonChecks) wiki-content;
   musicbox = import ./musicbox.nix { inherit pkgs lib self; };
   musicbox-usb-runner = pkgs.runCommand "musicbox-usb-runner" { } ''
     runner=${self.nixosConfigurations.mireo.config.microvm.vms.musicbox.config.config.microvm.declaredRunner}/bin/microvm-run
@@ -1386,31 +832,7 @@ in
     grep -q '"running": false' qmp.log
     touch "$out"
   '';
-  minecraft-idle-unit =
-    pkgs.runCommand "minecraft-idle-unit"
-      {
-        nativeBuildInputs = [ pkgs.python3 ];
-      }
-      ''
-        export PYTHONDONTWRITEBYTECODE=1
-        python ${./test_minecraft_idle.py} ${../scripts/minecraft-idle.py}
-        touch "$out"
-      '';
-  musicbox-unit =
-    pkgs.runCommand "musicbox-unit"
-      {
-        nativeBuildInputs = [
-          pkgs.python3
-          pkgs.nodejs
-        ];
-      }
-      ''
-        export PYTHONDONTWRITEBYTECODE=1
-        python ${./test_musicbox.py} ${../scripts/musicbox.py}
-        node ${./test_musicbox_ui.js} ${../scripts/musicbox.html}
-        node ${./test_musicbox_live_ui.js} ${../scripts/musicbox-live.html}
-        touch "$out"
-      '';
+  inherit (pythonChecks) minecraft-idle-unit musicbox-unit;
   xmpp = import ./xmpp.nix { inherit pkgs lib self; };
   soju = import ./soju.nix { inherit pkgs lib self; };
   flaresolverr = import ./flaresolverr.nix { inherit pkgs self; };
@@ -1487,3 +909,4 @@ in
       touch "$out"
     '';
 }
+// buildersChecks

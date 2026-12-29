@@ -27,10 +27,7 @@ let
       modules = [ { lucy.dwlScroll.enable = lib.mkForce false; } ];
     }).config;
   mireo = self.nixosConfigurations.mireo.config;
-  enabled =
-    (self.nixosConfigurations.p53.extendModules {
-      modules = [ { lucy.dwlScroll.enable = lib.mkForce true; } ];
-    }).config;
+  enabled = self.nixosConfigurations.p53.config;
   provides = name: package: lib.elem name (package.providedSessions or [ ]);
   session =
     lib.findFirst (provides "dwl-scroll") (throw "dwl-scroll session missing")

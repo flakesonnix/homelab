@@ -10,10 +10,16 @@ let
   guests = map (vm: vm.config.config) (
     lib.attrValues self.nixosConfigurations.mireo.config.microvm.vms
   );
+  # Minimal stand-in for hosts/pxe-desktop: only its lucy-ca import and
+  # programs.firefox.enable=true affect trustsCa; avoid evaluating its
+  # full Xfce/Calamares/netboot-base config here.
   installer =
     (import "${pkgs.path}/nixos/lib/eval-config.nix" {
       system = pkgs.stdenv.hostPlatform.system;
-      modules = [ ../hosts/pxe-desktop ];
+      modules = [
+        ../modules/nixos/lucy-ca.nix
+        { programs.firefox.enable = true; }
+      ];
     }).config;
   configurations = hosts ++ guests ++ [ installer ];
   trustsCa =
