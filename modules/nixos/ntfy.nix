@@ -8,6 +8,21 @@ let
   cfg = config.lucy.services.ntfy;
 in
 {
+  options.lucy.services.ntfy = {
+    enable = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+    };
+    dataDir = lib.mkOption {
+      type = lib.types.path;
+      default = "/data/ntfy";
+    };
+    adminTokenSecret = lib.mkOption {
+      type = lib.types.nonEmptyStr;
+      default = "ntfy/admin-token";
+    };
+  };
+
   config = lib.mkIf cfg.enable {
     networking.firewall.allowedTCPPorts = [ 80 ];
     services.ntfy-sh = {

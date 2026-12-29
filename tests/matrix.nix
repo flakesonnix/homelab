@@ -36,7 +36,6 @@ pkgs.testers.runNixOSTest {
   globalTimeout = 900;
   nodes.machine = { ... }: {
     imports = [
-      ../modules/nixos/lucy-services.nix
       ../modules/nixos/matrix.nix
     ];
     virtualisation.memorySize = 2304;

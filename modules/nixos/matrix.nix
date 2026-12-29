@@ -7,6 +7,37 @@ let
   cfg = config.lucy.services.matrix;
 in
 {
+  options.lucy.services.matrix = {
+    enable = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+    };
+    serverName = lib.mkOption {
+      type = lib.types.nonEmptyStr;
+      description = "Permanent Matrix server name used in user and room IDs.";
+    };
+    dataDir = lib.mkOption {
+      type = lib.types.path;
+      default = "/data/matrix";
+    };
+    databaseName = lib.mkOption {
+      type = lib.types.nonEmptyStr;
+      default = "matrix";
+    };
+    databaseUser = lib.mkOption {
+      type = lib.types.nonEmptyStr;
+      default = "matrix";
+    };
+    databasePasswordSecret = lib.mkOption {
+      type = lib.types.nonEmptyStr;
+      default = "database/matrix";
+    };
+    registrationSecret = lib.mkOption {
+      type = lib.types.nonEmptyStr;
+      default = "matrix/registration_shared_secret";
+    };
+  };
+
   config = lib.mkIf cfg.enable {
     # Keep PostgreSQL in this guest: the dedicated database VM is retired.
     # Unix-socket peer auth needs neither a password nor a public database port.

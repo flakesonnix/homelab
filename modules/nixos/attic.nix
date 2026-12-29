@@ -8,6 +8,17 @@ let
   cfg = config.lucy.services.attic;
 in
 {
+  options.lucy.services.attic = {
+    enable = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+    };
+    dataDir = lib.mkOption {
+      type = lib.types.path;
+      default = "/data/attic";
+    };
+  };
+
   config = lib.mkIf cfg.enable {
     services.atticd = {
       enable = true;

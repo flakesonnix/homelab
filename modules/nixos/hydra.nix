@@ -1,7 +1,6 @@
 # Complete Hydra for the devops microVM (mireo). Options
-# lucy.services.hydra.* come from modules/nixos/lucy-services.nix
-# (enable/dataDir/databaseName/User/databasePasswordSecret) — only the
-# additional fields live here.
+# lucy.services.hydra.* (enable/dataDir/databaseName/databaseUser/
+# databasePasswordSecret + Hydra-specific fields) are declared below.
 #
 # Database: default LOCAL PostgreSQL in this VM (the Hydra module creates
 # user/DB automatically, peer auth without a password file). Optional
@@ -43,6 +42,27 @@ let
 in
 {
   options.lucy.services.hydra = {
+    enable = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+    };
+    dataDir = lib.mkOption {
+      type = lib.types.path;
+      default = "/data/hydra";
+    };
+    databaseName = lib.mkOption {
+      type = lib.types.nonEmptyStr;
+      default = "hydra";
+    };
+    databaseUser = lib.mkOption {
+      type = lib.types.nonEmptyStr;
+      default = "hydra";
+    };
+    databasePasswordSecret = lib.mkOption {
+      type = lib.types.nonEmptyStr;
+      default = "database/hydra";
+    };
+
     hydraURL = lib.mkOption {
       type = lib.types.str;
       default = "http://hydra.home.arpa";

@@ -7,6 +7,29 @@ let
   cfg = config.lucy.services.paperless;
 in
 {
+  options.lucy.services.paperless = {
+    enable = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+    };
+    dataDir = lib.mkOption {
+      type = lib.types.path;
+      default = "/data/paperless";
+    };
+    databaseName = lib.mkOption {
+      type = lib.types.nonEmptyStr;
+      default = "paperless";
+    };
+    databaseUser = lib.mkOption {
+      type = lib.types.nonEmptyStr;
+      default = "paperless";
+    };
+    databasePasswordSecret = lib.mkOption {
+      type = lib.types.nonEmptyStr;
+      default = "database/paperless";
+    };
+  };
+
   config = lib.mkIf cfg.enable {
     services.paperless = {
       enable = true;

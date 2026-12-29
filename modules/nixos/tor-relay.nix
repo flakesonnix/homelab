@@ -8,6 +8,64 @@ let
   cfg = config.lucy.services.torRelay;
 in
 {
+  options.lucy.services.torRelay = lib.mkOption {
+    type = lib.types.submodule (_: {
+      options = {
+        enable = lib.mkOption {
+          type = lib.types.bool;
+          default = false;
+        };
+        # Tor nickname (1-19 alphanumeric chars; uniqueness comes from
+        # the generated fingerprint, not the name).
+        nickname = lib.mkOption {
+          type = lib.types.nonEmptyStr;
+          default = "mireo";
+        };
+        # Published in the relay descriptor. Keep it non-personal (it is
+        # public); set a routed abuse@ mailbox once one exists.
+        contactInfo = lib.mkOption {
+          type = lib.types.nullOr lib.types.nonEmptyStr;
+          default = null;
+        };
+        # Loopback ORPort on this host; the gelbetasse tunnel (below)
+        # exposes the same number publicly.
+        orPort = lib.mkOption {
+          type = lib.types.port;
+          default = 9001;
+        };
+        # Directory port (serves the consensus as a directory cache).
+        # null disables it (and its tunnel leg).
+        dirPort = lib.mkOption {
+          type = lib.types.nullOr lib.types.port;
+          default = 9030;
+        };
+        # Address advertised in the descriptor (Address in torrc):
+        # must resolve to the public entry point, not to this host's
+        # NAT address.
+        publicAddress = lib.mkOption {
+          type = lib.types.nonEmptyStr;
+          default = "gelbetasse.org";
+        };
+        # Tor bandwidth units ("5 MB", "10 MB", ...). Caps the relay so
+        # it cannot saturate the shared uplink/VPS tunnel.
+        bandwidthRate = lib.mkOption {
+          type = lib.types.nonEmptyStr;
+          default = "5 MB";
+        };
+        bandwidthBurst = lib.mkOption {
+          type = lib.types.nonEmptyStr;
+          default = "10 MB";
+        };
+        # SSH reverse-tunnel target (root@<host>); null = no tunnel
+        # (directly reachable host, e.g. a public-IP server).
+        forwardHost = lib.mkOption {
+          type = lib.types.nullOr lib.types.nonEmptyStr;
+          default = "gelbetasse.org";
+        };
+      };
+    });
+  };
+
   config = lib.mkIf cfg.enable {
     assertions = [
       {

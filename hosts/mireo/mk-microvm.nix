@@ -109,15 +109,14 @@ let
       v
   ) volumes;
   baseConfig = {
+    # Guests import each service's impl file (which declares its
+    # lucy.services.* options) via their spec config imports.
     imports = [
       (import ./microvm-base.nix {
         inherit (s) ip name;
         interfaceId = if s.interfaceId == null then "vm-${s.name}" else s.interfaceId;
         inherit (s) extraDns;
       })
-      # Every guest gets the lucy.services.* option tree, so specs can
-      # set `lucy.services.<svc>` without importing it per-VM.
-      ../../modules/nixos/lucy-services.nix
     ];
     networking.hostName = s.name;
     networking.firewall.allowedTCPPorts = s.tcpPorts;

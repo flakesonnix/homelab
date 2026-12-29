@@ -548,16 +548,13 @@ let
 
   # ---- iventoy module unit tests (eval-time, no PXE hardware) ----
   iventoyEnabled = nixosEval [
-    ../modules/nixos/lucy-services.nix
     ../modules/nixos/iventoy.nix
     { lucy.services.iventoy.enable = true; }
   ];
   iventoyDisabled = nixosEval [
-    ../modules/nixos/lucy-services.nix
     ../modules/nixos/iventoy.nix
   ];
   iventoyFetchEnabled = nixosEval [
-    ../modules/nixos/lucy-services.nix
     ../modules/nixos/iventoy.nix
     {
       lucy.services.iventoy.enable = true;
@@ -613,7 +610,6 @@ let
 
   # ---- tor-relay module unit tests (eval-time, no relay traffic) ----
   torRelayEnabled = nixosEval [
-    ../modules/nixos/lucy-services.nix
     ../modules/nixos/tor-relay.nix
     {
       lucy.services.torRelay = {
@@ -623,11 +619,9 @@ let
     }
   ];
   torRelayDisabled = nixosEval [
-    ../modules/nixos/lucy-services.nix
     ../modules/nixos/tor-relay.nix
   ];
   torRelayNoDir = nixosEval [
-    ../modules/nixos/lucy-services.nix
     ../modules/nixos/tor-relay.nix
     {
       lucy.services.torRelay = {
@@ -1090,7 +1084,6 @@ let
     microvm.nixosModules.host
     ../hosts/mireo/microvm-wait.nix
     ../hosts/mireo/dns-microvm.nix
-    ../modules/nixos/lucy-services.nix
     ../modules/nixos/dns-adguard.nix
   ];
   checkMicrovmWait =
@@ -1115,7 +1108,6 @@ let
   # ---- mopidy module unit tests (eval-time, no audio hardware) ----
   mopidyEnabled = nixosEval [
     sopsStub
-    ../modules/nixos/lucy-services.nix
     ../modules/nixos/mopidy.nix
     {
       lucy.services.mopidy.enable = true;
@@ -1124,7 +1116,6 @@ let
   ];
   mopidyDisabled = nixosEval [
     sopsStub
-    ../modules/nixos/lucy-services.nix
     ../modules/nixos/mopidy.nix
   ];
   checkMopidy =
@@ -1178,12 +1169,10 @@ let
 
   # ---- minecraft module unit tests (eval-time, no game) ----
   minecraftEnabled = nixosEval [
-    ../modules/nixos/lucy-services.nix
     ../modules/nixos/minecraft.nix
     { lucy.services.minecraft.enable = true; }
   ];
   minecraftDisabled = nixosEval [
-    ../modules/nixos/lucy-services.nix
     ../modules/nixos/minecraft.nix
   ];
   checkMinecraft =

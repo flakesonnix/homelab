@@ -870,7 +870,6 @@ pkgs.testers.runNixOSTest {
     }:
     {
       imports = [
-        ../modules/nixos/lucy-services.nix
         ../modules/nixos/attic.nix
         ../hosts/mireo/attic-cache.nix
         ../modules/nixos/registry.nix

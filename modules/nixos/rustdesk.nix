@@ -8,6 +8,17 @@ let
   cfg = config.lucy.services.rustdesk;
 in
 {
+  options.lucy.services.rustdesk = {
+    enable = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+    };
+    dataDir = lib.mkOption {
+      type = lib.types.path;
+      default = "/data/rustdesk";
+    };
+  };
+
   config = lib.mkIf cfg.enable {
     services.rustdesk-server = {
       enable = true;

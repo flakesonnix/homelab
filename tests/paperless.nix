@@ -57,7 +57,6 @@ pkgs.testers.runNixOSTest {
   name = "paperless";
   nodes.machine = {
     imports = [
-      ../modules/nixos/lucy-services.nix
       ../modules/nixos/paperless.nix
     ];
     virtualisation.memorySize = 2304;

@@ -10,7 +10,6 @@
     ./lucy-wildcard.nix
     ./dwl-scroll.nix
     ./packages.nix
-    ./lucy-services.nix
     ./dns-adguard.nix
     ./apt-cache.nix
     ./iventoy.nix

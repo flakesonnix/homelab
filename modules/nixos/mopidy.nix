@@ -17,6 +17,29 @@ let
   jellyfinUnits = lib.optional (config.services.jellyfin.enable or false) "jellyfin.service";
 in
 {
+  options.lucy.services.mopidy = {
+    enable = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+    };
+    musicDirectory = lib.mkOption {
+      type = lib.types.path;
+      default = "/data/Jellyfin/Music";
+    };
+    alsaDevice = lib.mkOption {
+      type = lib.types.nonEmptyStr;
+      default = "hw:CARD=CODEC,DEV=0";
+    };
+    jellyfinHost = lib.mkOption {
+      type = lib.types.nonEmptyStr;
+      default = "10.8.0.1:8096";
+    };
+    jellyfinUser = lib.mkOption {
+      type = lib.types.nonEmptyStr;
+      default = "mopidy";
+    };
+  };
+
   config = lib.mkIf cfg.enable {
     # ALSA devices are root:audio by default; mopidy joins audio via the
     # upstream module. Stable device name (no cardN guessing): verify with

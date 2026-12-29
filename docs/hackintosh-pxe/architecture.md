@@ -73,8 +73,8 @@ für signiertes iPXE als Phase-2-Härtung, bricht aber Apples `boot.efi`).
    PXE-Profil** (File-Log auf RO-SAN = Halt, §4) — für Debug-Image separat.
 5. **NixOS-Modul:** `lucy.services.hackintoshPxe` (Repo-Namespace, nicht
    `services.hackintosh-pxe`) in **einer** Datei `modules/nixos/hackintosh-pxe.nix`
-   + Options-Submodule in `modules/nixos/lucy-services.nix` + Aggregator-Zeile
-   (Agent D, iventoy/woodpecker-Muster). Aktivierung in
+   (Options-Submodule direkt in derselben Datei, iventoy/woodpecker-Muster)
+   + Aggregator-Zeile (Agent D). Aktivierung in
    `data/hosts/mireo/services.nix`. Alle Units mit br0-Bindung
    (`bindsTo`/`after` wie iVentoy) + Mount-Guard, solange `/data` der Default ist.
 6. **Storage:** `/data/hackintosh/{profiles,images,recovery,releases,logs}`

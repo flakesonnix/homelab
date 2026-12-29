@@ -1,8 +1,8 @@
 # Woodpecker CI server + local agent for the devops microVM (mireo).
 # Wraps upstream services.woodpecker-server / services.woodpecker-agents.
-# The lucy.services.woodpecker.* base options (enable/dataDir/database*/
-# secretSecret) come from modules/nixos/lucy-services.nix; only the
-# additional fields host/adminUser/agent.enable live here.
+# All lucy.services.woodpecker.* options (base fields
+# enable/dataDir/database*/secretSecret plus host/adminUser/agent.*)
+# are declared in this file.
 #
 # Auth: GitHub OAuth2 app (WOODPECKER_GITHUB), registration closed
 # (WOODPECKER_OPEN=false), only cfg.adminUser gets in.
@@ -33,6 +33,36 @@ let
 in
 {
   options.lucy.services.woodpecker = {
+    enable = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+    };
+
+    dataDir = lib.mkOption {
+      type = lib.types.path;
+      default = "/data/woodpecker";
+    };
+
+    databaseName = lib.mkOption {
+      type = lib.types.nonEmptyStr;
+      default = "woodpecker";
+    };
+
+    databaseUser = lib.mkOption {
+      type = lib.types.nonEmptyStr;
+      default = "woodpecker";
+    };
+
+    databasePasswordSecret = lib.mkOption {
+      type = lib.types.nonEmptyStr;
+      default = "database/woodpecker";
+    };
+
+    secretSecret = lib.mkOption {
+      type = lib.types.nonEmptyStr;
+      default = "devops/woodpecker-secret";
+    };
+
     host = lib.mkOption {
       type = lib.types.str;
       default = "https://ci.gelbetasse.org";

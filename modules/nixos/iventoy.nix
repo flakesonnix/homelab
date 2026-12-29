@@ -47,6 +47,30 @@ let
   '';
 in
 {
+  options.lucy.services.iventoy = {
+    enable = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+    };
+    package = lib.mkOption {
+      type = lib.types.package;
+      default = pkgs.callPackage ../../pkgs/iventoy { };
+    };
+    # Runtime tree (wrapper copy, lib symlink, data/, iso/, log/).
+    # iso/ holds the boot ISOs; replace it with a symlink to
+    # /data/iso once the mireo data disk is back (see iventoy.nix).
+    dataDir = lib.mkOption {
+      type = lib.types.path;
+      default = "/var/lib/iventoy";
+    };
+    # Daily timer fetching/updating the common ISOs into
+    # <dataDir>/iso (scripts/iventoy-fetch-isos.sh).
+    autoFetchIsos = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+    };
+  };
+
   config = lib.mkIf cfg.enable {
     # System-wide generic-binary loader; required because iVentoy's
     # self-checksum rejects any patched ELF (see above). pcre2/libffi
