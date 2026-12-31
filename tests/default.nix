@@ -853,6 +853,7 @@ in
   ap515 = import ./ap515.nix { inherit pkgs lib self; };
   ff-bb-firmware = import ./ff-bb-firmware.nix { inherit pkgs lib self; };
   ap515webui = import ./ap515-webui.nix { inherit pkgs lib self; };
+  opencode-webui = import ./opencode-webui.nix { inherit pkgs lib self; };
   fritzbox = import ./fritzbox.nix { inherit pkgs lib self; };
   sops-string-types = import ./sops-string-types.nix { inherit pkgs self; };
   mastodon-proxy = import ./mastodon-proxy.nix { inherit pkgs lib self; };

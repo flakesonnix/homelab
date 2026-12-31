@@ -31,6 +31,7 @@
     ./tor-relay.nix
     ./ap515.nix
     ./ap515-webui.nix
+    ./opencode-webui.nix
     ./fritzbox.nix
     ./tvheadend.nix
   ];
