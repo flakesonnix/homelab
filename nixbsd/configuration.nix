@@ -79,7 +79,8 @@ in
         buildInputs = (old.buildInputs or [ ]) ++ [
           (final.runCommand "libpam_misc-stub" { } ''
             mkdir -p $out/lib
-            $CC -shared -o $out/lib/libpam_misc.so -xc /dev/null
+            ${final.stdenv.cc}/bin/${final.stdenv.cc.targetPrefix}cc \
+              -shared -o $out/lib/libpam_misc.so -xc /dev/null
             ln -s libpam_misc.so $out/lib/libpam_misc.so.6
           '')
         ];
