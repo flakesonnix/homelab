@@ -75,12 +75,12 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-      - name: Cachix token missing — skipping push
-        if: ${{ secrets.CACHIX_AUTH_TOKEN == '' }}
-        run: echo "::warning::CACHIX_AUTH_TOKEN secret not set — image NOT pushed to meow. Add it under Settings → Secrets → Actions (same write token as Woodpecker cachix_auth_token), then re-run."
-
       - name: Push closure to Cachix (meow)
-        if: ${{ secrets.CACHIX_AUTH_TOKEN != '' }}
         env:
           CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
-        run: nix path-info -r ./nixbsd/result-image | nix run nixpkgs#cachix -- push meow
+        run: |
+          if [ -z "$CACHIX_AUTH_TOKEN" ]; then
+            echo "::warning::CACHIX_AUTH_TOKEN secret not set — image NOT pushed to meow. Add it under Settings → Secrets → Actions (same write token as Woodpecker cachix_auth_token), then re-run."
+            exit 0
+          fi
+          nix path-info -r ./nixbsd/result-image | nix run nixpkgs#cachix -- push meow
