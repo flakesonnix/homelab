@@ -7,6 +7,7 @@
         dwl-scroll = pkgs.callPackage ../pkgs/dwl-scroll { };
         st-wayland = self.nixosConfigurations.p53.config.lucy.dwlScroll.terminalPackage;
         lucy-ca = pkgs.callPackage ../pkgs/lucy-ca { };
+        ff-bb-overlay = pkgs.callPackage ../pkgs/ff-bb-firmware { };
         # Cachix Deploy spec: agent name -> NixOS toplevel store path.
         cachix-deploy = pkgs.writeText "cachix-deploy.json" (
           builtins.toJSON {

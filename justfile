@@ -62,6 +62,10 @@ sops host="p53":
 topology:
     nix build .#topology
 
+# Build custom Falter firmware image for ff-bb (Freifunk Berlin) → ./result-ff-bb/
+ff-bb:
+    nix run .#ff-bb-build
+
 # Build optional custom NixOS Xfce payload; default PXE uses netboot.xyz directly
 pxe-boot:
     nix build .#pxe-desktop-boot

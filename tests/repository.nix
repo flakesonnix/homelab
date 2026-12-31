@@ -33,6 +33,7 @@ let
     "check-light"
     "deploy-mireo"
     "deploy-p53"
+    "ff-bb-build"
     "menu"
     "rebuild"
     "setup-sops"
@@ -63,6 +64,7 @@ assert
   builtins.attrNames self.packages.${pkgs.stdenv.hostPlatform.system} == [
     "cachix-deploy"
     "dwl-scroll"
+    "ff-bb-overlay"
     "full-ci-checks"
     "lucy-ca"
     "lucy-ca-apt-repo"

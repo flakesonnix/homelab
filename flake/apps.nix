@@ -47,7 +47,9 @@ let
     text = "nix flake update";
   };
   # Labels for the existing interactive launcher, not a second command registry.
+  ffBBBuild = pkgs.callPackage ../pkgs/ff-bb-firmware/build-app.nix { };
   menuEntries = {
+    ff-bb-build = "Build custom Falter firmware for ff-bb";
     rebuild = "Rebuild local p53 via nh";
     deploy-p53 = "Deploy p53 via deploy-rs to localhost";
     deploy-mireo = "Deploy mireo via deploy-rs to 10.8.0.1";
@@ -83,6 +85,7 @@ in
   check-full = mkApp "Run full CI check builds" checkFull "check-full";
   update = mkApp "Update flake inputs" update "update";
   deploy-p53 = mkApp "Deploy p53 via deploy-rs to localhost" (deploy "p53") "deploy-p53";
+  ff-bb-build = mkApp "Build lucy's custom Falter firmware for ff-bb" ffBBBuild "ff-bb-build";
   deploy-mireo = mkApp "Deploy mireo via deploy-rs to 10.8.0.1" (deploy "mireo") "deploy-mireo";
   setup-sops =
     mkApp "Generate sops-nix age key pair" (dotfilesLib.mkSetupSops "setup-sops")
