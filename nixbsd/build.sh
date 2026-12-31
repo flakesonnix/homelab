@@ -31,7 +31,11 @@ done
 LOG="${LOG:-/tmp/nixbsd-image-build.log}"
 RESULT_LINK="${RESULT_LINK:-./result-image}"
 START=$SECONDS
-BUILD_CMD=(nix build .#image --out-link "$RESULT_LINK" --max-jobs "$JOBS" --cores 2
+# Pull the FreeBSD closure from cachix 'meow' when available (the
+# GitHub workflow pushes it there); public key only, no token needed.
+MEOW_KEY="meow.cachix.org-1:rpU7Nkyd/gfCE/fkEZ10tno08XvdvlnVq2ut3RMoC/g="
+NIX_COMMON=(--extra-substituters https://meow.cachix.org --extra-trusted-public-keys "$MEOW_KEY")
+BUILD_CMD=(nix build "${NIX_COMMON[@]}" .#image --out-link "$RESULT_LINK" --max-jobs "$JOBS" --cores 2
            --print-build-logs --keep-going --show-trace --print-out-paths)
 
 rule() { printf '%s╭%s╮%s\n' "$2" "$(printf '─%.0s' $(seq 1 74))" "$R"; }
@@ -106,7 +110,7 @@ DRY_BUILD=0; DRY_FETCH=0
 if [[ "${NO_DRYRUN:-0}" != 1 ]]; then
   rule "" "$BLU"; sect "closure preview (dry-run)" "$BLU"; rule "" "$BLU"; echo
   printf '  %s» nix build .#image --dry-run (counts only, nothing builds)…%s\n' "$DIM" "$R"
-  DRY_OUT="$(nix build .#image --dry-run --print-out-paths 2>&1 || true)"
+  DRY_OUT="$(nix build "${NIX_COMMON[@]}" .#image --dry-run --print-out-paths 2>&1 || true)"
   DRY_FETCH=$(printf '%s\n' "$DRY_OUT" | grep -Eo '^these [0-9]+ paths will be fetched' | grep -Eo '[0-9]+' | head -1 || echo 0)
   DRY_BUILD=$(printf '%s\n' "$DRY_OUT" | grep -Eo '^these [0-9]+ derivations will be built' | grep -Eo '[0-9]+' | head -1 || echo 0)
   if grep -q "will be built" <<<"$DRY_OUT"; then
@@ -128,7 +132,7 @@ rule "" "$MAG"; sect "build .#image — GO" "$MAG"; rule "" "$MAG"; echo
 if [[ $STREAM -eq 1 ]]; then
   # ----- stream mode: timestamped, colorized, everything live
   set -o pipefail
-  "${BUILD_CMD[@]}" 2>&1 | tee "$LOG" | awk -v s="$START" '
+  "${BUILD_CMD[@]}" 2>&1 | tee "$LOG" | awk -v s="$(date +%s)" '
     { e = systime() - s; printf "[%02d:%02d:%02d] %s\n", e/3600, (e/60)%60, e%60, $0; fflush() }' \
     | sed -E -e "s/^(\[[0-9:]+\] building )/$CYN\1$R/" \
              -e "s/^(\[[0-9:]+\] copying )/$DIM\1$R/" \
