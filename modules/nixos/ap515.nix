@@ -53,9 +53,14 @@ let
   boolCmd = name: enabled: if enabled then name else "no ${name}";
   joinComma = xs: concatMapStringsSep "," toString xs;
 
+  # Mirrors the Instant UI's auth-server getCMD (firmware 8.13 JS):
+  # `no radsec` (only emitted for non-RadSec servers), timeout and
+  # retry-count always sent. The AP accepts the flag names as input;
+  # `show running-config` omits them when they hold the defaults.
   radiusCli = ''
     wlan auth-server ${enquote cfg.radiusServer.name}
     ip ${cfg.radiusServer.host}
+    no radsec
     port ${toString cfg.radiusServer.port}
     acctport ${toString cfg.radiusServer.acctPort}
     timeout ${toString cfg.radiusServer.timeout}
@@ -75,27 +80,69 @@ let
         s.type == "enterprise" && s.authServer != null
       ) "auth-server ${enquote s.authServer}\n"
     }${
+      # Quoted like the UI's enquote(passphrase); the placeholder is
+      # substituted with the plaintext passphrase at apply time.
       optionalString (
         s.type == "encrypted" && s.passphraseSopsKey != null
-      ) "wpa-passphrase __AP515_PSK_${toString i}__\n"
+      ) "wpa-passphrase \"__AP515_PSK_${toString i}__\"\n"
     }rf-band ${s.rfBand}
     ${boolCmd "dot11k" s.dot11k}
     ${boolCmd "dot11v" s.dot11v}
     ${boolCmd "dot11r" s.dot11r}
-    ${optionalString s.dot11r "mdid ${toString s.mdid}\n"}exit
+    ${if s.dot11r then "mdid ${toString s.mdid}" else "no mdid"}
+    exit
   '';
 
+  # ARM block, mirroring the Instant UI's ARM getCMD on firmware
+  # 8.13 (`arm \n...\nexit`): the radio commands only exist inside
+  # the `arm` context -- at top level the AP rejects them. Input
+  # command names are `band-steering`/`air-time-fairness` (the UI
+  # sends those; `show running-config` prints the `-mode` aliases).
+  # `no g-channels`/`no a-channels` = ARM picks channels freely
+  # (no whitelist; the firmware default, absent from running-config).
+  # 80 MHz needs a wide 5/6 GHz band, 160 MHz additionally needs
+  # 80 MHz support -- same gating as the UI's wide-bands logic.
+  wideBandValues = lib.sort builtins.lessThan cfg.radio.wideBands;
+  wideBands =
+    if wideBandValues == [ ] then
+      "none"
+    else if
+      wideBandValues == [
+        "24ghz"
+        "5ghz"
+        "6ghz"
+      ]
+    then
+      "all"
+    else
+      joinComma wideBandValues;
+  support80mhz =
+    cfg.radio.support80mhz && lib.any (b: b == "5ghz" || b == "6ghz") cfg.radio.wideBands;
+
   radioCli = ''
-    g-channels ${joinComma cfg.radio.gChannels}
-    a-channels ${joinComma cfg.radio.aChannels}
-    wide-bands ${if cfg.radio.wideBands == [ ] then "none" else joinComma cfg.radio.wideBands}
-    ${boolCmd "80mhz-support" cfg.radio.support80mhz}
-    ${boolCmd "160mhz-support" cfg.radio.support160mhz}
+    arm
+    ${
+      if cfg.radio.gChannels == null then
+        "no g-channels"
+      else
+        "g-channels ${joinComma cfg.radio.gChannels}"
+    }
+    ${
+      if cfg.radio.aChannels == null then
+        "no a-channels"
+      else
+        "a-channels ${joinComma cfg.radio.aChannels}"
+    }
     band-steering ${cfg.radio.bandSteering}
-    air-time-fairness ${cfg.radio.airTimeFairness}
     min-tx-power ${toString cfg.radio.minTxPower}
     max-tx-power ${toString cfg.radio.maxTxPower}
+    air-time-fairness ${cfg.radio.airTimeFairness}
     ${boolCmd "client-aware" cfg.radio.clientAware}
+    ${boolCmd "scanning" cfg.radio.scanning}
+    wide-bands ${wideBands}
+    ${boolCmd "80mhz-support" support80mhz}
+    ${boolCmd "160mhz-support" (cfg.radio.support160mhz && support80mhz)}
+    exit
   '';
 
   generatedCli = pkgs.writeText "ap515.instant" (
@@ -190,18 +237,20 @@ let
   radio = types.submodule {
     options = {
       gChannels = mkOption {
-        type = types.listOf types.int;
-        default = [
-          1
-        ];
-        description = "ARM allowed 2.4 GHz channels (g-channels).";
+        type = types.nullOr (types.listOf types.int);
+        default = null;
+        description = ''
+          ARM custom 2.4 GHz channel whitelist (g-channels);
+          null = `no g-channels` (ARM chooses freely, firmware default).
+        '';
       };
       aChannels = mkOption {
-        type = types.listOf types.int;
-        default = [
-          149
-        ];
-        description = "ARM allowed 5 GHz channels (a-channels).";
+        type = types.nullOr (types.listOf types.int);
+        default = null;
+        description = ''
+          ARM custom 5 GHz channel whitelist (a-channels);
+          null = `no a-channels` (ARM chooses freely, firmware default).
+        '';
       };
       wideBands = mkOption {
         type = types.listOf (
@@ -235,8 +284,12 @@ let
           "force-6ghz"
           "balance-bands"
         ];
-        default = "prefer-5ghz";
-        description = "ARM band steering mode.";
+        default = "prefer-higher-band";
+        description = ''
+          ARM band steering mode (band-steering; running-config
+          prints band-steering-mode). Default matches the AP515's
+          firmware state (backup 8.13.3).
+        '';
       };
       airTimeFairness = mkOption {
         type = types.enum [
@@ -244,23 +297,28 @@ let
           "fair-access"
           "preferred-access"
         ];
-        default = "fair-access";
-        description = "ARM airtime fairness mode.";
+        default = "default-access";
+        description = "ARM airtime fairness mode (air-time-fairness).";
       };
       minTxPower = mkOption {
         type = types.int;
-        default = 12;
-        description = "ARM minimum TX power (dBm).";
+        default = 9;
+        description = "ARM minimum TX power (dBm), as in the AP's running-config.";
       };
       maxTxPower = mkOption {
         type = types.int;
-        default = 20;
-        description = "ARM maximum TX power (dBm).";
+        default = 127;
+        description = "ARM maximum TX power (dBm; 127 = firmware unrestricted sentinel).";
       };
       clientAware = mkOption {
         type = types.bool;
         default = true;
         description = "ARM client-aware mode (avoid weak-client channels).";
+      };
+      scanning = mkOption {
+        type = types.bool;
+        default = true;
+        description = "ARM background scanning (scanning).";
       };
     };
   };
@@ -443,12 +501,12 @@ in
         }
         trap 'logout; rm -rf "$RUN"/* 2>/dev/null || true' EXIT
 
-        resp=$(curl -sk -m 60 -X POST \
+        resp=$(curl -sk -m 120 -X POST \
           --data-urlencode "opcode=config" \
           --data-urlencode "sid=$sid" \
           --data-urlencode "ip=127.0.0.1" \
           --data-urlencode "refresh=false" \
-          --data-urlencode "nocache=1" \
+          --data-urlencode "nocache=$RANDOM$RANDOM" \
           --data-urlencode "cmd@$SCRIPT" \
           "$AP/swarm.cgi" 2>/dev/null) || true
         [ -n "$resp" ] || fail "config push request failed (no response from AP)"
@@ -464,7 +522,7 @@ in
           --data-urlencode "sid=$sid" \
           --data-urlencode "ip=127.0.0.1" \
           --data-urlencode "refresh=false" \
-          --data-urlencode "nocache=1" \
+          --data-urlencode "nocache=$RANDOM$RANDOM" \
           "$AP/swarm.cgi" 2>/dev/null) || true
         [ -n "$show_resp" ] || fail "verification request failed (no response from AP)"
         essids=(${concatMapStringsSep " " (s: lib.escapeShellArg s.essid) cfg.ssids})

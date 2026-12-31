@@ -133,11 +133,11 @@ Declared desired state:
   - RADIUS profile ''nix2twink-radius'': ''10.8.0.37'', UDP ''1812''/accounting ''1813'', shared secret from sops (''radius/ap515-secret''; substituted into the push only at apply time, never logged). EAP termination on the AP stays off; TTLS/PAP is negotiated between the client and FreeRADIUS.
   - SSID ''nix2twink'': WPA2-AES-Enterprise (''opmode wpa2-aes''), 802.11k/v on, 802.11r off (enable via option).
   - SSID ''AP-solut Vodka'': WPA2-PSK transition; the passphrase stays on the AP for now until it is stored in sops as ''radius/ap515-psk-passphrase'' and referenced via option.
-  - Radio (ARM): 2.4 GHz channel ''1'' only, 5 GHz channel ''149'' only at 80 MHz (''a-channels 149'', ''wide-bands 5ghz'', no 160 MHz), band steering ''prefer-5ghz'', airtime fairness on, transmit power 12–20 dBm.
+  - Radio (ARM): ARM free channel choice (no custom channels; ''no g-channels''/''no a-channels''), ''wide-bands 5ghz'' at 80 MHz (no 160 MHz), band steering ''prefer-higher-band'', airtime fairness ''default-access'', transmit power 9–127 dBm, client-aware and scanning on.
 
 To change anything: edit the values in ''data/hosts/mireo/services.nix'' and run ''nix run .#deploy-mireo'' – the rest happens automatically. Preview without touching the AP: set ''lucy.services.ap515.dryRun = true'' (the service then only prints the generated configuration with placeholders instead of secrets) or read the generated file from the unit script (''systemctl cat ap515-apply'').
 
-Prerequisite for the push: the admin password stored in sops (''radius/ap515-admin-pw'') must match the AP. As of 2026-12-23 the AP rejects it (presumably never set or outdated); then ''ap515-apply'' fails visibly. Set a known admin password on the AP once and store the same value in sops – after that everything is declarative. Access rules on the AP are not managed by the module (SSIDs are edited in place, existing rules stay).
+Prerequisite for the push: the admin password stored in sops (''radius/ap515-admin-pw'' in ''hosts/mireo/secrets.yaml'') must match the AP. The AP rejects it (as of 2026-12-31 ''ap515-apply'' fails every 30 minutes with a login error); sync the sops value with the AP's current admin password (e.g. ''sops hosts/mireo/secrets.yaml''), then run ''nix run .#deploy-mireo'' – after that everything is declarative. The generated configuration was validated against a firmware 8.13 backup of the AP (''show running-config'') and the AP UI's own CLI generation. Access rules on the AP are not managed by the module (SSIDs are edited in place, existing rules stay).
 
 If a controller or virtual controller uses a source IP other than ''10.8.0.141'', add it as another client in the RADIUS configuration.
 

@@ -659,12 +659,17 @@
       }
     ];
     radio = {
-      gChannels = [ 1 ];
-      aChannels = [ 149 ];
+      # Mirrors the AP's firmware state (running-config backup
+      # 8.13.3.0): ARM free channel choice (gChannels/aChannels null
+      # = `no g-channels`/`no a-channels`), prefer-higher-band,
+      # tx-power window 9..127.
       wideBands = [ "5ghz" ];
       support80mhz = true;
       support160mhz = false;
-      bandSteering = "prefer-5ghz";
+      bandSteering = "prefer-higher-band";
+      airTimeFairness = "default-access";
+      minTxPower = 9;
+      maxTxPower = 127;
     };
   };
 
