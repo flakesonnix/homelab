@@ -30,5 +30,6 @@
     ./mopidy.nix
     ./tor-relay.nix
     ./ap515.nix
+    ./tvheadend.nix
   ];
 }

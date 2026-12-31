@@ -262,6 +262,15 @@
   # (hosts/mireo/optional-data.nix).
   services.jellyfin.enable = true;
 
+  # --- Tvheadend Kabel-TV (DVB-C via FRITZ!Box 6660 Cable SAT>IP) ---
+  # Host service (modules/nixos/tvheadend.nix, vendored pkgs/tvheadend):
+  # loopback only (127.0.0.1:9981/9982), exposed as https://tv.home.arpa
+  # behind Caddy + ldap-guard (LLDAP login, settings.nix). One-time
+  # setup after deploy: enable the SAT>IP server in the FritzBox UI
+  # (Heimnetz → SAT>IP-Server), then run the Tvheadend wizard
+  # (DVB-C network over the auto-discovered SAT>IP tuner + scan).
+  lucy.services.tvheadend.enable = true;
+
   # Retain the credential for the existing seeded Jellyfin account; the host
   # Mopidy service is replaced by the musicbox VM.
   sops.secrets."mopidy/jellyfin-password" = { };
@@ -424,6 +433,15 @@
       jellyfin = {
         type = "http";
         target = "http://10.8.0.1:8096/";
+        group = "Apps";
+        tags.role = "media";
+      };
+      # Loopback-only backend behind the ldap-guard vhost: probe the
+      # HTTPS entry (401 without Basic auth still proves reachability,
+      # same pattern as grafana-vhost).
+      tvheadend = {
+        type = "http";
+        target = "https://tv.home.arpa/";
         group = "Apps";
         tags.role = "media";
       };

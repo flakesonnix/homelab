@@ -437,6 +437,14 @@ let
       microvm
       ;
   };
+  buildersTvheadend = import ./builders/tvheadend.nix {
+    inherit
+      pkgs
+      lib
+      self
+      microvm
+      ;
+  };
   pythonChecks = import ./python-checks.nix {
     inherit
       pkgs
@@ -713,6 +721,7 @@ let
     mopidy = buildersMopidy.checkMopidy;
     minecraft = buildersMinecraft.checkMinecraft;
     epg = buildersEpg.checkEpg;
+    tvheadend = buildersTvheadend.checkTvheadend;
     iventoy = buildersIventoy.checkIventoy;
     tor-relay = checkTorRelay;
     microvm-host-keys = buildersHostkeysWait.checkMicrovmHostKeys;

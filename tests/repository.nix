@@ -98,6 +98,7 @@ assert
     "builders-nom-aliases"
     "builders-ollama"
     "builders-tor-relay"
+    "builders-tvheadend"
     "builders-voip"
     "builders-waybar-notifications"
   ];

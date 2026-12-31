@@ -311,6 +311,8 @@ in
           sso = "10.8.0.1";
           # LAN inventory WebUI (host service, loopback behind Caddy).
           netwatch = "10.8.0.1";
+          # Kabel-TV WebUI (host service, loopback behind Caddy+ldap-guard).
+          tv = "10.8.0.1";
           # TLS terminates on the host, not on the Sync guest (.31).
           fxsync = "10.8.0.1";
           attic = "10.8.0.1";
@@ -533,7 +535,7 @@ in
   # HTTPS service names on Caddy's host in this resolver as well.
   # Host-terminated set (must match the dnsmasq staticHosts overrides
   # above): fxsync, attic, pocket-id, woodpecker, wiki, paperless,
-  # openclaw, netwatch. Missing one here silently breaks LAN HTTPS on the
+  # openclaw, netwatch, tv. Missing one here silently breaks LAN HTTPS on the
   # primary (AdGuard) resolver.
   microvm.vms.dns.config.networking.hosts = {
     "10.8.0.198" = [
@@ -556,6 +558,9 @@ in
     "10.8.0.38" = lib.mkForce [ ];
     "fd00:cafe:1::38" = lib.mkForce [ ];
     "10.8.0.1" = [
+      "tv.intrnl.home.arpa"
+      "tv.home.arpa"
+      "tv"
       "netwatch.intrnl.home.arpa"
       "netwatch.home.arpa"
       "netwatch"
@@ -585,6 +590,9 @@ in
       "cockpit.smolkitten"
     ];
     "fd00:cafe:1::1" = [
+      "tv.intrnl.home.arpa"
+      "tv.home.arpa"
+      "tv"
       "netwatch.intrnl.home.arpa"
       "netwatch.home.arpa"
       "netwatch"
@@ -961,6 +969,29 @@ in
                 copy_headers Remote-User
               }
               reverse_proxy 127.0.0.1:8911 {
+                header_up -Remote-User
+                header_up -X-Forwarded-User
+                header_up -X-Auth-Request-User
+              }
+            }
+          '';
+          # Tvheadend Kabel-TV: LDAP login (ldap-guard) in front —
+          # Tvheadend itself has no LDAP, so the backend runs --noacl
+          # on loopback only (127.0.0.1:9981, lucy.services.tvheadend) and
+          # the browser must authenticate as an LLDAP user here first.
+          # HLS/M3U playback rides the same vhost.
+          "http://tv.home.arpa".extraConfig = "redir https://tv.home.arpa{uri} 308";
+          "https://tv.home.arpa".extraConfig = ''
+            tls ${certs.wildcardCertPath} ${certs.wildcardKeyPath}
+            route {
+              request_header -Remote-User
+              request_header -X-Forwarded-User
+              request_header -X-Auth-Request-User
+              forward_auth 127.0.0.1:9099 {
+                uri /auth
+                copy_headers Remote-User
+              }
+              reverse_proxy 127.0.0.1:9981 {
                 header_up -Remote-User
                 header_up -X-Forwarded-User
                 header_up -X-Auth-Request-User

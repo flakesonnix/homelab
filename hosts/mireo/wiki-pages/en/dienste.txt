@@ -9,6 +9,7 @@ In browsers, use the service hostname rather than its backend IP. **Native** mea
 | DokuWiki | [[https://wiki.home.arpa/|Wiki]] | [[:en:dienste:wiki|Wiki]] · gateway |
 | Paperless-ngx | [[https://paperless.home.arpa/|Documents]] | [[:en:dienste:paperless|Scanning and archiving]] · gateway |
 | Jellyfin | [[https://jellyfin.home.arpa/|Media]] | [[:en:dienste:jellyfin|Playback]] · SSO; requires host ''/data'' |
+| Tvheadend | [[https://tv.home.arpa/|Cable TV]] | [[:en:dienste:tvheadend|DVB-C via FritzBox]] · LDAP |
 | Musicbox | [[https://music.home.arpa/|Music controls]] | [[:en:dienste:musik|Mixer audio]] · gateway |
 | CUPS | [[http://cups.home.arpa:631/|Print server]] | [[:en:dienste:drucken|Lexmark printing]] · IPP |
 

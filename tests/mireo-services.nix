@@ -409,6 +409,21 @@ assert lib.hasInfix "reverse_proxy 127.0.0.1:8096"
 assert host.services.uptime-kuma-sync.monitors.jellyfin.target == "http://10.8.0.1:8096/";
 assert host.systemd.services.jellyfin.unitConfig.ConditionPathIsMountPoint == "/data";
 assert lib.elem "mireo-data-setup.service" host.systemd.services.jellyfin.requires;
+# Tvheadend Kabel-TV: host service, loopback-only behind Caddy +
+# ldap-guard (LLDAP login). Backend ACL off (--noacl) is safe only
+# because the bind stays on 127.0.0.1 (module assertion).
+assert host.lucy.services.tvheadend.enable;
+assert lib.hasInfix "--bindaddr 127.0.0.1" host.systemd.services.tvheadend.serviceConfig.ExecStart;
+assert lib.hasInfix "--noacl" host.systemd.services.tvheadend.serviceConfig.ExecStart;
+assert lib.hasInfix "--http_port 9981" host.systemd.services.tvheadend.serviceConfig.ExecStart;
+assert lib.hasInfix "forward_auth 127.0.0.1:9099"
+  host.services.caddy.virtualHosts."https://tv.home.arpa".extraConfig;
+assert lib.hasInfix "reverse_proxy 127.0.0.1:9981"
+  host.services.caddy.virtualHosts."https://tv.home.arpa".extraConfig;
+assert lib.hasInfix "redir https://tv.home.arpa{uri} 308"
+  host.services.caddy.virtualHosts."http://tv.home.arpa".extraConfig;
+assert host.services.uptime-kuma-sync.monitors.tvheadend.target == "https://tv.home.arpa/";
+assert lib.elem "tv.home.arpa" dnsHosts."10.8.0.1";
 assert lib.all (
   name: name == "music.home.arpa" || (web.gateway.${name}.loginBypassNetworks or [ ]) == [ ]
 ) (lib.attrNames web.gateway);
