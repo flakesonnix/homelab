@@ -227,6 +227,32 @@ in
       }
     '';
   };
+  # FritzBox UI guard: homelab-LAN clients must go through the
+  # ldap-guard Caddy vhost (fritz.home.arpa below), not straight to
+  # the box. mireo's own proxy traffic originates on the WAN iface
+  # (iifname enp3s0), so it is unaffected. The box's own local login
+  # remains the second stage. IPv6: only the stable generated ULA
+  # (/64 from the export) is dropped; the GUA prefix rotates on
+  # reconnect — reaching the UI via a guessed GUA still hits the
+  # box login, and fritz.home.arpa never resolves to it.
+  networking.nftables.tables.fritz-ui-deny = {
+    family = "ip";
+    content = ''
+      chain forward {
+        type filter hook forward priority 0; policy accept;
+        iifname "br0" ip daddr 192.168.178.1 tcp dport { 80, 443 } drop
+      }
+    '';
+  };
+  networking.nftables.tables.fritz-ui-deny6 = {
+    family = "ip6";
+    content = ''
+      chain forward {
+        type filter hook forward priority 0; policy accept;
+        iifname "br0" ip6 daddr fd0b:f7ef:4ed5::/64 tcp dport { 80, 443 } drop
+      }
+    '';
+  };
 
   networking.firewall.trustedInterfaces = [ "br0" ];
   # 19999 removed with netdata (dropped 2026-09-16); 9090 untouched.
@@ -372,6 +398,11 @@ in
           netwatch = "10.8.0.1";
           # Kabel-TV WebUI (host service, loopback behind Caddy+ldap-guard).
           tv = "10.8.0.1";
+          # Telefonanlage WebUI/WebSIP (host service, loopback behind
+          # Caddy+ldap-guard; /ws proxied to Asterisk, see Caddy below).
+          phone = "10.8.0.1";
+          # FRITZ!Box UI (host Caddy + ldap-guard front, proxy to the box).
+          fritz = "10.8.0.1";
           # TLS terminates on the host, not on the Sync guest (.31).
           fxsync = "10.8.0.1";
           attic = "10.8.0.1";
@@ -594,7 +625,7 @@ in
   # HTTPS service names on Caddy's host in this resolver as well.
   # Host-terminated set (must match the dnsmasq staticHosts overrides
   # above): fxsync, attic, pocket-id, woodpecker, wiki, paperless,
-  # openclaw, netwatch, tv. Missing one here silently breaks LAN HTTPS on the
+  # openclaw, netwatch, tv, phone, fritz. Missing one here silently breaks LAN HTTPS on the
   # primary (AdGuard) resolver.
   microvm.vms.dns.config.networking.hosts = {
     "10.8.0.198" = [
@@ -620,6 +651,12 @@ in
       "tv.intrnl.home.arpa"
       "tv.home.arpa"
       "tv"
+      "phone.intrnl.home.arpa"
+      "phone.home.arpa"
+      "phone"
+      "fritz.intrnl.home.arpa"
+      "fritz.home.arpa"
+      "fritz"
       "netwatch.intrnl.home.arpa"
       "netwatch.home.arpa"
       "netwatch"
@@ -652,6 +689,12 @@ in
       "tv.intrnl.home.arpa"
       "tv.home.arpa"
       "tv"
+      "phone.intrnl.home.arpa"
+      "phone.home.arpa"
+      "phone"
+      "fritz.intrnl.home.arpa"
+      "fritz.home.arpa"
+      "fritz"
       "netwatch.intrnl.home.arpa"
       "netwatch.home.arpa"
       "netwatch"
@@ -1065,6 +1108,67 @@ in
                 header_up -Remote-User
                 header_up -X-Forwarded-User
                 header_up -X-Auth-Request-User
+              }
+            }
+          '';
+          # FRITZ!Box UI: LDAP login (ldap-guard) in front — the box
+          # itself only knows local users (no LDAP bind for its WebUI;
+          # verified against the 8.02 export schema), so the guard is
+          # the homelab-LAN front door and the box login is stage two.
+          # Upstream needs an explicit Host (verified live: foreign
+          # Host header -> 400 from the box). Direct br0->box UI
+          # traffic is dropped in the fritz-ui-deny tables above.
+          "http://fritz.home.arpa".extraConfig = "redir https://fritz.home.arpa{uri} 308";
+          "https://fritz.home.arpa".extraConfig = ''
+            tls ${certs.wildcardCertPath} ${certs.wildcardKeyPath}
+            route {
+              request_header -Remote-User
+              request_header -X-Forwarded-User
+              request_header -X-Auth-Request-User
+              forward_auth 127.0.0.1:9099 {
+                uri /auth
+                copy_headers Remote-User
+              }
+              reverse_proxy 192.168.178.1 {
+                header_up Host 192.168.178.1
+                header_up -Remote-User
+                header_up -X-Forwarded-User
+                header_up -X-Auth-Request-User
+              }
+            }
+          '';
+          # Telefonanlage (PBX WebUI + WebSIP): LDAP login (ldap-guard,
+          # same pattern as tv/netwatch) in front of the loopback app
+          # (127.0.0.1:8912, services.phoneWebui). Exception: /ws is
+          # Asterisk's SIP-over-WebSocket upgrade for the browser
+          # softphone — proxied straight to Asterisk's loopback HTTP
+          # server (127.0.0.1:8088) WITHOUT ldap-guard, because the SIP
+          # REGISTER digest auth is the credential there (a Basic-auth
+          # prompt would break JsSIP and make no sense for a socket).
+          "http://phone.home.arpa".extraConfig = "redir https://phone.home.arpa{uri} 308";
+          "https://phone.home.arpa".extraConfig = ''
+            tls ${certs.wildcardCertPath} ${certs.wildcardKeyPath}
+            route {
+              request_header -Remote-User
+              request_header -Remote-Groups
+              request_header -Remote-Email
+              request_header -Remote-Name
+              request_header -X-Forwarded-User
+              request_header -X-Auth-Request-User
+              @ws path /ws
+              handle @ws {
+                reverse_proxy 127.0.0.1:8088
+              }
+              handle {
+                forward_auth 127.0.0.1:9099 {
+                  uri /auth
+                  copy_headers Remote-User
+                }
+                reverse_proxy 127.0.0.1:8912 {
+                  header_up -Remote-User
+                  header_up -X-Forwarded-User
+                  header_up -X-Auth-Request-User
+                }
               }
             }
           '';

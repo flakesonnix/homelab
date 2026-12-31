@@ -75,7 +75,28 @@ let
     && (timer.Unit or "") == "fritzbox-apply.service"
     # Import file port open on both WAN interface names only.
     && lib.elem cfg.servePort (host.networking.firewall.interfaces."enp3s0".allowedTCPPorts or [ ])
-    && lib.elem cfg.servePort (host.networking.firewall.interfaces."enp4s0".allowedTCPPorts or [ ]);
+    && lib.elem cfg.servePort (host.networking.firewall.interfaces."enp4s0".allowedTCPPorts or [ ])
+    # ldap-guard front door for the box UI (mireo Caddy vhost): DNS via
+    # dnsmasq AND the AdGuard primary resolver, forward_auth gate,
+    # proxy to the box with the Host header it requires (foreign
+    # Host -> 400, verified live), and the nft drops that make the
+    # guard the only path from the homelab LAN.
+    && lib.elem "fritz.intrnl.home.arpa,fritz.home.arpa,fritz,10.8.0.1,fd00:cafe:1::1" host.services.dnsmasq.settings.host-record
+    && lib.elem "fritz.home.arpa" host.microvm.vms.dns.config.config.networking.hosts."10.8.0.1"
+    && lib.elem "fritz.home.arpa" host.microvm.vms.dns.config.config.networking.hosts."fd00:cafe:1::1"
+    &&
+      lib.hasInfix "forward_auth 127.0.0.1:9099"
+        host.services.caddy.virtualHosts."https://fritz.home.arpa".extraConfig
+    &&
+      lib.hasInfix "reverse_proxy 192.168.178.1"
+        host.services.caddy.virtualHosts."https://fritz.home.arpa".extraConfig
+    &&
+      lib.hasInfix "header_up Host 192.168.178.1"
+        host.services.caddy.virtualHosts."https://fritz.home.arpa".extraConfig
+    && lib.hasInfix "192.168.178.1 tcp dport" host.networking.nftables.tables.fritz-ui-deny.content
+    && lib.hasInfix "drop" host.networking.nftables.tables.fritz-ui-deny.content
+    && lib.hasInfix "fd0b:f7ef:4ed5::/64 tcp dport" host.networking.nftables.tables.fritz-ui-deny6.content
+    && lib.hasInfix "drop" host.networking.nftables.tables.fritz-ui-deny6.content;
 in
 assert checkAll;
 pkgs.runCommand "fritzbox-check"
