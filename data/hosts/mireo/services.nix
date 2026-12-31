@@ -269,7 +269,18 @@
   # setup after deploy: enable the SAT>IP server in the FritzBox UI
   # (Heimnetz → SAT>IP-Server), then run the Tvheadend wizard
   # (DVB-C network over the auto-discovered SAT>IP tuner + scan).
-  lucy.services.tvheadend.enable = true;
+  lucy.services.tvheadend = {
+    enable = true;
+    # Static SAT>IP discovery: the FritzBox does not answer SSDP
+    # M-SEARCH (verified from mireo), and loopback --bindaddr would
+    # break Tvheadend's SSDP unicast socket anyway. The box serves
+    # its SatIPServer description at /satipdesc.xml (DVBC-4, RTSP
+    # verified live); Tvheadend fetches it hourly via --satip_xml.
+    extraArgs = [
+      "--satip_xml"
+      "http://192.168.178.1:49000/satipdesc.xml"
+    ];
+  };
 
   # Retain the credential for the existing seeded Jellyfin account; the host
   # Mopidy service is replaced by the musicbox VM.

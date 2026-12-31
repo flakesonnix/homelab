@@ -416,6 +416,8 @@ assert host.lucy.services.tvheadend.enable;
 assert lib.hasInfix "--bindaddr 127.0.0.1" host.systemd.services.tvheadend.serviceConfig.ExecStart;
 assert lib.hasInfix "--noacl" host.systemd.services.tvheadend.serviceConfig.ExecStart;
 assert lib.hasInfix "--http_port 9981" host.systemd.services.tvheadend.serviceConfig.ExecStart;
+assert lib.hasInfix "--satip_xml http://192.168.178.1:49000/satipdesc.xml"
+  host.systemd.services.tvheadend.serviceConfig.ExecStart;
 assert lib.hasInfix "forward_auth 127.0.0.1:9099"
   host.services.caddy.virtualHosts."https://tv.home.arpa".extraConfig;
 assert lib.hasInfix "reverse_proxy 127.0.0.1:9981"
