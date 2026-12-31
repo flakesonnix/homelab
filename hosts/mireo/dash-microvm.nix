@@ -227,7 +227,7 @@ in
                   "LAN-VPN" = {
                     icon = "mdi-vpn";
                     href = "https://vpn.home.arpa/";
-                    description = "Mullvad per device · SSO admin";
+                    description = "Mullvad per Gerät · Land + Blocker · nur eigenes Gerät";
                   };
                 }
                 {

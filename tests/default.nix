@@ -846,6 +846,7 @@ in
   soju = import ./soju.nix { inherit pkgs lib self; };
   flaresolverr = import ./flaresolverr.nix { inherit pkgs self; };
   lan-vpn = import ./lan-vpn.nix { inherit pkgs; };
+  lan-vpn-unit = import ./lan-vpn-unit.nix { inherit pkgs; };
   matrix = import ./matrix.nix { inherit pkgs self; };
   lldap = import ./lldap.nix { inherit pkgs lib self; };
   sso-login = import ./sso-login.nix { inherit pkgs lib self; };

@@ -380,13 +380,27 @@ assert (
 assert !(host.services.uptime-kuma-sync.monitors ? network-services);
 assert !lib.any (p: p ? name && lib.hasPrefix "gpu-switch" p.name) host.environment.systemPackages; # gpu-switch dropped with the gaming guests
 assert dashboardTiles."LAN-VPN".href == "https://vpn.home.arpa/";
-assert host.lucy.services.sso.protectedHosts."vpn.home.arpa".allowedGroups == [ "admins" ];
+assert
+  host.lucy.services.sso.protectedHosts."vpn.home.arpa".allowedGroups == [
+    "admins"
+    "users"
+  ];
 assert lib.hasInfix "unix//run/lan-vpn.sock"
   host.services.caddy.virtualHosts."https://vpn.home.arpa".extraConfig;
 assert host.networking.wg-quick.interfaces.wg-lan.configFile == "/var/lib/mullvad-lan/wg.conf";
-assert lib.hasInfix "# Mullvad relay: nl-ams-wg-004" host.systemd.services.mullvad-lan-conf.script;
+assert
+  host.networking.wg-quick.interfaces.wg-lan-de.configFile == "/var/lib/mullvad-lan-de/wg.conf";
+assert
+  host.networking.wg-quick.interfaces.wg-lan-se.configFile == "/var/lib/mullvad-lan-se/wg.conf";
+assert
+  lib.hasInfix "startswith" host.systemd.services.mullvad-lan-conf.script
+  && lib.hasInfix "nl-ams-wg-" host.systemd.services.mullvad-lan-conf.script;
+assert lib.hasInfix "de-fra-wg-" host.systemd.services.mullvad-lan-de-conf.script;
 assert lib.hasInfix "se-sto-wg-001" host.systemd.services.mullvad-wg-conf.script;
 assert lib.elem "mullvad-lan-conf.service" host.systemd.services.wg-quick-wg-lan.partOf;
+assert lib.elem "mullvad-lan-de-conf.service" host.systemd.services.wg-quick-wg-lan-de.partOf;
+assert host.systemd.services ? lan-vpn-dns-adguard && host.systemd.services ? lan-vpn-dns-strict;
+assert lib.hasInfix "wg-lan-de" host.systemd.services.lan-vpn.environment.LAN_VPN_EXITS;
 assert !host.networking.nftables.flushRuleset;
 # SSO migration: authelia-ldap service is gone; Pocket ID
 # (microvm.vms.pocket-id) is the OIDC issuer behind the oauth2-proxy gateway.

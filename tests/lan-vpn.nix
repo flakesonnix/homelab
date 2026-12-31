@@ -59,6 +59,8 @@ pkgs.testers.runNixOSTest {
     router.wait_for_unit("lan-vpn-rules.service")
     router.wait_for_unit("lan-vpn.socket")
     router.wait_for_unit("lan-vpn-dns.service")
+    router.wait_for_unit("lan-vpn-dns-adguard.service")
+    router.wait_for_unit("lan-vpn-dns-strict.service")
     router.wait_for_unit("dnsmasq.service")
     router.wait_until_succeeds("ip -4 rule show | grep 10808")
 
@@ -80,7 +82,7 @@ pkgs.testers.runNixOSTest {
             f"ip -n {name} -6 route add default via fd00:cafe:1::1",
         )
 
-    for name, link, net in (("vpn", "wg-lan", 1), ("direct", "wan", 2)):
+    for name, link, net in (("vpn", "wg-lan", 1), ("direct", "wan", 2), ("vpnde", "wg-lan-de", 3)):
         namespace(name, link)
         router.succeed(
             f"ip addr add 172.16.{net}.1/24 dev {link}",
@@ -95,14 +97,16 @@ pkgs.testers.runNixOSTest {
     router.succeed(
         "ip route replace default via 172.16.2.2 dev wan",
         "ip route add default via 172.16.1.2 dev wg-lan table 808",
+        "ip route add default via 172.16.3.2 dev wg-lan-de table 809",
         "ip addr add 2001:db8:200::1/64 dev wan nodad",
         "ip -n direct addr add 2001:db8:200::2/64 dev eth0 nodad",
         "ip -n direct -6 route add fd00:cafe:1::/64 via 2001:db8:200::1",
         "ip -n vpn addr add 10.64.0.1/32 dev lo",
         "ip netns exec vpn dnsmasq --conf-file=/dev/null --bind-interfaces "
         "--listen-address=10.64.0.1 --no-resolv --address=/check.example/192.0.2.2",
+        "ip -n ordinary addr add 10.8.0.30/32 dev lo",
         "ip netns exec ordinary dnsmasq --conf-file=/dev/null --bind-interfaces "
-        "--listen-address=10.8.0.3,fd00:cafe:1::3 --no-resolv --address=/check.example/192.0.2.3",
+        "--listen-address=10.8.0.3,10.8.0.30,fd00:cafe:1::3 --no-resolv --address=/check.example/192.0.2.3",
     )
     router.wait_until_succeeds("curl --unix-socket /run/lan-vpn.sock -fsS http://localhost/ | grep Mullvad")
 
@@ -137,6 +141,60 @@ pkgs.testers.runNixOSTest {
         for address, proto in (("10.8.0.1", ""), ("10.8.0.3", ""), ("fd00:cafe:1::3", "+tcp")):
             router.succeed(dns(address, f"{proto} check.example") + " | grep '^192.0.2.2$'")
         router.succeed(dns("10.8.0.1", "vpn.home.arpa") + " | grep '^10.8.0.1$'")
+
+    def post(mac, mode, extra="", headers=""):
+        return router.succeed(
+            "curl --unix-socket /run/lan-vpn.sock -fsS -o /dev/null -w '%{http_code}' "
+            f"--data mac={mac} --data mode={mode} {extra} "
+            f"-H 'Origin: https://vpn.home.arpa' {headers} http://localhost/"
+        )
+
+    with subtest("api exposes exits, blockers and per-exit tunnels"):
+        api = router.succeed("curl --unix-socket /run/lan-vpn.sock -fsS http://localhost/api/state")
+        assert '"id": "de"' in api and '"id": "adguard"' in api and '"iface": "wg-lan-de"' in api, api
+
+    with subtest("exit country de routes via its own tunnel, blocker stays independent"):
+        assert post("02:00:00:00:00:02", "on", "--data exit=de --data blocker=none") == "303"
+        router.succeed(curl("selected") + " | grep '^vpnde$'")
+        router.succeed(curl("ordinary") + " | grep '^direct$'")
+        assert post("02:00:00:00:00:02", "on", "--data exit=de --data blocker=adguard") == "303"
+        router.succeed(curl("selected") + " | grep '^vpnde$'")
+        router.succeed(dns("10.8.0.1", "check.example") + " | grep '^192.0.2.3$'")
+
+    with subtest("blocker profiles pick different DNS paths"):
+        assert post("02:00:00:00:00:02", "on", "--data exit=nl --data blocker=adguard") == "303"
+        router.succeed(curl("selected") + " | grep '^vpn$'")
+        router.succeed(dns("10.8.0.1", "check.example") + " | grep '^192.0.2.3$'")
+        assert post("02:00:00:00:00:02", "on", "--data blocker=strict") == "303"
+        router.succeed(dns("10.8.0.1", "www.googletagmanager.com") + " | grep '^0.0.0.0$'")
+        router.succeed(dns("10.8.0.1", "check.example") + " | grep '^192.0.2.3$'")
+        assert post("02:00:00:00:00:02", "on", "--data blocker=none") == "303"
+        router.succeed(dns("10.8.0.1", "check.example") + " | grep '^192.0.2.2$'")
+
+    with subtest("non-admin users only see and steer their own device"):
+        # Selected device (10.8.0.2) has talked by now, so the neighbor
+        # table resolves its client IP (like Caddy's X-Forwarded-For) to its MAC.
+        own = "-H 'Remote-User: natasha' -H 'Remote-Groups: users' -H 'X-Forwarded-For: 10.8.0.2'"
+        neigh = router.succeed("ip neigh show dev br0")
+        api = router.succeed(f"curl --unix-socket /run/lan-vpn.sock -fsS {own} http://localhost/api/state")
+        assert "10.8.0.2 lladdr 02:00:00:00:00:02" in neigh, neigh
+        assert '"ownMacs": ["02:00:00:00:00:02"]' in api, api[:3000]
+        page = router.succeed(f"curl --unix-socket /run/lan-vpn.sock -fsS {own} http://localhost/")
+        assert "02:00:00:00:00:02" in page and "02:00:00:00:00:03" not in page, (
+            "02" in page, page[page.find("state-data"):page.find("state-data") + 3000]
+        )
+        assert post("02:00:00:00:00:02", "off", headers=own) == "303"
+        router.succeed(curl("selected") + " | grep '^direct$'")
+        status, out = router.execute(
+            "curl --unix-socket /run/lan-vpn.sock -fsS -o /dev/null -w '%{http_code}' "
+            "--data mac=02:00:00:00:00:03 --data mode=on "
+            f"-H 'Origin: https://vpn.home.arpa' {own} http://localhost/"
+        )
+        assert status != 0 and "403" in out, (status, out)
+        router.succeed(curl("ordinary") + " | grep '^direct$'")
+        # Owner switches their own device back on.
+        assert post("02:00:00:00:00:02", "on", "--data exit=nl --data blocker=none", headers=own) == "303"
+        router.succeed(curl("selected") + " | grep '^vpn$'")
 
     with subtest("persisted settings reload and a missing route does not fall back"):
         router.succeed("systemctl reload nftables lan-vpn-rules")
