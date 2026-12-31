@@ -1,0 +1,10 @@
+--- a/src/Makefile
++++ b/src/Makefile
+@@ -113,7 +113,7 @@
+ 	@echo ''
+ 
+ FreeBSD NetBSD OpenBSD freebsd:
+-	$(MAKE) $(ALL) SYSCFLAGS="-DLUA_USE_LINUX -DLUA_USE_READLINE -I/usr/include/edit" SYSLIBS="-Wl,-E -ledit" CC="cc"
++	$(MAKE) $(ALL) SYSCFLAGS="-DLUA_USE_POSIX -DLUA_USE_DLOPEN" SYSLIBS="-ldl"
+ 
+ generic: $(ALL)

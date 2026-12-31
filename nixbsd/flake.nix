@@ -40,8 +40,22 @@
         assert config.users.users.root.initialHashedPassword == "";
         assert config.users.users.lucy.initialHashedPassword == "!";
         assert !(config.users.users ? bestie);
-        assert !config.services.openssh.enable;
-        assert !config.services.xserver.enable;
+        assert config.services.openssh.enable;
+        assert config.services.openssh.settings.PermitRootLogin == "prohibit-password";
+        assert config.users.users.lucy.openssh.authorizedKeys.keyFiles != [ ];
+        assert config.services.seatd.enable;
+        assert config.services.dbus.enable;
+        assert config.hardware.opengl.enable;
+        assert config.nixpkgs.config.allowUnsupportedSystem;
+        # greetd autostarts on ttyv0 from /etc/ttys (display manager)
+        assert builtins.match ".*greetd.*" config.environment.etc.ttys.text != null;
+        assert builtins.match ".*ttyv0.*greetd.*" config.environment.etc.ttys.text != null;
+        # SSH into the VM from the p53 host
+        assert builtins.any (
+          p: p.host.port == 2222 && p.guest.port == 22
+        ) config.virtualisation.vmVariant.virtualisation.forwardPorts;
+        assert builtins.elem "-device virtio-gpu-pci"
+          config.virtualisation.vmVariant.virtualisation.qemu.options;
         assert config.virtualisation.vmVariant.fileSystems."/boot".device == "/dev/msdosfs/ESP";
         assert config.virtualisation.vmVariant.virtualisation.useEFIBoot;
         assert !config.virtualisation.vmVariant.virtualisation.netMountNixStore;

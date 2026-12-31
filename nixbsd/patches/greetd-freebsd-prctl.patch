@@ -1,0 +1,18 @@
+--- a/greetd/src/session/prctl.rs
++++ b/greetd/src/session/prctl.rs
+@@ -7,6 +7,15 @@ pub enum PrctlOption {
+     SET_PDEATHSIG(i32),
+ }
+ 
++// prctl(2) does not exist on FreeBSD (procctl(2) PROC_PDEATHSIG_CTL
++// would be the equivalent). Session workers are reaped by greetd
++// itself, so this is a no-op there for now.
++#[cfg(target_os = "freebsd")]
++pub fn prctl(_option: PrctlOption) -> Result<()> {
++    Ok(())
++}
++
++#[cfg(not(target_os = "freebsd"))]
+ pub fn prctl(option: PrctlOption) -> Result<()> {
+     Errno::result(match option {
+         PrctlOption::SET_PDEATHSIG(sig) => unsafe {

@@ -47,33 +47,69 @@ NIX_DISK_IMAGE=/tmp/opencode/nixbsd-p53/root.qcow2 \
   nix run path:./nixbsd
 ```
 
-The VM has no physical disk passed through. It tests the FreeBSD console boot,
-not the P53's actual graphics, wireless, suspend or storage hardware.
+The VM has no physical disk passed through. It tests the FreeBSD boot and the
+dwl session on the virtual GPU, not the P53's actual graphics, wireless,
+suspend or storage hardware.
+
+## Graphical Session And SSH
+
+`greetd` (agreety) is the display manager: init starts it from `/etc/ttys` on
+`ttyv0` at every boot (getty stays on ttyv1+ for rescue logins). After PAM
+login as `lucy` it launches the dwl session (`configuration.nix`):
+`dbus-launch` + `swayidle`, then dwl 0.8 with a small custom
+`config.h` (`dwl-config.h.in`: foot = Alt+Shift+Return, fuzzel = Alt+P,
+swaylock = Alt+Ctrl+X). Seat access goes through `seatd`; the VM gets a
+`virtio-gpu-pci` device so wlroots finds a DRM node.
+
+This is upstream dwl, not p53's dwl-scroll: dwl-scroll needs dwl 0.9 and its
+patches do not apply to the 0.8/wlroots-0.19 stack in this pin. Likewise
+excluded for now because they do not evaluate/build in the pinned fork:
+waybar (SDL3/ibus assert), firefox (eval failure), neovim (package runs the
+target binary at eval time; no FreeBSD emulator), emacs (gtk → gdk-pixbuf →
+libtiff → lerc hits the fork's reversed lerc patch; the overlay now drops
+that patch, emacs is untested since), mako (pulls systemd-minimal → kmod,
+whose FreeBSD port is incomplete: Linux module syscalls). Notifications are
+TODO (fnott/swaync candidates). `vim` is installed instead. Local overlays
+(in `configuration.nix`) patch lua 5.4's FreeBSD Makefile target
+(hardcoded `cc`/linux readline flags) so libinput — and with it dwl — builds,
+drop lerc's already-upstream FreeBSD patch, no-op greetd's Linux-only
+`prctl` call, and stub the removed `sdnotify-wrapper` the seatd module still
+references.
+
+SSH is enabled: `lucy` takes the p53 keys from `keys/` in this directory
+(copies of the repo-root keys; `lucy.pub` there is still the placeholder,
+`lucy_servers.pub` holds the real ones), root is key-only
+(`PermitRootLogin=prohibit-password`). The VM forwards host port 2222 to
+guest 22, loopback only:
+
+```sh
+ssh -p 2222 lucy@127.0.0.1
+```
+
+Start with Ethernet. Intel UHD 630 would need FreeBSD's `i915kms` and DRM
+firmware for an accelerated desktop on bare metal; not validated yet. NVIDIA
+hybrid graphics and AX200 wireless are not validated. There is no Linux PRIME
+configuration. Secure Boot was disabled during inspection; the image uses
+FreeBSD's UEFI loader, not a Lanzaboote-signed Linux kernel.
 
 ## First Boot
 
-**Initially, root can log in at the local console without a password. SSH is
-disabled, and lucy's password login is locked.** Before normal use, switch to a
-text console, log in as `root`, and set both passwords interactively:
+**Initially, root can log in at the local console without a password, and
+lucy's password login is locked.** Before normal use, switch to a text
+console (ttyv1+, or the serial console), log in as `root`, and set both
+passwords interactively:
 
 ```sh
 passwd root
 passwd lucy
 ```
 
-Then log in as `lucy`. Passwords persist because `users.mutableUsers` is
-enabled. Never put a real password into the flake or Nix store. Passwords set in a
-VM copy do not change the original immutable image or a separately booted USB.
-For an actual installation, set the installed system's passwords before its
-first normal boot.
-
-Start with Ethernet. This first configuration is console-only: the pinned
-`xfce4-session` package is marked Linux-only, so the upstream graphical example
-cannot currently be evaluated without further package work. Intel UHD 630 would
-need FreeBSD's `i915kms` and DRM firmware for an accelerated desktop; those are
-not enabled yet. NVIDIA hybrid graphics and AX200 wireless are not validated.
-There is no Linux PRIME configuration. Secure Boot was disabled during inspection;
-the image uses FreeBSD's UEFI loader, not a Lanzaboote-signed Linux kernel.
+Then log in as `lucy` — at the greetd prompt on ttyv0 for the graphical
+session, or over SSH. Passwords persist because `users.mutableUsers` is
+enabled. Never put a real password into the flake or Nix store. Passwords set
+in a VM copy do not change the original immutable image or a separately
+booted USB. For an actual installation, set the installed system's passwords
+before its first normal boot.
 
 ## Installation Boundary
 
