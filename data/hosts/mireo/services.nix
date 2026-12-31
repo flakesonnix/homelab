@@ -659,28 +659,65 @@
         essid = "nix2twink";
         type = "enterprise";
         authServer = "nix2twink-radius";
+        # Enterprise clients are modern: 12 Mbit/s floor drops the
+        # legacy <=11 Mbit/s rates (firmware default g-min 1) whose
+        # airtime otherwise throttles the whole cell.
+        gMinTxRate = 12;
+        aMinTxRate = 12;
       }
       {
         profile = "AP-solut Vodka";
         essid = "AP-solut Vodka";
         type = "encrypted";
+        # Transition SSID for legacy/weak devices: floor stays at
+        # 6 Mbit/s (drops only 802.11b 1/2/5.5 rates), unlike the
+        # enterprise SSID's 12 Mbit/s floor.
+        gMinTxRate = 6;
+        aMinTxRate = 6;
         # passphraseSopsKey stays null until the current PSK is stored
         # in sops (radius/ap515-psk-passphrase); null keeps the
         # AP-side passphrase untouched.
       }
     ];
     radio = {
-      # Mirrors the AP's firmware state (running-config backup
-      # 8.13.3.0): ARM free channel choice (gChannels/aChannels null
-      # = `no g-channels`/`no a-channels`), prefer-higher-band,
-      # tx-power window 9..127.
+      # Dense-environment tuning for the single AP515 (multi-dwelling
+      # Berlin scan, 2026-12-31: heavy 2.4 GHz occupancy incl. a
+      # strong Freifunk node on ch13/36, 5 GHz UNII-3 effectively
+      # free, AP itself on 11 + 149). ARM still chooses freely, but
+      # only within sane sets: 2.4 GHz 1/6/11 (no overlapping side
+      # channels) and 5 GHz non-DFS only (36-48 + 149-165; avoids
+      # radar-driven DFS channel switches). fair-access stops a
+      # distant low-rate client from eating disproportionate
+      # airtime (note: the Instant UI flags ATF changes as
+      # reboot-required; the push still stores the value). TX power
+      # capped at 18 dBm instead of unrestricted 9..127, so the AP
+      # neither blasts neighbouring cells nor creates sticky
+      # clients. 80 MHz on 5 GHz (no 160 MHz) and prefer-higher-band
+      # steering stay as they were.
+      gChannels = [
+        1
+        6
+        11
+      ];
+      aChannels = [
+        36
+        40
+        44
+        48
+        149
+        153
+        157
+        161
+        165
+      ];
       wideBands = [ "5ghz" ];
       support80mhz = true;
       support160mhz = false;
       bandSteering = "prefer-higher-band";
-      airTimeFairness = "default-access";
+      airTimeFairness = "fair-access";
       minTxPower = 9;
-      maxTxPower = 127;
+      maxTxPower = 18;
+      clientMatch = true;
     };
   };
 

@@ -24,16 +24,41 @@ let
     && lib.hasInfix "nix2twink" ssidsText
     && lib.hasInfix "AP-solut Vodka" ssidsText
     && lib.hasInfix "nix2twink-radius" ssidsText
-    # Radio desired state mirrors the AP's firmware running-config
-    # (backup 8.13.3.0): ARM free channel choice, prefer-higher-band,
-    # tx-power window 9..127.
-    && cfg.radio.gChannels == null
-    && cfg.radio.aChannels == null
+    # Radio desired state: dense-environment tuning (scan
+    # 2026-12-31) -- ARM free choice within 2.4 GHz 1/6/11 and
+    # 5 GHz non-DFS sets, prefer-higher-band, fair-access airtime,
+    # tx-power window capped at 9..18, ClientMatch on.
+    &&
+      cfg.radio.gChannels == [
+        1
+        6
+        11
+      ]
+    &&
+      cfg.radio.aChannels == [
+        36
+        40
+        44
+        48
+        149
+        153
+        157
+        161
+        165
+      ]
     && cfg.radio.bandSteering == "prefer-higher-band"
-    && cfg.radio.airTimeFairness == "default-access"
+    && cfg.radio.airTimeFairness == "fair-access"
     && cfg.radio.minTxPower == 9
-    && cfg.radio.maxTxPower == 127
+    && cfg.radio.maxTxPower == 18
     && cfg.radio.scanning
+    && cfg.radio.clientMatch
+    # Min TX rates: enterprise SSID floor 12, PSK transition SSID
+    # floor 6 (drops only legacy 802.11b rates). SSID order mirrors
+    # data/hosts/mireo/services.nix.
+    && (lib.elemAt cfg.ssids 0).gMinTxRate == 12
+    && (lib.elemAt cfg.ssids 0).aMinTxRate == 12
+    && (lib.elemAt cfg.ssids 1).gMinTxRate == 6
+    && (lib.elemAt cfg.ssids 1).aMinTxRate == 6
     # Generated Instant CLI fragments (from options, in Nix).
     && lib.hasInfix "wlan auth-server" moduleText
     && lib.hasInfix "acctport" moduleText
@@ -92,29 +117,36 @@ pkgs.runCommand "ap515-check"
       grep -q -- "$pat" "$scriptText"
     done
     # The actually generated CLI (from the mireo cfg): desired state
-    # must match the AP's firmware running-config (backup 8.13.3.0).
+    # after the dense-environment tuning of 2026-12-31.
     gen=$(grep -o '/nix/store/[^ ]*-ap515\.instant' "$scriptText" | head -n 1)
     echo "--- generated ap515.instant: $gen ---"; cat "$gen"
     for pat in "wlan auth-server nix2twink-radius" "no radsec" \
                "key __AP515_RADIUS_SECRET__" \
                "wlan ssid-profile nix2twink" 'wlan ssid-profile "AP-solut Vodka"' \
                "auth-server nix2twink-radius" "no mdid" \
-               "no g-channels" "no a-channels" \
+               "g-channels 1,6,11" \
+               "a-channels 36,40,44,48,149,153,157,161,165" \
+               "g-min-tx-rate 12" "a-min-tx-rate 12" \
+               "g-min-tx-rate 6" "a-min-tx-rate 6" \
+               "no high-throughput-disable" \
+               "no very-high-throughput-disable" \
+               "high-efficiency-enable" \
                "band-steering prefer-higher-band" \
-               "air-time-fairness default-access" \
-               "min-tx-power 9" "max-tx-power 127" \
+               "air-time-fairness fair-access" \
+               "min-tx-power 9" "max-tx-power 18" \
                "wide-bands 5ghz" "no 160mhz-support" \
-               "client-aware" "scanning"; do
+               "client-aware" "scanning" "client-match"; do
       grep -q -- "$pat" "$gen" || { echo "FAIL: missing in generated CLI: $pat" >&2; exit 1; }
     done
     grep -q '^arm$' "$gen"
     grep -q '^80mhz-support$' "$gen"
-    # No custom-channel whitelist; PSK SSID untouched (passphraseSopsKey null).
-    ! grep -q '^g-channels' "$gen"
-    ! grep -q '^a-channels' "$gen"
+    # Channel whitelists replace the free-choice defaults; PSK SSID
+    # untouched (passphraseSopsKey null).
+    ! grep -q '^no g-channels' "$gen"
+    ! grep -q '^no a-channels' "$gen"
     ! grep -q 'wpa-passphrase' "$gen"
     # Radio commands must sit inside the `arm ... exit` block.
-    awk '/^arm$/{a=NR} /^no g-channels$/{g=NR} /^band-steering /{b=NR} /^exit$/{if(a && !e)e=NR} END{exit !(a && g>a && b>a && e>b)}' "$gen" \
+    awk '/^arm$/{a=NR} /^g-channels /{g=NR} /^band-steering /{b=NR} /^exit$/{if(a && !e)e=NR} END{exit !(a && g>a && b>a && e>b)}' "$gen" \
       || { echo "FAIL: radio commands not inside arm block" >&2; exit 1; }
     echo "  OK: typed options render Instant CLI, secrets stay placeholders, apply service + timer wired"
     touch "$out"

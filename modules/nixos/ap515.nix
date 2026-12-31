@@ -69,6 +69,10 @@ let
     exit
   '';
 
+  # The `no *-disable` / `high-efficiency-enable` lines follow the
+  # Instant UI's SSID getCMD (firmware 8.13) and lock in the
+  # 802.11n/ac/ax throughput features (firmware defaults) so drift
+  # on the AP cannot silently turn WiFi 6 off.
   ssidCli = i: s: ''
     wlan ssid-profile ${enquote s.profile}
     essid ${enquote s.essid}
@@ -85,11 +89,16 @@ let
       optionalString (
         s.type == "encrypted" && s.passphraseSopsKey != null
       ) "wpa-passphrase \"__AP515_PSK_${toString i}__\"\n"
+    }${optionalString (s.gMinTxRate != null) "g-min-tx-rate ${toString s.gMinTxRate}\n"}${
+      optionalString (s.aMinTxRate != null) "a-min-tx-rate ${toString s.aMinTxRate}\n"
     }rf-band ${s.rfBand}
     ${boolCmd "dot11k" s.dot11k}
     ${boolCmd "dot11v" s.dot11v}
     ${boolCmd "dot11r" s.dot11r}
     ${if s.dot11r then "mdid ${toString s.mdid}" else "no mdid"}
+    no high-throughput-disable
+    no very-high-throughput-disable
+    high-efficiency-enable
     exit
   '';
 
@@ -139,6 +148,7 @@ let
     air-time-fairness ${cfg.radio.airTimeFairness}
     ${boolCmd "client-aware" cfg.radio.clientAware}
     ${boolCmd "scanning" cfg.radio.scanning}
+    ${boolCmd "client-match" cfg.radio.clientMatch}
     wide-bands ${wideBands}
     ${boolCmd "80mhz-support" support80mhz}
     ${boolCmd "160mhz-support" (cfg.radio.support160mhz && support80mhz)}
@@ -231,6 +241,27 @@ let
         default = 1;
         description = "Mobility domain ID for 802.11r (only emitted with dot11r).";
       };
+      gMinTxRate = mkOption {
+        type = types.nullOr types.int;
+        default = null;
+        description = ''
+          Minimum 2.4 GHz TX rate in Mbit/s (g-min-tx-rate; the
+          Instant UI offers 1,2,5,6,9,11,12,18,24,36,48,54).
+          Raising it above the firmware default 1 drops legacy
+          low rates from the basic rate set, whose airtime would
+          otherwise throttle the cell. null emits no line (the
+          AP-side value is left untouched).
+        '';
+      };
+      aMinTxRate = mkOption {
+        type = types.nullOr types.int;
+        default = null;
+        description = ''
+          Minimum 5 GHz TX rate in Mbit/s (a-min-tx-rate; the
+          Instant UI offers 6,9,11,12,18,24,36,48,54; firmware
+          default 6). null emits no line (AP-side value untouched).
+        '';
+      };
     };
   };
 
@@ -319,6 +350,14 @@ let
         type = types.bool;
         default = true;
         description = "ARM background scanning (scanning).";
+      };
+      clientMatch = mkOption {
+        type = types.bool;
+        default = true;
+        description = ''
+          ARM ClientMatch (client-match): steer sticky clients
+          (e.g. still clinging to 2.4 GHz) to the better band/radio.
+        '';
       };
     };
   };
