@@ -58,11 +58,10 @@ in
   #   Reconnects) + FritzBox-ULA (fd0b:f7ef:4ed5::/64). Der DHCPv6-Client
   #   (IA_NA + IA_PD, s.u.) bekommt KEINE Antwort: /var/lib/systemd/network
   #   bleibt leer, kein Lease — d.h. Entweder FritzBox-DHCPv6-Server aus
-  #   oder keine PD. Hausaufgabe in der FritzBox (Heimnetz → Netzwerk →
-  #   Netzwerkeinstellungen → IPv6): DHCPv6-Server AN + Präfix-Delegation
-  #   für nachgelagerte Router (braucht ISP-Präfix kürzer als /64).
-  #   Sobald PD landet, bekommt br0 automatisch ein GUA-/64 (s.u.) und
-  #   dnsmasq kündigt es per RA an (constructor:br0) — kein Deploy nötig.
+  #   oder keine PD. Erledigt 2026-12-25: DHCPv6-Server + PD in der
+  #   FritzBox-UI an, dazu Export-Patch auf /56 (s. lucy.services.fritzbox
+  #   unten). Seitdem bekommt br0 automatisch ein GUA-/64 aus der PD
+  #   (s.u.) und dnsmasq kündigt es per RA an (constructor:br0).
   # WAN läuft daneben mit statischem IPv4. No IPv6SendRA in networkd —
   # dnsmasq owns RA.
   # NOTE: br0 has IPv6Forwarding=true, which flips net.ipv6.conf.all.forwarding
@@ -174,6 +173,23 @@ in
       # Announce is inert here (upstream requests PD, no networkd SendRA).
       DHCPPrefixDelegation = true;
     };
+  };
+
+  # --- FRITZ!Box IPv6 PD (declarative, modules/nixos/fritzbox.nix) ---
+  # The /56 request above only works because the box's ipv6{} stanza
+  # was hand-patched on 2026-12-25 (export edit: dpcpv6_default_pdlen
+  # 62->56, dhcpv6c_use_wanted_prefixlen no->yes, wanted 62->56, CRC
+  # fixed, re-imported). This declaration makes that patch Nix-owned:
+  # fritzbox-apply (boot + 30min timer, TR-064) fetches the live
+  # export, re-applies the stanza on drift and re-imports (box
+  # reboots on import; conforming box = read-only check). Prerequisite
+  # BEFORE the first deploy with this enabled: sops keys
+  # fritzbox/password (TR-064 user pw, must match the box) and
+  # fritzbox/export-password (freely chosen transfer pw) in
+  # hosts/mireo/secrets.yaml -- activation fails loudly without them.
+  lucy.services.fritzbox = {
+    enable = true;
+    ipv6.prefixLength = 56;
   };
 
   # NAT v4 lives in the nftables nat-lan table below, not
@@ -902,6 +918,17 @@ in
             reverse_proxy ${(import ../../../hosts/mireo/vm-ips.nix).vaultwarden}:8222 {
               header_up X-Forwarded-Proto https
               header_up X-Forwarded-Host vault.gelbetasse.org
+            }
+          '';
+          # ap515-webui public demo: backend lucy.services.ap515webui
+          # (mock mode, loopback :8915 on mireo -- no AP contact, no
+          # secrets). gelbetasse VPS terminates TLS and proxies over
+          # Tailscale preserving Host (hosts/gelbetasse/ap515.caddy),
+          # same pattern as vault above.
+          "http://ap515.gelbetasse.org".extraConfig = ''
+            reverse_proxy 127.0.0.1:8915 {
+              header_up X-Forwarded-Proto https
+              header_up X-Forwarded-Host ap515.gelbetasse.org
             }
           '';
           # musicbox WebUI: optional LDAP login (ldap-guard on
