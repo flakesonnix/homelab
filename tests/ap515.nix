@@ -69,16 +69,18 @@ let
     && !(lib.elemAt cfg.ssids 2).dot11k
     && !(lib.elemAt cfg.ssids 2).dot11v
     && !(lib.elemAt cfg.ssids 2).dot11r
-    # Uplink trunk: native VLAN 1 homelab, tagged VLAN 40 Freifunk.
+    # Uplink trunk: native VLAN 1 homelab only. The Freifunk leg
+    # leaves via the free second port (downlink access VLAN 40 to
+    # ff-bb's LAN), not via the uplink.
     && cfg.wiredPort.enable
     && cfg.wiredPort.profile == "trunk-homelab-freifunk"
     && cfg.wiredPort.port == 0
     && cfg.wiredPort.nativeVlan == 1
-    &&
-      cfg.wiredPort.allowedVlans == [
-        1
-        40
-      ]
+    && cfg.wiredPort.allowedVlans == [ 1 ]
+    && cfg.wiredPort.downlink.enable
+    && cfg.wiredPort.downlink.profile == "freifunk-lan"
+    && cfg.wiredPort.downlink.port == 1
+    && cfg.wiredPort.downlink.vlan == 40
     && lib.hasInfix "opensystem" moduleText
     && lib.hasInfix "wired-port-profile" moduleText
     && lib.hasInfix "switchport-mode trunk" moduleText
@@ -150,8 +152,11 @@ pkgs.runCommand "ap515-check"
                "wlan ssid-profile freifunk-berlin" "essid berlin.freifunk.net" \
                "opmode opensystem" "vlan 40" "no dot11k" "no dot11v" \
                "wired-port-profile trunk-homelab-freifunk" \
-               "switchport-mode trunk" "native-vlan 1" "allowed-vlan 1,40" \
+               "switchport-mode trunk" "native-vlan 1" "allowed-vlan 1" \
                "enet0-port-profile trunk-homelab-freifunk" \
+               "wired-port-profile freifunk-lan" \
+               "switchport-mode access" "native-vlan 40" "allowed-vlan all" \
+               "enet1-port-profile freifunk-lan" \
                "auth-server nix2twink-radius" "no mdid" \
                "g-channels 1,6,11" \
                "a-channels 36,40,44,48,149,153,157,161,165" \
@@ -176,9 +181,11 @@ pkgs.runCommand "ap515-check"
     ! grep -q 'wpa-passphrase' "$gen"
     # Exactly one SSID carries a static VLAN (the Freifunk one);
     # homelab SSIDs stay untagged on the native VLAN.
-    test "$(grep -c 'vlan 40' "$gen")" = "1"
-    # Wired trunk profile must be closed before the enet assignment.
-    awk '/^wired-port-profile /{w=NR} /^exit$/{if(w && !e)e=NR} /^enet0-port-profile /{p=NR} END{exit !(w && e>w && p>e)}' "$gen" \
+    test "$(grep -c '^vlan 40$' "$gen")" = "1"
+    # Wired trunk profile must be closed before the enet assignment
+    # (first wired-port-profile block only; the downlink profile
+    # follows enet0 and must not overwrite the captured lines).
+    awk '/^wired-port-profile /{if(!w)w=NR} /^exit$/{if(w && !e)e=NR} /^enet0-port-profile /{if(!p)p=NR} END{exit !(w && e>w && p>e)}' "$gen" \
       || { echo "FAIL: enet0-port-profile assignment not after wired-port-profile block" >&2; exit 1; }
     # Radio commands must sit inside the `arm ... exit` block.
     awk '/^arm$/{a=NR} /^g-channels /{g=NR} /^band-steering /{b=NR} /^exit$/{if(a && !e)e=NR} END{exit !(a && g>a && b>a && e>b)}' "$gen" \

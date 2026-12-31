@@ -95,15 +95,13 @@ in
       UplinkInterface = ":self";
     };
   };
-  # LAN ports: X550 f1 -> switch into br0. X550 f0 stays in br0
-  # untagged (AP515 native-VLAN/homelab leg, see the trunk in
-  # services.nix); its VLAN-40 device and the onboard port form
-  # br-ff -- a pure L2 patch from the AP515's tagged Freifunk SSID
-  # (untagged on the ff-bb side) to ff-bb's LAN port. The onboard
-  # port therefore left br0: it is the Freifunk leg, never homelab.
-  systemd.network.networks."20-freifunk-onboard" = {
+  # LAN ports: onboard + X550 f0/f1 all join br0 untagged. X550 f0
+  # is the AP515 uplink leg (native VLAN 1/homelab, see the trunk
+  # in services.nix); the Freifunk VLAN-40 leg switches inside the
+  # AP to its second port, so no mireo VLAN patch exists here.
+  systemd.network.networks."20-lan-onboard" = {
     matchConfig.MACAddress = "4c:ed:fb:3c:aa:88";
-    networkConfig.Bridge = "br-ff";
+    networkConfig.Bridge = "br0";
   };
   systemd.network.networks."21-lan-x550-f0" = {
     matchConfig.MACAddress = "3c:ec:ef:28:0a:8a";
@@ -112,34 +110,6 @@ in
   systemd.network.networks."22-lan-x550-f1" = {
     matchConfig.MACAddress = "3c:ec:ef:28:0a:8b";
     networkConfig.Bridge = "br0";
-  };
-  systemd.network.netdevs."31-br-ff" = {
-    netdevConfig = {
-      Kind = "bridge";
-      Name = "br-ff";
-    };
-  };
-  systemd.network.networks."31-br-ff" = {
-    matchConfig.Name = "br-ff";
-    # Pure patch bridge (no IP): ConfigureWithoutCarrier so the
-    # empty/down legs don't stall networkd at boot.
-    networkConfig.ConfigureWithoutCarrier = true;
-  };
-  # VLAN 40 on the AP515 port: tagged frames are claimed by this
-  # device into br-ff, untagged frames keep flowing into br0 via
-  # 21-lan-x550-f0 above. Name-based parent (networkd VLAN netdevs
-  # derive it from the device name; enp2s0f0 = X550 f0 unless PCI
-  # enumeration shifts -- same caveat as the NAT names below).
-  systemd.network.netdevs."24-ap515-vlan40" = {
-    netdevConfig = {
-      Kind = "vlan";
-      Name = "enp2s0f0.40";
-    };
-    vlanConfig.Id = 40;
-  };
-  systemd.network.networks."24-ap515-vlan40" = {
-    matchConfig.Name = "enp2s0f0.40";
-    networkConfig.Bridge = "br-ff";
   };
   systemd.network.netdevs."30-br0" = {
     netdevConfig = {

@@ -181,8 +181,27 @@ let
     enet${toString cfg.wiredPort.port}-port-profile ${enquote cfg.wiredPort.profile}
   '';
 
+  # Optional second (downlink/pass-through) ethernet port profile:
+  # access mode on one VLAN (native-vlan <vlan>, allowed-vlan all),
+  # e.g. a device hanging off the AP's free port whose untagged
+  # segment must join the SSID `vlan` leg without a trunk on the
+  # uplink. Emitted only with wiredPort.downlink.enable.
+  downlinkPortCli = optionalString cfg.wiredPort.downlink.enable ''
+    wired-port-profile ${enquote cfg.wiredPort.downlink.profile}
+    type employee
+    switchport-mode access
+    native-vlan ${toString cfg.wiredPort.downlink.vlan}
+    allowed-vlan all
+    exit
+    enet${toString cfg.wiredPort.downlink.port}-port-profile ${enquote cfg.wiredPort.downlink.profile}
+  '';
+
   generatedCli = pkgs.writeText "ap515.instant" (
-    radiusCli + lib.concatStringsSep "\n" (imap0 ssidCli cfg.ssids) + wiredPortCli + radioCli
+    radiusCli
+    + lib.concatStringsSep "\n" (imap0 ssidCli cfg.ssids)
+    + wiredPortCli
+    + downlinkPortCli
+    + radioCli
   );
 
   pskSopsKeys = lib.unique (lib.filter (k: k != null) (map (s: s.passphraseSopsKey) cfg.ssids));
@@ -435,6 +454,39 @@ let
           Tagged VLANs trunked on the uplink (allowed-vlan,
           comma-separated); empty = allowed-vlan all.
         '';
+      };
+      downlink = mkOption {
+        type = downlinkPort;
+        default = { };
+        description = ''
+          Optional second ethernet port (AP515 pass-through port)
+          as access port on a single VLAN.
+        '';
+      };
+    };
+  };
+
+  downlinkPort = types.submodule {
+    options = {
+      enable = mkOption {
+        type = types.bool;
+        default = false;
+        description = "Render profile and assign enet<port> to it; false leaves firmware default untouched.";
+      };
+      profile = mkOption {
+        type = types.nonEmptyStr;
+        default = "freifunk-lan";
+        description = "wired-port-profile name for the downlink port.";
+      };
+      port = mkOption {
+        type = types.int;
+        default = 1;
+        description = "AP ethernet port index (enet<port>-port-profile; AP515 second port = 1).";
+      };
+      vlan = mkOption {
+        type = types.int;
+        default = 40;
+        description = "Access VLAN (native-vlan) for untagged frames on this port.";
       };
     };
   };

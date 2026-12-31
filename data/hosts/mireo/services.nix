@@ -684,13 +684,13 @@
         type = "open";
         # Freifunk Berlin client SSID -- same open ESSID ff-bb
         # broadcasts (ch13/36). Wired extension, NOT radio mesh:
-        # InstantOS cannot join Gluon's 802.11s/batman mesh, so
+        # InstantOS cannot join the Falter 802.11s/OLSR mesh, so
         # clients here roam onto ff-bb by ESSID and their traffic
-        # leaves tagged VLAN 40 on the AP uplink (wiredPort
-        # below); mireo patches VLAN 40 untagged to ff-bb's LAN
-        # port (br-ff in settings.nix), landing them in the
-        # Freifunk client network -- never in trusted br0.
-        # Plain open-AP behaviour (no 802.11k/v/r) like Gluon.
+        # leaves the AP's free second port (enet1, wiredPort
+        # downlink below) untagged into ff-bb's LAN segment,
+        # landing them in the Freifunk client network -- never
+        # in trusted br0.
+        # Plain open-AP behaviour (no 802.11k/v/r) like Falter.
         vlan = 40;
         dot11k = false;
         dot11v = false;
@@ -698,21 +698,30 @@
         aMinTxRate = 6;
       }
     ];
-    # AP515 uplink trunk: native VLAN 1 (management .141 + the
-    # homelab SSIDs untagged into br0) + tagged VLAN 40 (Freifunk
-    # SSID above). Physical wiring (manual, once): AP515 ethernet
-    # through its PoE injector -> mireo X550 port enp2s0f0;
-    # ff-bb LAN port (NOT its WAN, which stays in the switch) ->
-    # mireo onboard port. See br-ff in settings.nix.
+    # AP515 uplink (enet0): native VLAN 1 only (management .141 +
+    # the homelab SSIDs untagged into br0). The Freifunk VLAN-40
+    # leg does NOT trunk here -- it leaves via the free second
+    # port (downlink below). Physical wiring (manual, once):
+    # AP515 enet0 through its PoE injector -> mireo X550 port
+    # enp2s0f0; ff-bb LAN port (NOT its WAN, which stays in the
+    # switch) -> AP515 enet1. No second cable to mireo, no
+    # mireo VLAN patch needed.
     wiredPort = {
       enable = true;
       profile = "trunk-homelab-freifunk";
       port = 0;
       nativeVlan = 1;
-      allowedVlans = [
-        1
-        40
-      ];
+      allowedVlans = [ 1 ];
+      # ff-bb hangs off the AP's free enet1 as untagged access
+      # VLAN 40: frames between the Freifunk SSID (vlan 40) and
+      # ff-bb's LAN segment are switched inside the AP, untagged
+      # on the wire to ff-bb.
+      downlink = {
+        enable = true;
+        profile = "freifunk-lan";
+        port = 1;
+        vlan = 40;
+      };
     };
     radio = {
       # Dense-environment tuning for the single AP515 (multi-dwelling
