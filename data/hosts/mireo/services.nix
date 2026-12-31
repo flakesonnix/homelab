@@ -756,6 +756,17 @@
     };
   };
 
+  # --- ap515-webui public demo (modules/nixos/ap515-webui.nix) ---
+  # Standalone Go binary (pkgs/ap515-webui from
+  # github.com/flakesonnix/ap515-webui) in MOCK mode on loopback
+  # :8915 -- in-memory AP, no AP contact, no secrets. Public at
+  # https://ap515.gelbetasse.org (VPS TLS edge
+  # hosts/gelbetasse/ap515.caddy -> mireo Caddy vhost in settings.nix).
+  # Declarative lucy.services.ap515 above stays source of truth; the
+  # demo's built-in default config is a snapshot and does not track
+  # newer Nix-only options (gMinTxRate, wiredPort, freifunk SSID).
+  lucy.services.ap515webui.enable = true;
+
   # --- iVentoy PXE on the host (ProxyDHCP, replaces Pixiecore) ---
   # dnsmasq stays the DHCP authority; iVentoy only contributes
   # next-server/bootfile and serves ISOs from /var/lib/iventoy/iso.
