@@ -4,8 +4,8 @@
 
 ===== One-time setup =====
 
-  * Enable the '''SAT>IP server''' in the FRITZ!Box UI (Heimnetz → SAT>IP-Server).
-  * [[https://tv.home.arpa/|Open Tvheadend]], sign in with your LDAP user and run the setup wizard: pick a '''DVB-C''' network over the auto-discovered SAT>IP tuner of the FritzBox and start the channel scan.
+  * No action needed on the FritzBox: its Live TV tuners serve DVB-C via SAT>IP. Tvheadend finds them via the box's static description (''satipdesc.xml''); the dialer is patched for AVM's DVB-C frequency/symbol-rate units, otherwise the box answers 403.
+  * [[https://tv.home.arpa/|Open Tvheadend]], sign in with your LDAP user and run the setup wizard: pick a '''DVB-C''' network over the SAT>IP tuner of the FritzBox and start the channel scan.
   * Check the found channels under ''Channels''; playback runs over HLS/M3U in the same UI.
 
 ===== Data paths =====

@@ -4,8 +4,8 @@
 
 ===== Einrichtung (einmalig) =====
 
-  * In der FRITZ!Box-Oberfläche den '''SAT>IP-Server''' einschalten (Heimnetz → SAT>IP-Server).
-  * [[https://tv.home.arpa/|Tvheadend öffnen]], mit dem LDAP-Benutzer anmelden und den Einrichtungsassistenten durchlaufen: als Netzwerk '''DVB-C''' über den automatisch gefundenen SAT>IP-Tuner der FritzBox wählen und den Sendersuchlauf starten.
+  * Kein Handgriff an der FritzBox nötig: Ihre Live-TV-Tuner liefern DVB-C per SAT>IP. Tvheadend findet sie über die statische Beschreibung (''satipdesc.xml'' der Box); der Dialer ist im Paket auf die AVM-Eigenheiten bei DVB-C-Frequenz/Symbolrate gepatcht, sonst antwortet die Box mit 403.
+  * [[https://tv.home.arpa/|Tvheadend öffnen]], mit dem LDAP-Benutzer anmelden und den Einrichtungsassistenten durchlaufen: als Netzwerk '''DVB-C''' über den SAT>IP-Tuner der FritzBox wählen und den Sendersuchlauf starten.
   * Gefundene Sender im Bereich ''Kanäle'' prüfen; die Wiedergabe läuft über HLS/M3U in derselben Oberfläche.
 
 ===== Datenwege =====

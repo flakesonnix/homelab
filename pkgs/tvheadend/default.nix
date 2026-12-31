@@ -105,6 +105,15 @@ stdenv.mkDerivation {
     # unmaintained upstream tree; keep warnings, drop error-ness.
     substituteInPlace Makefile --replace-fail "-Werror" "-Wno-error"
 
+    # FRITZ!Box SAT>IP deviates from spec for DVB-C: freq in MHz and
+    # sr in kHz, else SETUP answers 403 (verified live against
+    # 192.168.178.1:554 — kHz/Hz values always 403, MHz/kHz always
+    # 200). Our only SAT>IP server is the box, so patch the DVB-C
+    # dialer block (unique via the sr line) accordingly.
+    sed -i '/DVB_SYS_DVBC_ANNEX_A/,/symbol_rate/{s|dmc_fe_freq / 1000|dmc_fe_freq / 1000000|; s|symbol_rate)|symbol_rate / 1000)|}' \
+      src/input/mpegts/satip/satip_rtsp.c
+    grep -q "dmc_fe_freq / 1000000" src/input/mpegts/satip/satip_rtsp.c
+
     substituteInPlace src/config.c \
       --replace /usr/bin/tar ${gnutar}/bin/tar
 
