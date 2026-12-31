@@ -1,0 +1,58 @@
+# gelbetasse VPS mail front (postfix) — hand-managed Debian config,
+# not NixOS. This host is the public MX for gelbetasse.org (static IP
+# + PTR): it accepts inbound :25, spools mail on its own disk when
+# the mireo mail VM/tunnel is unreachable (the fallback — senders get
+# a 250 only once postfix has the message queued locally), and relays
+# to the Stalwart VM on mireo over the SSH tunnel (127.0.0.1:2524 →
+# guest :25, see mail-gelbetasse-tunnel in
+# hosts/mireo/mail-microvm.nix). Outbound mail from the VM arrives on
+# the loopback relay port 127.0.0.1:2525 through the same tunnel and
+# is delivered from this IP, so SPF/PTR stay aligned.
+#
+# Install (once, Debian VPS):
+#   apt-get install postfix   # "Internet Site" wizard answers are fine,
+#                             # main.cf.here overrides everything below
+#   install -m0644 mail-postfix.cf /etc/postfix/main.cf.d/99-mail-gelbetasse.cf
+#   # main.cf must include that dir (Debian default does); if not:
+#   #   append the settings below to /etc/postfix/main.cf instead
+#   printf 'gelbetasse.org\t[127.0.0.1]:2524\n' > /etc/postfix/transport
+#   postmap hash:/etc/postfix/transport
+#   # master.cf: append the 127.0.0.1:2525 line below, then
+#   systemctl reload postfix
+# Prerequisites already true for the other tunnels (XMPP/RustDesk/
+# Mumble): sshd GatewayPorts clientspecified + provider firewall open
+# for 25/465/587/993/995/4190. Ports 2524/2525 stay loopback-only.
+# TLS cert for mail.gelbetasse.org comes from Caddy (mail.caddy);
+# postfix reads the cert+key files directly (Caddy renews in place,
+# reload postfix on renewal — e.g. a monthly timer, or accept the
+# next natural postfix restart).
+#
+# Verify fallback: stop mail-gelbetasse-tunnel on mireo, deliver a
+# test mail from outside — it must appear in `mailq` here and reach
+# the mailbox within a minute of tunnel restart.
+#
+# --- /etc/postfix/main.cf.d/99-mail-gelbetasse.cf ---
+myhostname = mail.gelbetasse.org
+mydomain = gelbetasse.org
+myorigin = $mydomain
+relay_domains = gelbetasse.org
+local_recipient_maps =
+transport_maps = hash:/etc/postfix/transport
+mynetworks = 127.0.0.1
+smtpd_relay_restrictions = permit_mynetworks, reject_unauth_destination
+smtpd_tls_security_level = may
+smtpd_tls_cert_file = /var/lib/caddy/.local/share/caddy/certificates/acme-v02.api.letsencrypt.org-directory/mail.gelbetasse.org/mail.gelbetasse.org.crt
+smtpd_tls_key_file = /var/lib/caddy/.local/share/caddy/certificates/acme-v02.api.letsencrypt.org-directory/mail.gelbetasse.org/mail.gelbetasse.org.key
+# Faster failover cadence than the defaults (300s/4000s): queued mail
+# retries the tunnel sooner after a mireo outage ends.
+minimal_backoff_time = 120s
+maximal_backoff_time = 3600s
+#
+# --- append to /etc/postfix/master.cf ---
+#127.0.0.1:2525 inet n - n - - smtpd
+#  -o smtpd_client_restrictions=permit_mynetworks,reject
+#  -o smtpd_relay_restrictions=permit_mynetworks,reject_unauth_destination
+#  -o mynetworks=127.0.0.1
+#
+# --- /etc/postfix/transport ---
+#gelbetasse.org [127.0.0.1]:2524

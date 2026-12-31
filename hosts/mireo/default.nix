@@ -8,6 +8,8 @@
     ./optional-data.nix
     ./smol-upload.nix # SSD-staged uploads into the smolkitten pool (bypasses NFS sync)
     ./stalwart-backup.nix # nightly restic pull-backup of Stalwart on the gelbetasse VPS
+    ./mail-microvm.nix # Stalwart VM for gelbetasse.org (migrated off the VPS; autostart after cutover)
+    ./mail-backup.nix # nightly restic backup of the mail VM (+ encrypted copy on gelbetasse)
     ./soju.nix
     ./xmpp.nix
     ./cups-microvm.nix
