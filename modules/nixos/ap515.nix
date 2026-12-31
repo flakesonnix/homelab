@@ -1,7 +1,8 @@
 # Declarative management of the Aruba AP515 (Instant) access point.
 #
 # The desired AP state (RADIUS server profile, SSID profiles, ARM radio
-# settings) is declared as typed `lucy.services.ap515.*` options in Nix
+# settings, optional uplink wired-port trunk) is declared as typed
+# `lucy.services.ap515.*` options in Nix
 # (concrete homelab values: data/hosts/mireo/services.nix). This module
 # renders the Aruba Instant CLI configuration from the options at
 # evaluation time and applies it to the AP over the Instant web API
@@ -78,7 +79,15 @@ let
     essid ${enquote s.essid}
     ${if s.enable then "enable" else "disable"}
     type employee
-    opmode ${if s.type == "enterprise" then "wpa2-aes" else "wpa2-psk-aes"}
+    opmode ${
+      if s.type == "enterprise" then
+        "wpa2-aes"
+      else if s.type == "encrypted" then
+        "wpa2-psk-aes"
+      else
+        # Open SSID (Instant UI "no encryption" -> mode "opensystem").
+        "opensystem"
+    }
     ${
       optionalString (
         s.type == "enterprise" && s.authServer != null
@@ -91,7 +100,7 @@ let
       ) "wpa-passphrase \"__AP515_PSK_${toString i}__\"\n"
     }${optionalString (s.gMinTxRate != null) "g-min-tx-rate ${toString s.gMinTxRate}\n"}${
       optionalString (s.aMinTxRate != null) "a-min-tx-rate ${toString s.aMinTxRate}\n"
-    }rf-band ${s.rfBand}
+    }${optionalString (s.vlan != null) "vlan ${toString s.vlan}\n"}rf-band ${s.rfBand}
     ${boolCmd "dot11k" s.dot11k}
     ${boolCmd "dot11v" s.dot11v}
     ${boolCmd "dot11r" s.dot11r}
@@ -155,8 +164,25 @@ let
     exit
   '';
 
+  # Uplink trunk (wired-port-profile + enet<port>-port-profile
+  # assignment, firmware 8.13 UI getCMD): native VLAN = untagged
+  # homelab leg (AP management + SSIDs without `vlan`), tagged
+  # VLANs = SSID `vlan` legs. Only emitted with wiredPort.enable --
+  # otherwise the firmware default port profile stays untouched.
+  wiredPortCli = optionalString cfg.wiredPort.enable ''
+    wired-port-profile ${enquote cfg.wiredPort.profile}
+    type employee
+    switchport-mode trunk
+    native-vlan ${toString cfg.wiredPort.nativeVlan}
+    allowed-vlan ${
+      if cfg.wiredPort.allowedVlans == [ ] then "all" else joinComma cfg.wiredPort.allowedVlans
+    }
+    exit
+    enet${toString cfg.wiredPort.port}-port-profile ${enquote cfg.wiredPort.profile}
+  '';
+
   generatedCli = pkgs.writeText "ap515.instant" (
-    radiusCli + lib.concatStringsSep "\n" (imap0 ssidCli cfg.ssids) + radioCli
+    radiusCli + lib.concatStringsSep "\n" (imap0 ssidCli cfg.ssids) + wiredPortCli + radioCli
   );
 
   pskSopsKeys = lib.unique (lib.filter (k: k != null) (map (s: s.passphraseSopsKey) cfg.ssids));
@@ -191,10 +217,24 @@ let
         type = types.enum [
           "enterprise"
           "encrypted"
+          "open"
         ];
         description = ''
           enterprise = WPA2-AES with 802.1X against the declared
-          authServer; encrypted = WPA2-PSK with passphraseSopsKey.
+          authServer; encrypted = WPA2-PSK with passphraseSopsKey;
+          open = no encryption (opmode opensystem, neither
+          authServer nor passphrase).
+        '';
+      };
+      vlan = mkOption {
+        type = types.nullOr types.int;
+        default = null;
+        description = ''
+          Static 802.1Q VLAN ID for this SSID's clients (Instant
+          `vlan <id>`; clients leave the AP uplink tagged with it).
+          Requires the wiredPort trunk to allow the VLAN. null
+          emits no line (clients land untagged on the native
+          VLAN, firmware default).
         '';
       };
       authServer = mkOption {
@@ -362,6 +402,43 @@ let
     };
   };
 
+  wiredPort = types.submodule {
+    options = {
+      enable = mkOption {
+        type = types.bool;
+        default = false;
+        description = ''
+          Render the uplink wired-port profile and assign it to
+          enet<port>. false leaves the firmware default port
+          profile untouched.
+        '';
+      };
+      profile = mkOption {
+        type = types.nonEmptyStr;
+        default = "trunk-homelab-freifunk";
+        description = "wired-port-profile name rendered on the AP.";
+      };
+      port = mkOption {
+        type = types.int;
+        default = 0;
+        description = "AP ethernet port index (enet<port>-port-profile; AP515 single uplink = 0).";
+      };
+      nativeVlan = mkOption {
+        type = types.int;
+        default = 1;
+        description = "Untagged VLAN on the uplink (native-vlan): AP management + SSIDs without `vlan`.";
+      };
+      allowedVlans = mkOption {
+        type = types.listOf types.int;
+        default = [ ];
+        description = ''
+          Tagged VLANs trunked on the uplink (allowed-vlan,
+          comma-separated); empty = allowed-vlan all.
+        '';
+      };
+    };
+  };
+
   radiusServer = types.submodule {
     options = {
       name = mkOption {
@@ -434,6 +511,11 @@ in
       type = radio;
       default = { };
       description = "ARM radio settings rendered on the AP.";
+    };
+    wiredPort = mkOption {
+      type = wiredPort;
+      default = { };
+      description = "AP uplink wired-port trunk profile rendered on the AP.";
     };
     applyInterval = mkOption {
       type = types.str;

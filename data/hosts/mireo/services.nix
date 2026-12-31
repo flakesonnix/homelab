@@ -678,7 +678,42 @@
         # in sops (radius/ap515-psk-passphrase); null keeps the
         # AP-side passphrase untouched.
       }
+      {
+        profile = "freifunk-berlin";
+        essid = "berlin.freifunk.net";
+        type = "open";
+        # Freifunk Berlin client SSID -- same open ESSID ff-bb
+        # broadcasts (ch13/36). Wired extension, NOT radio mesh:
+        # InstantOS cannot join Gluon's 802.11s/batman mesh, so
+        # clients here roam onto ff-bb by ESSID and their traffic
+        # leaves tagged VLAN 40 on the AP uplink (wiredPort
+        # below); mireo patches VLAN 40 untagged to ff-bb's LAN
+        # port (br-ff in settings.nix), landing them in the
+        # Freifunk client network -- never in trusted br0.
+        # Plain open-AP behaviour (no 802.11k/v/r) like Gluon.
+        vlan = 40;
+        dot11k = false;
+        dot11v = false;
+        gMinTxRate = 6;
+        aMinTxRate = 6;
+      }
     ];
+    # AP515 uplink trunk: native VLAN 1 (management .141 + the
+    # homelab SSIDs untagged into br0) + tagged VLAN 40 (Freifunk
+    # SSID above). Physical wiring (manual, once): AP515 ethernet
+    # through its PoE injector -> mireo X550 port enp2s0f0;
+    # ff-bb LAN port (NOT its WAN, which stays in the switch) ->
+    # mireo onboard port. See br-ff in settings.nix.
+    wiredPort = {
+      enable = true;
+      profile = "trunk-homelab-freifunk";
+      port = 0;
+      nativeVlan = 1;
+      allowedVlans = [
+        1
+        40
+      ];
+    };
     radio = {
       # Dense-environment tuning for the single AP515 (multi-dwelling
       # Berlin scan, 2026-12-31: heavy 2.4 GHz occupancy incl. a
