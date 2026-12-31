@@ -181,6 +181,15 @@ in
   networking.firewall.trustedInterfaces = [ "br0" ];
   # 19999 removed with netdata (dropped 2026-09-16); 9090 untouched.
   networking.firewall.interfaces.br0.allowedTCPPorts = [ 9090 ];
+  # Tvheadend SAT>IP/IPTV RTP from the FritzBox: RTSP SETUP/PLAY answers
+  # 200, but the UDP media flow to Tvheadend's ephemeral client ports is
+  # a new inbound flow on the WAN iface (no conntrack state from TCP)
+  # and hit the default deny — verified live (PLAY 200, 0 RTP packets;
+  # DNS control replies pass via conntrack). Source-restricted to the
+  # box on both WAN names (enp3s0/enp4s0 enumeration, see nat above).
+  networking.firewall.extraInputRules = ''
+    iifname { "enp3s0", "enp4s0" } ip saddr 192.168.178.1 udp dport 10000-65535 accept
+  '';
 
   # --- Transparent LAN :80 → Caddy (nftables REDIRECT) ---
   # Diagnose 2026-09-15: *.home.arpa löst DIREKT auf die VM-IPs auf
