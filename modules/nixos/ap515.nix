@@ -492,7 +492,11 @@ in
           --data-urlencode "refresh=false" \
           "$AP/swarm.cgi" 2>/dev/null) || true
         [ -n "$resp" ] || fail "login request failed (AP unreachable at $AP?)"
-        sid=$(printf '%s' "$resp" | sed -n 's/.*<sid>\([^<]*\)<\/sid>.*/\1/p' | head -n 1)
+        # Firmware 8.13 login response carries the session id as
+        # <data name="sid" pn="true">…</data> (plus type=Admin);
+        # older firmwares use a plain <sid> element. Accept both.
+        # A wrong password yields an empty <re></re> with neither.
+        sid=$(printf '%s' "$resp" | sed -n -e 's/.*<data name="sid"[^>]*>\([^<]*\)<\/data>.*/\1/p' -e 's/.*<sid>\([^<]*\)<\/sid>.*/\1/p' | head -n 1)
         [ -n "$sid" ] || fail "AP login failed for user ${cfg.adminUser} (sops key ${cfg.adminPasswordSopsKey} does not match the AP?)"
         logout() {
           curl -sk -m 10 -X POST --data-urlencode "opcode=logout" \

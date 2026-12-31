@@ -53,6 +53,9 @@ let
     && !lib.hasInfix "ENC[" moduleText
     # Apply wiring: swarm.cgi login + config push, credentials, timer.
     && lib.hasInfix "opcode=login" scriptText
+    # Firmware 8.13 returns the session id as <data name="sid">,
+    # not <sid> — the parser must handle the <data> form.
+    && lib.hasInfix "<data name=\"sid\"" scriptText
     && lib.hasInfix "opcode=config" scriptText
     && lib.hasInfix "swarm.cgi" scriptText
     && lib.hasInfix "AP515_DRY_RUN" scriptText
