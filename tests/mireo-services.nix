@@ -314,6 +314,22 @@ assert (vm "dash").microvm.mem == 512;
 assert (vm "fxsync").microvm.mem == 512;
 assert (vm "wiki").microvm.mem == 256;
 assert (vm "dns").microvm.mem == 256;
+# authdns guest (.41): Knot authoritative primary for the public zones
+# (fallback secondary on the gelbetasse VPS, see hosts/gelbetasse/knot.conf).
+assert host.microvm.vms.authdns.autostart;
+assert (vm "authdns").microvm.mem == 256;
+assert (vm "authdns").services.knot.enable;
+assert (vm "authdns").lucy.services.authdns.enable;
+assert lib.all (z: lib.elem z (vm "authdns").lucy.services.authdns.zones) [
+  "bici.casa"
+  "cuddles.jetzt"
+  "helianthus.jetzt"
+  "nix2twink.gay"
+  "radmobil.casa"
+  "mrtuxa.tech"
+  "gelbetasse.org"
+  "db210.org"
+];
 assert (vm "cups").microvm.mem == 384;
 assert (vm "remote").microvm.mem == 256;
 # i2p dropped completely 2026-12-23 (VM, DNS reservation, tests, wiki).
@@ -354,11 +370,12 @@ assert lib.all (name: lib.elem "enable-ksm.service" host.systemd.services."micro
 # pocket-id VM (512) added; lldap VM (384) retained for smolkitten
 # POSIX/SSSD only. Plus musicbox 512->1536 (deno OOM fix), plus
 # openclaw 2304 autostart again (2026-12-27), plus vaultwarden 512
-# (2026-12-28). Guards creep.
+# (2026-12-28), plus authdns 256 (2026-12-31, authoritative DNS).
+# Guards creep.
 assert (
   lib.foldl' (acc: n: acc + (vm n).microvm.mem) 0 (
     lib.attrNames (lib.filterAttrs (_: v: v.autostart) host.microvm.vms)
-  ) == 19200
+  ) == 19456
 );
 assert !(host.services.uptime-kuma-sync.monitors ? network-services);
 assert !lib.any (p: p ? name && lib.hasPrefix "gpu-switch" p.name) host.environment.systemPackages; # gpu-switch dropped with the gaming guests

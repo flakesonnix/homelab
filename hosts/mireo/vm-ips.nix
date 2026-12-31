@@ -35,4 +35,5 @@
   openclaw = "10.8.0.38";
   nanobot = "10.8.0.39";
   vaultwarden = "10.8.0.40";
+  authdns = "10.8.0.41"; # Knot authoritative primary for the public zones
 }

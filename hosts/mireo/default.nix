@@ -21,6 +21,7 @@
     ./pocket-id-microvm.nix
     ./radius-microvm.nix
     ./dns-microvm.nix
+    ./authdns-microvm.nix # Knot authoritative primary (public zones)
     ./artifacts-microvm.nix
     ./communication-microvm.nix
     ./remote-microvm.nix
