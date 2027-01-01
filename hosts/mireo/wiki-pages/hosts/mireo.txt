@@ -3,7 +3,7 @@
 ^ Merkmal ^ Konfiguration ^
 | Rolle | Router, Reverse Proxy, MicroVM-Host und Hostdienste |
 | LAN | ''br0'', ''10.8.0.1/24'', ''fd00:cafe:1::1/64'' |
-| WAN | ''enp4s0'', ''192.168.178.25/24'', Gateway ''192.168.178.1'' |
+| WAN | ''wan0'', ''192.168.178.25/24'', Gateway ''192.168.178.1'' |
 | Netzwerkverwaltung | systemd-networkd, nicht NetworkManager |
 | Administrativer Zugang | ''ssh root@10.8.0.1'' mit bekanntem Host-Key |
 | Deployment | ''nix run .#deploy-mireo'' im Repository |
@@ -20,7 +20,7 @@ Die folgenden Befehle auf mireo ausführen:
 systemctl --failed
 systemctl list-units 'microvm@*' --no-pager
 systemctl status dnsmasq caddy oauth2-proxy --no-pager
-networkctl status br0 enp4s0
+networkctl status br0 wan0
 ip route
 ip -6 route
 df -h / /var/lib/microvms

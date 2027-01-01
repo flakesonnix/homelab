@@ -1,5 +1,9 @@
 # Public TLS edge for the ap515-webui demo; the backend runs on mireo
 # (lucy.services.ap515webui, loopback :8915, mock mode -- no AP contact).
+# The live VPS instance additionally restricts this vhost to the home
+# WAN client IPs (@allowed remote_ip ... abort otherwise -- "via
+# firewall to home only"); the allowlist lives only on the VPS (current
+# FritzBox IPv4/IPv6 prefix), not in this public repo fragment.
 # Imported by /etc/caddy/Caddyfile on the Debian VPS as
 # /etc/caddy/conf.d/ap515.caddy (add `import /etc/caddy/conf.d/ap515.caddy`).
 # Wildcard DNS (*.gelbetasse.org -> this VPS, INWX) already covers the

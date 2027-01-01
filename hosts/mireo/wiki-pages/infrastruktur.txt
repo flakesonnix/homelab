@@ -13,7 +13,7 @@ Das Homelab besteht aus dem Arbeitsplatz p53 und dem Router-/Serverhost mireo. A
 <code>
 Internet / FritzBox (192.168.178.1)
            |
-mireo WAN enp4s0 (192.168.178.25)
+mireo WAN wan0 (192.168.178.25)
            |
 mireo br0 (10.8.0.1 / fd00:cafe:1::1)
            +-- LAN-Geräte und WLAN-Access-Point
@@ -21,7 +21,7 @@ mireo br0 (10.8.0.1 / fd00:cafe:1::1)
            +-- Caddy HTTPS -> Anwendung oder SSO-Gateway
 </code>
 
-Die drei physischen LAN-Ports ''enp9s0'', ''enp3s0f0'' und ''enp3s0f1'' gehören zu ''br0''. Internetzugang erfolgt über IPv4-NAT beziehungsweise IPv6-NAT66; eine delegierte IPv6-Präfixroute ist zusätzlich vorbereitet.
+Die drei physischen LAN-Ports ''lan0'', ''lan1'' und ''lan2'' gehören zu ''br0''. Internetzugang erfolgt über IPv4-NAT beziehungsweise IPv6-NAT66; eine delegierte IPv6-Präfixroute ist zusätzlich vorbereitet.
 
 ===== Speicher richtig unterscheiden =====
 

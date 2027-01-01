@@ -12,12 +12,13 @@ in
       role = "router";
       manufacturer = "Mini-PC";
       model = "4-port NIC";
+      # Names pinned by MAC in systemd .link files (settings.nix).
       interfaces = [
         "br0"
-        "enp4s0"
-        "enp9s0"
-        "enp3s0f0"
-        "enp3s0f1"
+        "wan0"
+        "lan0"
+        "lan1"
+        "lan2"
       ];
       addresses = [ "10.8.0.1" ];
       tags = [

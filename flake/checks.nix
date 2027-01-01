@@ -13,7 +13,7 @@
       deployChecks = inputs.deploy-rs.lib.${system}.deployChecks self.deploy;
       dotfilesChecks =
         import ../tests {
-          inherit pkgs self;
+          inherit pkgs self dotfilesLib;
           inherit (pkgs) lib;
           inherit (inputs)
             microvm

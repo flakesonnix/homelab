@@ -364,7 +364,7 @@ let
   # Per-topic stub evals live in tests/builders/<topic>.nix and are
   # exposed as builders-<topic> checks below. Host-config asserts
   # (ollama/nom/mireo/tor-tail) stay in this aggregator.
-  inherit (import ./builders/_common.nix { inherit pkgs lib; })
+  inherit (import ./builders/_common.nix { inherit pkgs lib dotfilesLib; })
     nixosEval
     forceB
     ;
@@ -374,6 +374,7 @@ let
       lib
       self
       microvm
+      dotfilesLib
       ;
   };
   buildersIventoy = import ./builders/iventoy.nix {
@@ -406,8 +407,8 @@ let
       lib
       self
       microvm
-      ;
       nixhearth
+      ;
   };
   buildersHostkeysWait = import ./builders/hostkeys-wait.nix {
     inherit
@@ -431,8 +432,8 @@ let
       lib
       self
       microvm
-      ;
       nixhearth
+      ;
   };
   buildersMinecraft = import ./builders/minecraft.nix {
     inherit
@@ -456,8 +457,8 @@ let
       lib
       self
       microvm
-      ;
       nixhearth
+      ;
   };
   inherit (buildersTor) torRelayEnabled torRelayDisabled torRelayNoDir;
 
