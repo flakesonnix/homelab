@@ -7,6 +7,9 @@ let
   reconciliationLib = import ./reconciliation.nix { inherit lib pkgs; };
 in
 {
+  # ── Repository version (version.nix = single source of truth) ──
+  version = import ../version.nix;
+
   # ── Package registry helper ──────────────────────────
   # Imports data/packages/<type>.nix and validates it against the typed
   # registry schema; unknown fields or bad types abort evaluation.

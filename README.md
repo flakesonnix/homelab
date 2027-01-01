@@ -15,6 +15,10 @@ It started as some dotfiles and somehow turned into a small framework for managi
 
 The framework stuff lives mostly under `lib/` and `data/`.
 
+* 🏷️ one version for everything (`version.nix`, SemVer + codename),
+  history in [CHANGELOG.md](CHANGELOG.md); merged changes auto-deploy
+  to p53+mireo once all checks pass (`.woodpecker/deploy.yml`)
+
 ## Screenshots
 
 One workspace on the p53, because a tiling WM with nothing on it is the whole point: `hyfetch` doing its transgender-preset thing in `st` on the left, Emacs on the right hacking on `l` (my programming-language experiment) — `M-x compile` runs `examples/fibonacci.l`, and since `main` returns its result, `fibonacci(10)` shows up as exit code 55 in the `*compilation*` buffer.

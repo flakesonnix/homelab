@@ -78,6 +78,10 @@ menu:
 new-host name:
     ./scripts/new-host.sh host {{name}}
 
+# Print the repository version name (version.nix = single source of truth)
+version:
+    @nix eval .#lib.version.versionName --raw
+
 # Scaffold a new microVM on mireo (./hosts/mireo/<name>-microvm.nix, 10.8.0.x)
 new-vm name:
     ./scripts/new-host.sh vm {{name}}

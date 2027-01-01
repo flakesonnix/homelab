@@ -6,6 +6,7 @@
 {
   imports = [
     ./base.nix
+    ./version.nix
     ./lucy-ca.nix
     ./lucy-wildcard.nix
     ./dwl-scroll.nix

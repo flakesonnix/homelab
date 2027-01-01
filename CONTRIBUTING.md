@@ -65,6 +65,59 @@ mandate a directory layout for NixOS configurations. This small repository keeps
 its existing local package directories rather than adding unnecessary shards.
 The layout above is a repository convention, not an RFC requirement.
 
+Beyond Nix RFCs, this repository follows three public standards:
+
+- [SemVer 2.0.0](https://semver.org/spec/v2.0.0.html) for the single
+  repository version in `version.nix` (MAJOR = breaking, MINOR =
+  compatible addition, PATCH = fix/docs; plus a codename in
+  `versionName` that changes on every MAJOR/MINOR bump).
+- [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) for
+  `CHANGELOG.md` — the `repository` check fails if the version in
+  `version.nix` has no matching changelog heading.
+- [Conventional Commits](https://www.conventionalcommits.org/) for
+  commit/PR titles: `type(scope): summary` with `type` one of
+  `feat|fix|refactor|docs|test|chore|perf`.
+
+## Pull requests (conditions)
+
+PRs target the `unstable` branch, one topic per PR, titled in
+Conventional-Commits style. Before merge, all of these must hold
+(the `.github/pull_request_template.md` checklist mirrors them —
+keep both in sync when changing conditions):
+
+1. **Changelog**: user-visible changes have an entry under
+   `[Unreleased]` in `CHANGELOG.md`; MAJOR/MINOR/PATCH bumps update
+   `version.nix` (`version`, `codename`, `date`) in the same PR.
+2. **Format/lint**: `nix fmt -- --check` (RFC 166) and `statix check`
+   clean.
+3. **Checks**: `just check-light` green; for module/host changes also
+   `nix build .#checks.x86_64-linux.repository` and the relevant
+   integration check. New behaviour ships a regression test
+   (RFC 119 for packages).
+4. **Both hosts evaluate**: p53 and mireo toplevels eval cleanly when
+   shared modules/profiles/data changed.
+5. **No secrets**: no plaintext credentials/keys, no committed
+   `result*` links; encrypted sops files only.
+6. **Rollback stated**: default rollback is reverting the merge
+   commit (auto-deploy then redeploys the previous closures);
+   stateful changes must document what a revert does *not* undo.
+
+## Releasing & auto-deploy
+
+- `unstable` is the integration branch (all PRs land here, CI checks
+  run). `master` is the promoted, deployed state: promote by
+  fast-forwarding after green CI on `unstable`.
+- On every push to `unstable` or `master`, `.woodpecker/deploy.yml`
+  first builds `.#full-ci-checks`; only if that passes does it build
+  p53+mireo, push them to the `meow` Cachix and activate them via
+  Cachix Deploy. Nothing deploys on red CI or from PR branches.
+- Opt out per commit with `[skip deploy]` in the merge/commit title
+  (docs-only changes; `[skip ci]` also skips, e.g. topology bot
+  commits). Required secrets (`cachix_auth_token`,
+  `cachix_activate_token`) are Woodpecker repo secrets.
+- Emergency/manual path when the pipeline is not wanted:
+  `.woodpecker/cache-deploy.yml` (manual, master).
+
 ## Safety and generated output
 
 - Rebuild/deploy commands activate real machines. Tests and formatting do not

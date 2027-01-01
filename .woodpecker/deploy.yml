@@ -1,0 +1,51 @@
+# Automatic deployment: after a push to unstable/master passes the full
+# check suite (.#full-ci-checks, same bundle as check.yml), both hosts are
+# built, pushed to the meow Cachix and activated via Cachix Deploy agents.
+# The deploy step depends_on the check step, so nothing ships on red CI.
+#
+# Conditions / opt-out:
+# - "[skip deploy]" (or "[skip ci]", e.g. the topology bot) in the
+#   commit/merge title skips the deploy step.
+# - Secrets are the same Woodpecker repo secrets as cache-deploy.yml:
+#   cachix_auth_token, cachix_activate_token.
+# - Only p53 + mireo are deployed: nyagate has no nixosConfiguration /
+#   deploy node yet, add it here + in flake/deploy.nix when it gets one.
+# - Rollback: revert the merge commit and push — this pipeline redeploys
+#   the previous closures. Manual emergency path stays cache-deploy.yml.
+when:
+  event: push
+  branch:
+    - unstable
+    - master
+steps:
+  - name: check-full
+    image: bash
+    timeout: 2h
+    commands:
+      - nix build .#full-ci-checks --fallback
+
+  - name: deploy
+    image: bash
+    depends_on: [check-full]
+    environment:
+      CACHIX_AUTH_TOKEN:
+        from_secret: cachix_auth_token
+      CACHIX_ACTIVATE_TOKEN:
+        from_secret: cachix_activate_token
+    timeout: 3h
+    commands:
+      - |
+        set -euo pipefail
+        title=$(git log -1 --pretty=%s)
+        case "$title" in
+          *"[skip deploy]"*|*"[skip ci]"*)
+            echo "deploy skipped for commit title: $title"
+            exit 0
+            ;;
+        esac
+        p53=$(nix build .#nixosConfigurations.p53.config.system.build.toplevel --no-link --print-out-paths)
+        mireo=$(nix build .#nixosConfigurations.mireo.config.system.build.toplevel --no-link --print-out-paths)
+        spec=$(nix build .#cachix-deploy --no-link --print-out-paths)
+        cachix push meow "$p53" "$mireo" "$spec"
+        cachix deploy activate "$spec"
+        echo "deployed p53 + mireo from $(git rev-parse --short HEAD)"

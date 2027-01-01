@@ -22,7 +22,12 @@
     };
 
   flake = {
-    lib = import ../lib/framework;
+    # Single source of truth for the repo version (see CHANGELOG.md).
+    version = import ../version.nix;
+
+    lib = (import ../lib/framework) // {
+      version = import ../version.nix;
+    };
 
     nixosModules = {
       lucy-ca = import ../modules/nixos/lucy-ca.nix;
