@@ -320,16 +320,25 @@ assert host.microvm.vms.authdns.autostart;
 assert (vm "authdns").microvm.mem == 256;
 assert (vm "authdns").services.knot.enable;
 assert (vm "authdns").lucy.services.authdns.enable;
-assert lib.all (z: lib.elem z (vm "authdns").lucy.services.authdns.zones) [
-  "bici.casa"
-  "cuddles.jetzt"
-  "helianthus.jetzt"
-  "nix2twink.gay"
-  "radmobil.casa"
-  "mrtuxa.tech"
-  "gelbetasse.org"
-  "db210.org"
-];
+assert lib.all (
+  d: lib.any (z: z.domain == d) (vm "authdns").lucy.services.authdns.zones
+)
+  [
+    "bici.casa"
+    "cuddles.jetzt"
+    "helianthus.jetzt"
+    "nix2twink.gay"
+    "radmobil.casa"
+    "mrtuxa.tech"
+    "gelbetasse.org"
+    "db210.org"
+  ];
+assert
+  (lib.findFirst (z: z.domain == "gelbetasse.org") null (vm "authdns").lucy.services.authdns.zones).ttl
+  == 300;
+assert
+  (lib.findFirst (z: z.domain == "bici.casa") null (vm "authdns").lucy.services.authdns.zones).expire
+  == 2592000;
 assert (vm "cups").microvm.mem == 384;
 assert (vm "remote").microvm.mem == 256;
 # i2p dropped completely 2026-12-23 (VM, DNS reservation, tests, wiki).
