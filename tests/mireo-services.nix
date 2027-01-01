@@ -403,18 +403,24 @@ assert lib.hasInfix "unix//run/lan-vpn.sock"
   host.services.caddy.virtualHosts."https://vpn.home.arpa".extraConfig;
 assert host.networking.wg-quick.interfaces.wg-lan.configFile == "/var/lib/mullvad-lan/wg.conf";
 assert
-  host.networking.wg-quick.interfaces.wg-lan-de.configFile == "/var/lib/mullvad-lan-de/wg.conf";
+  host.networking.wg-quick.interfaces.wg-lan-de-fra.configFile
+  == "/var/lib/mullvad-lan-de-fra/wg.conf"
+  && host.networking.wg-quick.interfaces.wg-lan-de-fra.autostart == false;
 assert
-  host.networking.wg-quick.interfaces.wg-lan-se.configFile == "/var/lib/mullvad-lan-se/wg.conf";
+  host.networking.wg-quick.interfaces.wg-lan-ch-zrh.configFile
+  == "/var/lib/mullvad-lan-ch-zrh/wg.conf"
+  && host.networking.wg-quick.interfaces.wg-lan-ch-zrh.autostart == false;
 assert
   lib.hasInfix "startswith" host.systemd.services.mullvad-lan-conf.script
   && lib.hasInfix "nl-ams-wg-" host.systemd.services.mullvad-lan-conf.script;
-assert lib.hasInfix "de-fra-wg-" host.systemd.services.mullvad-lan-de-conf.script;
+assert lib.hasInfix "de-fra-wg-" host.systemd.services.mullvad-lan-de-fra-conf.script;
 assert lib.hasInfix "se-sto-wg-001" host.systemd.services.mullvad-wg-conf.script;
 assert lib.elem "mullvad-lan-conf.service" host.systemd.services.wg-quick-wg-lan.partOf;
-assert lib.elem "mullvad-lan-de-conf.service" host.systemd.services.wg-quick-wg-lan-de.partOf;
+assert lib.elem "multi-user.target" host.systemd.services.mullvad-lan-de-fra-conf.wantedBy;
 assert host.systemd.services ? lan-vpn-dns-adguard && host.systemd.services ? lan-vpn-dns-strict;
-assert lib.hasInfix "wg-lan-de" host.systemd.services.lan-vpn.environment.LAN_VPN_EXITS;
+assert
+  lib.hasInfix "wg-lan-de-fra" host.systemd.services.lan-vpn.environment.LAN_VPN_EXITS
+  && lib.hasInfix "wg-lan-ch-zrh" host.systemd.services.lan-vpn.environment.LAN_VPN_EXITS;
 assert !host.networking.nftables.flushRuleset;
 # SSO migration: authelia-ldap service is gone; Pocket ID
 # (microvm.vms.pocket-id) is the OIDC issuer behind the oauth2-proxy gateway.
@@ -707,6 +713,16 @@ assert host.sops.secrets ? "mullvad/account";
 assert !(host.systemd.services.mullvad-wg-conf.unitConfig ? ConditionPathIsMountPoint);
 assert lib.elem "mullvad-wg-conf.service" host.systemd.services."microvm@nixarr".requires;
 assert lib.hasInfix "api.mullvad.net/wg" host.systemd.services.mullvad-wg-conf.script;
+# The provisioners run inside switch-to-configuration: their curls must
+# be time-bounded and the units killed after a hard deadline, or a hung
+# Mullvad API (HTTP 429 hang, 2027-01-01) stalls activation forever and
+# deploy-rs confirmation times out mid-switch.
+assert
+  lib.hasInfix "--max-time 30" host.systemd.services.mullvad-wg-conf.script
+  && lib.hasInfix "--retry-max-time" host.systemd.services.mullvad-wg-conf.script
+  && lib.hasInfix "--max-time 30" host.systemd.services.mullvad-lan-de-conf.script
+  && (host.systemd.services.mullvad-wg-conf.serviceConfig.TimeoutStartSec or "") == "120s"
+  && (host.systemd.services.mullvad-lan-de-conf.serviceConfig.TimeoutStartSec or "") == "120s";
 assert lib.any (
   s: s.source == "/var/lib/microvms/nixarr/wg" && s.mountPoint == "/run/secrets/nixarr" && s.readOnly
 ) (vm "nixarr").microvm.shares;
