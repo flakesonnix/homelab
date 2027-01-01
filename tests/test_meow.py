@@ -132,6 +132,7 @@ class FlakeResolutionTest(unittest.TestCase):
         root = Path(tmp) / "dotfiles"
         deep = root / "sub" / "deep"
         deep.mkdir(parents=True)
+        (root / ".git").mkdir()
         (root / "flake.nix").write_text("{}")
         (root / "justfile").write_text("")
         return root, deep
@@ -145,6 +146,8 @@ class FlakeResolutionTest(unittest.TestCase):
     def test_find_root_requires_both_markers(self):
         with tempfile.TemporaryDirectory() as tmp:
             Path(tmp, "flake.nix").write_text("{}")
+            Path(tmp, "justfile").write_text("")
+            # flake.nix + justfile alone are not enough (no .git dir)
             self.assertIsNone(mod.find_dotfiles_root(Path(tmp)))
 
     def test_resolve_priority(self):
@@ -162,6 +165,7 @@ class FlakeResolutionTest(unittest.TestCase):
             home = Path(tmp) / "home"
             repo = home / "Documents" / "dotfiles"
             repo.mkdir(parents=True)
+            (repo / ".git").mkdir()
             (repo / "flake.nix").write_text("{}")
             (repo / "justfile").write_text("")
             elsewhere = Path(tmp) / "elsewhere"
@@ -184,6 +188,39 @@ class FlakeResolutionTest(unittest.TestCase):
             with patch.dict(os.environ, {"MEOW_FLAKE": ""}), contextlib.redirect_stdout(out):
                 self.assertEqual(mod.main(["--dry-run", "rebuild"], cwd=deep), 0)
             self.assertEqual(out.getvalue().strip(), f"nix run '{root}#rebuild'")
+
+
+class OptionsTest(unittest.TestCase):
+    def test_filtered_hosts(self):
+        all_hosts = mod.filtered_hosts(mod.TuiOptions())
+        self.assertEqual([h.name for h in all_hosts], [h.name for h in mod.HOSTS])
+        hosts_only = mod.filtered_hosts(mod.TuiOptions(filter_idx=1))
+        self.assertEqual([h.name for h in hosts_only], ["p53", "mireo", "nyagate"])
+        vms_only = mod.filtered_hosts(mod.TuiOptions(filter_idx=2))
+        self.assertEqual(len(vms_only), 5)
+        self.assertTrue(all(h.address.startswith("10.8.0.") for h in vms_only))
+        lan = mod.filtered_hosts(mod.TuiOptions(filter_idx=3))
+        self.assertEqual(len(lan), 6)
+        self.assertIn("mireo", [h.name for h in lan])
+
+    def test_apply_option_delta_cycles_and_toggles(self):
+        opts = mod.TuiOptions()
+        self.assertEqual(mod.apply_option_delta(opts, 0, 1).timeout, 2.0)
+        self.assertEqual(mod.apply_option_delta(opts, 0, -1).timeout, 0.5)
+        wrapped = mod.TuiOptions(timeout_idx=3)
+        self.assertEqual(mod.apply_option_delta(wrapped, 0, 1).timeout, 0.5)
+        self.assertEqual(mod.apply_option_delta(opts, 1, 1).refresh_seconds, 5)
+        self.assertEqual(mod.apply_option_delta(opts, 2, 1).host_filter, "hosts")
+        self.assertFalse(mod.apply_option_delta(opts, 3, 1).color)
+        self.assertTrue(mod.apply_option_delta(opts, 3, 0).color)
+        self.assertEqual(mod.apply_option_delta(opts, 9, 1), opts)
+
+    def test_option_rows(self):
+        rows = dict(mod.option_rows(mod.TuiOptions()))
+        self.assertEqual(rows["Probe timeout"], "1.0s")
+        self.assertEqual(rows["Auto-refresh"], "off")
+        self.assertEqual(rows["Host filter"], "all")
+        self.assertEqual(rows["Color"], "on")
 
 
 class GenerationTest(unittest.TestCase):
@@ -275,9 +312,20 @@ class TuiTest(unittest.TestCase):
         self.assertEqual(mod.handle_key(ord("q"), 1, 3)[0], "quit")
         self.assertEqual(mod.handle_key(27, 1, 3)[0], "quit")
         self.assertEqual(mod.handle_key(ord("r"), 1, 3), ("refresh", 1))
+        self.assertEqual(mod.handle_key(ord("o"), 1, 3), ("options", 1))
         self.assertEqual(mod.handle_key(10, 2, 3), ("run", 2))
         self.assertEqual(mod.handle_key(ord("3"), 0, 3), ("run", 2))
         self.assertEqual(mod.handle_key(ord("9"), 0, 3), (None, 0))
+
+    def test_handle_option_key(self):
+        self.assertEqual(mod.handle_option_key(curses.KEY_DOWN, 0, 4), (None, 1, 0))
+        self.assertEqual(mod.handle_option_key(curses.KEY_UP, 0, 4), (None, 3, 0))
+        self.assertEqual(mod.handle_option_key(curses.KEY_RIGHT, 0, 4), (None, 0, 1))
+        self.assertEqual(mod.handle_option_key(ord("l"), 2, 4), (None, 2, 1))
+        self.assertEqual(mod.handle_option_key(ord("h"), 2, 4), (None, 2, -1))
+        self.assertEqual(mod.handle_option_key(10, 1, 4)[0], "done")
+        self.assertEqual(mod.handle_option_key(ord("q"), 1, 4)[0], "done")
+        self.assertEqual(mod.handle_option_key(ord("o"), 1, 4)[0], "done")
 
     def test_main_no_args_without_tty_prints_status(self):
         out = io.StringIO()  # StringIO.isatty() is False -> no TUI in tests

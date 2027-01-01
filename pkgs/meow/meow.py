@@ -25,7 +25,7 @@ import subprocess
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Callable
 
@@ -332,8 +332,75 @@ def tui_actions(
     return actions
 
 
+TIMEOUT_CHOICES = (0.5, 1.0, 2.0, 5.0)
+REFRESH_CHOICES = (0, 5, 15, 30)  # seconds between probes, 0 = off
+FILTER_CHOICES = ("all", "hosts", "vms", "mireo-lan")
+HOST_GROUPS = {
+    "hosts": frozenset({"p53", "mireo", "nyagate"}),
+    "vms": frozenset({"grafana", "network-services", "cups", "sshkeys", "aptcache"}),
+    "mireo-lan": frozenset(
+        {"mireo", "grafana", "network-services", "cups", "sshkeys", "aptcache"}
+    ),
+}
+
+
+@dataclass(frozen=True)
+class TuiOptions:
+    timeout_idx: int = 1
+    refresh_idx: int = 0
+    filter_idx: int = 0
+    color: bool = True
+
+    @property
+    def timeout(self) -> float:
+        return TIMEOUT_CHOICES[self.timeout_idx]
+
+    @property
+    def refresh_seconds(self) -> int:
+        return REFRESH_CHOICES[self.refresh_idx]
+
+    @property
+    def host_filter(self) -> str:
+        return FILTER_CHOICES[self.filter_idx]
+
+
+def filtered_hosts(options: TuiOptions) -> tuple[Host, ...]:
+    group = HOST_GROUPS.get(options.host_filter)
+    return HOSTS if group is None else tuple(host for host in HOSTS if host.name in group)
+
+
+def apply_option_delta(options: TuiOptions, idx: int, delta: int) -> TuiOptions:
+    if delta == 0:
+        return options
+    if idx == 0:
+        return replace(
+            options, timeout_idx=(options.timeout_idx + delta) % len(TIMEOUT_CHOICES)
+        )
+    if idx == 1:
+        return replace(
+            options, refresh_idx=(options.refresh_idx + delta) % len(REFRESH_CHOICES)
+        )
+    if idx == 2:
+        return replace(
+            options, filter_idx=(options.filter_idx + delta) % len(FILTER_CHOICES)
+        )
+    if idx == 3:
+        return replace(options, color=not options.color)
+    return options
+
+
+def option_rows(options: TuiOptions) -> list[tuple[str, str]]:
+    refresh = "off" if options.refresh_seconds == 0 else f"{options.refresh_seconds}s"
+    return [
+        ("Probe timeout", f"{options.timeout}s"),
+        ("Auto-refresh", refresh),
+        ("Host filter", options.host_filter),
+        ("Color", "on" if options.color else "off"),
+    ]
+
+
 def handle_key(key: int, selected: int, count: int) -> tuple[str | None, int]:
-    """Map a curses key code to (action, selected); action: quit|refresh|run."""
+    """Map a curses key code to (action, selected); action: quit|refresh|run|options."""
     import curses
 
     if key in (ord("q"), 27, 3):  # q, Esc, Ctrl-C
@@ -342,6 +409,8 @@ def handle_key(key: int, selected: int, count: int) -> tuple[str | None, int]:
         return None, selected
     if key == ord("r"):
         return "refresh", selected
+    if key == ord("o"):
+        return "options", selected
     if key in (curses.KEY_UP, ord("k")):
         return None, (selected - 1) % count
     if key in (curses.KEY_DOWN, ord("j")):
@@ -351,6 +420,25 @@ def handle_key(key: int, selected: int, count: int) -> tuple[str | None, int]:
     if ord("1") <= key <= ord("9") and key - ord("1") < count:
         return "run", key - ord("1")
     return None, selected
+
+
+def handle_option_key(key: int, selected: int, count: int) -> tuple[str | None, int, int]:
+    """Options-mode keys -> (action:'done'|None, selected, delta)."""
+    import curses
+
+    if key in (10, 13, curses.KEY_ENTER, 27, ord("o"), ord("q")):
+        return "done", selected, 0
+    if count <= 0:
+        return None, selected, 0
+    if key in (curses.KEY_UP, ord("k")):
+        return None, (selected - 1) % count, 0
+    if key in (curses.KEY_DOWN, ord("j")):
+        return None, (selected + 1) % count, 0
+    if key in (curses.KEY_LEFT, ord("h"), ord("-")):
+        return None, selected, -1
+    if key in (curses.KEY_RIGHT, ord("l"), ord("+")):
+        return None, selected, 1
+    return None, selected, 0
 
 
 def _status_fallback(timeout: float, connect: Connect) -> int:
@@ -367,8 +455,7 @@ def run_tui(flake: str = ".", timeout: float = 1.0, connect: Connect = default_c
     actions = tui_actions(flake)
 
     def loop(stdscr) -> None:
-        head_attr = curses.A_BOLD
-        down_attr = curses.A_NORMAL
+        colors_ready = False
         if curses.has_colors():
             curses.start_color()
             try:
@@ -377,15 +464,14 @@ def run_tui(flake: str = ".", timeout: float = 1.0, connect: Connect = default_c
                 pass
             curses.init_pair(1, curses.COLOR_RED, -1)
             curses.init_pair(2, curses.COLOR_CYAN, -1)
-            down_attr = curses.color_pair(1)
-            head_attr = curses.color_pair(2) | curses.A_BOLD
+            colors_ready = True
         try:
             curses.curs_set(0)
         except curses.error:
             pass
         stdscr.keypad(True)
 
-        def draw(results, selected, message):
+        def draw(results, selected, message, mode, opt_selected, options):
             stdscr.erase()
             height, width = stdscr.getmaxyx()
 
@@ -396,7 +482,13 @@ def run_tui(flake: str = ".", timeout: float = 1.0, connect: Connect = default_c
                     except curses.error:
                         pass
 
-            put(0, 0, f"meow - homelab   {time.strftime('%H:%M:%S')}", head_attr)
+            if options.color and colors_ready:
+                head_attr = curses.color_pair(2) | curses.A_BOLD
+                down_attr = curses.color_pair(1)
+            else:
+                head_attr = curses.A_BOLD
+                down_attr = curses.A_NORMAL
+            put(0, 0, f"meow - homelab   {time.strftime('%H:%M:%S')}   flake: {flake}", head_attr)
             if height < 14 or width < 50:
                 put(2, 0, "terminal too small - please resize")
                 stdscr.refresh()
@@ -409,12 +501,25 @@ def run_tui(flake: str = ".", timeout: float = 1.0, connect: Connect = default_c
                 for i, line in enumerate(format_table(results).splitlines()):
                     put(y + i, 0, line, head_attr if i == 0 else down_attr if "down" in line else 0)
                 y += len(results) + 3
-            put(y, 0, "actions:", head_attr)
-            for i, (label, _commands, _confirm) in enumerate(actions):
-                marker = ">" if i == selected else " "
-                put(y + 1 + i, 0, f"{marker} {i + 1}. {label}", curses.A_REVERSE if i == selected else 0)
+            if mode == "options":
+                put(y, 0, "options:", head_attr)
+                for i, (label, value) in enumerate(option_rows(options)):
+                    marker = ">" if i == opt_selected else " "
+                    put(
+                        y + 1 + i,
+                        0,
+                        f"{marker} {label:<16} {value}",
+                        curses.A_REVERSE if i == opt_selected else 0,
+                    )
+                footer = "[up/dn] move  [left/right] change  [enter] done"
+            else:
+                put(y, 0, "actions:", head_attr)
+                for i, (label, _commands, _confirm) in enumerate(actions):
+                    marker = ">" if i == selected else " "
+                    put(y + 1 + i, 0, f"{marker} {i + 1}. {label}", curses.A_REVERSE if i == selected else 0)
+                footer = "[up/dn] move  [enter] run  [1-9] run now  [o] options  [r] refresh  [q] quit"
             put(height - 2, 0, message)
-            put(height - 1, 0, "[up/dn] move  [enter] run  [1-9] run now  [r] refresh  [q] quit", head_attr)
+            put(height - 1, 0, footer, head_attr)
             stdscr.refresh()
 
         def suspend_run(commands):
@@ -439,20 +544,32 @@ def run_tui(flake: str = ".", timeout: float = 1.0, connect: Connect = default_c
 
         selected = 0
         pending = None  # index of a confirm-required action awaiting 'y'
+        mode = "main"  # "main" (actions) | "options"
+        opt_selected = 0
+        options = TuiOptions()
         results = None
         note = ""
         message = "starting..."
         while True:
-            draw(results, selected, message)
+            draw(results, selected, message, mode, opt_selected, options)
             if results is None:
-                results = collect_status(HOSTS, timeout=timeout, connect=connect)
+                results = collect_status(
+                    filtered_hosts(options), timeout=options.timeout, connect=connect
+                )
                 ok = sum(r.ok for r in results)
                 message = f"{ok}/{len(results)} probes ok" + (f" - {note}" if note else "")
                 continue
+            interval = options.refresh_seconds
+            stdscr.timeout(interval * 1000 if interval > 0 else -1)
             try:
                 key = stdscr.getch()
             except KeyboardInterrupt:
                 break
+            if key == -1:  # auto-refresh tick (getch timeout)
+                if pending is None and mode == "main":
+                    results = None
+                    message = "probing hosts..."
+                continue
             if pending is not None:
                 label, commands, _confirm = actions[pending]
                 pending = None
@@ -464,12 +581,27 @@ def run_tui(flake: str = ".", timeout: float = 1.0, connect: Connect = default_c
                 else:
                     message = f"cancelled: {label}"
                 continue
+            if mode == "options":
+                oaction, opt_selected, delta = handle_option_key(
+                    key, opt_selected, len(option_rows(options))
+                )
+                if oaction == "done":
+                    mode = "main"
+                    message = "options applied"
+                elif delta != 0:
+                    options = apply_option_delta(options, opt_selected, delta)
+                    if opt_selected in (0, 2):  # timeout / filter affect probing
+                        results = None
+                        message = "probing hosts..."
+                continue
             action, selected = handle_key(key, selected, len(actions))
             if action == "quit":
                 break
             if action == "refresh":
                 results = None
                 message = "probing hosts..."
+            elif action == "options":
+                mode = "options"
             elif action == "run":
                 label, commands, confirm = actions[selected]
                 if confirm:
@@ -489,7 +621,13 @@ def run_tui(flake: str = ".", timeout: float = 1.0, connect: Connect = default_c
 
 
 def _is_dotfiles_root(path: Path) -> bool:
-    return (path / "flake.nix").is_file() and (path / "justfile").is_file()
+    # .git distinguishes the real checkout from flakes that merely
+    # happen to sit in a parent directory (e.g. leftover test dirs).
+    return (
+        (path / "flake.nix").is_file()
+        and (path / "justfile").is_file()
+        and (path / ".git").exists()
+    )
 
 
 def find_dotfiles_root(start: Path) -> Path | None:
