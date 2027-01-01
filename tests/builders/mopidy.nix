@@ -41,6 +41,11 @@ let
     && forceB (
       mopidyEnabled.services.mopidy.settings.jellyfin.hostname == "10.8.0.1:8096"
     ) "mopidy: jellyfin on the mireo host (no microVM)"
+    && forceB (mopidyEnabled.lucy.services.mopidy.mpdPort == 6600) "mopidy: mpdPort default"
+    && forceB (
+      mopidyEnabled.services.mopidy.settings.mpd.port == 6600
+    ) "mopidy: mpd.port follows mpdPort"
+    && forceB (builtins.elem 6600 mopidyEnabled.networking.firewall.allowedTCPPorts) "mopidy: firewall opens mpdPort"
     && forceB (builtins.elem "audio" mopidyEnabled.users.users.mopidy.extraGroups) "mopidy: audio group for USB interface"
     && forceB (lib.hasInfix "snd-usb-audio" (builtins.toString mopidyEnabled.boot.kernelModules)) "mopidy: USB audio module loaded"
     && forceB (

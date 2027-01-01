@@ -18,25 +18,36 @@ let
 in
 {
   options.lucy.services.mopidy = {
-    enable = lib.mkOption {
-      type = lib.types.bool;
-      default = false;
+    enable = lib.mkEnableOption "Mopidy music server (MPD + Iris web UI)";
+    mpdHost = lib.mkOption {
+      type = lib.types.nonEmptyStr;
+      default = "10.8.0.1";
+      description = "LAN address the MPD protocol binds to (never 0.0.0.0).";
+    };
+    mpdPort = lib.mkOption {
+      type = lib.types.port;
+      default = 6600;
+      description = "MPD control port (firewall opens the same port).";
     };
     musicDirectory = lib.mkOption {
       type = lib.types.path;
       default = "/data/Jellyfin/Music";
+      description = "Local music directory scanned by mopidy-local.";
     };
     alsaDevice = lib.mkOption {
       type = lib.types.nonEmptyStr;
       default = "hw:CARD=CODEC,DEV=0";
+      description = "ALSA device for direct hardware output (stable card name, see aplay -L).";
     };
     jellyfinHost = lib.mkOption {
       type = lib.types.nonEmptyStr;
       default = "10.8.0.1:8096";
+      description = "host:port of the Jellyfin server on the mireo host.";
     };
     jellyfinUser = lib.mkOption {
       type = lib.types.nonEmptyStr;
       default = "mopidy";
+      description = "Jellyfin user mopidy authenticates as (password via sops template).";
     };
   };
 
@@ -47,7 +58,7 @@ in
     users.users.mopidy.extraGroups = [ "audio" ];
     boot.kernelModules = [ "snd-usb-audio" ];
     # MPD control port (the Iris HTTP UI stays on loopback behind Caddy).
-    networking.firewall.allowedTCPPorts = [ 6600 ];
+    networking.firewall.allowedTCPPorts = [ cfg.mpdPort ];
 
     services.mopidy = {
       enable = true;
@@ -59,8 +70,8 @@ in
         mopidy-iris
       ];
       settings = {
-        mpd.hostname = "10.8.0.1";
-        mpd.port = 6600;
+        mpd.hostname = cfg.mpdHost;
+        mpd.port = cfg.mpdPort;
         http.hostname = "127.0.0.1";
         http.port = 6680;
         audio.output = "alsasink device=${cfg.alsaDevice}";

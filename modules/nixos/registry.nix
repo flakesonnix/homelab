@@ -9,17 +9,16 @@ let
 in
 {
   options.lucy.services.registry = {
-    enable = lib.mkOption {
-      type = lib.types.bool;
-      default = false;
-    };
+    enable = lib.mkEnableOption "Docker/OCI registry";
     dataDir = lib.mkOption {
       type = lib.types.path;
       default = "/data/registry";
+      description = "Registry storage directory.";
     };
     port = lib.mkOption {
       type = lib.types.port;
       default = 5000;
+      description = "Port the registry listens on (firewall opened by the upstream module).";
     };
   };
 
