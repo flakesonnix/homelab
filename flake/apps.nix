@@ -48,6 +48,7 @@ let
   };
   # Labels for the existing interactive launcher, not a second command registry.
   ffBBBuild = pkgs.callPackage ../pkgs/ff-bb-firmware/build-app.nix { };
+  meowPkg = pkgs.callPackage ../pkgs/meow { };
   menuEntries = {
     ff-bb-build = "Build custom Falter firmware for ff-bb";
     rebuild = "Rebuild local p53 via nh";
@@ -59,6 +60,7 @@ let
     update = "Update flake inputs";
     setup-sops = "Generate sops-nix age key pair";
     topology = "Build network/host topology SVGs";
+    meow = "Homelab launcher + status (meow)";
   };
   menu = pkgs.writeShellApplication {
     name = "menu";
@@ -91,4 +93,5 @@ in
     mkApp "Generate sops-nix age key pair" (dotfilesLib.mkSetupSops "setup-sops" "p53")
       "setup-sops";
   menu = mkApp "Interactive command launcher (fzf)" menu "menu";
+  meow = mkApp "Homelab launcher + status CLI" meowPkg "meow";
 }

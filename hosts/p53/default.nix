@@ -29,6 +29,7 @@
   environment.systemPackages = [
     config.lucy.dwlScroll.terminalPackage
     pkgs.xdg-terminal-exec
+    (pkgs.callPackage ../../pkgs/meow { })
   ];
 
   # Kein /mnt/data mehr: die frühere 2TB-Daten-NVMe (LUKS "data") wird nicht

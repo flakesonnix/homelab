@@ -74,6 +74,10 @@ pxe-boot:
 menu:
     nix run .#menu
 
+# Homelab launcher + status: status|hosts|deploy|check|rebuild|ssh <host>|run <app> …
+meow +args="--help":
+    nix run .#meow -- {{args}}
+
 # Scaffold a new NixOS host (./hosts/<name>/)
 new-host name:
     ./scripts/new-host.sh host {{name}}

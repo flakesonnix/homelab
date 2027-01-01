@@ -854,7 +854,7 @@ in
     grep -q '"running": false' qmp.log
     touch "$out"
   '';
-  inherit (pythonChecks) minecraft-idle-unit musicbox-unit;
+  inherit (pythonChecks) minecraft-idle-unit musicbox-unit meow-unit;
   xmpp = import ./xmpp.nix { inherit pkgs lib self; };
   soju = import ./soju.nix { inherit pkgs lib self; };
   flaresolverr = import ./flaresolverr.nix { inherit pkgs self; };
