@@ -69,6 +69,16 @@ in
       lua5_4 = prev.lua5_4.overrideAttrs (old: {
         patches = (old.patches or [ ]) ++ [ ./patches/lua-5.4-freebsd.patch ];
       });
+      # mesa deps broken in the fork: libudev-zero includes glibc-only
+      # <sys/sysmacros.h> (FreeBSD declares major/minor in sys/types.h,
+      # already included); lm-sensors' dep generation dies on headers
+      # missing from the cross sysroot — -MP makes them phony targets.
+      libudev-zero = prev.libudev-zero.overrideAttrs (old: {
+        patches = (old.patches or [ ]) ++ [ ./patches/libudev-zero-sysmacros.patch ];
+      });
+      lm_sensors = prev.lm_sensors.overrideAttrs (old: {
+        patches = (old.patches or [ ]) ++ [ ./patches/lm-sensors-dep-mp.patch ];
+      });
       # greetd: prctl(PR_SET_PDEATHSIG) is Linux-only and called
       # unconditionally; no-op it on FreeBSD (see patch). Its pam_sys
       # crate also links -lpam_misc, which the fork's libpam subset

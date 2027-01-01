@@ -1,0 +1,58 @@
+--- a/udev.h
++++ b/udev.h
+@@ -20,7 +20,9 @@
+ 
+ // we must keep this include here to fix some legacy programs
+ // https://freenode.logbot.info/kisslinux/20200722#c4467755
++#if defined(__has_include) && __has_include(<sys/sysmacros.h>)
+ #include <sys/sysmacros.h>
++#endif
+ 
+ #ifndef _LIBUDEV_H_
+ #define _LIBUDEV_H_
+--- a/udev_device.c
++++ b/udev_device.c
+@@ -15,13 +15,21 @@
+  * OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+  */
+ 
++#if defined(__FreeBSD__)
++#define __BSD_VISIBLE 1
++#endif
++
+ #include <stdio.h>
+ #include <unistd.h>
+ #include <string.h>
+ #include <stdlib.h>
+ #include <limits.h>
+ #include <sys/stat.h>
++#if defined(__has_include) && __has_include(<linux/input.h>)
+ #include <linux/input.h>
++#elif defined(__has_include) && __has_include(<dev/evdev/input.h>)
++#include <dev/evdev/input.h>
++#endif
+ 
+ #include "udev.h"
+ #include "udev_list.h"
+--- a/udev_monitor.c
++++ b/udev_monitor.c
+@@ -15,11 +15,19 @@
+  * OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+  */
+ 
++#if defined(__FreeBSD__)
++#define __BSD_VISIBLE 1
++#endif
++
+ #include <string.h>
+ #include <unistd.h>
+ #include <stdlib.h>
+ #include <sys/socket.h>
++#if defined(__has_include) && __has_include(<linux/netlink.h>)
+ #include <linux/netlink.h>
++#elif defined(__has_include) && __has_include(<netlink/netlink.h>)
++#include <netlink/netlink.h>
++#endif
+ 
+ #include "udev.h"
+ #include "udev_list.h"
