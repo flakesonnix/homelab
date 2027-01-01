@@ -18,9 +18,14 @@ in
     "adguard.home.arpa".upstream = "http://${ips.dns}:3000";
     "dash.home.arpa".upstream = "http://${ips.dash}:8082";
     "start.home.arpa".upstream = "http://${ips.dash}:8082";
+    # Self-service: every SSO user may switch their OWN device only
+    # (lan-vpn.py resolves MAC from the client IP); admins see/control all.
     "vpn.home.arpa" = {
       upstream = "unix//run/lan-vpn.sock";
-      allowedGroups = [ "admins" ];
+      allowedGroups = [
+        "admins"
+        "users"
+      ];
     };
     "iventoy.home.arpa" = {
       upstream = "http://127.0.0.1:26000";

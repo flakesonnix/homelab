@@ -27,12 +27,16 @@ let
     name = "fixture";
     script = "true";
   };
+  # version.nix is the single source of truth (see CHANGELOG.md).
+  repoVersion = import ../version.nix;
+  changelog = builtins.readFile ../CHANGELOG.md;
   appNames = [
     "check"
     "check-full"
     "check-light"
     "deploy-mireo"
     "deploy-p53"
+    "ff-bb-build"
     "menu"
     "rebuild"
     "setup-sops"
@@ -63,6 +67,7 @@ assert
   builtins.attrNames self.packages.${pkgs.stdenv.hostPlatform.system} == [
     "cachix-deploy"
     "dwl-scroll"
+    "ff-bb-overlay"
     "full-ci-checks"
     "lucy-ca"
     "lucy-ca-apt-repo"
@@ -98,6 +103,7 @@ assert
     "builders-nom-aliases"
     "builders-ollama"
     "builders-tor-relay"
+    "builders-tvheadend"
     "builders-voip"
     "builders-waybar-notifications"
   ];
@@ -115,6 +121,21 @@ assert
     }
   ];
 assert reconciler.systemd.services.reconcile-fixture.serviceConfig.Restart == "on-failure";
+# Versioning: SemVer shape, changelog heading matches version.nix,
+# and every host that imports the aggregator carries /etc/lucy-version.
+assert builtins.match "[0-9]+\\.[0-9]+\\.[0-9]+" repoVersion.version != null;
+assert repoVersion.codename != "";
+assert builtins.isString repoVersion.versionName;
+assert lib.hasPrefix "v${repoVersion.version} " repoVersion.versionName;
+assert lib.hasInfix "## [${repoVersion.version}]" changelog;
+assert lib.hasInfix "## [Unreleased]" changelog;
+assert lib.hasInfix "[skip deploy]" (builtins.readFile ../.woodpecker/deploy.yml);
+assert
+  self.nixosConfigurations.p53.config.environment.etc."lucy-version".text
+  == "${repoVersion.versionName}\n";
+assert
+  self.nixosConfigurations.mireo.config.environment.etc."lucy-version".text
+  == "${repoVersion.versionName}\n";
 assert
   network.mkDNSZone {
     domain = "fixture.test";
@@ -157,6 +178,20 @@ pkgs.runCommand "repository-tooling"
     ];
   }
   ''
+    # Changelog/version/PR conditions must not rot away silently.
+    grep -F '## [${repoVersion.version}]' ${../CHANGELOG.md} >/dev/null \
+      || { echo "CHANGELOG.md lacks heading for version ${repoVersion.version} (version.nix) — bump both together" >&2; exit 1; }
+    grep -Fq '## [Unreleased]' ${../CHANGELOG.md} \
+      || { echo "CHANGELOG.md lacks an [Unreleased] section" >&2; exit 1; }
+    grep -Fq 'version.nix' ${../.github/pull_request_template.md} \
+      || { echo "PR template lost the version.nix/changelog condition" >&2; exit 1; }
+    grep -Fq 'check-light' ${../.github/pull_request_template.md} \
+      || { echo "PR template lost the check-light condition" >&2; exit 1; }
+    grep -Fq '[skip deploy]' ${../.woodpecker/deploy.yml} \
+      || { echo "auto-deploy pipeline lost the [skip deploy] opt-out" >&2; exit 1; }
+    grep -Fq 'depends_on: [check-full]' ${../.woodpecker/deploy.yml} \
+      || { echo "auto-deploy must depend_on check-full (deploy only when everything passes)" >&2; exit 1; }
+
     statix check --config ${../statix.toml} ${self}
     shellcheck ${../scripts/format-nix.sh}
     shellcheck ${../scripts/new-host.sh}

@@ -262,6 +262,26 @@
   # (hosts/mireo/optional-data.nix).
   services.jellyfin.enable = true;
 
+  # --- Tvheadend Kabel-TV (DVB-C via FRITZ!Box 6660 Cable SAT>IP) ---
+  # Host service (modules/nixos/tvheadend.nix, vendored pkgs/tvheadend):
+  # loopback only (127.0.0.1:9981/9982), exposed as https://tv.home.arpa
+  # behind Caddy + ldap-guard (LLDAP login, settings.nix). One-time
+  # setup after deploy: enable the SAT>IP server in the FritzBox UI
+  # (Heimnetz → SAT>IP-Server), then run the Tvheadend wizard
+  # (DVB-C network over the auto-discovered SAT>IP tuner + scan).
+  lucy.services.tvheadend = {
+    enable = true;
+    # Static SAT>IP discovery: the FritzBox does not answer SSDP
+    # M-SEARCH (verified from mireo), and loopback --bindaddr would
+    # break Tvheadend's SSDP unicast socket anyway. The box serves
+    # its SatIPServer description at /satipdesc.xml (DVBC-4, RTSP
+    # verified live); Tvheadend fetches it hourly via --satip_xml.
+    extraArgs = [
+      "--satip_xml"
+      "http://192.168.178.1:49000/satipdesc.xml"
+    ];
+  };
+
   # Retain the credential for the existing seeded Jellyfin account; the host
   # Mopidy service is replaced by the musicbox VM.
   sops.secrets."mopidy/jellyfin-password" = { };
@@ -424,6 +444,15 @@
       jellyfin = {
         type = "http";
         target = "http://10.8.0.1:8096/";
+        group = "Apps";
+        tags.role = "media";
+      };
+      # Loopback-only backend behind the ldap-guard vhost: probe the
+      # HTTPS entry (401 without Basic auth still proves reachability,
+      # same pattern as grafana-vhost).
+      tvheadend = {
+        type = "http";
+        target = "https://tv.home.arpa/";
         group = "Apps";
         tags.role = "media";
       };
@@ -630,25 +659,122 @@
         essid = "nix2twink";
         type = "enterprise";
         authServer = "nix2twink-radius";
+        # Enterprise clients are modern: 12 Mbit/s floor drops the
+        # legacy <=11 Mbit/s rates (firmware default g-min 1) whose
+        # airtime otherwise throttles the whole cell.
+        gMinTxRate = 12;
+        aMinTxRate = 12;
       }
       {
         profile = "AP-solut Vodka";
         essid = "AP-solut Vodka";
         type = "encrypted";
+        # Transition SSID for legacy/weak devices: floor stays at
+        # 6 Mbit/s (drops only 802.11b 1/2/5.5 rates), unlike the
+        # enterprise SSID's 12 Mbit/s floor.
+        gMinTxRate = 6;
+        aMinTxRate = 6;
         # passphraseSopsKey stays null until the current PSK is stored
         # in sops (radius/ap515-psk-passphrase); null keeps the
         # AP-side passphrase untouched.
       }
+      {
+        profile = "freifunk-berlin";
+        essid = "berlin.freifunk.net";
+        type = "open";
+        # Freifunk Berlin client SSID -- same open ESSID ff-bb
+        # broadcasts (ch13/36). Wired extension, NOT radio mesh:
+        # InstantOS cannot join the Falter 802.11s/OLSR mesh, so
+        # clients here roam onto ff-bb by ESSID and their traffic
+        # leaves the AP's free second port (enet1, wiredPort
+        # downlink below) untagged into ff-bb's LAN segment,
+        # landing them in the Freifunk client network -- never
+        # in trusted br0.
+        # Plain open-AP behaviour (no 802.11k/v/r) like Falter.
+        vlan = 40;
+        dot11k = false;
+        dot11v = false;
+        gMinTxRate = 6;
+        aMinTxRate = 6;
+      }
     ];
+    # AP515 uplink (enet0): native VLAN 1 only (management .141 +
+    # the homelab SSIDs untagged into br0). The Freifunk VLAN-40
+    # leg does NOT trunk here -- it leaves via the free second
+    # port (downlink below). Physical wiring (manual, once):
+    # AP515 enet0 through its PoE injector -> mireo X550 port
+    # enp2s0f0; ff-bb LAN port (NOT its WAN, which stays in the
+    # switch) -> AP515 enet1. No second cable to mireo, no
+    # mireo VLAN patch needed.
+    wiredPort = {
+      enable = true;
+      profile = "trunk-homelab-freifunk";
+      port = 0;
+      nativeVlan = 1;
+      allowedVlans = [ 1 ];
+      # ff-bb hangs off the AP's free enet1 as untagged access
+      # VLAN 40: frames between the Freifunk SSID (vlan 40) and
+      # ff-bb's LAN segment are switched inside the AP, untagged
+      # on the wire to ff-bb.
+      downlink = {
+        enable = true;
+        profile = "freifunk-lan";
+        port = 1;
+        vlan = 40;
+      };
+    };
     radio = {
-      gChannels = [ 1 ];
-      aChannels = [ 149 ];
+      # Dense-environment tuning for the single AP515 (multi-dwelling
+      # Berlin scan, 2026-12-31: heavy 2.4 GHz occupancy incl. a
+      # strong Freifunk node on ch13/36, 5 GHz UNII-3 effectively
+      # free, AP itself on 11 + 149). ARM still chooses freely, but
+      # only within sane sets: 2.4 GHz 1/6/11 (no overlapping side
+      # channels) and 5 GHz non-DFS only (36-48 + 149-165; avoids
+      # radar-driven DFS channel switches). fair-access stops a
+      # distant low-rate client from eating disproportionate
+      # airtime (note: the Instant UI flags ATF changes as
+      # reboot-required; the push still stores the value). TX power
+      # capped at 18 dBm instead of unrestricted 9..127, so the AP
+      # neither blasts neighbouring cells nor creates sticky
+      # clients. 80 MHz on 5 GHz (no 160 MHz) and prefer-higher-band
+      # steering stay as they were.
+      gChannels = [
+        1
+        6
+        11
+      ];
+      aChannels = [
+        36
+        40
+        44
+        48
+        149
+        153
+        157
+        161
+        165
+      ];
       wideBands = [ "5ghz" ];
       support80mhz = true;
       support160mhz = false;
-      bandSteering = "prefer-5ghz";
+      bandSteering = "prefer-higher-band";
+      airTimeFairness = "fair-access";
+      minTxPower = 9;
+      maxTxPower = 18;
+      clientMatch = true;
     };
   };
+
+  # --- ap515-webui public demo (modules/nixos/ap515-webui.nix) ---
+  # Standalone Go binary (pkgs/ap515-webui from
+  # github.com/flakesonnix/ap515-webui) in MOCK mode on loopback
+  # :8915 -- in-memory AP, no AP contact, no secrets. Public at
+  # https://ap515.gelbetasse.org (VPS TLS edge
+  # hosts/gelbetasse/ap515.caddy -> mireo Caddy vhost in settings.nix).
+  # Declarative lucy.services.ap515 above stays source of truth; the
+  # demo's built-in default config is a snapshot and does not track
+  # newer Nix-only options (gMinTxRate, wiredPort, freifunk SSID).
+  lucy.services.ap515webui.enable = true;
 
   # --- iVentoy PXE on the host (ProxyDHCP, replaces Pixiecore) ---
   # dnsmasq stays the DHCP authority; iVentoy only contributes

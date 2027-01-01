@@ -9,6 +9,7 @@ Für Browser immer den Dienstnamen verwenden, nicht die Backend-IP. **Nativ** be
 | DokuWiki | [[https://wiki.home.arpa/|Wiki]] | [[:dienste:wiki|Wiki]] · Gateway |
 | Paperless-ngx | [[https://paperless.home.arpa/|Dokumente]] | [[:dienste:paperless|Scannen und Archivieren]] · Gateway |
 | Jellyfin | [[https://jellyfin.home.arpa/|Medien]] | [[:dienste:jellyfin|Wiedergabe]] · SSO; benötigt Host-''/data'' |
+| Tvheadend | [[https://tv.home.arpa/|Kabel-TV]] | [[:dienste:tvheadend|DVB-C über FritzBox]] · LDAP |
 | Musicbox | [[https://music.home.arpa/|Musiksteuerung]] | [[:dienste:musik|Audio am Mischpult]] · Gateway |
 | CUPS | [[http://cups.home.arpa:631/|Druckserver]] | [[:dienste:drucken|Lexmark drucken]] · IPP |
 

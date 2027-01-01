@@ -8,18 +8,20 @@
 { lib, pkgs, ... }:
 let
   nixarrDir = "/var/lib/microvms/nixarr/wg";
-  lanDir = "/var/lib/mullvad-lan";
   accountFile = "/run/secrets/mullvad/account";
-  lanRelay = "nl-ams-wg-004";
+  # LAN exits: one tunnel per country (lan-vpn-exits.nix is the single
+  # source shared with lan-vpn.nix). The first relay whose hostname
+  # starts with relayPrefix wins, so exact relay numbers never rot.
+  exits = import ./lan-vpn-exits.nix;
   provision =
-    secretDir: relay: forLan:
+    secretDir: relayPrefix: forLan: table:
     let
       keyFile = "${secretDir}/wg.key";
       confFile = "${secretDir}/wg.conf";
     in
     {
       description = "Generate Mullvad WireGuard config for ${
-        if forLan then "the LAN" else baseNameOf secretDir
+        if forLan then "LAN exit (${secretDir})" else baseNameOf secretDir
       }";
       wantedBy = [ "multi-user.target" ];
       after = [ "network-online.target" ];
@@ -45,7 +47,7 @@ let
           # a relay change. The registered client address is relay-independent.
           address=
           if [ -s ${keyFile} ] && [ -s ${confFile} ]; then
-            if grep -Fxq '# Mullvad relay: ${relay}' ${confFile}; then
+            if grep -Eq '^# Mullvad relay: ${relayPrefix}' ${confFile}; then
               exit 0
             fi
             address=$(sed -n 's/^Address = //p' ${confFile})
@@ -59,17 +61,19 @@ let
         ${lib.optionalString (!forLan) "account=$(cat ${accountFile})\n"}privateKey=$(cat ${keyFile})
         ${lib.optionalString (!forLan) "publicKey=$(printf '%s' \"$privateKey\" | wg pubkey)"}
 
-        echo "Looking up Mullvad relay ${relay}"
+        echo "Looking up Mullvad relay (prefix ${relayPrefix})"
         relays=$(curl -fsSL --retry 3 --connect-timeout 10 \
           https://api.mullvad.net/public/relays/wireguard/v1/)
-        peerKey=$(printf '%s' "$relays" | jq -r --arg host "${relay}" \
-          '[.countries[].cities[].relays[] | select(.hostname == $host)][0].public_key')
-        endpointIp=$(printf '%s' "$relays" | jq -r --arg host "${relay}" \
-          '[.countries[].cities[].relays[] | select(.hostname == $host)][0].ipv4_addr_in')
-        if [ -z "$peerKey" ] || [ "$peerKey" = null ] || [ -z "$endpointIp" ] || [ "$endpointIp" = null ]; then
-          echo "mullvad-wg-conf: relay ${relay} not found" >&2
+        relayLine=$(printf '%s' "$relays" | jq -r \
+          '[.countries[].cities[].relays[] | select(.hostname | startswith("${relayPrefix}"))][0]
+           | "\(.hostname)\t\(.public_key)\t\(.ipv4_addr_in)"')
+        IFS="$(printf '\t')" read -r relay peerKey endpointIp <<< "$relayLine"
+        if [ -z "$relay" ] || [ "$relay" = null ] || [ -z "$peerKey" ] || [ "$peerKey" = null ] \
+          || [ -z "$endpointIp" ] || [ "$endpointIp" = null ]; then
+          echo "mullvad-wg-conf: no relay with prefix ${relayPrefix} found" >&2
           exit 1
         fi
+        echo "Using Mullvad relay $relay"
 
         ${lib.optionalString forLan ''
           if [ -z "$address" ]; then
@@ -89,10 +93,11 @@ let
 
         tmp=$(mktemp ${secretDir}/wg.conf.XXXXXX)
         cat > "$tmp" <<EOF
-        ${lib.optionalString forLan "# Mullvad relay: ${relay}\n"}[Interface]
+        # Mullvad relay: $relay
+        [Interface]
         PrivateKey = $privateKey
         Address = $address
-        ${if forLan then "Table = 808" else "DNS = 10.64.0.1"}
+        ${if forLan then "Table = ${toString table}" else "DNS = 10.64.0.1"}
 
         [Peer]
         PublicKey = $peerKey
@@ -115,22 +120,41 @@ in
 
   systemd.tmpfiles.rules = [ "d ${nixarrDir} 0700 root root - -" ];
 
-  systemd.services.mullvad-wg-conf = provision nixarrDir "se-sto-wg-001" false;
-  systemd.services.mullvad-lan-conf = (provision lanDir lanRelay true) // {
-    wantedBy = [ ];
-  };
+  networking.wg-quick.interfaces = lib.listToAttrs (
+    map (e: lib.nameValuePair e.iface { configFile = "${e.dir}/wg.conf"; }) exits
+  );
 
-  networking.wg-quick.interfaces.wg-lan.configFile = "${lanDir}/wg.conf";
-  systemd.services.wg-quick-wg-lan = {
-    requires = [ "mullvad-lan-conf.service" ];
-    after = [ "mullvad-lan-conf.service" ];
-    partOf = [ "mullvad-lan-conf.service" ];
-  };
-
-  # The guest's VPN namespace needs the config before nixarr starts. No /data
-  # dependency: this provisioner always runs at boot before the VM.
-  systemd.services."microvm@nixarr" = {
-    requires = [ "mullvad-wg-conf.service" ];
-    after = [ "mullvad-wg-conf.service" ];
-  };
+  # One provisioner + wg-quick unit per LAN exit country (provisioners
+  # run only via wg-quick partOf, wantedBy cleared, like the single
+  # LAN tunnel before). The guest's VPN namespace needs the nixarr
+  # config before the VM starts, so microvm@nixarr requires it. No
+  # /data dependency: it always runs at boot before the VM.
+  systemd.services = {
+    mullvad-wg-conf = provision nixarrDir "se-sto-wg-001" false 0;
+    "microvm@nixarr" = {
+      requires = [ "mullvad-wg-conf.service" ];
+      after = [ "mullvad-wg-conf.service" ];
+    };
+  }
+  // lib.listToAttrs (
+    map (
+      e:
+      lib.nameValuePair e.confUnit (
+        (provision e.dir e.relayPrefix true e.table)
+        // {
+          wantedBy = [ ];
+        }
+      )
+    ) exits
+  )
+  // lib.listToAttrs (
+    map (
+      e:
+      lib.nameValuePair "wg-quick-${e.iface}" {
+        requires = [ "${e.confUnit}.service" ];
+        after = [ "${e.confUnit}.service" ];
+        partOf = [ "${e.confUnit}.service" ];
+      }
+    ) exits
+  );
 }

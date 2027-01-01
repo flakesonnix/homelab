@@ -1,0 +1,11 @@
+# ACME issuance only for mail.gelbetasse.org (wildcard DNS already
+# points *.gelbetasse.org at this VPS). Mail transport is postfix
+# (mail-postfix.cf), NOT Caddy — this vhost exists so Caddy obtains
+# and renews the LE cert that postfix (STARTTLS on :25) and the
+# Stalwart VM on mireo (465/587/993/995 via tunnel, synced by
+# mail-certificates in hosts/mireo/mail-microvm.nix) present.
+# Imported by /etc/caddy/Caddyfile on the Debian VPS as
+# /etc/caddy/conf.d/mail.caddy, then `caddy validate` + reload.
+mail.gelbetasse.org {
+	respond "mx gelbetasse.org — mail front is postfix, not caddy" 200
+}

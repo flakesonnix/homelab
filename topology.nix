@@ -77,4 +77,13 @@ in
       info = "${vmIps.nanobot} · WebUI :8765 · host Ollama (GTX 1070)";
     };
   };
+
+  # --- Mail VM: manual service (Stalwart is not auto-detected) ---
+  nodes.mail = {
+    deviceType = "nixos";
+    services.mail = {
+      name = "Mail (Stalwart)";
+      info = "${vmIps.mail} · 25/465/587/993 via gelbetasse VPS front";
+    };
+  };
 }

@@ -437,6 +437,14 @@ let
       microvm
       ;
   };
+  buildersTvheadend = import ./builders/tvheadend.nix {
+    inherit
+      pkgs
+      lib
+      self
+      microvm
+      ;
+  };
   pythonChecks = import ./python-checks.nix {
     inherit
       pkgs
@@ -713,6 +721,7 @@ let
     mopidy = buildersMopidy.checkMopidy;
     minecraft = buildersMinecraft.checkMinecraft;
     epg = buildersEpg.checkEpg;
+    tvheadend = buildersTvheadend.checkTvheadend;
     iventoy = buildersIventoy.checkIventoy;
     tor-relay = checkTorRelay;
     microvm-host-keys = buildersHostkeysWait.checkMicrovmHostKeys;
@@ -837,11 +846,17 @@ in
   soju = import ./soju.nix { inherit pkgs lib self; };
   flaresolverr = import ./flaresolverr.nix { inherit pkgs self; };
   lan-vpn = import ./lan-vpn.nix { inherit pkgs; };
+  lan-vpn-unit = import ./lan-vpn-unit.nix { inherit pkgs; };
   matrix = import ./matrix.nix { inherit pkgs self; };
   lldap = import ./lldap.nix { inherit pkgs lib self; };
   sso-login = import ./sso-login.nix { inherit pkgs lib self; };
   radius = import ./radius.nix { inherit pkgs lib self; };
   ap515 = import ./ap515.nix { inherit pkgs lib self; };
+  ff-bb-firmware = import ./ff-bb-firmware.nix { inherit pkgs lib self; };
+  ap515webui = import ./ap515-webui.nix { inherit pkgs lib self; };
+  opencode-webui = import ./opencode-webui.nix { inherit pkgs lib self; };
+  fritzbox = import ./fritzbox.nix { inherit pkgs lib self; };
+  sops-string-types = import ./sops-string-types.nix { inherit pkgs self; };
   mastodon-proxy = import ./mastodon-proxy.nix { inherit pkgs lib self; };
   mireo-optional-data-vm = import ./mireo-optional-data.nix {
     inherit pkgs;
@@ -862,6 +877,7 @@ in
   fxsync-proxy = import ./fxsync-proxy.nix { inherit pkgs lib self; };
   nanobot = import ./nanobot.nix { inherit pkgs lib self; };
   vaultwarden = import ./vaultwarden.nix { inherit pkgs lib self; };
+  mail = import ./mail.nix { inherit pkgs lib self; };
   openclaw = import ./openclaw.nix { inherit pkgs lib self; };
   ssh-activation = import ./ssh-activation.nix { inherit pkgs lib self; };
   waydroid-network = import ./waydroid-network.nix { inherit pkgs lib self; };

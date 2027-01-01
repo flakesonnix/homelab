@@ -26,14 +26,16 @@ assert lib.assertMsg (
   && !(wan.matchConfig ? Name)
   && lib.elem "192.168.178.25/24" (wan.address or [ ])
 ) "mireo: 10-wan must match the RTL8125 by MAC and keep static 192.168.178.25/24";
-assert lib.assertMsg (
-  (onboard.matchConfig.MACAddress or "") == "4c:ed:fb:3c:aa:88"
-  && (x550f0.matchConfig.MACAddress or "") == "3c:ec:ef:28:0a:8a"
-  && (x550f1.matchConfig.MACAddress or "") == "3c:ec:ef:28:0a:8b"
-  && onboard.networkConfig.Bridge == "br0"
-  && x550f0.networkConfig.Bridge == "br0"
-  && x550f1.networkConfig.Bridge == "br0"
-) "mireo: LAN ports must match onboard + X550 NICs by MAC and join br0";
+assert lib.assertMsg
+  (
+    (onboard.matchConfig.MACAddress or "") == "4c:ed:fb:3c:aa:88"
+    && (x550f0.matchConfig.MACAddress or "") == "3c:ec:ef:28:0a:8a"
+    && (x550f1.matchConfig.MACAddress or "") == "3c:ec:ef:28:0a:8b"
+    && onboard.networkConfig.Bridge == "br0"
+    && x550f0.networkConfig.Bridge == "br0"
+    && x550f1.networkConfig.Bridge == "br0"
+  )
+  "mireo: LAN ports must match onboard + X550 NICs by MAC and join br0 (AP515 Freifunk leg switches inside the AP, no mireo VLAN patch)";
 assert lib.assertMsg (
   cfg.networking.nat.enable == false
   && toString (cfg.boot.kernel.sysctl."net.ipv4.ip_forward" or "") == "1"

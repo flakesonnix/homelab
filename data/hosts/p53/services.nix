@@ -82,4 +82,10 @@
   };
 
   programs.noisetorch.enable = true;
+
+  # opencode-webui: OpenCode-Sessions vom p53 im Browser anzeigen und
+  # von anderen Homelab-Geräten aus in eine Session weiterprompten
+  # (http://p53:4097 bzw. http://10.8.0.176:4097). Token:
+  # ~/.config/opencode-webui/token (auto-generiert beim ersten Start).
+  lucy.services.opencode-webui.enable = true;
 }

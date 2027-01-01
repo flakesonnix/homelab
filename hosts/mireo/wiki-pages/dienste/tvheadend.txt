@@ -1,0 +1,26 @@
+====== Tvheadend (Kabel-TV) ======
+
+[[https://tv.home.arpa/|Tvheadend öffnen]] · Host-Dienst auf ''mireo'', ''127.0.0.1:9981'' hinter Caddy mit LDAP-Anmeldung (ldap-guard der LLDAP-Benutzer). Tuner ist die FRITZ!Box 6660 Cable per SAT>IP — ein eigener DVB-Tuner ist nicht nötig.
+
+===== Einrichtung (einmalig) =====
+
+  * Kein Handgriff an der FritzBox nötig: Ihre Live-TV-Tuner liefern DVB-C per SAT>IP. Tvheadend findet sie über die statische Beschreibung (''satipdesc.xml'' der Box); der Dialer ist im Paket auf die AVM-Eigenheiten bei DVB-C-Frequenz/Symbolrate gepatcht, sonst antwortet die Box mit 403.
+  * [[https://tv.home.arpa/|Tvheadend öffnen]], mit dem LDAP-Benutzer anmelden und den Einrichtungsassistenten durchlaufen: als Netzwerk '''DVB-C''' über den SAT>IP-Tuner der FritzBox wählen und den Sendersuchlauf starten.
+  * Gefundene Sender im Bereich ''Kanäle'' prüfen; die Wiedergabe läuft über HLS/M3U in derselben Oberfläche.
+
+===== Datenwege =====
+
+^ Pfad auf mireo ^ Inhalt ^
+| ''/var/lib/tvheadend'' | Konfiguration, EPG-Datenbank, DVR-Aufnahmen |
+
+Hinweis: Tvheadend hat selbst keine LDAP-Anmeldung; die interne Zugriffskontrolle ist aus (''--noacl''), weil der Dienst nur auf ''127.0.0.1'' lauscht und ausschließlich über den LDAP-geschützten Caddy-VHost erreichbar ist. Die Bindung deshalb nicht ohne LDAP-Front auf LAN-Adressen öffnen.
+
+<code bash>
+# Auf mireo:
+systemctl status tvheadend --no-pager
+journalctl -u tvheadend -b -n 100 --no-pager
+</code>
+
+Weiter: [[:dienste:jellyfin|Jellyfin]] · [[:dienste:ldap|LLDAP-Benutzer]].
+
+Quellen: ''modules/nixos/tvheadend.nix'', ''pkgs/tvheadend/default.nix'', ''data/hosts/mireo/settings.nix''.

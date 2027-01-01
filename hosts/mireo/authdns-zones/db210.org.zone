@@ -1,0 +1,16 @@
+; db210.org — primary on mireo authdns (.41), secondary on the VPS.
+; Imported from live DNS 2026-12-31 (Njalla zone; mail.db210.org is an
+; explicit A off-wildcard). NOTE: the parent still publishes a DS
+; record — remove it at the NS cutover unless/until the zone is signed.
+; Before cutover, diff against the Njalla zone export (API token needed).
+$ORIGIN db210.org.
+$TTL 3600
+@ IN SOA ns1.gelbetasse.org. hostmaster.gelbetasse.org. 2026123101 21600 7200 2592000 3600
+@ IN NS ns1.gelbetasse.org.
+@ IN NS ns2.gelbetasse.org.
+@ IN A 188.220.148.24
+@ IN AAAA 2a13:d200:11:1::1
+* IN A 188.220.148.24
+* IN AAAA 2a13:d200:11:1::1
+@ IN MX 10 mail.db210.org.
+mail IN A 95.215.19.18

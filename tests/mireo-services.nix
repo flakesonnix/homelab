@@ -314,6 +314,22 @@ assert (vm "dash").microvm.mem == 512;
 assert (vm "fxsync").microvm.mem == 512;
 assert (vm "wiki").microvm.mem == 256;
 assert (vm "dns").microvm.mem == 256;
+# authdns guest (.41): Knot authoritative primary for the public zones
+# (fallback secondary on the gelbetasse VPS, see hosts/gelbetasse/knot.conf).
+assert host.microvm.vms.authdns.autostart;
+assert (vm "authdns").microvm.mem == 256;
+assert (vm "authdns").services.knot.enable;
+assert (vm "authdns").lucy.services.authdns.enable;
+assert lib.all (z: lib.elem z (vm "authdns").lucy.services.authdns.zones) [
+  "bici.casa"
+  "cuddles.jetzt"
+  "helianthus.jetzt"
+  "nix2twink.gay"
+  "radmobil.casa"
+  "mrtuxa.tech"
+  "gelbetasse.org"
+  "db210.org"
+];
 assert (vm "cups").microvm.mem == 384;
 assert (vm "remote").microvm.mem == 256;
 # i2p dropped completely 2026-12-23 (VM, DNS reservation, tests, wiki).
@@ -354,22 +370,37 @@ assert lib.all (name: lib.elem "enable-ksm.service" host.systemd.services."micro
 # pocket-id VM (512) added; lldap VM (384) retained for smolkitten
 # POSIX/SSSD only. Plus musicbox 512->1536 (deno OOM fix), plus
 # openclaw 2304 autostart again (2026-12-27), plus vaultwarden 512
-# (2026-12-28). Guards creep.
+# (2026-12-28), plus authdns 256 (2026-12-31, authoritative DNS).
+# Guards creep.
 assert (
   lib.foldl' (acc: n: acc + (vm n).microvm.mem) 0 (
     lib.attrNames (lib.filterAttrs (_: v: v.autostart) host.microvm.vms)
-  ) == 19200
+  ) == 19456
 );
 assert !(host.services.uptime-kuma-sync.monitors ? network-services);
 assert !lib.any (p: p ? name && lib.hasPrefix "gpu-switch" p.name) host.environment.systemPackages; # gpu-switch dropped with the gaming guests
 assert dashboardTiles."LAN-VPN".href == "https://vpn.home.arpa/";
-assert host.lucy.services.sso.protectedHosts."vpn.home.arpa".allowedGroups == [ "admins" ];
+assert
+  host.lucy.services.sso.protectedHosts."vpn.home.arpa".allowedGroups == [
+    "admins"
+    "users"
+  ];
 assert lib.hasInfix "unix//run/lan-vpn.sock"
   host.services.caddy.virtualHosts."https://vpn.home.arpa".extraConfig;
 assert host.networking.wg-quick.interfaces.wg-lan.configFile == "/var/lib/mullvad-lan/wg.conf";
-assert lib.hasInfix "# Mullvad relay: nl-ams-wg-004" host.systemd.services.mullvad-lan-conf.script;
+assert
+  host.networking.wg-quick.interfaces.wg-lan-de.configFile == "/var/lib/mullvad-lan-de/wg.conf";
+assert
+  host.networking.wg-quick.interfaces.wg-lan-se.configFile == "/var/lib/mullvad-lan-se/wg.conf";
+assert
+  lib.hasInfix "startswith" host.systemd.services.mullvad-lan-conf.script
+  && lib.hasInfix "nl-ams-wg-" host.systemd.services.mullvad-lan-conf.script;
+assert lib.hasInfix "de-fra-wg-" host.systemd.services.mullvad-lan-de-conf.script;
 assert lib.hasInfix "se-sto-wg-001" host.systemd.services.mullvad-wg-conf.script;
 assert lib.elem "mullvad-lan-conf.service" host.systemd.services.wg-quick-wg-lan.partOf;
+assert lib.elem "mullvad-lan-de-conf.service" host.systemd.services.wg-quick-wg-lan-de.partOf;
+assert host.systemd.services ? lan-vpn-dns-adguard && host.systemd.services ? lan-vpn-dns-strict;
+assert lib.hasInfix "wg-lan-de" host.systemd.services.lan-vpn.environment.LAN_VPN_EXITS;
 assert !host.networking.nftables.flushRuleset;
 # SSO migration: authelia-ldap service is gone; Pocket ID
 # (microvm.vms.pocket-id) is the OIDC issuer behind the oauth2-proxy gateway.
@@ -409,6 +440,23 @@ assert lib.hasInfix "reverse_proxy 127.0.0.1:8096"
 assert host.services.uptime-kuma-sync.monitors.jellyfin.target == "http://10.8.0.1:8096/";
 assert host.systemd.services.jellyfin.unitConfig.ConditionPathIsMountPoint == "/data";
 assert lib.elem "mireo-data-setup.service" host.systemd.services.jellyfin.requires;
+# Tvheadend Kabel-TV: host service, loopback-only behind Caddy +
+# ldap-guard (LLDAP login). Backend ACL off (--noacl) is safe only
+# because the bind stays on 127.0.0.1 (module assertion).
+assert host.lucy.services.tvheadend.enable;
+assert lib.hasInfix "--bindaddr 127.0.0.1" host.systemd.services.tvheadend.serviceConfig.ExecStart;
+assert lib.hasInfix "--noacl" host.systemd.services.tvheadend.serviceConfig.ExecStart;
+assert lib.hasInfix "--http_port 9981" host.systemd.services.tvheadend.serviceConfig.ExecStart;
+assert lib.hasInfix "--satip_xml http://192.168.178.1:49000/satipdesc.xml"
+  host.systemd.services.tvheadend.serviceConfig.ExecStart;
+assert lib.hasInfix "forward_auth 127.0.0.1:9099"
+  host.services.caddy.virtualHosts."https://tv.home.arpa".extraConfig;
+assert lib.hasInfix "reverse_proxy 127.0.0.1:9981"
+  host.services.caddy.virtualHosts."https://tv.home.arpa".extraConfig;
+assert lib.hasInfix "redir https://tv.home.arpa{uri} 308"
+  host.services.caddy.virtualHosts."http://tv.home.arpa".extraConfig;
+assert host.services.uptime-kuma-sync.monitors.tvheadend.target == "https://tv.home.arpa/";
+assert lib.elem "tv.home.arpa" dnsHosts."10.8.0.1";
 assert lib.all (
   name: name == "music.home.arpa" || (web.gateway.${name}.loginBypassNetworks or [ ]) == [ ]
 ) (lib.attrNames web.gateway);

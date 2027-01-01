@@ -58,11 +58,10 @@ in
   #   Reconnects) + FritzBox-ULA (fd0b:f7ef:4ed5::/64). Der DHCPv6-Client
   #   (IA_NA + IA_PD, s.u.) bekommt KEINE Antwort: /var/lib/systemd/network
   #   bleibt leer, kein Lease — d.h. Entweder FritzBox-DHCPv6-Server aus
-  #   oder keine PD. Hausaufgabe in der FritzBox (Heimnetz → Netzwerk →
-  #   Netzwerkeinstellungen → IPv6): DHCPv6-Server AN + Präfix-Delegation
-  #   für nachgelagerte Router (braucht ISP-Präfix kürzer als /64).
-  #   Sobald PD landet, bekommt br0 automatisch ein GUA-/64 (s.u.) und
-  #   dnsmasq kündigt es per RA an (constructor:br0) — kein Deploy nötig.
+  #   oder keine PD. Erledigt 2026-12-25: DHCPv6-Server + PD in der
+  #   FritzBox-UI an, dazu Export-Patch auf /56 (s. lucy.services.fritzbox
+  #   unten). Seitdem bekommt br0 automatisch ein GUA-/64 aus der PD
+  #   (s.u.) und dnsmasq kündigt es per RA an (constructor:br0).
   # WAN läuft daneben mit statischem IPv4. No IPv6SendRA in networkd —
   # dnsmasq owns RA.
   # NOTE: br0 has IPv6Forwarding=true, which flips net.ipv6.conf.all.forwarding
@@ -96,6 +95,10 @@ in
       UplinkInterface = ":self";
     };
   };
+  # LAN ports: onboard + X550 f0/f1 all join br0 untagged. X550 f0
+  # is the AP515 uplink leg (native VLAN 1/homelab, see the trunk
+  # in services.nix); the Freifunk VLAN-40 leg switches inside the
+  # AP to its second port, so no mireo VLAN patch exists here.
   systemd.network.networks."20-lan-onboard" = {
     matchConfig.MACAddress = "4c:ed:fb:3c:aa:88";
     networkConfig.Bridge = "br0";
@@ -142,6 +145,23 @@ in
     };
   };
 
+  # --- FRITZ!Box IPv6 PD (declarative, modules/nixos/fritzbox.nix) ---
+  # The /56 request above only works because the box's ipv6{} stanza
+  # was hand-patched on 2026-12-25 (export edit: dpcpv6_default_pdlen
+  # 62->56, dhcpv6c_use_wanted_prefixlen no->yes, wanted 62->56, CRC
+  # fixed, re-imported). This declaration makes that patch Nix-owned:
+  # fritzbox-apply (boot + 30min timer, TR-064) fetches the live
+  # export, re-applies the stanza on drift and re-imports (box
+  # reboots on import; conforming box = read-only check). Prerequisite
+  # BEFORE the first deploy with this enabled: sops keys
+  # fritzbox/password (TR-064 user pw, must match the box) and
+  # fritzbox/export-password (freely chosen transfer pw) in
+  # hosts/mireo/secrets.yaml -- activation fails loudly without them.
+  lucy.services.fritzbox = {
+    enable = true;
+    ipv6.prefixLength = 56;
+  };
+
   # NAT v4 lives in the nftables nat-lan table below, not
   # networking.nat: externalInterface is name-based and the WAN nic's
   # name depends on PCI enumeration (enp3s0 without SAS card, enp4s0
@@ -177,10 +197,45 @@ in
       }
     '';
   };
+  # FritzBox UI guard: homelab-LAN clients must go through the
+  # ldap-guard Caddy vhost (fritz.home.arpa below), not straight to
+  # the box. mireo's own proxy traffic originates on the WAN iface
+  # (iifname enp3s0), so it is unaffected. The box's own local login
+  # remains the second stage. IPv6: only the stable generated ULA
+  # (/64 from the export) is dropped; the GUA prefix rotates on
+  # reconnect — reaching the UI via a guessed GUA still hits the
+  # box login, and fritz.home.arpa never resolves to it.
+  networking.nftables.tables.fritz-ui-deny = {
+    family = "ip";
+    content = ''
+      chain forward {
+        type filter hook forward priority 0; policy accept;
+        iifname "br0" ip daddr 192.168.178.1 tcp dport { 80, 443 } drop
+      }
+    '';
+  };
+  networking.nftables.tables.fritz-ui-deny6 = {
+    family = "ip6";
+    content = ''
+      chain forward {
+        type filter hook forward priority 0; policy accept;
+        iifname "br0" ip6 daddr fd0b:f7ef:4ed5::/64 tcp dport { 80, 443 } drop
+      }
+    '';
+  };
 
   networking.firewall.trustedInterfaces = [ "br0" ];
   # 19999 removed with netdata (dropped 2026-09-16); 9090 untouched.
   networking.firewall.interfaces.br0.allowedTCPPorts = [ 9090 ];
+  # Tvheadend SAT>IP/IPTV RTP from the FritzBox: RTSP SETUP/PLAY answers
+  # 200, but the UDP media flow to Tvheadend's ephemeral client ports is
+  # a new inbound flow on the WAN iface (no conntrack state from TCP)
+  # and hit the default deny — verified live (PLAY 200, 0 RTP packets;
+  # DNS control replies pass via conntrack). Source-restricted to the
+  # box on both WAN names (enp3s0/enp4s0 enumeration, see nat above).
+  networking.firewall.extraInputRules = ''
+    iifname { "enp3s0", "enp4s0" } ip saddr 192.168.178.1 udp dport 10000-65535 accept
+  '';
 
   # --- Transparent LAN :80 → Caddy (nftables REDIRECT) ---
   # Diagnose 2026-09-15: *.home.arpa löst DIREKT auf die VM-IPs auf
@@ -241,6 +296,25 @@ in
       chain prerouting {
         type nat hook prerouting priority dstnat; policy accept;
         iifname "br0" tcp dport 80 ip6 daddr fd00:cafe:1::/64 ip6 daddr != fd00:cafe:1::7 redirect to :80
+      }
+    '';
+  };
+
+  # --- authdns DNAT: authoritative DNS guest (.41) reachability ---
+  # (1) gelbetasse VPS (Tailscale 100.112.227.34) pulls AXFR + receives
+  #     NOTIFY via tailscale0 — source-pinned so TS clients keep using
+  #     host dnsmasq on 100.97.199.70:53. (2) WAN side: FritzBox
+  #     forwards public 53/tcp+udp to this host (.25); DNAT on to the
+  #     guest. The FritzBox Freigabe is a manual UI step (cutover, see
+  #     hosts/mireo/authdns-microvm.nix) — dormant until then. Knot is
+  #     authoritative-only (no recursion), so the WAN rule is safe.
+  networking.nftables.tables.authdns-dnat = {
+    family = "ip";
+    content = ''
+      chain prerouting {
+        type nat hook prerouting priority dstnat; policy accept;
+        iifname "tailscale0" ip saddr 100.112.227.34 { tcp, udp } dport 53 dnat ip to 10.8.0.41
+        iifname { "enp3s0", "enp4s0" } { tcp, udp } dport 53 dnat ip to 10.8.0.41
       }
     '';
   };
@@ -311,6 +385,13 @@ in
           sso = "10.8.0.1";
           # LAN inventory WebUI (host service, loopback behind Caddy).
           netwatch = "10.8.0.1";
+          # Kabel-TV WebUI (host service, loopback behind Caddy+ldap-guard).
+          tv = "10.8.0.1";
+          # Telefonanlage WebUI/WebSIP (host service, loopback behind
+          # Caddy+ldap-guard; /ws proxied to Asterisk, see Caddy below).
+          phone = "10.8.0.1";
+          # FRITZ!Box UI (host Caddy + ldap-guard front, proxy to the box).
+          fritz = "10.8.0.1";
           # TLS terminates on the host, not on the Sync guest (.31).
           fxsync = "10.8.0.1";
           attic = "10.8.0.1";
@@ -533,7 +614,7 @@ in
   # HTTPS service names on Caddy's host in this resolver as well.
   # Host-terminated set (must match the dnsmasq staticHosts overrides
   # above): fxsync, attic, pocket-id, woodpecker, wiki, paperless,
-  # openclaw, netwatch. Missing one here silently breaks LAN HTTPS on the
+  # openclaw, netwatch, tv, phone, fritz. Missing one here silently breaks LAN HTTPS on the
   # primary (AdGuard) resolver.
   microvm.vms.dns.config.networking.hosts = {
     "10.8.0.198" = [
@@ -556,6 +637,15 @@ in
     "10.8.0.38" = lib.mkForce [ ];
     "fd00:cafe:1::38" = lib.mkForce [ ];
     "10.8.0.1" = [
+      "tv.intrnl.home.arpa"
+      "tv.home.arpa"
+      "tv"
+      "phone.intrnl.home.arpa"
+      "phone.home.arpa"
+      "phone"
+      "fritz.intrnl.home.arpa"
+      "fritz.home.arpa"
+      "fritz"
       "netwatch.intrnl.home.arpa"
       "netwatch.home.arpa"
       "netwatch"
@@ -585,6 +675,15 @@ in
       "cockpit.smolkitten"
     ];
     "fd00:cafe:1::1" = [
+      "tv.intrnl.home.arpa"
+      "tv.home.arpa"
+      "tv"
+      "phone.intrnl.home.arpa"
+      "phone.home.arpa"
+      "phone"
+      "fritz.intrnl.home.arpa"
+      "fritz.home.arpa"
+      "fritz"
       "netwatch.intrnl.home.arpa"
       "netwatch.home.arpa"
       "netwatch"
@@ -853,6 +952,17 @@ in
               header_up X-Forwarded-Host vault.gelbetasse.org
             }
           '';
+          # ap515-webui public demo: backend lucy.services.ap515webui
+          # (mock mode, loopback :8915 on mireo -- no AP contact, no
+          # secrets). gelbetasse VPS terminates TLS and proxies over
+          # Tailscale preserving Host (hosts/gelbetasse/ap515.caddy),
+          # same pattern as vault above.
+          "http://ap515.gelbetasse.org".extraConfig = ''
+            reverse_proxy 127.0.0.1:8915 {
+              header_up X-Forwarded-Proto https
+              header_up X-Forwarded-Host ap515.gelbetasse.org
+            }
+          '';
           # musicbox WebUI: optional LDAP login (ldap-guard on
           # 127.0.0.1:9099). LAN guests may queue only; a valid Basic
           # login (triggered via /ldap-login; legacy /sso/ redirects
@@ -964,6 +1074,90 @@ in
                 header_up -Remote-User
                 header_up -X-Forwarded-User
                 header_up -X-Auth-Request-User
+              }
+            }
+          '';
+          # Tvheadend Kabel-TV: LDAP login (ldap-guard) in front —
+          # Tvheadend itself has no LDAP, so the backend runs --noacl
+          # on loopback only (127.0.0.1:9981, lucy.services.tvheadend) and
+          # the browser must authenticate as an LLDAP user here first.
+          # HLS/M3U playback rides the same vhost.
+          "http://tv.home.arpa".extraConfig = "redir https://tv.home.arpa{uri} 308";
+          "https://tv.home.arpa".extraConfig = ''
+            tls ${certs.wildcardCertPath} ${certs.wildcardKeyPath}
+            route {
+              request_header -Remote-User
+              request_header -X-Forwarded-User
+              request_header -X-Auth-Request-User
+              forward_auth 127.0.0.1:9099 {
+                uri /auth
+                copy_headers Remote-User
+              }
+              reverse_proxy 127.0.0.1:9981 {
+                header_up -Remote-User
+                header_up -X-Forwarded-User
+                header_up -X-Auth-Request-User
+              }
+            }
+          '';
+          # FRITZ!Box UI: LDAP login (ldap-guard) in front — the box
+          # itself only knows local users (no LDAP bind for its WebUI;
+          # verified against the 8.02 export schema), so the guard is
+          # the homelab-LAN front door and the box login is stage two.
+          # Upstream needs an explicit Host (verified live: foreign
+          # Host header -> 400 from the box). Direct br0->box UI
+          # traffic is dropped in the fritz-ui-deny tables above.
+          "http://fritz.home.arpa".extraConfig = "redir https://fritz.home.arpa{uri} 308";
+          "https://fritz.home.arpa".extraConfig = ''
+            tls ${certs.wildcardCertPath} ${certs.wildcardKeyPath}
+            route {
+              request_header -Remote-User
+              request_header -X-Forwarded-User
+              request_header -X-Auth-Request-User
+              forward_auth 127.0.0.1:9099 {
+                uri /auth
+                copy_headers Remote-User
+              }
+              reverse_proxy 192.168.178.1 {
+                header_up Host 192.168.178.1
+                header_up -Remote-User
+                header_up -X-Forwarded-User
+                header_up -X-Auth-Request-User
+              }
+            }
+          '';
+          # Telefonanlage (PBX WebUI + WebSIP): LDAP login (ldap-guard,
+          # same pattern as tv/netwatch) in front of the loopback app
+          # (127.0.0.1:8912, services.phoneWebui). Exception: /ws is
+          # Asterisk's SIP-over-WebSocket upgrade for the browser
+          # softphone — proxied straight to Asterisk's loopback HTTP
+          # server (127.0.0.1:8088) WITHOUT ldap-guard, because the SIP
+          # REGISTER digest auth is the credential there (a Basic-auth
+          # prompt would break JsSIP and make no sense for a socket).
+          "http://phone.home.arpa".extraConfig = "redir https://phone.home.arpa{uri} 308";
+          "https://phone.home.arpa".extraConfig = ''
+            tls ${certs.wildcardCertPath} ${certs.wildcardKeyPath}
+            route {
+              request_header -Remote-User
+              request_header -Remote-Groups
+              request_header -Remote-Email
+              request_header -Remote-Name
+              request_header -X-Forwarded-User
+              request_header -X-Auth-Request-User
+              @ws path /ws
+              handle @ws {
+                reverse_proxy 127.0.0.1:8088
+              }
+              handle {
+                forward_auth 127.0.0.1:9099 {
+                  uri /auth
+                  copy_headers Remote-User
+                }
+                reverse_proxy 127.0.0.1:8912 {
+                  header_up -Remote-User
+                  header_up -X-Forwarded-User
+                  header_up -X-Auth-Request-User
+                }
               }
             }
           '';

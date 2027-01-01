@@ -62,6 +62,10 @@ sops host="p53":
 topology:
     nix build .#topology
 
+# Build custom Falter firmware image for ff-bb (Freifunk Berlin) → ./result-ff-bb/
+ff-bb:
+    nix run .#ff-bb-build
+
 # Build optional custom NixOS Xfce payload; default PXE uses netboot.xyz directly
 pxe-boot:
     nix build .#pxe-desktop-boot
@@ -73,6 +77,10 @@ menu:
 # Scaffold a new NixOS host (./hosts/<name>/)
 new-host name:
     ./scripts/new-host.sh host {{name}}
+
+# Print the repository version name (version.nix = single source of truth)
+version:
+    @nix eval .#lib.version.versionName --raw
 
 # Scaffold a new microVM on mireo (./hosts/mireo/<name>-microvm.nix, 10.8.0.x)
 new-vm name:

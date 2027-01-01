@@ -89,6 +89,7 @@
   # Custom flake outputs (intentional, used by external tools):
   # - deploy (deploy-rs): flake.deploy.nodes for `deploy .#<host>`
   # - topology (nix-topology): flake.topology for `nix build .#topology`
+  # - version: flake.version from version.nix (see CHANGELOG.md)
   # Warnings about "unknown flake output" for these are expected and can be ignored;
   # they are not standard outputs like `packages` or `checks` but are required by
   # their respective tools. See the repository wiki page (hosts/mireo/wiki-pages/).

@@ -6,6 +6,7 @@
 {
   imports = [
     ./base.nix
+    ./version.nix
     ./lucy-ca.nix
     ./lucy-wildcard.nix
     ./dwl-scroll.nix
@@ -30,5 +31,9 @@
     ./mopidy.nix
     ./tor-relay.nix
     ./ap515.nix
+    ./ap515-webui.nix
+    ./opencode-webui.nix
+    ./fritzbox.nix
+    ./tvheadend.nix
   ];
 }
