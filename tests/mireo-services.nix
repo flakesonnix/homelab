@@ -384,12 +384,13 @@ assert lib.all (name: lib.elem "enable-ksm.service" host.systemd.services."micro
 # pocket-id VM (512) added; lldap VM (384) retained for smolkitten
 # POSIX/SSSD only. Plus musicbox 512->1536 (deno OOM fix), plus
 # openclaw 2304 autostart again (2026-12-27), plus vaultwarden 512
-# (2026-12-28), plus authdns 256 (2026-12-31, authoritative DNS).
+# (2026-12-28), plus authdns 256 (2026-12-31, authoritative DNS),
+# plus mail 1024 autostart (Stalwart cutover, 2027-01-01).
 # Guards creep.
 assert (
   lib.foldl' (acc: n: acc + (vm n).microvm.mem) 0 (
     lib.attrNames (lib.filterAttrs (_: v: v.autostart) host.microvm.vms)
-  ) == 19456
+  ) == 20480
 );
 assert !(host.services.uptime-kuma-sync.monitors ? network-services);
 assert !lib.any (p: p ? name && lib.hasPrefix "gpu-switch" p.name) host.environment.systemPackages; # gpu-switch dropped with the gaming guests

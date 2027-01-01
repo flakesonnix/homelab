@@ -1,11 +1,20 @@
-# ACME issuance only for mail.gelbetasse.org (wildcard DNS already
-# points *.gelbetasse.org at this VPS). Mail transport is postfix
-# (mail-postfix.cf), NOT Caddy — this vhost exists so Caddy obtains
-# and renews the LE cert that postfix (STARTTLS on :25) and the
-# Stalwart VM on mireo (465/587/993/995 via tunnel, synced by
-# mail-certificates in hosts/mireo/mail-microvm.nix) present.
-# Imported by /etc/caddy/Caddyfile on the Debian VPS as
-# /etc/caddy/conf.d/mail.caddy, then `caddy validate` + reload.
+# ACME issuance for mail.gelbetasse.org + mx1.gelbetasse.org.
+# Mail transport is postfix (mail-postfix.cf), NOT Caddy — these
+# vhosts exist so Caddy obtains and renews the LE certs that postfix
+# (STARTTLS on :25) and the Stalwart VM on mireo (465/587/993/995 via
+# tunnel, synced by mail-certificates in hosts/mireo/mail-microvm.nix)
+# present. Both certs already exist in the Caddy store (verified
+# 2026-12-31; the VPS Stalwart certs in /opt/stalwart/cert are
+# byte-identical copies of them).
+#
+# Install ONLY if no mail/mx1 block exists in /etc/caddy/Caddyfile
+# yet — a duplicate vhost makes `caddy validate` fail (good). As
+# /etc/caddy/conf.d/mail.caddy — the main Caddyfile imports selected
+# conf.d fragments by name, so also add the import line there if it
+# does not glob-import the directory. Then `caddy validate` + reload.
 mail.gelbetasse.org {
 	respond "mx gelbetasse.org — mail front is postfix, not caddy" 200
+}
+mx1.gelbetasse.org {
+	respond "mx1 gelbetasse.org — mail front is postfix, not caddy" 200
 }
