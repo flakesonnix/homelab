@@ -3,7 +3,7 @@
 ^ Property ^ Configuration ^
 | Role | router, reverse proxy, MicroVM host and host services |
 | LAN | ''br0'', ''10.8.0.1/24'', ''fd00:cafe:1::1/64'' |
-| WAN | ''enp4s0'', ''192.168.178.25/24'', gateway ''192.168.178.1'' |
+| WAN | ''wan0'', ''192.168.178.25/24'', gateway ''192.168.178.1'' |
 | Network management | systemd-networkd, not NetworkManager |
 | Administrative access | ''ssh root@10.8.0.1'' with a known host key |
 | Deployment | ''nix run .#deploy-mireo'' from the repository |
@@ -20,7 +20,7 @@ Run these commands on mireo:
 systemctl --failed
 systemctl list-units 'microvm@*' --no-pager
 systemctl status dnsmasq caddy oauth2-proxy --no-pager
-networkctl status br0 enp4s0
+networkctl status br0 wan0
 ip route
 ip -6 route
 df -h / /var/lib/microvms

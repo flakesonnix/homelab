@@ -52,6 +52,27 @@ in
   networking.networkmanager.enable = lib.mkForce false;
   networking.useNetworkd = true;
 
+  # mireo is the router — it must NEVER suspend. Two spurious sleep-key
+  # presses (2026-12-26 13:10, 2027-01-01 00:43, logind "Suspend key
+  # pressed short") sent it into S3; after the 2027-01-01 resume the
+  # r8169 WAN nic (enp3s0, RTL8125) never renegotiated its link
+  # (NO-CARRIER), killing WAN/DNS-upstream/Tailscale until a physical
+  # intervention. The Dec 26 resume recovered on its own in 3s — flaky
+  # r8169 resume either way, so remove the trigger entirely.
+  services.logind.settings.Login = {
+    HandleSleepKey = "ignore";
+    HandleSuspendKey = "ignore";
+    HandleHibernateKey = "ignore";
+    HandleLidSwitch = "ignore";
+    IdleAction = "ignore";
+  };
+  systemd.units = {
+    "sleep.target".enable = false;
+    "suspend.target".enable = false;
+    "hibernate.target".enable = false;
+    "hybrid-sleep.target".enable = false;
+  };
+
   systemd.network.enable = true;
   # FritzBox IPv6 (Diagnose 2026-10-10, live auf mireo verifiziert):
   #   WAN-GUAs kommen per SLAAC (2a02:3102:4ce0:6700::/64, wechselt bei
@@ -71,6 +92,31 @@ in
   # Match by MAC: interface names shift with PCI enumeration (SAS card
   # at 01:00.0 present: RTL8125 = enp4s0, absent: enp3s0). Name-based
   # matching silently dropped WAN+LAN on 2026-12-25 when the card died.
+  # The .link files pin stable names by MAC (wan0/lan0/lan1/lan2) so
+  # name-based consumers (nftables, firewall, fritzbox serving below)
+  # get one name instead of both enumeration variants. Renames happen
+  # in udev at device appearance — effective on boot only. The rules
+  # below therefore match the pinned name AND both pre-reboot
+  # enumeration names ({ "wan0", "enp3s0", "enp4s0" }): a switch before
+  # the reboot keeps working, after it the enp names are dead strings
+  # that simply never match (wan0-only rules were dead until reboot
+  # and killed LAN NAT on the 2027-01-01 deploy).
+  systemd.network.links."10-wan" = {
+    matchConfig.MACAddress = "90:de:80:b7:77:97";
+    linkConfig.Name = "wan0";
+  };
+  systemd.network.links."20-lan-onboard" = {
+    matchConfig.MACAddress = "4c:ed:fb:3c:aa:88";
+    linkConfig.Name = "lan0";
+  };
+  systemd.network.links."21-lan-x550-f0" = {
+    matchConfig.MACAddress = "3c:ec:ef:28:0a:8a";
+    linkConfig.Name = "lan1";
+  };
+  systemd.network.links."22-lan-x550-f1" = {
+    matchConfig.MACAddress = "3c:ec:ef:28:0a:8b";
+    linkConfig.Name = "lan2";
+  };
   systemd.network.networks."10-wan" = {
     matchConfig.MACAddress = "90:de:80:b7:77:97";
     address = [ "192.168.178.25/24" ];
@@ -159,14 +205,29 @@ in
   # hosts/mireo/secrets.yaml -- activation fails loudly without them.
   lucy.services.fritzbox = {
     enable = true;
+    # TR-064 user on the box + this host's WAN-side serve address and
+    # the WAN interfaces the import file is served on (nixhearth
+    # module requires these explicitly; no homelab defaults there).
+    username = "fritz2272";
+    serveAddress = "192.168.178.25";
+    serveInterfaces = [
+      "wan0"
+      "enp3s0"
+      "enp4s0"
+    ]; # wan0 only post-reboot; enp3s0/enp4s0 cover the pre-rename switch
     ipv6.prefixLength = 56;
   };
 
   # NAT v4 lives in the nftables nat-lan table below, not
-  # networking.nat: externalInterface is name-based and the WAN nic's
-  # name depends on PCI enumeration (enp3s0 without SAS card, enp4s0
-  # with). The old nixos-nat rule silently stopped masquerading LAN
-  # traffic on 2026-12-25 when the card dropped off the bus.
+  # networking.nat: externalInterface is name-based; the WAN nic is
+  # pinned to wan0 by MAC in the .link above. The old nixos-nat rule
+  # silently stopped masquerading LAN traffic on 2026-12-25 when the
+  # card dropped off the bus. The name sets below list the predictable
+  # PCI names (enp3s0 without / enp4s0 with the SAS card at 01:00.0)
+  # next to wan0: .link renames only take effect at boot / device
+  # appearance, so after a switch without reboot (2027-01-01) the nic
+  # still answers to enp3s0 and a wan0-only rule never matches — LAN
+  # internet dead until the next reboot.
 
   # --- NAT66 outbound (primärer v6-Egress, VPS-unabhängig) ---
   # Masquerade LAN ULA behind whatever GUA is currently on the WAN nic.
@@ -178,13 +239,14 @@ in
   boot.kernel.sysctl."net.ipv6.conf.all.forwarding" = 1;
   boot.kernel.sysctl."net.ipv4.ip_forward" = 1;
   networking.nftables.enable = true;
-  # Both WAN names: enp4s0 with SAS card at 01:00.0, enp3s0 without.
+  # wan0 = WAN nic pinned by MAC (see .link above); the enp* names
+  # cover the pre-reboot window after a switch (see NAT comment above).
   networking.nftables.tables.nat-lan = {
     family = "ip";
     content = ''
       chain postrouting {
         type nat hook postrouting priority srcnat; policy accept;
-        iifname "br0" oifname { "enp3s0", "enp4s0" } masquerade
+        iifname "br0" oifname { "wan0", "enp3s0", "enp4s0" } masquerade
       }
     '';
   };
@@ -193,14 +255,14 @@ in
     content = ''
       chain postrouting {
         type nat hook postrouting priority srcnat; policy accept;
-        oifname { "enp3s0", "enp4s0" } ip6 saddr fd00:cafe:1::/64 masquerade
+        oifname { "wan0", "enp3s0", "enp4s0" } ip6 saddr fd00:cafe:1::/64 masquerade
       }
     '';
   };
   # FritzBox UI guard: homelab-LAN clients must go through the
   # ldap-guard Caddy vhost (fritz.home.arpa below), not straight to
   # the box. mireo's own proxy traffic originates on the WAN iface
-  # (iifname enp3s0), so it is unaffected. The box's own local login
+  # (iifname wan0), so it is unaffected. The box's own local login
   # remains the second stage. IPv6: only the stable generated ULA
   # (/64 from the export) is dropped; the GUA prefix rotates on
   # reconnect — reaching the UI via a guessed GUA still hits the
@@ -232,9 +294,9 @@ in
   # a new inbound flow on the WAN iface (no conntrack state from TCP)
   # and hit the default deny — verified live (PLAY 200, 0 RTP packets;
   # DNS control replies pass via conntrack). Source-restricted to the
-  # box on both WAN names (enp3s0/enp4s0 enumeration, see nat above).
+  # box on wan0 (pinned by MAC, see .link above).
   networking.firewall.extraInputRules = ''
-    iifname { "enp3s0", "enp4s0" } ip saddr 192.168.178.1 udp dport 10000-65535 accept
+    iifname { "wan0", "enp3s0", "enp4s0" } ip saddr 192.168.178.1 udp dport 10000-65535 accept
   '';
 
   # --- Transparent LAN :80 → Caddy (nftables REDIRECT) ---
@@ -313,8 +375,8 @@ in
     content = ''
       chain prerouting {
         type nat hook prerouting priority dstnat; policy accept;
-        iifname "tailscale0" ip saddr 100.112.227.34 { tcp, udp } dport 53 dnat ip to 10.8.0.41
-        iifname { "enp3s0", "enp4s0" } { tcp, udp } dport 53 dnat ip to 10.8.0.41
+        iifname "tailscale0" ip saddr 100.112.227.34 meta l4proto { tcp, udp } th dport 53 dnat to 10.8.0.41
+        iifname { "wan0", "enp3s0", "enp4s0" } meta l4proto { tcp, udp } th dport 53 dnat to 10.8.0.41
       }
     '';
   };
@@ -605,6 +667,16 @@ in
         ];
       };
     };
+
+  # Boot race: interface=br0 + bind-interfaces, but the unit only ordered
+  # itself after network.target — networkd creates br0 asynchronously, so
+  # dnsmasq died with "unknown interface br0" (FAILED to start up) on every
+  # boot and only recovered via the systemd restart. Pin it to the br0
+  # device unit like prometheus-node-exporter below.
+  systemd.services.dnsmasq = {
+    after = [ "sys-devices-virtual-net-br0.device" ];
+    bindsTo = [ "sys-devices-virtual-net-br0.device" ];
+  };
 
   # Pixiecore PXE was replaced by iVentoy (lucy.services.iventoy in
   # services.nix); the disabled pixiecore block was deleted 2026-12-27
@@ -1457,9 +1529,3 @@ in
     hardware.info = "Mini-PC · 4-port NIC";
   };
 }
-    # TR-064 user on the box + this host's WAN-side serve address and
-    # the WAN interfaces the import file is served on (nixhearth
-    # module requires these explicitly; no homelab defaults there).
-    username = "fritz2272";
-    serveAddress = "192.168.178.25";
-    serveInterfaces = [ "wan0" ];

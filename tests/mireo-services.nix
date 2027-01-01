@@ -206,6 +206,10 @@ assert lib.elem "lexmark.home.arpa" dnsHosts."10.8.0.198";
 assert lib.elem "lexmark.intrnl.home.arpa" dnsHosts."10.8.0.198";
 assert !(dnsHosts ? "fd00:cafe:1::198");
 assert lib.elem "option:ntp-server,10.8.0.11" host.services.dnsmasq.settings.dhcp-option;
+# Boot race guard: dnsmasq binds br0 exclusively, so it must wait for the
+# device unit — otherwise "unknown interface br0" on every boot.
+assert lib.elem "sys-devices-virtual-net-br0.device" host.systemd.services.dnsmasq.bindsTo;
+assert lib.elem "sys-devices-virtual-net-br0.device" host.systemd.services.dnsmasq.after;
 assert (vm "ntp").services.chrony.enable;
 assert !host.services.mopidy.enable;
 assert !(vm "musicbox").services.music-assistant.enable;
@@ -320,22 +324,19 @@ assert host.microvm.vms.authdns.autostart;
 assert (vm "authdns").microvm.mem == 256;
 assert (vm "authdns").services.knot.enable;
 assert (vm "authdns").lucy.services.authdns.enable;
-assert lib.all (
-  d: lib.any (z: z.domain == d) (vm "authdns").lucy.services.authdns.zones
-)
-  [
-    "bici.casa"
-    "cuddles.jetzt"
-    "helianthus.jetzt"
-    "nix2twink.gay"
-    "radmobil.casa"
-    "mrtuxa.tech"
-    "gelbetasse.org"
-    "db210.org"
-  ];
+assert lib.all (d: lib.any (z: z.domain == d) (vm "authdns").lucy.services.authdns.zones) [
+  "bici.casa"
+  "cuddles.jetzt"
+  "helianthus.jetzt"
+  "nix2twink.gay"
+  "radmobil.casa"
+  "mrtuxa.tech"
+  "gelbetasse.org"
+  "db210.org"
+];
 assert
-  (lib.findFirst (z: z.domain == "gelbetasse.org") null (vm "authdns").lucy.services.authdns.zones).ttl
-  == 300;
+  (lib.findFirst (z: z.domain == "gelbetasse.org") null (vm "authdns").lucy.services.authdns.zones)
+  .ttl == 300;
 assert
   (lib.findFirst (z: z.domain == "bici.casa") null (vm "authdns").lucy.services.authdns.zones).expire
   == 2592000;

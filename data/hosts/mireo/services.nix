@@ -297,7 +297,24 @@
     # No SSO gateway anymore: Kuma's local login is the browser auth
     # (the technical API account above remains for reconciliation).
     disableLocalAuth = false;
+    # Grouping/defaults the nixhearth module no longer bakes in:
+    # monitors without an explicit group/dnsServer land here, and
+    # status-page groups are ordered as listed.
+    defaultGroup = "Homelab";
+    groupOrder = [
+      "Homelab"
+      "Platform"
+      "Apps"
+      "Internet"
+      "Remote"
+    ];
+    defaultDnsServer = "10.8.0.1";
+    afterUnits = [ "microvm@uptime-kuma.service" ];
     statusPage.enable = true; # /status/homelab, public via status.helianthus.jetzt
+    statusPage.slug = "homelab";
+    statusPage.title = "Homelab Status";
+    statusPage.description = "Self-hosted homelab on mireo: network, identity, apps and internet uplinks. Declarative via Nix.";
+    statusPage.footerText = "Homelab / mireo / declarative via Nix";
     # Groups: Homelab (host/network) / Platform (identity, management,
     # observability, devops) / Apps (user-facing) / Internet / Remote.
     # Retired/sleeping guests (nanobot sleep mode, deleted stub VMs)
@@ -647,6 +664,9 @@
   lucy.services.ap515 = {
     enable = true;
     ipAddress = "10.8.0.141";
+    # sops key names (nixhearth module requires them explicitly).
+    adminPasswordSopsKey = "radius/ap515-admin-pw";
+    radiusSopsKey = "radius/ap515-secret";
     radiusServer = {
       name = "nix2twink-radius";
       host = "10.8.0.37";
@@ -862,19 +882,3 @@
   # Attic binary cache token secret (artifacts VM, environmentFile).
   sops.secrets."artifacts/attic-env" = { };
 }
-    # Grouping/defaults the nixhearth module no longer bakes in:
-    # monitors without an explicit group/dnsServer land here, and
-    # status-page groups are ordered as listed.
-    defaultGroup = "Homelab";
-    groupOrder = [
-      "Homelab"
-      "Platform"
-      "Apps"
-      "Internet"
-      "Remote"
-    ];
-    defaultDnsServer = "10.8.0.1";
-    afterUnits = [ "microvm@uptime-kuma.service" ];
-    # sops key names (nixhearth module requires them explicitly).
-    adminPasswordSopsKey = "radius/ap515-admin-pw";
-    radiusSopsKey = "radius/ap515-secret";

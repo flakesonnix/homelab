@@ -30,7 +30,7 @@ nix build --no-link .#nixosConfigurations.mireo.config.microvm.vms.wiki.config.c
 systemctl --failed
 systemctl list-units 'microvm@*' --no-pager
 journalctl -u microvm@wiki.service -b -n 100 --no-pager
-networkctl status br0 enp4s0
+networkctl status br0 wan0
 findmnt --mountpoint /data
 df -h /
 </code>
