@@ -1,6 +1,38 @@
-{ pkgs, ... }:
+{ pkgs, lib, ... }:
 let
   inherit (pkgs) prosody;
+  mkCertSync = import ../../lib/mkCertSync.nix { inherit pkgs lib; };
+  xmppCertSync = mkCertSync {
+    name = "prosody-xmpp-certificates";
+    description = "Synchronize public XMPP certificates from gelbetasse";
+    certs = [
+      {
+        domain = "nix2twink.gay";
+        destName = "{domain}.{ext}";
+      }
+      {
+        domain = "chat.nix2twink.gay";
+        destName = "{domain}.{ext}";
+      }
+    ];
+    destDir = "/var/lib/prosody-xmpp-tls";
+    dirOwner = "root";
+    dirGroup = "prosody";
+    fileOwner = "root";
+    fileGroup = "prosody";
+    path = [
+      pkgs.coreutils
+      pkgs.diffutils
+      pkgs.openssl
+      pkgs.util-linux
+      pkgs.systemd
+    ];
+    restartCommand = ''
+      if systemctl is-active --quiet prosody-xmpp.service; then
+        systemctl --no-block restart prosody-xmpp.service
+      fi
+    '';
+  };
   configFile = pkgs.writeText "prosody-xmpp.cfg.lua" ''
     pidfile = "/run/prosody-xmpp/prosody.pid"
     data_path = "/var/lib/prosody-xmpp"
@@ -45,59 +77,10 @@ in
   # Back up /var/lib/prosody-xmpp; uploaded files are not configured.
   environment.etc."prosody-xmpp.cfg.lua".source = configFile;
 
-  systemd.services.prosody-xmpp-certificates = {
-    description = "Synchronize public XMPP certificates from gelbetasse";
-    after = [ "network-online.target" ];
-    wants = [ "network-online.target" ];
-    serviceConfig = {
-      Type = "oneshot";
-      UMask = "0077";
-    };
-    path = [
-      pkgs.coreutils
-      pkgs.diffutils
-      pkgs.openssl
-      pkgs.util-linux
-      pkgs.systemd
-    ];
-    script = ''
-      set -eu
-      install -d -m 0750 -o root -g prosody /var/lib/prosody-xmpp-tls
-      tmp=$(mktemp -d /var/lib/prosody-xmpp-tls/.certs.XXXXXXXX)
-      trap 'rm -rf "$tmp"' EXIT
-      changed=0
-      for domain in nix2twink.gay chat.nix2twink.gay; do
-        base="/var/lib/caddy/.local/share/caddy/certificates/acme-v02.api.letsencrypt.org-directory/$domain/$domain"
-        for ext in crt key; do
-          runuser -u lucy -- ${pkgs.openssh}/bin/ssh -o BatchMode=yes -o ConnectTimeout=15 -o StrictHostKeyChecking=yes root@gelbetasse.org "cat $base.$ext" > "$tmp/$domain.$ext"
-        done
-        openssl x509 -in "$tmp/$domain.crt" -noout -checkhost "$domain" -checkend 86400 >/dev/null
-        openssl x509 -in "$tmp/$domain.crt" -pubkey -noout > "$tmp/cert.pub"
-        openssl pkey -in "$tmp/$domain.key" -pubout > "$tmp/key.pub"
-        cmp -s "$tmp/cert.pub" "$tmp/key.pub"
-      done
-      for domain in nix2twink.gay chat.nix2twink.gay; do
-        for ext in crt key; do
-          dest="/var/lib/prosody-xmpp-tls/$domain.$ext"
-          if ! cmp -s "$tmp/$domain.$ext" "$dest"; then
-            install -m 0640 -o root -g prosody "$tmp/$domain.$ext" "$dest.new"
-            mv -f "$dest.new" "$dest"
-            changed=1
-          fi
-        done
-      done
-      if [ "$changed" = 1 ] && systemctl is-active --quiet prosody-xmpp.service; then
-        systemctl --no-block restart prosody-xmpp.service
-      fi
-    '';
-  };
-  systemd.timers.prosody-xmpp-certificates = {
-    wantedBy = [ "timers.target" ];
-    timerConfig = {
-      OnBootSec = "1min";
-      OnUnitActiveSec = "12h";
-    };
-  };
+  # Cert fetch/validate/install skeleton: lib/mkCertSync.nix.
+  systemd.services.prosody-xmpp-certificates =
+    xmppCertSync.systemd.services.prosody-xmpp-certificates;
+  systemd.timers.prosody-xmpp-certificates = xmppCertSync.systemd.timers.prosody-xmpp-certificates;
 
   # Idempotent local-account provisioning: register lucy + test on the
   # prosody domain unless the account already exists. prosodyctl (13.x) has

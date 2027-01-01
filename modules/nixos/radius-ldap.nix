@@ -37,10 +37,36 @@ let
   radiusd = "${pkgs.freeradius}/bin/radiusd";
   # APs are LAN-only; no public listener in front of the RADIUS ports.
   listenAddress = "10.8.0.37";
-  # Public certificate + key, synced from the Caddy installation on gelbetasse.
-  # The certificate file contains the full chain (leaf + intermediates).
-  certBase = "/var/lib/caddy/.local/share/caddy/certificates/acme-v02.api.letsencrypt.org-directory/nix2twink.gay/nix2twink.gay";
+  # Public certificate + key, synced from the Caddy installation on gelbetasse
+  # (lib/mkCertSync.nix). The certificate file contains the full chain
+  # (leaf + intermediates).
   tlsDir = "${stateDir}/tls";
+  radiusCertSync = (import ../../lib/mkCertSync.nix { inherit pkgs lib; }) {
+    name = "radius-certificates";
+    description = "Sync Let's Encrypt certificate for RADIUS from gelbetasse";
+    certs = [
+      {
+        domain = "nix2twink.gay";
+        destName = "{domain}.{ext}";
+      }
+    ];
+    destDir = tlsDir;
+    dirOwner = "radius";
+    dirGroup = "radius";
+    fileOwner = "radius";
+    fileGroup = "radius";
+    path = with pkgs; [
+      coreutils
+      diffutils
+      openssh
+      openssl
+    ];
+    restartCommand = ''
+      if systemctl is-active --quiet freeradius.service; then
+        systemctl --no-block restart freeradius.service
+      fi
+    '';
+  };
 
   radiusdConf = ''
     prefix = ${pkgs.freeradius}
@@ -285,58 +311,10 @@ in
     # Fetch the public Let's Encrypt certificate from the Caddy installation
     # on gelbetasse over SSH. DNS-01 renewal happens there; this only copies
     # the renewed material in (same pattern as the XMPP certificate sync).
-    systemd.services.radius-certificates = {
-      description = "Sync Let's Encrypt certificate for RADIUS from gelbetasse";
-      after = [ "network-online.target" ];
-      wants = [ "network-online.target" ];
+    systemd.services.radius-certificates = radiusCertSync.systemd.services.radius-certificates // {
       wantedBy = [ "multi-user.target" ];
-      serviceConfig = {
-        Type = "oneshot";
-        UMask = "0077";
-      };
-      path = with pkgs; [
-        coreutils
-        diffutils
-        openssh
-        openssl
-      ];
-      script = ''
-        set -eu
-        install -d -m 0750 -o radius -g radius ${tlsDir}
-        tmp=$(mktemp -d ${tlsDir}/.certs.XXXXXXXX)
-        trap 'rm -rf "$tmp"' EXIT
-        base=${certBase}
-        for ext in crt key; do
-          runuser -u lucy -- ${pkgs.openssh}/bin/ssh \
-            -o BatchMode=yes -o ConnectTimeout=15 -o StrictHostKeyChecking=yes \
-            root@gelbetasse.org "cat $base.$ext" > "$tmp/nix2twink.gay.$ext"
-        done
-        openssl x509 -in "$tmp/nix2twink.gay.crt" -noout \
-          -checkhost ${serverName} -checkend 86400 >/dev/null
-        openssl x509 -in "$tmp/nix2twink.gay.crt" -pubkey -noout > "$tmp/cert.pub"
-        openssl pkey -in "$tmp/nix2twink.gay.key" -pubout > "$tmp/key.pub"
-        cmp -s "$tmp/cert.pub" "$tmp/key.pub"
-        changed=0
-        for ext in crt key; do
-          dest="${tlsDir}/nix2twink.gay.$ext"
-          if ! cmp -s "$tmp/nix2twink.gay.$ext" "$dest"; then
-            install -m 0640 -o radius -g radius "$tmp/nix2twink.gay.$ext" "$dest.new"
-            mv -f "$dest.new" "$dest"
-            changed=1
-          fi
-        done
-        if [ "$changed" = 1 ] && systemctl is-active --quiet freeradius.service; then
-          systemctl --no-block restart freeradius.service
-        fi
-      '';
     };
-    systemd.timers.radius-certificates = {
-      wantedBy = [ "timers.target" ];
-      timerConfig = {
-        OnBootSec = "1min";
-        OnUnitActiveSec = "12h";
-      };
-    };
+    systemd.timers.radius-certificates = radiusCertSync.systemd.timers.radius-certificates;
 
     systemd.services.freeradius = {
       after = [ "radius-certificates.service" ];
