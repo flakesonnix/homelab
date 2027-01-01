@@ -13,9 +13,16 @@ let
   adguardIp = (import ./vm-ips.nix).dns; # filtering resolver (dns guest, 10.8.0.30)
   socket = "/run/lan-vpn.sock";
 
-  # Exit countries (single source with mullvad-wg.nix): one WireGuard
-  # tunnel + routing table + fwmark bit + nft set (vpn_<id>) each.
-  exits = import ./lan-vpn-exits.nix;
+  # Exit countries: static tunnels (lan-vpn-exits.nix, systemd-started,
+  # nft sets/rules generated below) plus every other Mullvad location
+  # (lan-vpn-relays.nix). Dynamic tunnels stay down until lan-vpn.py
+  # creates their nft set + mark rule + ip rule and starts wg-quick on
+  # demand — so any country works and any number of clients can use
+  # different countries at the same time. Single source (with
+  # mullvad-wg.nix) for table/mark/iface/dir allocation.
+  staticExits = import ./lan-vpn-exits.nix;
+  relays = map (r: r // { label = r.country; }) (import ./lan-vpn-relays.nix);
+  exits = staticExits ++ relays;
   defaultExit = lib.findFirst (e: e.default) (lib.head exits) exits;
 
   # Blocker profiles = DNS paths, each with its own lan-vpn-dns listener:
@@ -61,7 +68,7 @@ let
         set vpn_${e.id} {
           type ether_addr
         }
-      '') exits}
+      '') staticExits}
       ${lib.concatMapStrings (b: ''
         set dns_${b.id} {
           type ether_addr
@@ -74,8 +81,8 @@ let
       chain dns_redirect {
         type nat hook prerouting priority dstnat - 5; policy accept;
         ${lib.concatMapStrings (b: ''
-          iifname "${lan}" ether saddr @dns_${b.id} meta l4proto { tcp, udp } th dport 53 meta nfproto ipv4 dnat ip to ${lan4}:${toString b.port}
-          iifname "${lan}" ether saddr @dns_${b.id} meta l4proto { tcp, udp } th dport 53 meta nfproto ipv6 dnat ip6 to [${lan6}]:${toString b.port}
+          iifname "${lan}" ether saddr @dns_${b.id} meta l4proto { tcp, udp } th dport 53 meta nfproto ipv4 dnat to ${lan4}:${toString b.port}
+          iifname "${lan}" ether saddr @dns_${b.id} meta l4proto { tcp, udp } th dport 53 meta nfproto ipv6 dnat to [${lan6}]:${toString b.port}
         '') blockers}
       }
 
@@ -84,7 +91,7 @@ let
         type filter hook prerouting priority dstnat + 5; policy accept;
         ${lib.concatMapStrings (e: ''
           iifname "${lan}" ether saddr @vpn_${e.id} ip daddr != ${subnet} meta mark set meta mark | ${e.mark}
-        '') exits}
+        '') staticExits}
       }
 
       chain input {
@@ -100,9 +107,9 @@ let
         type filter hook forward priority filter - 10; policy accept;
         iifname "${lan}" ether saddr @vpn_all meta l4proto { tcp, udp } th dport 53 drop
         iifname "${lan}" ether saddr @vpn_all meta nfproto ipv6 oifname != "${lan}" drop
-        ${lib.concatMapStrings (e: ''
-          iifname "${lan}" ether saddr @vpn_${e.id} oifname != { "${lan}", "${e.iface}" } drop
-        '') exits}
+        # VPN devices may only egress via LAN (local) or ANY wg-lan*
+        # tunnel (static + on-demand dynamic countries alike).
+        iifname "${lan}" ether saddr @vpn_all oifname != "${lan}" oifname != "wg-lan*" drop
         iifname "wg-lan*" ct state != { established, related } drop
         oifname "wg-lan*" tcp flags syn tcp option maxseg size set rt mtu
       }
@@ -114,9 +121,7 @@ let
 
       chain postrouting {
         type nat hook postrouting priority srcnat - 5; policy accept;
-        ${lib.concatMapStrings (e: ''
-          oifname "${e.iface}" ip saddr ${subnet} masquerade
-        '') exits}
+        oifname "wg-lan*" ip saddr ${subnet} masquerade
       }
     }
 
@@ -155,9 +160,27 @@ let
     LAN_VPN_RULES = rules;
     LAN_VPN_NFT = "${pkgs.nftables}/bin/nft";
     LAN_VPN_WG = "${pkgs.wireguard-tools}/bin/wg";
+    LAN_VPN_WG_QUICK = "${pkgs.wireguard-tools}/bin/wg-quick";
     LAN_VPN_IP = "${pkgs.iproute2}/bin/ip";
     LAN_VPN_LAN_IFACE = lan;
+    LAN_VPN_SUBNET = subnet;
     LAN_VPN_DEFAULT_EXIT = defaultExit.id;
+    # wg-quick (on-demand dynamic tunnels) shells out to these.
+    PATH = lib.mkForce (
+      lib.makeBinPath (
+        with pkgs;
+        [
+          bash
+          coreutils
+          gnugrep
+          gnused
+          iproute2
+          wireguard-tools
+          kmod
+          procps
+        ]
+      )
+    );
     LAN_VPN_EXITS = builtins.toJSON (
       map (e: {
         inherit (e)
@@ -167,6 +190,10 @@ let
           city
           flag
           iface
+          dir
+          table
+          mark
+          static
           ;
       }) exits
     );
@@ -226,13 +253,15 @@ in
     }
   ];
 
+  # Static exits only; dynamic countries get their ip rules from
+  # lan-vpn.py at runtime (same mark scheme, mask 0xff000000).
   systemd.network.networks."30-br0".routingPolicyRules =
     lib.imap0 (i: e: {
       Family = "ipv4";
-      FirewallMark = "${e.mark}/${e.mark}";
+      FirewallMark = "${e.mark}/0xff000000";
       Table = e.table;
       Priority = 10808 + i;
-    }) exits
+    }) staticExits
     ++ [
       {
         # Local DNS upstreams to Mullvad DNS leave via the default tunnel.

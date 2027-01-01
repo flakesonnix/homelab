@@ -13,7 +13,7 @@
       deployChecks = inputs.deploy-rs.lib.${system}.deployChecks self.deploy;
       dotfilesChecks =
         import ../tests {
-          inherit pkgs self;
+          inherit pkgs self dotfilesLib;
           inherit (pkgs) lib;
           inherit (inputs)
             microvm
@@ -39,6 +39,10 @@
             inherit (pkgs) lib;
           };
           netwatch = import ../tests/netwatch.nix {
+            inherit pkgs self;
+            inherit (pkgs) lib;
+          };
+          phone = import ../tests/phone.nix {
             inherit pkgs self;
             inherit (pkgs) lib;
           };

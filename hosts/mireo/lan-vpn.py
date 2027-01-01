@@ -51,7 +51,8 @@ def _catalog(env_name, fallback):
 EXITS = _catalog(
     "LAN_VPN_EXITS",
     [{"id": "nl", "label": "Niederlande", "city": "Amsterdam", "flag": "🇳🇱",
-      "iface": "wg-lan", "default": True}],
+      "iface": "wg-lan", "dir": "/var/lib/mullvad-lan", "table": 808,
+      "mark": "0x01000000", "static": True, "default": True}],
 )
 BLOCKERS = _catalog(
     "LAN_VPN_BLOCKERS",
@@ -65,12 +66,20 @@ DEFAULT_EXIT = next((e["id"] for e in EXITS if e.get("default")), EXIT_IDS[0])
 DEFAULT_BLOCKER = "none" if "none" in BLOCKER_IDS else BLOCKER_IDS[0]
 EXIT_BY_ID = {e["id"]: e for e in EXITS}
 BLOCKER_BY_ID = {b["id"]: b for b in BLOCKERS}
+EXIT_INDEX = {e["id"]: i for i, e in enumerate(EXITS)}
+STATIC_IDS = {e["id"] for e in EXITS if e.get("static")}
+# Dynamic exits whose nft set + mark rule have been created in the
+# kernel by this process (or probed at startup). set_commands only
+# flushes sets that exist; the static ones are created by lan-vpn.nix.
+ENSURED_DYNAMIC = set()
 
 STATE = Path(os.environ.get("STATE_DIRECTORY", "/tmp")) / "devices"
 ORIGIN = "https://vpn.home.arpa"
 WG_BIN = os.environ.get("LAN_VPN_WG", "wg")
+WGQ_BIN = os.environ.get("LAN_VPN_WG_QUICK", "wg-quick")
 IP_BIN = os.environ.get("LAN_VPN_IP", "ip")
 LAN_IFACE = os.environ.get("LAN_VPN_LAN_IFACE", "br0")
+SUBNET = os.environ.get("LAN_VPN_SUBNET", "10.8.0.0/24")
 CACHE_SEC = 5
 
 OUI_VENDORS = {
@@ -200,6 +209,8 @@ def set_commands(records):
     enabled = {mac: r for mac, r in records.items() if r["enabled"]}
     all_macs = set(enabled)
     for e in EXITS:
+        if not e.get("static") and e["id"] not in ENSURED_DYNAMIC:
+            continue  # set does not exist in the kernel yet
         macs = {m for m, r in enabled.items() if r["exit"] == e["id"]}
         yield from emit("inet lan_vpn", f"vpn_{e['id']}", macs)
     for b in BLOCKERS:
@@ -353,6 +364,160 @@ def tunnel_status(iface):
     return status
 
 
+# ------------------------------------------------- dynamic country tunnels
+# Static exits are systemd-managed (wg-quick units from lan-vpn.nix).
+# Dynamic exits: the root provisioner (mullvad-wg.nix) pre-generates
+# <dir>/wg.conf for every catalog country at boot; this controller
+# creates the matching nft set + mark rule + ip rule (fail-closed
+# infrastructure) and runs wg-quick up/down on demand. Any number of
+# clients can use different countries concurrently.
+
+def _run(cmd, timeout=10, **kw):
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True,
+                              timeout=timeout, check=False, **kw)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+
+
+def _nft_run(script):
+    return _run([os.environ.get("LAN_VPN_NFT", "nft"), "-f", "-"], input=script)
+
+
+def _nft_json(args):
+    r = _run([os.environ.get("LAN_VPN_NFT", "nft"), "-j"] + args)
+    if not r or r.returncode != 0:
+        return None
+    try:
+        return json.loads(r.stdout)
+    except ValueError:
+        return None
+
+
+def probe_sets():
+    """Adopt dynamic sets that already exist in the kernel (restart case)."""
+    data = _nft_json(["list", "table", "inet", "lan_vpn"])
+    if not data:
+        return
+    for item in data.get("nftables", []):
+        s = item.get("set") or {}
+        name = s.get("name", "")
+        if name.startswith("vpn_") and name[4:] in EXIT_BY_ID and name[4:] not in STATIC_IDS:
+            ENSURED_DYNAMIC.add(name[4:])
+
+
+def _route_rule_handles(set_name):
+    data = _nft_json(["list", "chain", "inet", "lan_vpn", "route_lan"])
+    if not data:
+        return []
+    handles = []
+    for item in data.get("nftables", []):
+        rule = item.get("rule")
+        if rule and set_name in json.dumps(rule):
+            handles.append(rule.get("handle"))
+    return [h for h in handles if h is not None]
+
+
+def ensure_infra(exit_id):
+    """Create nft set + mark rule + ip rule for a dynamic exit.
+
+    Idempotent. Raises on nft failure (caller aborts the change);
+    ip-rule failures are logged only (a missing rule means the table
+    has no route → still fail-closed, just via the default table —
+    so treat ip errors as hard failures too via the return value).
+    """
+    e = EXIT_BY_ID[exit_id]
+    if e.get("static"):
+        return True
+    set_name = f"vpn_{exit_id}"
+    _nft_run(f"add set inet lan_vpn {set_name} {{ type ether_addr; }}\n")
+    ENSURED_DYNAMIC.add(exit_id)
+    for handle in _route_rule_handles(set_name):
+        _nft_run(f"delete rule inet lan_vpn route_lan handle {handle}\n")
+    r = _nft_run(
+        f"add rule inet lan_vpn route_lan iifname \"{LAN_IFACE}\" ether saddr @{set_name} "
+        f"ip daddr != {SUBNET} meta mark set meta mark | {e['mark']}\n"
+    )
+    if not r or r.returncode != 0:
+        print(f"lan-vpn: cannot create mark rule for {exit_id}: "
+              f"{(r.stderr or '').strip() if r else 'nft failed'}", file=sys.stderr)
+        return False
+    prio = 11000 + EXIT_INDEX[exit_id]
+    r = _run([IP_BIN, "rule", "add", "fwmark", f"{e['mark']}/0xff000000",
+              "table", str(e["table"]), "priority", str(prio)])
+    if r and r.returncode != 0 and "File exists" not in (r.stderr or ""):
+        print(f"lan-vpn: ip rule for {exit_id} failed: {(r.stderr or '').strip()}",
+              file=sys.stderr)
+        return False
+    return True
+
+
+def _iface_exists(iface):
+    return Path(f"/sys/class/net/{iface}").exists()
+
+
+def ensure_tunnel_up(exit_id):
+    """wg-quick up (if needed) + default route in the exit's table."""
+    e = EXIT_BY_ID[exit_id]
+    if e.get("static"):
+        return _iface_exists(e["iface"])
+    if not _iface_exists(e["iface"]):
+        conf = Path(e["dir"]) / "wg.conf"
+        if not conf.exists():
+            print(f"lan-vpn: no tunnel config for {exit_id} ({conf} missing; "
+                  "provisioner has not run yet?)", file=sys.stderr)
+            return False
+        r = _run([WGQ_BIN, "up", str(conf)], timeout=60)
+        if not r or r.returncode != 0:
+            print(f"lan-vpn: wg-quick up {exit_id} failed: "
+                  f"{((r.stderr or '') + (r.stdout or '')).strip()[:300] if r else 'wg-quick failed'}",
+                  file=sys.stderr)
+            return False
+        _wg_cache.pop(e["iface"], None)
+    r = _run([IP_BIN, "route", "replace", "default", "dev", e["iface"],
+              "table", str(e["table"])])
+    if r and r.returncode != 0:
+        print(f"lan-vpn: route for {exit_id} failed: {(r.stderr or '').strip()}",
+              file=sys.stderr)
+        return False
+    return True
+
+
+def teardown_tunnel(exit_id):
+    """Best-effort wg-quick down + ip rule/route removal (set/rule stay,
+    empty, so a re-added device behind a dead tunnel stays fail-closed)."""
+    e = EXIT_BY_ID[exit_id]
+    if e.get("static"):
+        return
+    conf = Path(e["dir"]) / "wg.conf"
+    if conf.exists() and _iface_exists(e["iface"]):
+        _run([WGQ_BIN, "down", str(conf)], timeout=30)
+        _wg_cache.pop(e["iface"], None)
+    _run([IP_BIN, "route", "flush", "table", str(e["table"])])
+    _run([IP_BIN, "rule", "del", "fwmark", f"{e['mark']}/0xff000000",
+          "table", str(e["table"])])
+
+
+def reconcile_tunnels(records, before=None):
+    """Ensure infra+tunnel for enabled dynamic exits; tear down unused.
+
+    Infra failures raise (caller is still before persist). Tunnel-up
+    failures are logged: marked traffic then hits a routeless table
+    and is dropped — fail-closed, and the UI shows the tunnel down.
+    """
+    used = {r["exit"] for r in records.values() if r["enabled"]}
+    for exit_id in sorted(used):
+        if exit_id in STATIC_IDS:
+            continue
+        if exit_id not in ENSURED_DYNAMIC and not ensure_infra(exit_id):
+            raise OSError(f"cannot set up routing infrastructure for {exit_id}")
+        ensure_tunnel_up(exit_id)
+    if before is not None:
+        gone = {r["exit"] for r in before.values() if r["enabled"]} - used - STATIC_IDS
+        for exit_id in sorted(gone):
+            teardown_tunnel(exit_id)
+
+
 # ----------------------------------------------------------------- identity
 
 def client_ip(headers):
@@ -441,12 +606,25 @@ def build_state(me):
     with locked():
         records = selected()
     rows = build_rows(records, me)
+    in_use = {}
+    for r in records.values():
+        if r["enabled"]:
+            in_use[r["exit"]] = in_use.get(r["exit"], 0) + 1
     tunnels = []
     for e in EXITS:
-        t = tunnel_status(e["iface"])
+        used_by = in_use.get(e["id"], 0)
+        # Only query wg for tunnels that should exist; the other ~90
+        # catalog countries are just available-on-demand entries.
+        if e.get("static") or used_by or e["id"] in ENSURED_DYNAMIC:
+            t = tunnel_status(e["iface"])
+        else:
+            t = {"iface": e["iface"], "up": False, "state": "available",
+                 "endpoint": None, "listenPort": None, "latestHandshake": None,
+                 "handshakeAgeSec": None, "rxBytes": 0, "txBytes": 0}
         tunnels.append({**t, "id": e["id"], "label": e.get("label", e["id"]),
                         "city": e.get("city", ""), "flag": e.get("flag", ""),
-                        "default": bool(e.get("default"))})
+                        "default": bool(e.get("default")),
+                        "static": bool(e.get("static")), "inUse": used_by})
     return {
         "generatedAt": int(time.time()),
         "me": me,
@@ -463,6 +641,7 @@ def build_state(me):
             "leases": sum(1 for r in rows if r["hasLease"]),
             "tunnelsUp": sum(1 for t in tunnels if t["up"]),
             "tunnelsTotal": len(tunnels),
+            "exitsTotal": len(EXITS),
         },
     }
 
@@ -696,7 +875,10 @@ function blockerLabel(d, id) { const b = (d.blockers || []).find(x => x.id === i
 function renderTunnels(d) {
   const box = $("tunnels"); box.replaceChildren();
   const now = Date.now() / 1000;
-  for (const t of d.tunnels || []) {
+  // Only tunnels that should exist get a card; the other catalog
+  // countries are on-demand entries in the device selects.
+  const shown = (d.tunnels || []).filter(t => t.static || t.inUse > 0 || t.up || t.state === "stale");
+  for (const t of shown) {
     const card = el("div", "tunnel " + t.state);
     const row = el("div", "row1");
     row.appendChild(el("span", "dot"));
@@ -719,9 +901,10 @@ function renderTunnels(d) {
     card.appendChild(el("div", "meta", meta));
     box.appendChild(card);
   }
-  const up = (d.tunnels || []).filter(t => t.up).length;
-  $("tunnel-state").textContent = up + "/" + (d.tunnels || []).length + " Tunnel aktiv";
-  $("state-pill").classList.toggle("warn", up < (d.tunnels || []).length);
+  const up = shown.filter(t => t.up).length;
+  const down = shown.some(t => t.state === "down");
+  $("tunnel-state").textContent = up + " Tunnel aktiv · " + ((d.summary || {}).exitsTotal || (d.tunnels || []).length) + " Länder verfügbar";
+  $("state-pill").classList.toggle("warn", down);
 }
 
 function fillSelect(sel, items, value, fmt) {
@@ -1049,6 +1232,10 @@ class Handler(BaseHTTPRequestHandler):
                     if "label" in fields:
                         rec["label"] = label
                     records[mac] = rec
+                # Dynamic countries: routing infra + tunnel up BEFORE
+                # persisting, so a device never lands on an exit whose
+                # mark rule does not exist yet (that would leak direct).
+                reconcile_tunnels(records)
                 if records != old:
                     persist(records)
                     try:
@@ -1060,6 +1247,11 @@ class Handler(BaseHTTPRequestHandler):
                         except Exception:
                             pass
                         raise
+                    gone = ({r["exit"] for r in old.values() if r["enabled"]}
+                            - {r["exit"] for r in records.values() if r["enabled"]}
+                            - STATIC_IDS)
+                    for exit_id in sorted(gone):
+                        teardown_tunnel(exit_id)
         except PermissionError:
             self._fail(403, "Nur Admins dürfen Einträge löschen")
             return
@@ -1083,8 +1275,11 @@ class Handler(BaseHTTPRequestHandler):
 
 def selftest():
     # Catalog-independent: pin the ids the fixtures below rely on.
-    global EXIT_IDS, BLOCKER_IDS, EXITS, BLOCKERS
-    EXITS = [{"id": i, "iface": f"wg-lan-{i}"} for i in ("nl", "de", "se")]
+    global EXIT_IDS, BLOCKER_IDS, EXITS, BLOCKERS, STATIC_IDS
+    EXITS = [{"id": i, "iface": f"wg-lan-{i}", "static": i == "nl",
+              "dir": "/var/lib/mullvad-lan-x", "table": 820,
+              "mark": "0x02000000"} for i in ("nl", "de", "se")]
+    STATIC_IDS = {"nl"}
     BLOCKERS = [{"id": b, "port": p} for b, p in (("none", 5354), ("adguard", 5355), ("strict", 5356))]
     EXIT_IDS = [e["id"] for e in EXITS]
     BLOCKER_IDS = [b["id"] for b in BLOCKERS]
@@ -1122,7 +1317,12 @@ def selftest():
                               "blocker": "none", "enabled": False},
     }
     cmds = "".join(set_commands(recs))
+    # Dynamic exits only flush sets that exist in the kernel.
+    assert "vpn_de" not in cmds
+    ENSURED_DYNAMIC.add("de")
+    cmds = "".join(set_commands(recs))
     assert "add element inet lan_vpn vpn_de { 02:00:00:00:00:02 }" in cmds
+    ENSURED_DYNAMIC.discard("de")
     assert "02:00:00:00:00:03" not in cmds  # disabled device in no set
     assert "flush set inet lan_vpn vpn_all\nadd element inet lan_vpn vpn_all { 02:00:00:00:00:02 }" in cmds
     assert "flush set bridge lan_vpn_dns vpn_all" in cmds
@@ -1177,11 +1377,25 @@ def main():
         return selftest()
     if sys.argv[1] == "load":
         with locked():
-            nft(Path(os.environ["LAN_VPN_RULES"]).read_text() + "".join(set_commands(selected())))
+            records = selected()
+            nft(Path(os.environ["LAN_VPN_RULES"]).read_text())
+            # Tables were just recreated: dynamic sets/rules are gone,
+            # recreate infrastructure for countries in use, then fill
+            # all sets, then bring tunnels up (best effort, fail-closed
+            # via routeless tables when a tunnel cannot start).
+            ENSURED_DYNAMIC.clear()
+            for exit_id in sorted({r["exit"] for r in records.values() if r["enabled"]}):
+                if exit_id not in STATIC_IDS and not ensure_infra(exit_id):
+                    print(f"lan-vpn: load: infra for {exit_id} failed", file=sys.stderr)
+            nft("".join(set_commands(records)))
+            for exit_id in sorted({r["exit"] for r in records.values() if r["enabled"]}):
+                if exit_id not in STATIC_IDS:
+                    ensure_tunnel_up(exit_id)
     elif sys.argv[1] == "unload":
         with locked():
             nft("destroy table inet lan_vpn\ndestroy table bridge lan_vpn_dns\n")
     elif sys.argv[1] == "serve":
+        probe_sets()
         with UnixStreamServer("", Handler, bind_and_activate=False) as server:
             server.socket.close()
             server.socket = socket.socket(fileno=3)  # systemd socket activation

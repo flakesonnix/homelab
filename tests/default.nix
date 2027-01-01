@@ -364,7 +364,7 @@ let
   # Per-topic stub evals live in tests/builders/<topic>.nix and are
   # exposed as builders-<topic> checks below. Host-config asserts
   # (ollama/nom/mireo/tor-tail) stay in this aggregator.
-  inherit (import ./builders/_common.nix { inherit pkgs lib; })
+  inherit (import ./builders/_common.nix { inherit pkgs lib dotfilesLib; })
     nixosEval
     forceB
     ;
@@ -374,6 +374,7 @@ let
       lib
       self
       microvm
+      dotfilesLib
       ;
   };
   buildersIventoy = import ./builders/iventoy.nix {
@@ -406,8 +407,8 @@ let
       lib
       self
       microvm
-      ;
       nixhearth
+      ;
   };
   buildersHostkeysWait = import ./builders/hostkeys-wait.nix {
     inherit
@@ -431,8 +432,8 @@ let
       lib
       self
       microvm
-      ;
       nixhearth
+      ;
   };
   buildersMinecraft = import ./builders/minecraft.nix {
     inherit
@@ -456,8 +457,8 @@ let
       lib
       self
       microvm
-      ;
       nixhearth
+      ;
   };
   inherit (buildersTor) torRelayEnabled torRelayDisabled torRelayNoDir;
 
@@ -522,16 +523,21 @@ let
     "nfs-mountd"
     "jellyfin"
   ];
-  # Asterisk/voip are parked until the voice stack is back in prod; keep this
-  # pinned so a re-enable is deliberate (and updates both lists above).
-  checkMireoVoiceDisabled =
+  # Voice stack is live on mireo since 2026-12-31 (PBX + trunks + fax +
+  # phone WebUI/WebSIP); pin it so a silent disable is caught. Detail
+  # assertions (WebRTC transport, fax preloads, /ws proxy, DNS) live in
+  # tests/phone.nix.
+  checkMireoVoiceEnabled =
     forceB (
-      !mireoCfg.services.asteriskLocal.enable && !mireoCfg.services.voip.enable
-    ) "mireo: asteriskLocal and voip disabled"
-    && forceB (!mireoCfg.services.asterisk.enable) "mireo: nixpkgs asterisk service disabled"
+      mireoCfg.services.asteriskLocal.enable && mireoCfg.services.voip.enable
+    ) "mireo: asteriskLocal and voip enabled"
+    && forceB mireoCfg.services.asterisk.enable "mireo: nixpkgs asterisk service enabled"
     && forceB (
-      !(mireoCfg.systemd.services ? asterisk) && !(mireoCfg.systemd.services ? fax-poller)
-    ) "mireo: no asterisk/fax units";
+      (mireoCfg.systemd.services ? asterisk) && (mireoCfg.systemd.services ? fax-poller)
+    ) "mireo: asterisk/fax units present"
+    && forceB (
+      mireoCfg.services.phoneWebui.enable && (mireoCfg.systemd.services ? phone-webui)
+    ) "mireo: phone WebUI enabled with unit";
 
   # ---- tor-relay module unit tests (eval-time, no relay traffic) ----
   checkTorRelay =
@@ -723,6 +729,7 @@ let
     keygen-raw = buildersKeygen.checkKeygenRaw;
     voip = buildersVoip.checkVoip;
     asterisk-fax = buildersVoip.checkAsteriskFax;
+    asterisk-webrtc = buildersVoip.checkWebRtc;
     kuma = buildersKuma.checkKuma;
     mopidy = buildersMopidy.checkMopidy;
     minecraft = buildersMinecraft.checkMinecraft;
@@ -735,7 +742,7 @@ let
     microvm-secrets-shares = checkMicrovmSecretsShares;
     ollama = checkOllama;
     nom-aliases = checkNomAliases;
-    mireo-voice-disabled = checkMireoVoiceDisabled;
+    mireo-voice = checkMireoVoiceEnabled;
     mireo-optional-data = checkMireoOptionalData;
   };
 
@@ -854,7 +861,7 @@ in
     grep -q '"running": false' qmp.log
     touch "$out"
   '';
-  inherit (pythonChecks) minecraft-idle-unit musicbox-unit;
+  inherit (pythonChecks) minecraft-idle-unit musicbox-unit meow-unit;
   xmpp = import ./xmpp.nix { inherit pkgs lib self; };
   soju = import ./soju.nix { inherit pkgs lib self; };
   flaresolverr = import ./flaresolverr.nix { inherit pkgs self; };

@@ -94,7 +94,10 @@ assert
 assert
   host.sops.templates."communication/lldap-bind-password".path
   == "/run/secrets/rendered/communication/lldap-bind-password";
-assert !(host.sops.templates ? "communication/matrix-oidc-secret");
+assert host.sops.templates ? "communication/matrix-oidc-secret";
+assert
+  host.sops.templates."communication/matrix-oidc-secret".path
+  == "/run/secrets/rendered/communication/matrix-oidc-secret";
 assert builtins.elem 8008 (vm "communication").networking.firewall.allowedTCPPorts;
 assert !(builtins.elem 8448 (vm "communication").networking.firewall.allowedTCPPorts);
 assert !(builtins.elem 8008 host.networking.firewall.interfaces."tailscale0".allowedTCPPorts);
@@ -206,6 +209,10 @@ assert lib.elem "lexmark.home.arpa" dnsHosts."10.8.0.198";
 assert lib.elem "lexmark.intrnl.home.arpa" dnsHosts."10.8.0.198";
 assert !(dnsHosts ? "fd00:cafe:1::198");
 assert lib.elem "option:ntp-server,10.8.0.11" host.services.dnsmasq.settings.dhcp-option;
+# Boot race guard: dnsmasq binds br0 exclusively, so it must wait for the
+# device unit — otherwise "unknown interface br0" on every boot.
+assert lib.elem "sys-devices-virtual-net-br0.device" host.systemd.services.dnsmasq.bindsTo;
+assert lib.elem "sys-devices-virtual-net-br0.device" host.systemd.services.dnsmasq.after;
 assert (vm "ntp").services.chrony.enable;
 assert !host.services.mopidy.enable;
 assert !(vm "musicbox").services.music-assistant.enable;
@@ -251,13 +258,14 @@ assert !(builtins.elem 8095 (vm "musicbox").networking.firewall.allowedTCPPorts)
 assert lib.hasInfix "-s 10.8.0.1 --dport 8095" (vm "musicbox").networking.firewall.extraCommands;
 assert lib.hasInfix "10.8.0.35:8095"
   host.services.caddy.virtualHosts."https://music.home.arpa".extraConfig;
-# musicbox: optional LDAP again (ldap-guard) — LAN guest bypass, off-LAN
-# forward_auth mandatory, /ldap-login triggers the Basic challenge.
-assert lib.hasInfix "forward_auth 127.0.0.1:9099"
+# musicbox: SSO gateway (oauth2-proxy-sso-1 = admins,users set on
+# port 9092) — LAN guest bypass via loginBypassNetworks, off-LAN
+# Pocket-ID login mandatory (/sso/oauth2/sign_in).
+assert lib.hasInfix "forward_auth 127.0.0.1:9092"
   host.services.caddy.virtualHosts."https://music.home.arpa".extraConfig;
 assert lib.hasInfix "remote_ip 127.0.0.1 ::1 10.8.0.0/24 fd00:cafe:1::/64"
   host.services.caddy.virtualHosts."https://music.home.arpa".extraConfig;
-assert lib.hasInfix "/ldap-login"
+assert lib.hasInfix "/sso/oauth2/sign_in"
   host.services.caddy.virtualHosts."https://music.home.arpa".extraConfig;
 assert lib.hasInfix "redir https://music.home.arpa{uri} 308"
   host.services.caddy.virtualHosts."http://music.home.arpa".extraConfig;
@@ -320,22 +328,19 @@ assert host.microvm.vms.authdns.autostart;
 assert (vm "authdns").microvm.mem == 256;
 assert (vm "authdns").services.knot.enable;
 assert (vm "authdns").lucy.services.authdns.enable;
-assert lib.all (
-  d: lib.any (z: z.domain == d) (vm "authdns").lucy.services.authdns.zones
-)
-  [
-    "bici.casa"
-    "cuddles.jetzt"
-    "helianthus.jetzt"
-    "nix2twink.gay"
-    "radmobil.casa"
-    "mrtuxa.tech"
-    "gelbetasse.org"
-    "db210.org"
-  ];
+assert lib.all (d: lib.any (z: z.domain == d) (vm "authdns").lucy.services.authdns.zones) [
+  "bici.casa"
+  "cuddles.jetzt"
+  "helianthus.jetzt"
+  "nix2twink.gay"
+  "radmobil.casa"
+  "mrtuxa.tech"
+  "gelbetasse.org"
+  "db210.org"
+];
 assert
-  (lib.findFirst (z: z.domain == "gelbetasse.org") null (vm "authdns").lucy.services.authdns.zones).ttl
-  == 300;
+  (lib.findFirst (z: z.domain == "gelbetasse.org") null (vm "authdns").lucy.services.authdns.zones)
+  .ttl == 300;
 assert
   (lib.findFirst (z: z.domain == "bici.casa") null (vm "authdns").lucy.services.authdns.zones).expire
   == 2592000;
@@ -379,12 +384,13 @@ assert lib.all (name: lib.elem "enable-ksm.service" host.systemd.services."micro
 # pocket-id VM (512) added; lldap VM (384) retained for smolkitten
 # POSIX/SSSD only. Plus musicbox 512->1536 (deno OOM fix), plus
 # openclaw 2304 autostart again (2026-12-27), plus vaultwarden 512
-# (2026-12-28), plus authdns 256 (2026-12-31, authoritative DNS).
+# (2026-12-28), plus authdns 256 (2026-12-31, authoritative DNS),
+# plus mail 1024 autostart (Stalwart cutover, 2027-01-01).
 # Guards creep.
 assert (
   lib.foldl' (acc: n: acc + (vm n).microvm.mem) 0 (
     lib.attrNames (lib.filterAttrs (_: v: v.autostart) host.microvm.vms)
-  ) == 19456
+  ) == 20480
 );
 assert !(host.services.uptime-kuma-sync.monitors ? network-services);
 assert !lib.any (p: p ? name && lib.hasPrefix "gpu-switch" p.name) host.environment.systemPackages; # gpu-switch dropped with the gaming guests
@@ -398,18 +404,24 @@ assert lib.hasInfix "unix//run/lan-vpn.sock"
   host.services.caddy.virtualHosts."https://vpn.home.arpa".extraConfig;
 assert host.networking.wg-quick.interfaces.wg-lan.configFile == "/var/lib/mullvad-lan/wg.conf";
 assert
-  host.networking.wg-quick.interfaces.wg-lan-de.configFile == "/var/lib/mullvad-lan-de/wg.conf";
+  host.networking.wg-quick.interfaces.wg-lan-de-fra.configFile
+  == "/var/lib/mullvad-lan-de-fra/wg.conf"
+  && host.networking.wg-quick.interfaces.wg-lan-de-fra.autostart == false;
 assert
-  host.networking.wg-quick.interfaces.wg-lan-se.configFile == "/var/lib/mullvad-lan-se/wg.conf";
+  host.networking.wg-quick.interfaces.wg-lan-ch-zrh.configFile
+  == "/var/lib/mullvad-lan-ch-zrh/wg.conf"
+  && host.networking.wg-quick.interfaces.wg-lan-ch-zrh.autostart == false;
 assert
   lib.hasInfix "startswith" host.systemd.services.mullvad-lan-conf.script
   && lib.hasInfix "nl-ams-wg-" host.systemd.services.mullvad-lan-conf.script;
-assert lib.hasInfix "de-fra-wg-" host.systemd.services.mullvad-lan-de-conf.script;
+assert lib.hasInfix "de-fra-wg-" host.systemd.services.mullvad-lan-de-fra-conf.script;
 assert lib.hasInfix "se-sto-wg-001" host.systemd.services.mullvad-wg-conf.script;
 assert lib.elem "mullvad-lan-conf.service" host.systemd.services.wg-quick-wg-lan.partOf;
-assert lib.elem "mullvad-lan-de-conf.service" host.systemd.services.wg-quick-wg-lan-de.partOf;
+assert lib.elem "multi-user.target" host.systemd.services.mullvad-lan-de-fra-conf.wantedBy;
 assert host.systemd.services ? lan-vpn-dns-adguard && host.systemd.services ? lan-vpn-dns-strict;
-assert lib.hasInfix "wg-lan-de" host.systemd.services.lan-vpn.environment.LAN_VPN_EXITS;
+assert
+  lib.hasInfix "wg-lan-de-fra" host.systemd.services.lan-vpn.environment.LAN_VPN_EXITS
+  && lib.hasInfix "wg-lan-ch-zrh" host.systemd.services.lan-vpn.environment.LAN_VPN_EXITS;
 assert !host.networking.nftables.flushRuleset;
 # SSO migration: authelia-ldap service is gone; Pocket ID
 # (microvm.vms.pocket-id) is the OIDC issuer behind the oauth2-proxy gateway.
@@ -426,8 +438,10 @@ assert (vm "pocket-id").systemd.services ? pocket-id-data-setup;
 assert lib.hasInfix "chown -R pocket-id:pocket-id /var/lib/pocket-id/data"
   (vm "pocket-id").systemd.services.pocket-id-data-setup.script;
 assert lib.elem "pocket-id.service" (vm "pocket-id").systemd.services.pocket-id-data-setup.before;
-assert !(lib.any (name: lib.hasPrefix "oauth2-proxy" name) (lib.attrNames host.systemd.services));
-assert !(host.sops.secrets ? "sso/oauth2-proxy-client-secret");
+# SSO gateway re-enabled 2027-01-01: one oauth2-proxy instance per
+# distinct allowedGroups set (admins-only iventoy + admins,users rest).
+assert lib.any (name: lib.hasPrefix "oauth2-proxy-sso-" name) (lib.attrNames host.systemd.services);
+assert host.sops.secrets ? "sso/oauth2-proxy-client-secret";
 assert host.sops.secrets ? "pocket-id/static-api-key";
 assert host.sops.secrets ? "sso/users/lucy";
 assert host.sops.secrets."sso/users/lucy".key == "lldap/users/lucy";
@@ -438,19 +452,23 @@ assert
   !lib.hasInfix "410" host.services.caddy.virtualHosts."https://pocket-id.home.arpa".extraConfig;
 assert lib.hasInfix "reverse_proxy 10.8.0.13:1411"
   host.services.caddy.virtualHosts."http://id.helianthus.jetzt".extraConfig;
-# Former gateway hosts (SSO retired; protectedHosts kept inert above).
+# Gateway hosts (SSO re-enabled 2027-01-01; paperless stays out for
+# its API-token clients).
 assert host.lucy.services.sso.protectedHosts ? "jellyfin.home.arpa";
+assert !(host.lucy.services.sso.protectedHosts ? "paperless.home.arpa");
 assert host.lucy.services.sso.protectedHosts ? "media.home.arpa";
 assert host.lucy.services.sso.protectedHosts ? "hydra.home.arpa";
 # Jellyfin: host service on mireo since 2026-12-24 (retired microVM at .10).
 assert host.services.jellyfin.enable;
 assert !(host.microvm.vms ? jellyfin);
 assert !(import ../hosts/mireo/vm-ips.nix ? jellyfin);
-assert lib.hasInfix "reverse_proxy 127.0.0.1:8096"
+assert lib.hasInfix "redir https://jellyfin.home.arpa{uri} 308"
   host.services.caddy.virtualHosts."http://jellyfin.home.arpa".extraConfig;
-assert lib.hasInfix "reverse_proxy 127.0.0.1:8096"
+assert lib.hasInfix "reverse_proxy http://127.0.0.1:8096"
   host.services.caddy.virtualHosts."https://jellyfin.home.arpa".extraConfig;
-assert lib.hasInfix "reverse_proxy 127.0.0.1:8096"
+assert lib.hasInfix "/sso/oauth2/auth"
+  host.services.caddy.virtualHosts."https://jellyfin.home.arpa".extraConfig;
+assert lib.hasInfix "redir https://media.home.arpa{uri} 308"
   host.services.caddy.virtualHosts."http://media.home.arpa".extraConfig;
 assert host.services.uptime-kuma-sync.monitors.jellyfin.target == "http://10.8.0.1:8096/";
 assert host.systemd.services.jellyfin.unitConfig.ConditionPathIsMountPoint == "/data";
@@ -696,6 +714,16 @@ assert host.sops.secrets ? "mullvad/account";
 assert !(host.systemd.services.mullvad-wg-conf.unitConfig ? ConditionPathIsMountPoint);
 assert lib.elem "mullvad-wg-conf.service" host.systemd.services."microvm@nixarr".requires;
 assert lib.hasInfix "api.mullvad.net/wg" host.systemd.services.mullvad-wg-conf.script;
+# The provisioners run inside switch-to-configuration: their curls must
+# be time-bounded and the units killed after a hard deadline, or a hung
+# Mullvad API (HTTP 429 hang, 2027-01-01) stalls activation forever and
+# deploy-rs confirmation times out mid-switch.
+assert
+  lib.hasInfix "--max-time 30" host.systemd.services.mullvad-wg-conf.script
+  && lib.hasInfix "--retry-max-time" host.systemd.services.mullvad-wg-conf.script
+  && lib.hasInfix "--max-time 30" host.systemd.services.mullvad-lan-de-conf.script
+  && (host.systemd.services.mullvad-wg-conf.serviceConfig.TimeoutStartSec or "") == "120s"
+  && (host.systemd.services.mullvad-lan-de-conf.serviceConfig.TimeoutStartSec or "") == "120s";
 assert lib.any (
   s: s.source == "/var/lib/microvms/nixarr/wg" && s.mountPoint == "/run/secrets/nixarr" && s.readOnly
 ) (vm "nixarr").microvm.shares;
@@ -721,16 +749,28 @@ assert host.services.caddy.virtualHosts ? "https://sso.home.arpa";
 assert host.environment.etc ? "homelab-portal/index.html";
 assert host.services.caddy.virtualHosts ? "https://uptime-kuma.home.arpa";
 
-# SSO gateway retired 2026-12-23 (Pocket-ID OIDC 410): no oauth2-proxy,
-# apps use native/LDAP logins (Grafana via LLDAP, Kuma local re-enabled).
-assert !host.lucy.services.sso.enable;
+# SSO gateway + native OIDC re-enabled 2027-01-01 (Pocket ID):
+# oauth2-proxy in front of gateway hosts; Grafana/Mastodon/Matrix
+# native OIDC; LLDAP stays for protocol logins (smolkitten/RADIUS/XMPP).
+assert host.lucy.services.sso.enable;
 assert !(host.services.authelia.instances ? ldap);
 assert !(host.systemd.services ? authelia-ldap);
-assert !(lib.any (name: lib.hasPrefix "oauth2-proxy" name) (lib.attrNames host.systemd.services));
-assert !(host.sops.secrets ? "sso/oauth2-proxy-client-secret");
-assert !(host.sops.secrets ? "grafana/oidc-client-secret");
+assert lib.any (name: lib.hasPrefix "oauth2-proxy-sso-" name) (lib.attrNames host.systemd.services);
+assert host.sops.secrets ? "sso/oauth2-proxy-client-secret";
+assert host.sops.secrets ? "grafana/oidc-client-secret";
 assert host.sops.templates ? "grafana/ldap-config";
-assert !((vm "grafana").services.grafana.settings ? "auth.generic_oauth");
+assert host.sops.templates ? "grafana/oidc-client-secret";
+assert (vm "grafana").services.grafana.settings."auth.generic_oauth".enabled;
+assert (vm "grafana").services.grafana.settings."auth.generic_oauth".client_id == "grafana";
+# Mastodon native OIDC (client `cuddles`); secret via rendered env file.
+assert host.services.mastodon.extraConfig.OIDC_ENABLED == "true";
+assert host.services.mastodon.extraConfig.OIDC_CLIENT_ID == "cuddles";
+assert host.sops.secrets ? "mastodon/oidc-client-secret";
+assert host.sops.templates ? "mastodon/oidc-env";
+# Matrix/Synapse native OIDC (client `matrix`) alongside LLDAP provider.
+assert host.sops.secrets ? "matrix/oidc-client-secret";
+assert lib.any (p: p.idp_id == "pocketid")
+  (vm "communication").services.matrix-synapse.settings.oidc_providers;
 assert (vm "grafana").services.grafana.settings."auth.ldap".enabled;
 assert
   (vm "grafana").services.grafana.settings.auth.login_maximum_inactive_lifetime_duration == "30d";

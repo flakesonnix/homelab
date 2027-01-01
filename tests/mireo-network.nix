@@ -19,13 +19,24 @@ in
 # (X550 ports likewise enp3s0f0/f1 vs enp2s0f0/f1). Matching by name
 # silently dropped WAN static IPv4, LAN bridge ports and NAT
 # masquerade on 2026-12-25 when the card dropped off the bus, so the
-# WAN/LAN units match by MAC and NAT covers both WAN names (br0
-# itself matches by its stable netdev name; PD uses :self/:auto).
+# WAN/LAN units match by MAC and .link files pin stable names by MAC
+# (wan0/lan0/lan1/lan2) for the name-based consumers (NAT, firewall,
+# fritzbox serving). br0 itself matches by its stable netdev name;
+# PD uses :self/:auto.
 assert lib.assertMsg (
   (wan.matchConfig.MACAddress or "") == "90:de:80:b7:77:97"
   && !(wan.matchConfig ? Name)
   && lib.elem "192.168.178.25/24" (wan.address or [ ])
 ) "mireo: 10-wan must match the RTL8125 by MAC and keep static 192.168.178.25/24";
+assert lib.assertMsg
+  (
+    (cfg.systemd.network.links."10-wan".matchConfig.MACAddress or "") == "90:de:80:b7:77:97"
+    && (cfg.systemd.network.links."10-wan".linkConfig.Name or "") == "wan0"
+    && (cfg.systemd.network.links."20-lan-onboard".linkConfig.Name or "") == "lan0"
+    && (cfg.systemd.network.links."21-lan-x550-f0".linkConfig.Name or "") == "lan1"
+    && (cfg.systemd.network.links."22-lan-x550-f1".linkConfig.Name or "") == "lan2"
+  )
+  "mireo: .link files must pin wan0/lan0/lan1/lan2 by MAC (stable names for nftables/firewall/serving)";
 assert lib.assertMsg
   (
     (onboard.matchConfig.MACAddress or "") == "4c:ed:fb:3c:aa:88"
@@ -36,12 +47,26 @@ assert lib.assertMsg
     && x550f1.networkConfig.Bridge == "br0"
   )
   "mireo: LAN ports must match onboard + X550 NICs by MAC and join br0 (AP515 Freifunk leg switches inside the AP, no mireo VLAN patch)";
-assert lib.assertMsg (
-  cfg.networking.nat.enable == false
-  && toString (cfg.boot.kernel.sysctl."net.ipv4.ip_forward" or "") == "1"
-  && lib.hasInfix ''iifname "br0" oifname { "enp3s0", "enp4s0" } masquerade'' natLan
-  && lib.hasInfix ''oifname { "enp3s0", "enp4s0" } ip6 saddr fd00:cafe:1::/64 masquerade'' nat66
-) "mireo: NAT must be nftables nat-lan/nat66 covering both WAN names, ipv4 forwarding on";
+assert lib.assertMsg
+  (
+    cfg.networking.nat.enable == false
+    && toString (cfg.boot.kernel.sysctl."net.ipv4.ip_forward" or "") == "1"
+    && lib.hasInfix ''iifname "br0" oifname { "wan0", "enp3s0", "enp4s0" } masquerade'' natLan
+    && lib.hasInfix ''oifname { "wan0", "enp3s0", "enp4s0" } ip6 saddr fd00:cafe:1::/64 masquerade'' nat66
+  )
+  "mireo: NAT must be nftables nat-lan/nat66 on wan0 + pre-reboot enp3s0/enp4s0 (.link rename applies only at boot), ipv4 forwarding on";
+assert lib.assertMsg
+  (
+    lib.hasInfix
+      ''iifname { "wan0", "enp3s0", "enp4s0" } ip saddr 192.168.178.1 udp dport 10000-65535 accept''
+      (cfg.networking.firewall.extraInputRules or "")
+    && lib.all (i: lib.elem i (cfg.lucy.services.fritzbox.serveInterfaces or [ ])) [
+      "wan0"
+      "enp3s0"
+      "enp4s0"
+    ]
+  )
+  "mireo: FritzBox RTP input + TR-064 file serving must match wan0 and pre-reboot enp3s0/enp4s0 (.link rename applies only at boot)";
 assert lib.assertMsg (
   (wan.dhcpPrefixDelegationConfig.UplinkInterface or "") == ":self"
   && !((br0.dhcpPrefixDelegationConfig or { }) ? UplinkInterface)

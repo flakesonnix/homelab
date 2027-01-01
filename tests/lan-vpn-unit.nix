@@ -17,10 +17,16 @@ pkgs.runCommand "lan-vpn-unit"
     export LAN_VPN_WG=/nonexistent-wg
     export LAN_VPN_IP=/nonexistent-ip
     export LAN_VPN_LEASES=$(mktemp)
-    export LAN_VPN_EXITS='[{"id":"nl","label":"Niederlande","city":"Amsterdam","flag":"NL","iface":"wg-lan","default":true},{"id":"de","label":"Deutschland","city":"Frankfurt","flag":"DE","iface":"wg-lan-de","default":false}]'
+    export LAN_VPN_EXITS="[{\"id\":\"nl\",\"label\":\"Niederlande\",\"city\":\"Amsterdam\",\"flag\":\"NL\",\"iface\":\"wg-lan\",\"dir\":\"/var/lib/mullvad-lan\",\"table\":808,\"mark\":\"0x01000000\",\"static\":true,\"default\":true},{\"id\":\"de-fra\",\"label\":\"Deutschland\",\"city\":\"Frankfurt\",\"flag\":\"DE\",\"iface\":\"wg-lan-de-fra\",\"dir\":\"$STATE_DIRECTORY/tunnels/de-fra\",\"table\":822,\"mark\":\"0x03000000\",\"static\":false,\"default\":false}]"
     export LAN_VPN_BLOCKERS='[{"id":"none","label":"Keine Blocker","desc":"x","port":5354},{"id":"adguard","label":"Standard","desc":"y","port":5355},{"id":"strict","label":"Strikt","desc":"z","port":5356}]'
     printf '1700003600 02:00:00:00:00:02 10.8.0.2 handy *\n' > "$LAN_VPN_LEASES"
     printf '02:00:00:00:00:09\n' > "$STATE_DIRECTORY/devices"
+    # Dynamic-country tunnel: provisioned-looking config + wg-quick stub.
+    mkdir -p "$STATE_DIRECTORY/tunnels/de-fra"
+    printf 'stub\n' > "$STATE_DIRECTORY/tunnels/de-fra/wg.conf"
+    printf '#!/bin/sh\nexit 0\n' > "$STATE_DIRECTORY/wg-quick-stub"
+    chmod +x "$STATE_DIRECTORY/wg-quick-stub"
+    export LAN_VPN_WG_QUICK="$STATE_DIRECTORY/wg-quick-stub"
 
     python3 - "$STATE_DIRECTORY/smoke.sock" <<'PYEOF' &
     import importlib.util, sys
@@ -43,16 +49,17 @@ pkgs.runCommand "lan-vpn-unit"
     curl -fs --unix-socket "$sock" http://localhost/ | grep -q "LAN-VPN"
     curl -fs --unix-socket "$sock" http://localhost/ | grep -q "02:00:00:00:00:09"
 
-    # Admin (local socket) switches a device to DE + strict via form POST.
+    # Admin (local socket) switches a device to DE-FRA (dynamic country)
+    # + strict via form POST; infra + on-demand wg-quick run through stubs.
     code=$(curl -fs --unix-socket "$sock" -o /dev/null -w '%{http_code}' \
       -H 'Origin: https://vpn.home.arpa' \
       --data mac=02:00:00:00:00:02 --data mode=on \
-      --data exit=de --data blocker=strict --data label=Handy http://localhost/)
+      --data exit=de-fra --data blocker=strict --data label=Handy http://localhost/)
     test "$code" = 303
 
     curl -fs --unix-socket "$sock" http://localhost/api/state > state.json
     grep -q '"mac": "02:00:00:00:00:02"' state.json
-    grep -q '"exit": "de"' state.json
+    grep -q '"exit": "de-fra"' state.json
     grep -q '"blocker": "strict"' state.json
     grep -q '"label": "Handy"' state.json
     grep -q '"vpn": true' state.json

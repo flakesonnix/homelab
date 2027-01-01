@@ -1,59 +1,79 @@
 { pkgs, ... }: {
-  # --- Voice stack (Asterisk PJSIP + services.voip abstraction) ---
-  # DISABLED for now: not used in prod, and building Asterisk from source
-  # (incl. spandsp for fax) blocks the mireo deploy for many minutes.
-  # The full config below is kept so re-enabling is a one-line flip of both
-  # `enable` flags. Secrets: only sops KEY NAMES are referenced here;
+  # --- Voice stack (Asterisk PJSIP + services.voip + phone WebUI) ---
+  # Enabled 2026-12-31: the full PBX (SIP phones + Eventphone trunks +
+  # fax in/out + browser WebSIP via https://phone.home.arpa). First
+  # deploy builds Asterisk+spandsp from source once (cached afterwards);
+  # `systemctl restart asterisk` once after the package swap so the fax
+  # modules load. Secrets: only sops KEY NAMES are referenced here;
   # passwords live encrypted in hosts/mireo/secrets.yaml and decrypted in
   # /run/secrets (tmpfs, never in the Nix store). See the secrets page in hosts/mireo/wiki-pages/.
   # No firewall changes: br0 is trusted, SIP/RTP are outbound-initiated.
+  # Fax spools live on the rootfs (/var/lib/asterisk/fax): /data is
+  # offline (hosts/mireo/optional-data.nix excludes its tmpfiles), so
+  # /data/fax would never be created and ReceiveFAX would fail.
   services.asteriskLocal = {
-    enable = false;
+    enable = true;
     secrets.enable = true; # sops-template rendering (passwords stay out of the store)
 
     # Local SIP phones (softphones/IP phones register here, then dial
     # 999 = local test, 0310 = EPVPN announcement via trunk, 100 = hello-world).
     # Passwords live in hosts/mireo/secrets.yaml (asterisk.phones.<name>).
-    openFirewall = false; # NOTE: Easybell RTP needs 20000-50000, see module TODO
+    openFirewall = false; # NOTE: Easybell RTP range mismatch (20000-50000 vs module 10000-20000), see NETWORKING TODO in modules/nixos/voip.nix
     phones.lucy = {
       extension = "1001";
       passwordSecret = "asterisk/phones/lucy";
+      # Browser softphone (WebSIP tab in the phone WebUI) plus any
+      # WebRTC-capable client on this account.
+      webRtc = true;
     };
     extraExtensions = "";
-    # Fax scaffold: res_fax package + T.38 + [fax-in] + poller. Fax number
-    # is the 2nd EPVPN extension (6983, see eventphone-fax client below);
-    # Easybell later adds PSTN send/receive via faxDids + callerId there.
+    # Fax: res_fax package + T.38 + [fax-in] + poller. Inbound fax route
+    # is the 2nd EPVPN extension (6983, see eventphone-fax client below).
+    # The Easybell DID is voice (inboundExtension=lucy); outbound fax
+    # goes via the easybell-main trunk below. A separate Easybell fax
+    # DID (faxDids + easybell-fax client) can be added later without
+    # touching the dialplan shape.
     # NOTE: package swap + dialplan need `systemctl restart asterisk` once.
     fax = {
       enable = true;
-      inboxDir = "/data/fax/inbox";
+      inboxDir = "/var/lib/asterisk/fax/inbox";
     };
     faxSend = {
       enable = true;
-      outboxDir = "/data/fax/outbox";
-      queuedDir = "/data/fax/queued";
-      # EPVPN trunk (hairpin tests to own numbers work; no PSTN dial-out).
-      trunk = "eventphone-fax";
-      registrar = "hg.eventphone.de";
-      callerId = "6983"; # own fax extension
+      outboxDir = "/var/lib/asterisk/fax/outbox";
+      queuedDir = "/var/lib/asterisk/fax/queued";
+      # Easybell trunk (PSTN outbound fax). Same DID as voice for now
+      # (single portal line); switch trunk+callerId to an easybell-fax
+      # client when a separate fax DID exists.
+      trunk = "easybell-main";
+      registrar = "voip.easybell.de";
+      callerId = "493081454110"; # own Easybell number (voice DID)
     };
   };
 
   # Password rotation: update sops, then
   #   systemctl restart voip-render-trunks && asterisk -rx 'core reload'
   services.voip = {
-    enable = false; # follows asteriskLocal; see note above
+    enable = true;
     localTest.enable = true; # dial 999 from any internal phone
-    # clients.easybell-main = {
-    #   provider = "easybell";
-    #   username = "K12345678"; # from the Easybell customer portal
-    #   # sops-nix decrypts hosts/mireo/secrets.yaml to this tmpfs path:
-    #   passwordFile = "/run/secrets/voip/easybell-main";
-    #   did = "00493012345"; # Stammnummer, E.164 without '+'
-    #   contactUser = "493012345000"; # head number (Zentrale); falls back to did
-    #   inboundExtension = "999"; # local target for inbound calls
-    #   displayName = "Homelab"; # needs CLIP No Screening in my.easybell
-    # };
+    # Easybell SIP-Trunk/VoIP (portal 2026-12-31): username = number
+    # itself (00-prefix), registrar voip.easybell.de. Password in
+    # sops voip/easybell-main (verified against portal value).
+    clients.easybell-main = {
+      provider = "easybell";
+      username = "00493081454110";
+      passwordFile = "/run/secrets/voip/easybell-main";
+      did = "00493081454110"; # Stammnummer E.164 without '+'
+      contactUser = "493081454110"; # Hauptnummer ohne 00; falls inbound routing fails, use the portal "Zentrale" form (...000 suffix)
+      inboundExtension = "lucy"; # PJSIP endpoint (ext 1001)
+      # Outbound PSTN from internal phones. Patterns require >=9
+      # digits (national) so short EPVPN specials (0310, 09xx) keep
+      # matching the eventphone trunk (pattern specificity + length).
+      localPatterns = [
+        "_00."
+        "_0[1-9]XXXXXX."
+      ];
+    };
     # Eventphone (per-event account from Guru3; transport UDP).
     # NOTE: event SIP has no dial-out — inbound + internal only.
     clients.eventphone = {
@@ -84,9 +104,15 @@
       faxDids = [ "6983" ];
     };
   };
-  # sops.secrets."voip/easybell-main" = {};
+  sops.secrets."voip/easybell-main" = { };
   sops.secrets."voip/eventphone" = { };
   sops.secrets."voip/eventphone-fax" = { };
+
+  # --- Phone WebUI + WebSIP (modules/nixos/phone-webui.nix) ---
+  # Loopback :8912 behind Caddy + ldap-guard at https://phone.home.arpa
+  # (settings.nix; /ws goes straight to Asterisk, SIP-auth protected).
+  # Fax spool dirs follow asteriskLocal.fax/faxSend above by default.
+  services.phoneWebui.enable = true;
 
   # --- Minecraft server (Paper + Geyser, manual ~/mcserver dir) ---
   # Only the SERVICE is declarative (modules/nixos/minecraft.nix): the unit
@@ -297,7 +323,24 @@
     # No SSO gateway anymore: Kuma's local login is the browser auth
     # (the technical API account above remains for reconciliation).
     disableLocalAuth = false;
+    # Grouping/defaults the nixhearth module no longer bakes in:
+    # monitors without an explicit group/dnsServer land here, and
+    # status-page groups are ordered as listed.
+    defaultGroup = "Homelab";
+    groupOrder = [
+      "Homelab"
+      "Platform"
+      "Apps"
+      "Internet"
+      "Remote"
+    ];
+    defaultDnsServer = "10.8.0.1";
+    afterUnits = [ "microvm@uptime-kuma.service" ];
     statusPage.enable = true; # /status/homelab, public via status.helianthus.jetzt
+    statusPage.slug = "homelab";
+    statusPage.title = "Homelab Status";
+    statusPage.description = "Self-hosted homelab on mireo: network, identity, apps and internet uplinks. Declarative via Nix.";
+    statusPage.footerText = "Homelab / mireo / declarative via Nix";
     # Groups: Homelab (host/network) / Platform (identity, management,
     # observability, devops) / Apps (user-facing) / Internet / Remote.
     # Retired/sleeping guests (nanobot sleep mode, deleted stub VMs)
@@ -456,6 +499,15 @@
         group = "Apps";
         tags.role = "media";
       };
+      # Phone PBX WebUI (loopback :8912 behind Caddy + ldap-guard):
+      # probe the HTTPS vhost (401 without Basic auth still proves the
+      # whole chain Asterisk WebUI -> Caddy is answering).
+      phone = {
+        type = "http";
+        target = "https://phone.home.arpa/";
+        group = "Apps";
+        tags.role = "telephony";
+      };
       cups = {
         type = "http";
         target = "http://10.8.0.6:631/";
@@ -551,9 +603,14 @@
   sops.secrets."lldap/admin-password" = { };
   sops.secrets."lldap/users/lucy" = { };
   sops.secrets."lldap/users/test" = { };
-  # SSO/OIDC secrets (gateway retired 2026-12-23; grafana/mastodon
-  # oidc-client-secret decls removed, keys remain unused in the file).
+  # SSO/OIDC secrets (gateway + native OIDC clients re-enabled
+  # 2027-01-01; Pocket-ID client secrets rotated via API, values in
+  # hosts/mireo/secrets.yaml).
+  sops.secrets."sso/oauth2-proxy-client-secret" = { };
   sops.secrets."pocket-id/static-api-key" = { };
+  # Native-OIDC client secrets (clients created in Pocket ID).
+  sops.secrets."grafana/oidc-client-secret" = { };
+  sops.secrets."mastodon/oidc-client-secret" = { };
   # Vaultwarden guest ADMIN_TOKEN (argon2id hash migrated from the
   # gelbetasse Docker compose); rendered into the guest via the
   # vaultwarden-secrets share (hosts/mireo/vaultwarden-microvm.nix).
@@ -564,14 +621,17 @@
   sops.secrets."sso/users/test" = {
     key = "lldap/users/test";
   };
-  # SSO gateway retired 2026-12-23 (Pocket-ID OIDC 410): no oauth2-proxy
-  # in front of the UIs; each app uses its own login (LDAP or local).
-  # Gateway hostnames keep resolving to Caddy via dnsmasq host-records
-  # from sso-web.nix; settings.nix serves them as plain reverse proxies.
+  # SSO gateway re-enabled 2027-01-01 (Pocket ID + oauth2-proxy):
+  # browser UIs without native OIDC sit behind Caddy forward-auth;
+  # apps with native OIDC (Grafana, Mastodon, Matrix) talk to Pocket ID
+  # directly. Paperless stays out: its API-token clients have no
+  # browser session (ldap-guard vhost with @apitoken bypass in
+  # settings.nix).
   lucy.services.sso = {
-    enable = false;
-    # Inert while disabled; kept as documentation of the former groups.
-    protectedHosts = (import ../../network/sso-web.nix).gateway;
+    enable = true;
+    protectedHosts = builtins.removeAttrs (import ../../network/sso-web.nix).gateway [
+      "paperless.home.arpa"
+    ];
   };
 
   # LDAP basic-auth guard for nanobot + musicbox (Caddy forward_auth on
@@ -603,8 +663,8 @@
   #
   # VPS steps (outside this repo):
   #   cuddles.jetzt  -> <mireo tailnet IP>:80   (Host header unchanged)
-  # Local password login only (Pocket-ID OIDC retired 2026-12-23, HTTP
-  # 410). After the first local login, promote the account with:
+  # Pocket-ID OIDC re-enabled 2027-01-01 (client `cuddles`); local
+  # password stays as break-glass. After the first local login, promote:
   #   mastodon-tootctl accounts modify <user> --role Owner
   # (set/rotate the local password via mastodon-tootctl accounts first).
   lucy.tailscale = {
@@ -647,6 +707,9 @@
   lucy.services.ap515 = {
     enable = true;
     ipAddress = "10.8.0.141";
+    # sops key names (nixhearth module requires them explicitly).
+    adminPasswordSopsKey = "radius/ap515-admin-pw";
+    radiusSopsKey = "radius/ap515-secret";
     radiusServer = {
       name = "nix2twink-radius";
       host = "10.8.0.37";
@@ -796,7 +859,7 @@
 
   services.mastodon = {
     enable = true;
-    # Glitch Edition package (OIDC retired 2026-12-23; local login).
+    # Glitch Edition package (native Pocket-ID OIDC since 2027-01-01).
     package = pkgs.mastodon-glitch;
     localDomain = "cuddles.jetzt";
     configureNginx = false; # Caddy on mireo owns :80; VPS terminates TLS
@@ -806,12 +869,19 @@
     webThreads = 5;
     streamingProcesses = 1;
     smtp.fromAddress = "mastodon@cuddles.jetzt";
+    # OIDC_CLIENT_SECRET via sops-rendered env file (template in
+    # modules/nixos/mastodon.nix); never in the Nix store.
+    extraEnvFiles = [ "/run/secrets/rendered/mastodon/oidc-env" ];
     extraConfig = {
       BIND = "0.0.0.0";
       # Glitch Edition: 10k chars instead of Mastodon's 500/5000 default.
       MAX_TOOT_CHARS = "10000";
-      # Pocket-ID OIDC retired (410): local password login only.
-      OMNIAUTH_ONLY = "false";
+      # SSO via Pocket ID OIDC (client `cuddles`, callback
+      # https://cuddles.jetzt/auth/auth/openid_connect/callback).
+      OIDC_ENABLED = "true";
+      OIDC_CLIENT_ID = "cuddles";
+      ONE_CLICK_SSO_LOGIN = "true";
+      OMNIAUTH_ONLY = "false"; # local password form stays as break-glass
       SINGLE_USER_MODE = "true"; # no public signups
     };
   };
@@ -862,19 +932,3 @@
   # Attic binary cache token secret (artifacts VM, environmentFile).
   sops.secrets."artifacts/attic-env" = { };
 }
-    # Grouping/defaults the nixhearth module no longer bakes in:
-    # monitors without an explicit group/dnsServer land here, and
-    # status-page groups are ordered as listed.
-    defaultGroup = "Homelab";
-    groupOrder = [
-      "Homelab"
-      "Platform"
-      "Apps"
-      "Internet"
-      "Remote"
-    ];
-    defaultDnsServer = "10.8.0.1";
-    afterUnits = [ "microvm@uptime-kuma.service" ];
-    # sops key names (nixhearth module requires them explicitly).
-    adminPasswordSopsKey = "radius/ap515-admin-pw";
-    radiusSopsKey = "radius/ap515-secret";
