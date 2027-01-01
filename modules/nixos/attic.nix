@@ -9,13 +9,16 @@ let
 in
 {
   options.lucy.services.attic = {
-    enable = lib.mkOption {
-      type = lib.types.bool;
-      default = false;
+    enable = lib.mkEnableOption "Attic binary cache server";
+    port = lib.mkOption {
+      type = lib.types.port;
+      default = 80;
+      description = "Port atticd listens on (firewall opens the same port).";
     };
     dataDir = lib.mkOption {
       type = lib.types.path;
       default = "/data/attic";
+      description = "Directory holding atticd's database and stored cache objects.";
     };
   };
 
@@ -26,7 +29,7 @@ in
       group = "attic";
       environmentFile = "/run/attic-secrets/server.env";
       settings = {
-        listen = "0.0.0.0:80";
+        listen = "0.0.0.0:${toString cfg.port}";
         database.url = "sqlite://${cfg.dataDir}/server.db?mode=rwc";
         storage = {
           type = "local";
@@ -34,7 +37,7 @@ in
         };
       };
     };
-    networking.firewall.allowedTCPPorts = [ 80 ];
+    networking.firewall.allowedTCPPorts = [ cfg.port ];
     users.users.attic = {
       isSystemUser = true;
       group = "attic";

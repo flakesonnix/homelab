@@ -38,6 +38,17 @@ Fixed / Security. Empty sections are deleted, not left behind.
 
 <!-- New changes go here, newest first. -->
 
+### Changed
+
+- Plain-Nix/DAU cleanup pilot for `ntfy`, `attic`, `rustdesk`,
+  `apt-cache` and `paperless` modules: `enable` now via
+  `lib.mkEnableOption` (with description), descriptions on all
+  options, `ntfy.port`/`attic.port` (default 80) drive both the
+  listen address and the firewall instead of duplicated literals,
+  and `rustdesk.relayHost` (default `10.8.0.25`) replaces the
+  hardcoded relay IP. Defaults unchanged — no host config changes
+  needed.
+
 ### Fixed
 
 - `hosts/mireo/authdns-microvm.nix`: `{ ... }:` → `_:` so `statix check`
