@@ -48,6 +48,10 @@ Fixed / Security. Empty sections are deleted, not left behind.
   and `rustdesk.relayHost` (default `10.8.0.25`) replaces the
   hardcoded relay IP. Defaults unchanged — no host config changes
   needed.
+- Same pilot pattern for `registry` and `mopidy`: `mkEnableOption`
+  with descriptions, and `mopidy.mpdHost`/`mopidy.mpdPort`
+  (defaults `10.8.0.1`/`6600`) replace the duplicated literals in
+  the MPD settings and firewall rule.
 
 ### Fixed
 
