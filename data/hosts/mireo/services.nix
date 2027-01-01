@@ -1,59 +1,79 @@
 { pkgs, ... }: {
-  # --- Voice stack (Asterisk PJSIP + services.voip abstraction) ---
-  # DISABLED for now: not used in prod, and building Asterisk from source
-  # (incl. spandsp for fax) blocks the mireo deploy for many minutes.
-  # The full config below is kept so re-enabling is a one-line flip of both
-  # `enable` flags. Secrets: only sops KEY NAMES are referenced here;
+  # --- Voice stack (Asterisk PJSIP + services.voip + phone WebUI) ---
+  # Enabled 2026-12-31: the full PBX (SIP phones + Eventphone trunks +
+  # fax in/out + browser WebSIP via https://phone.home.arpa). First
+  # deploy builds Asterisk+spandsp from source once (cached afterwards);
+  # `systemctl restart asterisk` once after the package swap so the fax
+  # modules load. Secrets: only sops KEY NAMES are referenced here;
   # passwords live encrypted in hosts/mireo/secrets.yaml and decrypted in
   # /run/secrets (tmpfs, never in the Nix store). See the secrets page in hosts/mireo/wiki-pages/.
   # No firewall changes: br0 is trusted, SIP/RTP are outbound-initiated.
+  # Fax spools live on the rootfs (/var/lib/asterisk/fax): /data is
+  # offline (hosts/mireo/optional-data.nix excludes its tmpfiles), so
+  # /data/fax would never be created and ReceiveFAX would fail.
   services.asteriskLocal = {
-    enable = false;
+    enable = true;
     secrets.enable = true; # sops-template rendering (passwords stay out of the store)
 
     # Local SIP phones (softphones/IP phones register here, then dial
     # 999 = local test, 0310 = EPVPN announcement via trunk, 100 = hello-world).
     # Passwords live in hosts/mireo/secrets.yaml (asterisk.phones.<name>).
-    openFirewall = false; # NOTE: Easybell RTP needs 20000-50000, see module TODO
+    openFirewall = false; # NOTE: Easybell RTP range mismatch (20000-50000 vs module 10000-20000), see NETWORKING TODO in modules/nixos/voip.nix
     phones.lucy = {
       extension = "1001";
       passwordSecret = "asterisk/phones/lucy";
+      # Browser softphone (WebSIP tab in the phone WebUI) plus any
+      # WebRTC-capable client on this account.
+      webRtc = true;
     };
     extraExtensions = "";
-    # Fax scaffold: res_fax package + T.38 + [fax-in] + poller. Fax number
-    # is the 2nd EPVPN extension (6983, see eventphone-fax client below);
-    # Easybell later adds PSTN send/receive via faxDids + callerId there.
+    # Fax: res_fax package + T.38 + [fax-in] + poller. Inbound fax route
+    # is the 2nd EPVPN extension (6983, see eventphone-fax client below).
+    # The Easybell DID is voice (inboundExtension=lucy); outbound fax
+    # goes via the easybell-main trunk below. A separate Easybell fax
+    # DID (faxDids + easybell-fax client) can be added later without
+    # touching the dialplan shape.
     # NOTE: package swap + dialplan need `systemctl restart asterisk` once.
     fax = {
       enable = true;
-      inboxDir = "/data/fax/inbox";
+      inboxDir = "/var/lib/asterisk/fax/inbox";
     };
     faxSend = {
       enable = true;
-      outboxDir = "/data/fax/outbox";
-      queuedDir = "/data/fax/queued";
-      # EPVPN trunk (hairpin tests to own numbers work; no PSTN dial-out).
-      trunk = "eventphone-fax";
-      registrar = "hg.eventphone.de";
-      callerId = "6983"; # own fax extension
+      outboxDir = "/var/lib/asterisk/fax/outbox";
+      queuedDir = "/var/lib/asterisk/fax/queued";
+      # Easybell trunk (PSTN outbound fax). Same DID as voice for now
+      # (single portal line); switch trunk+callerId to an easybell-fax
+      # client when a separate fax DID exists.
+      trunk = "easybell-main";
+      registrar = "voip.easybell.de";
+      callerId = "493081454110"; # own Easybell number (voice DID)
     };
   };
 
   # Password rotation: update sops, then
   #   systemctl restart voip-render-trunks && asterisk -rx 'core reload'
   services.voip = {
-    enable = false; # follows asteriskLocal; see note above
+    enable = true;
     localTest.enable = true; # dial 999 from any internal phone
-    # clients.easybell-main = {
-    #   provider = "easybell";
-    #   username = "K12345678"; # from the Easybell customer portal
-    #   # sops-nix decrypts hosts/mireo/secrets.yaml to this tmpfs path:
-    #   passwordFile = "/run/secrets/voip/easybell-main";
-    #   did = "00493012345"; # Stammnummer, E.164 without '+'
-    #   contactUser = "493012345000"; # head number (Zentrale); falls back to did
-    #   inboundExtension = "999"; # local target for inbound calls
-    #   displayName = "Homelab"; # needs CLIP No Screening in my.easybell
-    # };
+    # Easybell SIP-Trunk/VoIP (portal 2026-12-31): username = number
+    # itself (00-prefix), registrar voip.easybell.de. Password in
+    # sops voip/easybell-main (verified against portal value).
+    clients.easybell-main = {
+      provider = "easybell";
+      username = "00493081454110";
+      passwordFile = "/run/secrets/voip/easybell-main";
+      did = "00493081454110"; # Stammnummer E.164 without '+'
+      contactUser = "493081454110"; # Hauptnummer ohne 00; falls inbound routing fails, use the portal "Zentrale" form (...000 suffix)
+      inboundExtension = "lucy"; # PJSIP endpoint (ext 1001)
+      # Outbound PSTN from internal phones. Patterns require >=9
+      # digits (national) so short EPVPN specials (0310, 09xx) keep
+      # matching the eventphone trunk (pattern specificity + length).
+      localPatterns = [
+        "_00."
+        "_0[1-9]XXXXXX."
+      ];
+    };
     # Eventphone (per-event account from Guru3; transport UDP).
     # NOTE: event SIP has no dial-out — inbound + internal only.
     clients.eventphone = {
@@ -84,9 +104,15 @@
       faxDids = [ "6983" ];
     };
   };
-  # sops.secrets."voip/easybell-main" = {};
+  sops.secrets."voip/easybell-main" = { };
   sops.secrets."voip/eventphone" = { };
   sops.secrets."voip/eventphone-fax" = { };
+
+  # --- Phone WebUI + WebSIP (modules/nixos/phone-webui.nix) ---
+  # Loopback :8912 behind Caddy + ldap-guard at https://phone.home.arpa
+  # (settings.nix; /ws goes straight to Asterisk, SIP-auth protected).
+  # Fax spool dirs follow asteriskLocal.fax/faxSend above by default.
+  services.phoneWebui.enable = true;
 
   # --- Minecraft server (Paper + Geyser, manual ~/mcserver dir) ---
   # Only the SERVICE is declarative (modules/nixos/minecraft.nix): the unit
@@ -472,6 +498,15 @@
         target = "https://tv.home.arpa/";
         group = "Apps";
         tags.role = "media";
+      };
+      # Phone PBX WebUI (loopback :8912 behind Caddy + ldap-guard):
+      # probe the HTTPS vhost (401 without Basic auth still proves the
+      # whole chain Asterisk WebUI -> Caddy is answering).
+      phone = {
+        type = "http";
+        target = "https://phone.home.arpa/";
+        group = "Apps";
+        tags.role = "telephony";
       };
       cups = {
         type = "http";
