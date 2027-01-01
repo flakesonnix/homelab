@@ -15,15 +15,17 @@
   lib,
   pkgs,
   ...
-}: let
+}:
+let
   cfg = config.lucy.services.opencode-webui;
-in {
+in
+{
   options.lucy.services.opencode-webui = {
     enable = lib.mkEnableOption "opencode-webui (OpenCode session WebUI for homelab devices)";
 
     package = lib.mkOption {
       type = lib.types.package;
-      default = pkgs.callPackage ../../pkgs/opencode-webui {};
+      default = pkgs.callPackage ../../pkgs/opencode-webui { };
       defaultText = lib.literalExpression "pkgs.callPackage ../../pkgs/opencode-webui { }";
       description = "The opencode-webui package.";
     };
@@ -79,9 +81,9 @@ in {
 
     systemd.services.opencode-webui = {
       description = "opencode-webui: OpenCode session WebUI (remote prompting)";
-      after = ["network-online.target"];
-      wants = ["network-online.target"];
-      wantedBy = ["multi-user.target"];
+      after = [ "network-online.target" ];
+      wants = [ "network-online.target" ];
+      wantedBy = [ "multi-user.target" ];
 
       serviceConfig = {
         Type = "simple";
