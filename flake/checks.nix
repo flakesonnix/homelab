@@ -42,6 +42,10 @@
             inherit pkgs self;
             inherit (pkgs) lib;
           };
+          phone = import ../tests/phone.nix {
+            inherit pkgs self;
+            inherit (pkgs) lib;
+          };
         };
       dwlScroll = inputs.meowscroll.packages.${system}.dwl-scroll;
       dwlScrollChecks = {
