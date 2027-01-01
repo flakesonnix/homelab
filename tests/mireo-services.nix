@@ -272,15 +272,9 @@ assert !lib.any (p: p ? name && lib.hasPrefix "gpu-switch" p.name) host.environm
 # via local-SSD staging instead of the sync-bound NFS mount.
 assert lib.any (p: p ? name && p.name == "smol-upload") host.environment.systemPackages;
 assert !(host.systemd.services ? pixiecore); # disabled (iVentoy): no dangling unit without ExecStart
-# nanobot guest (sibling of openclaw): lightweight gateway, sleep mode.
-assert !host.microvm.vms.nanobot.autostart && host.microvm.vms.openclaw.autostart;
-assert (vm "nanobot").microvm.mem == 1536 && (vm "nanobot").microvm.vcpu == 2;
-assert (vm "nanobot").users.users.nanobot.isSystemUser;
-assert lib.any (
-  v: v.image == "nanobot-data.img" && v.mountPoint == "/var/lib/nanobot" && v.size == 4096
-) (vm "nanobot").microvm.volumes;
-assert lib.any (p: lib.hasPrefix "nanobot-ai" (p.name or ""))
-  (vm "nanobot").environment.systemPackages;
+# nanobot retired 2027-01-01 (openclaw is the agent now): guest
+# spec stays in tree but is no longer imported/built.
+assert !(host.microvm.vms ? "nanobot");
 # OpenClaw guest (.38, former gaming slot): upstream gateway, autostart on.
 assert host.microvm.vms.openclaw.autostart;
 assert (vm "openclaw").microvm.mem == 2304 && (vm "openclaw").microvm.vcpu == 2;
@@ -351,7 +345,7 @@ assert (vm "radius").microvm.mem == 256;
 assert !(host.microvm.vms ? "network-services");
 # nanobot sleeps until manually started (no channels configured);
 # openclaw autostarts since 2026-12-27.
-assert !host.microvm.vms.nanobot.autostart && host.microvm.vms.openclaw.autostart;
+assert host.microvm.vms.openclaw.autostart;
 # Guests: systemd-resolved enabled — networkd hands it the DNS servers
 # and resolved owns /etc/resolv.conf; without it guests get a
 # nameserver-less resolv.conf (glibc falls back to 127.0.0.1, silently
