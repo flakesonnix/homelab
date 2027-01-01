@@ -13,6 +13,7 @@
         80
         3000
         50051 # hydra-queue-runner gRPC (p53 hydra-builder dials in)
+        8000 # Woodpecker server (mireo host Caddy proxies ci.gelbetasse.org here)
       ];
       volumes = [
         {
