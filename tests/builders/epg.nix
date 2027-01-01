@@ -2,18 +2,31 @@
   pkgs,
   lib,
   self,
+  nixhearth,
   ...
 }:
 let
-  inherit (import ./_common.nix { inherit pkgs lib; }) nixosEval forceB sopsStub;
+  inherit (import ./_common.nix { inherit pkgs lib; })
+    nixosEval
+    forceB
+    sopsStub
+    ;
 
   # ---- epg-refresh unit tests (must never block switch/rollback) ----
   epgEnabled = nixosEval [
     sopsStub
-    ../../modules/nixos/epg-refresh.nix
+    nixhearth.nixosModules.epg-refresh
     {
-      services.epg-refresh.enable = true;
-      services.epg-refresh.apiTokenFile = "/run/secrets/jellyfin/epg-api-token";
+      services.epg-refresh = {
+        enable = true;
+        apiTokenFile = "/run/secrets/jellyfin/epg-api-token";
+        # Required (non-defaulted) values, as a consumer would set them.
+        user = "lucy";
+        epgHost = "mireo.home.arpa";
+        remoteUser = "root";
+        jellyfinUrl = "http://jellyfin.home.arpa:8096";
+        m3uPaths = "/data/Jellyfin/TV/tvsd.m3u /data/Jellyfin/TV/tvhd.m3u";
+      };
     }
   ];
   checkEpg =

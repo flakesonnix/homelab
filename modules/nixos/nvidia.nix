@@ -2,6 +2,7 @@
   lib,
   config,
   pkgs,
+  frameworkLib,
   ...
 }:
 {
@@ -108,7 +109,7 @@
 
     systemd.services.nvidia-loader =
       let
-        scripts = import ../../lib/system-scripts.nix pkgs;
+        scripts = frameworkLib.helpers.systemScripts;
       in
       {
         description = "Lazy-load NVIDIA kernel modules";

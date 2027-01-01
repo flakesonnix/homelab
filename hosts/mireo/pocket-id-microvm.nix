@@ -25,10 +25,11 @@
 {
   config,
   pkgs,
+  frameworkLib,
   ...
 }:
 let
-  inherit (import ../../lib/secret-keys.nix pkgs) mkKeyGenService;
+  inherit (frameworkLib.helpers.secretKeys) mkKeyGenService;
   vmIp = (import ./vm-ips.nix).pocket-id;
 in
 {

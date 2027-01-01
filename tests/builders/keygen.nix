@@ -2,10 +2,11 @@
   pkgs,
   lib,
   self,
+  dotfilesLib,
   ...
 }:
 let
-  inherit (import ./_common.nix { inherit pkgs lib; }) dotfilesLib nixosEval forceB;
+  inherit (import ./_common.nix { inherit pkgs lib dotfilesLib; }) dotfilesLib nixosEval forceB;
   mkKeyGenService = dotfilesLib.secretKeys.mkKeyGenService;
 
   keygenCfg = nixosEval [

@@ -1,6 +1,7 @@
 {
   pkgs,
   self,
+  meowscroll,
 }:
 let
   inherit (pkgs) lib;
@@ -10,13 +11,13 @@ let
       system = pkgs.stdenv.hostPlatform.system;
       modules = [ { system.stateVersion = "26.05"; } ] ++ modules;
     }).config;
-  disabled = eval [ ../modules/nixos/dwl-scroll.nix ];
+  disabled = eval [ meowscroll.nixosModules.dwl-scroll ];
   withoutVisualizer = eval [
-    ../modules/nixos/dwl-scroll.nix
+    meowscroll.nixosModules.dwl-scroll
     { lucy.dwlScroll.enable = true; }
   ];
   both = eval [
-    ../modules/nixos/dwl-scroll.nix
+    meowscroll.nixosModules.dwl-scroll
     {
       lucy.dwlScroll.enable = true;
       programs.dwl.enable = true;
@@ -33,7 +34,7 @@ let
     lib.findFirst (provides "dwl-scroll") (throw "dwl-scroll session missing")
       enabled.services.displayManager.sessionPackages;
   custom = eval [
-    ../modules/nixos/dwl-scroll.nix
+    meowscroll.nixosModules.dwl-scroll
     {
       lucy.dwlScroll = {
         enable = true;
@@ -56,7 +57,7 @@ let
     !(builtins.tryEval (
       builtins.deepSeq
         (eval [
-          ../modules/nixos/dwl-scroll.nix
+          meowscroll.nixosModules.dwl-scroll
           { lucy.dwlScroll.settings = settings; }
         ]).lucy.dwlScroll.settings
         true

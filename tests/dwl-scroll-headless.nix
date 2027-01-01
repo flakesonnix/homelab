@@ -1,7 +1,11 @@
 {
   pkgs,
   package,
+  meowscroll,
 }:
+let
+  dwlDir = meowscroll.outPath + "/pkgs/dwl-scroll";
+in
 pkgs.runCommand "dwl-scroll-headless"
   {
     nativeBuildInputs = with pkgs; [
@@ -13,11 +17,11 @@ pkgs.runCommand "dwl-scroll-headless"
     ];
     FONTCONFIG_FILE = pkgs.makeFontsConf { fontDirectories = [ pkgs.iosevka ]; };
     DWL_TEST_LOCKER = "${
-      import ../pkgs/dwl-scroll/lock-test.nix { inherit pkgs; }
+      import (dwlDir + "/lock-test.nix") { inherit pkgs; }
     }/bin/dwl-scroll-test-locker";
   }
   ''
     export HOME="$TMPDIR"
-    python3 ${../pkgs/dwl-scroll/smoke.py} ${package}
+    python3 ${dwlDir + "/smoke.py"} ${package}
     touch "$out"
   ''

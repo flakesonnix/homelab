@@ -1,12 +1,16 @@
-{ pkgs, self }:
+{
+  pkgs,
+  self,
+  nixweave,
+}:
 let
   inherit (pkgs) lib;
-  formatting = import ../lib/formatting.nix { inherit pkgs; };
-  serviceData = import ../data/services { inherit lib pkgs; };
-  storageData = import ../data/storage { inherit lib pkgs; };
-  services = import ../lib/services.nix { inherit lib pkgs; };
-  network = import ../lib/network.nix { inherit lib pkgs; };
-  storage = import ../lib/storage.nix { inherit lib pkgs; };
+  formatting = import (nixweave.outPath + "/lib/formatting.nix") { inherit pkgs; };
+  serviceData = import ../data/services { inherit lib pkgs nixweave; };
+  storageData = import ../data/storage { inherit lib pkgs nixweave; };
+  services = import (nixweave.outPath + "/lib/services.nix") { inherit lib pkgs; };
+  network = import (nixweave.outPath + "/lib/network.nix") { inherit lib pkgs; };
+  storage = import (nixweave.outPath + "/lib/storage.nix") { inherit lib pkgs; };
   docs = import ../lib/docs { inherit lib pkgs; };
   generatedDocs = docs.generate.generate {
     hosts.fixture = {
@@ -14,7 +18,7 @@ let
       hardware.info = "Fixture hardware";
     };
   };
-  reconciliation = import ../lib/reconciliation.nix { inherit lib pkgs; };
+  reconciliation = import (nixweave.outPath + "/lib/reconciliation.nix") { inherit lib pkgs; };
   databases = services.mkPostgresDatabases [
     {
       name = "fixture";
@@ -35,6 +39,7 @@ let
     "deploy-p53"
     "ff-bb-build"
     "menu"
+    "meow"
     "rebuild"
     "setup-sops"
     "update"
@@ -50,6 +55,7 @@ assert
   builtins.attrNames self.nixosModules == [
     "dwl-scroll"
     "lucy-ca"
+    "nixhearth"
     "nixos"
   ];
 assert
@@ -70,6 +76,7 @@ assert
     "lucy-ca-apt-repo"
     "lucy-ca-deb"
     "lucy-ca-rpm"
+    "meow"
     "pxe-desktop-boot"
     "st-wayland"
     "topology"
@@ -82,6 +89,7 @@ assert
     builtins.attrNames self.checks.${pkgs.stdenv.hostPlatform.system}
   ) == [
     "builders-asterisk-fax"
+    "builders-asterisk-webrtc"
     "builders-ci-check-app"
     "builders-ci-check-bundle"
     "builders-epg"
@@ -95,7 +103,7 @@ assert
     "builders-microvm-wait"
     "builders-minecraft"
     "builders-mireo-optional-data"
-    "builders-mireo-voice-disabled"
+    "builders-mireo-voice"
     "builders-mopidy"
     "builders-nom-aliases"
     "builders-ollama"
@@ -161,7 +169,7 @@ pkgs.runCommand "repository-tooling"
   }
   ''
     statix check --config ${../statix.toml} ${self}
-    shellcheck ${../scripts/format-nix.sh}
+    shellcheck ${nixweave.outPath + "/lib/format-nix.sh"}
     shellcheck ${../scripts/new-host.sh}
 
     export HOME="$TMPDIR/home"

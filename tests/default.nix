@@ -3,6 +3,10 @@
   lib,
   self,
   microvm,
+  nixweave,
+  nixhearth,
+  dotfilesLib,
+  ...
 }:
 let
   inherit (lib) mapAttrsToList removeSuffix;
@@ -131,7 +135,7 @@ let
 
   checkBundlePkgToggles =
     let
-      homePkgs = builtins.attrNames (dotfilesLib.mkPackageRegistry "home");
+      homePkgs = builtins.attrNames (dotfilesLib.mkPackageRegistry ../data/packages "home");
     in
     builtins.all builtins.isBool (
       mapAttrsToList (
@@ -183,7 +187,6 @@ let
     )
   );
 
-  dotfilesLib = import ../lib/default.nix pkgs;
   fixerScripts = dotfilesLib.topologyScripts;
 
   # Synthetic nix-topology network SVG exercising:
@@ -262,7 +265,7 @@ let
   dotfilesTests =
     pkgs.runCommand "dotfiles-tests"
       {
-        formattingCheck = (import ../lib/formatting.nix { inherit pkgs; }).check self;
+        formattingCheck = (import (nixweave.outPath + "/lib/formatting.nix") { inherit pkgs; }).check self;
         dataModelValid = _evaluateDataModel;
         surfaceValid = _evaluateSurface;
       }
@@ -404,6 +407,7 @@ let
       self
       microvm
       ;
+      nixhearth
   };
   buildersHostkeysWait = import ./builders/hostkeys-wait.nix {
     inherit
@@ -428,6 +432,7 @@ let
       self
       microvm
       ;
+      nixhearth
   };
   buildersMinecraft = import ./builders/minecraft.nix {
     inherit
@@ -452,6 +457,7 @@ let
       self
       microvm
       ;
+      nixhearth
   };
   inherit (buildersTor) torRelayEnabled torRelayDisabled torRelayNoDir;
 
@@ -817,7 +823,14 @@ in
 {
   dotfiles-tests = dotfilesTests;
   topology-unit = topologyUnit;
-  uptime-kuma = import ./uptime-kuma.nix { inherit pkgs lib self; };
+  uptime-kuma = import ./uptime-kuma.nix {
+    inherit
+      pkgs
+      lib
+      self
+      nixhearth
+      ;
+  };
   mireo-services = import ./mireo-services.nix { inherit pkgs lib self; };
   hydra = import ./hydra.nix { inherit pkgs lib self; };
   paperless = import ./paperless.nix { inherit pkgs lib self; };
@@ -851,11 +864,25 @@ in
   lldap = import ./lldap.nix { inherit pkgs lib self; };
   sso-login = import ./sso-login.nix { inherit pkgs lib self; };
   radius = import ./radius.nix { inherit pkgs lib self; };
-  ap515 = import ./ap515.nix { inherit pkgs lib self; };
+  ap515 = import ./ap515.nix {
+    inherit
+      pkgs
+      lib
+      self
+      nixhearth
+      ;
+  };
   ff-bb-firmware = import ./ff-bb-firmware.nix { inherit pkgs lib self; };
   ap515webui = import ./ap515-webui.nix { inherit pkgs lib self; };
   opencode-webui = import ./opencode-webui.nix { inherit pkgs lib self; };
-  fritzbox = import ./fritzbox.nix { inherit pkgs lib self; };
+  fritzbox = import ./fritzbox.nix {
+    inherit
+      pkgs
+      lib
+      self
+      nixhearth
+      ;
+  };
   sops-string-types = import ./sops-string-types.nix { inherit pkgs self; };
   mastodon-proxy = import ./mastodon-proxy.nix { inherit pkgs lib self; };
   mireo-optional-data-vm = import ./mireo-optional-data.nix {
@@ -872,7 +899,14 @@ in
   lucy-wildcard = import ./lucy-wildcard.nix { inherit pkgs lib self; };
   lucy-ca-packages = import ./lucy-ca-packages.nix { inherit pkgs self; };
   apt-cache = import ./apt-cache.nix { inherit pkgs lib self; };
-  eval-sharing = import ./eval-sharing.nix { inherit pkgs lib self; };
+  eval-sharing = import ./eval-sharing.nix {
+    inherit
+      pkgs
+      lib
+      self
+      nixweave
+      ;
+  };
   microvm-eval-sharing = import ./microvm-eval-sharing.nix { inherit pkgs lib self; };
   fxsync-proxy = import ./fxsync-proxy.nix { inherit pkgs lib self; };
   nanobot = import ./nanobot.nix { inherit pkgs lib self; };

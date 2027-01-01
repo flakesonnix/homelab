@@ -2,6 +2,7 @@
   pkgs,
   lib,
   self,
+  nixhearth,
   ...
 }:
 let
@@ -9,12 +10,22 @@ let
 
   # ---- uptime-kuma-sync module unit tests (eval-time, no server) ----
   kumaEnabled = nixosEval [
-    ../../modules/nixos/uptime-kuma-sync.nix
+    nixhearth.nixosModules.uptime-kuma-sync
     {
       services.uptime-kuma-sync = {
         enable = true;
+        # Required (non-defaulted) values, as a consumer would set them.
+        apiUrl = "http://10.8.0.9:3001";
+        username = "lucy";
+        defaultGroup = "Homelab";
         passwordFile = "/run/secrets/uptime-kuma/admin-password";
-        statusPage.enable = true;
+        statusPage = {
+          enable = true;
+          slug = "homelab";
+          title = "Homelab Status";
+          description = "Fixture status page";
+          footerText = "Homelab";
+        };
         monitors = {
           grafana = {
             type = "http";
@@ -31,12 +42,14 @@ let
       };
     }
   ];
-  kumaDisabled = nixosEval [ ../../modules/nixos/uptime-kuma-sync.nix ];
+  kumaDisabled = nixosEval [ nixhearth.nixosModules.uptime-kuma-sync ];
   # Runtime test for the status-page sync: runs the real function against a
   # stubbed api2 client (v2 save is native in the lib — no more backport).
-  kumaSyncPy = pkgs.python3.withPackages (ps: [ (ps.callPackage ../../pkgs/uptime-kuma-api2 { }) ]);
+  kumaSyncPy = pkgs.python3.withPackages (ps: [
+    (ps.callPackage (nixhearth.outPath + "/pkgs/uptime-kuma-api2") { })
+  ]);
   kumaSyncSrc = pkgs.runCommand "uptime-kuma-sync-src" { nativeBuildInputs = [ pkgs.python3 ]; } ''
-    python3 - ${../../modules/nixos/uptime-kuma-sync.nix} "$out" <<'PY'
+    python3 - ${nixhearth.outPath + "/modules/nixos/uptime-kuma-sync.nix"} "$out" <<'PY'
     import pathlib
     import sys
     import textwrap
@@ -145,7 +158,7 @@ let
     && forceB (lib.hasInfix "--status-page" kumaEnabled.systemd.services.uptime-kuma-sync.script) "kuma: status page wired into service"
     && forceB (
       kumaEnabled.services.uptime-kuma-sync.monitors.grafana.group == "Homelab"
-    ) "kuma: monitor group defaults to Homelab"
+    ) "kuma: monitor group falls back to defaultGroup"
     && forceB (
       kumaEnabled.services.uptime-kuma-sync.monitors.grafana.tags == { }
     ) "kuma: monitor tags default to empty"

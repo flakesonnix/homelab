@@ -1,4 +1,5 @@
 {
+  inputs,
   lib,
   pkgs,
   ...
@@ -50,11 +51,9 @@
   # Match the supported Niri shortcuts, but use Super instead of Alt in dwl.
   lucy.dwlScroll.settings =
     lib.recursiveUpdate
-      (import ../../../pkgs/dwl-scroll/keybinds.nix {
-        inherit pkgs;
-        # Let the module use the host's themed terminal package.
-        terminal = null;
-      })
+      # meowscroll keybinds preset; terminal = null lets the module
+      # use the host's themed terminal package.
+      (inputs.meowscroll.lib.keybindsFor pkgs null)
       {
         rules = [
           {

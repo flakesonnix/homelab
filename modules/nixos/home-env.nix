@@ -37,7 +37,10 @@ let
     home = homeData;
     roleRoot = ../../data/roles;
     bundleRoot = ../../data/bundles;
-    packageRegistry = import ../../lib/package-registry.nix { inherit lib pkgs; } "home";
+    packageRegistry = frameworkLib.packageRegistry {
+      inherit pkgs;
+      root = ../../data/packages;
+    } "home";
     packagePath = [
       "lucy"
       "programs"
@@ -135,7 +138,10 @@ let
   registryPackages =
     let
       packageFramework = frameworkLib.framework.package;
-      registry = import ../../lib/package-registry.nix { inherit lib pkgs; } "home";
+      registry = frameworkLib.packageRegistry {
+        inherit pkgs;
+        root = ../../data/packages;
+      } "home";
     in
     packageFramework.collectTargetPackages {
       enabledAttrs = merged.lucy.programs or { };

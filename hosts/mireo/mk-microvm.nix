@@ -8,7 +8,7 @@ spec:
 { inputs, lib, ... }:
 let
   inherit (lib) mkOption types;
-  inherit (import ../../lib/types.nix { inherit lib; }) checked ipv4;
+  inherit (import (inputs.nixweave.outPath + "/lib/types.nix") { inherit lib; }) checked ipv4;
 
   volumeType = types.submodule {
     options = {

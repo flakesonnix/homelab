@@ -862,3 +862,19 @@
   # Attic binary cache token secret (artifacts VM, environmentFile).
   sops.secrets."artifacts/attic-env" = { };
 }
+    # Grouping/defaults the nixhearth module no longer bakes in:
+    # monitors without an explicit group/dnsServer land here, and
+    # status-page groups are ordered as listed.
+    defaultGroup = "Homelab";
+    groupOrder = [
+      "Homelab"
+      "Platform"
+      "Apps"
+      "Internet"
+      "Remote"
+    ];
+    defaultDnsServer = "10.8.0.1";
+    afterUnits = [ "microvm@uptime-kuma.service" ];
+    # sops key names (nixhearth module requires them explicitly).
+    adminPasswordSopsKey = "radius/ap515-admin-pw";
+    radiusSopsKey = "radius/ap515-secret";

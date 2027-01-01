@@ -8,7 +8,22 @@ let
     nixos-hardware
     nixGaming
     ;
-  frameworkLib = import ../lib/framework;
+  # nixweave framework, enriched for this flake: modules access the
+  # shared types/helpers/packageRegistry through frameworkLib instead
+  # of importing lib/ files. Helpers/types are built from THIS
+  # flake's nixpkgs pin (single pin; nixweave source via outPath).
+  frameworkLib = inputs.nixweave.lib.framework // {
+    types = import (inputs.nixweave.outPath + "/lib/types.nix") {
+      inherit (nixpkgs) lib;
+    };
+    helpers = import (inputs.nixweave.outPath + "/lib/default.nix") nixpkgs.legacyPackages.x86_64-linux;
+    packageRegistry =
+      { pkgs, root }:
+      import (inputs.nixweave.outPath + "/lib/package-registry.nix") {
+        inherit pkgs root;
+        inherit (nixpkgs) lib;
+      };
+  };
   mkHost =
     {
       modules,
@@ -22,9 +37,9 @@ let
           inherit inputs;
           # Keep this outside _module.args: host validation needs the registry
           # before the module system can finish collecting config definitions.
-          systemPackageRegistry = import ../lib/package-registry.nix {
-            inherit (nixpkgs) lib;
+          systemPackageRegistry = frameworkLib.packageRegistry {
             inherit (host) pkgs;
+            root = ../data/packages;
           } "system";
         }
         // specialArgs;

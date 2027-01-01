@@ -1,11 +1,12 @@
 {
   lib,
   pkgs,
+  nixweave,
   ...
 }:
 let
   inherit (lib) mkOption types;
-  inherit (import ../../lib/types.nix { inherit lib; }) checked serviceDefSpec;
+  inherit (import (nixweave.outPath + "/lib/types.nix") { inherit lib; }) checked serviceDefSpec;
 in
 rec {
   # Typed service-definition fixtures for the homelab.

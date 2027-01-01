@@ -4,7 +4,7 @@
     { pkgs, ... }:
     {
       packages = {
-        dwl-scroll = pkgs.callPackage ../pkgs/dwl-scroll { };
+        dwl-scroll = inputs.meowscroll.packages.${pkgs.system}.dwl-scroll;
         st-wayland = self.nixosConfigurations.p53.config.lucy.dwlScroll.terminalPackage;
         lucy-ca = pkgs.callPackage ../pkgs/lucy-ca { };
         ff-bb-overlay = pkgs.callPackage ../pkgs/ff-bb-firmware { };
@@ -20,7 +20,7 @@
         lucy-ca-deb = pkgs.callPackage ../pkgs/lucy-ca/deb.nix { };
         lucy-ca-rpm = pkgs.callPackage ../pkgs/lucy-ca/rpm.nix { };
         lucy-ca-apt-repo = pkgs.callPackage ../pkgs/lucy-ca/apt-repo.nix { };
-        uptime-kuma-api2 = pkgs.python3Packages.callPackage ../pkgs/uptime-kuma-api2 { };
+        uptime-kuma-api2 = inputs.nixhearth.packages.${pkgs.system}.uptime-kuma-api2;
         pxe-desktop-boot = import ../hosts/pxe-desktop/boot.nix {
           inherit pkgs;
           inherit (inputs) nixpkgs;

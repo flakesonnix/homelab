@@ -10,7 +10,8 @@
     ../../modules/nixos/cups.nix
     ../../modules/nixos/asterisk.nix
     ../../modules/nixos/voip.nix # services.voip SIP abstraction (eventphone 4309 live)
-    ../../modules/nixos/uptime-kuma-sync.nix # services.uptime-kuma-sync declarative monitors
+    ../../modules/nixos/phone-webui.nix # services.phoneWebui WebUI + WebSIP (loopback, Caddy front)
+    inputs.nixhearth.nixosModules.uptime-kuma-sync # services.uptime-kuma-sync declarative monitors (nixhearth)
     ../../modules/nixos/netwatch.nix # services.netwatch LAN inventory WebUI (loopback, Caddy+ldap-guard front)
     ../../modules/nixos/sops.nix
     # Shared service modules come from profiles/base.nix.

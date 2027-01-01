@@ -2,6 +2,7 @@
   pkgs,
   lib,
   self,
+  nixhearth,
 }:
 let
   host = self.nixosConfigurations.mireo.config;
@@ -10,7 +11,7 @@ let
   scriptText = service.script or "";
   loadCreds = lib.concatStringsSep "\n" (map toString (service.serviceConfig.LoadCredential or [ ]));
   timer = host.systemd.timers.fritzbox-apply.timerConfig or { };
-  moduleText = builtins.readFile ../modules/nixos/fritzbox.nix;
+  moduleText = builtins.readFile (nixhearth.outPath + "/modules/nixos/fritzbox.nix");
 
   # Minimal synthetic export: top-level ipv6{} stanza (the patch
   # target) plus a multiwan/ipv6_lte lookalike block that must NOT be
@@ -73,9 +74,8 @@ let
     && (timer.OnActiveSec or "") == "2min"
     && !(timer ? OnBootSec)
     && (timer.Unit or "") == "fritzbox-apply.service"
-    # Import file port open on both WAN interface names only.
-    && lib.elem cfg.servePort (host.networking.firewall.interfaces."enp3s0".allowedTCPPorts or [ ])
-    && lib.elem cfg.servePort (host.networking.firewall.interfaces."enp4s0".allowedTCPPorts or [ ])
+    # Import file port open on wan0 only (WAN nic pinned by MAC).
+    && lib.elem cfg.servePort (host.networking.firewall.interfaces."wan0".allowedTCPPorts or [ ])
     # ldap-guard front door for the box UI (mireo Caddy vhost): DNS via
     # dnsmasq AND the AdGuard primary resolver, forward_auth gate,
     # proxy to the box with the Host header it requires (foreign

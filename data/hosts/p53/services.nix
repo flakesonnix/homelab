@@ -28,6 +28,21 @@
   services.epg-refresh = {
     enable = true;
     apiTokenFile = "/run/secrets/jellyfin/epg-api-token";
+    # Local grab/ssh user + Jellyfin host on mireo (nixhearth module
+    # requires these explicitly; no homelab defaults there).
+    user = "lucy";
+    epgHost = "mireo.home.arpa";
+    remoteUser = "root";
+    remoteGroup = "jellyfin";
+    jellyfinUrl = "http://jellyfin.home.arpa:8096";
+    m3uPaths = "/data/Jellyfin/TV/tvsd.m3u /data/Jellyfin/TV/tvhd.m3u";
+    requiredChannels = [
+      "RTL.de"
+      "ProSieben.de"
+      "VOX.de"
+      "ZDF.de"
+      "DasErste.de"
+    ];
   };
 
   # System runtime for the existing Home Manager Flatpak/Flathub configuration.

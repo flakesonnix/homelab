@@ -1,5 +1,12 @@
 # Shared helpers for tests/builders/<topic>.nix stub evals.
-{ pkgs, lib }:
+{
+  pkgs,
+  lib,
+  # Optional: only keygen.nix consumes dotfilesLib from here; other
+  # builders pass just { pkgs, lib }. Threaded from tests/default.nix
+  # (nixweave helpers) — there is no local lib/ copy anymore.
+  dotfilesLib ? null,
+}:
 {
   nixosEval =
     modules:
@@ -8,7 +15,7 @@
       inherit modules;
     }).config;
   forceB = cond: msg: if cond then true else builtins.abort "BUILDER TEST ERROR: ${msg}";
-  dotfilesLib = import ../../lib/default.nix pkgs;
+  inherit dotfilesLib;
   sopsStub =
     { lib, ... }:
     {

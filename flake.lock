@@ -270,6 +270,24 @@
         "type": "github"
       }
     },
+    "meowscroll": {
+      "inputs": {
+        "nixpkgs": "nixpkgs"
+      },
+      "locked": {
+        "lastModified": 1798756221,
+        "narHash": "sha256-vgDWlFSUms1UAUWLo6Ozk/z+sn0rGpigIZ13sf+wEWU=",
+        "owner": "flakesonnix",
+        "repo": "meowscroll",
+        "rev": "8ddd7efbca552e3e5a9cc4bb23769bf3334e8b2f",
+        "type": "github"
+      },
+      "original": {
+        "owner": "flakesonnix",
+        "repo": "meowscroll",
+        "type": "github"
+      }
+    },
     "microvm": {
       "inputs": {
         "nixpkgs": [
@@ -377,7 +395,7 @@
     },
     "nixarr": {
       "inputs": {
-        "nixpkgs": "nixpkgs",
+        "nixpkgs": "nixpkgs_2",
         "treefmt-nix": "treefmt-nix",
         "vpnconfinement": "vpnconfinement",
         "website-builder": "website-builder"
@@ -393,6 +411,29 @@
       "original": {
         "owner": "nix-media-server",
         "repo": "nixarr",
+        "type": "github"
+      }
+    },
+    "nixhearth": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "nixweave": [
+          "nixweave"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798757712,
+        "narHash": "sha256-X2OnX2nB704O4wL9kB4nQPimzPgZT82HvbQAWWQrScE=",
+        "owner": "flakesonnix",
+        "repo": "nixhearth",
+        "rev": "b610de11fee7b3fc548509e9ae6ef0fa973e8c46",
+        "type": "github"
+      },
+      "original": {
+        "owner": "flakesonnix",
+        "repo": "nixhearth",
         "type": "github"
       }
     },
@@ -419,16 +460,16 @@
     },
     "nixpkgs": {
       "locked": {
-        "lastModified": 1775595990,
-        "narHash": "sha256-OEf7YqhF9IjJFYZJyuhAypgU+VsRB5lD4DuiMws5Ltc=",
-        "owner": "nixos",
+        "lastModified": 1798585937,
+        "narHash": "sha256-cFFBlN1oB3vUYCTO5xXnLITRXejvLt/Nu7qx63hJFRs=",
+        "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "4e92bbcdb030f3b4782be4751dc08e6b6cb6ccf2",
+        "rev": "0a961f2ba865a8881a7689536f72d7a37a9b0c9b",
         "type": "github"
       },
       "original": {
-        "owner": "nixos",
-        "ref": "nixos-25.11",
+        "owner": "NixOS",
+        "ref": "nixos-unstable",
         "repo": "nixpkgs",
         "type": "github"
       }
@@ -450,6 +491,22 @@
     },
     "nixpkgs_2": {
       "locked": {
+        "lastModified": 1775595990,
+        "narHash": "sha256-OEf7YqhF9IjJFYZJyuhAypgU+VsRB5lD4DuiMws5Ltc=",
+        "owner": "nixos",
+        "repo": "nixpkgs",
+        "rev": "4e92bbcdb030f3b4782be4751dc08e6b6cb6ccf2",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nixos",
+        "ref": "nixos-25.11",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "nixpkgs_3": {
+      "locked": {
         "lastModified": 1797460341,
         "narHash": "sha256-NxW4dvb9hbBje56jymYsBWiG0ychvcbDJknuLDnO7zE=",
         "owner": "NixOS",
@@ -461,6 +518,40 @@
         "owner": "NixOS",
         "ref": "nixos-unstable",
         "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "nixpkgs_4": {
+      "locked": {
+        "lastModified": 1798585937,
+        "narHash": "sha256-cFFBlN1oB3vUYCTO5xXnLITRXejvLt/Nu7qx63hJFRs=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "0a961f2ba865a8881a7689536f72d7a37a9b0c9b",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "nixos-unstable",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "nixweave": {
+      "inputs": {
+        "nixpkgs": "nixpkgs_4"
+      },
+      "locked": {
+        "lastModified": 1798759991,
+        "narHash": "sha256-+gImBKqosL2uyicM4LQRd0HDu9YKtmYxXGEBqFV764k=",
+        "owner": "flakesonnix",
+        "repo": "nixweave",
+        "rev": "e76d68c350668c2c3eab11d2486a103b4fa765d4",
+        "type": "github"
+      },
+      "original": {
+        "owner": "flakesonnix",
+        "repo": "nixweave",
         "type": "github"
       }
     },
@@ -516,13 +607,16 @@
         "deploy-rs": "deploy-rs",
         "flake-parts": "flake-parts",
         "lanzaboote": "lanzaboote",
+        "meowscroll": "meowscroll",
         "microvm": "microvm",
         "nix-flatpak": "nix-flatpak",
         "nix-topology": "nix-topology",
         "nixGaming": "nixGaming",
         "nixarr": "nixarr",
+        "nixhearth": "nixhearth",
         "nixos-hardware": "nixos-hardware",
-        "nixpkgs": "nixpkgs_2",
+        "nixpkgs": "nixpkgs_3",
+        "nixweave": "nixweave",
         "run0-sudo-shim": "run0-sudo-shim",
         "sops-nix": "sops-nix",
         "stylix": "stylix",

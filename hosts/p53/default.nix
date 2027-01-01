@@ -1,5 +1,6 @@
 {
   config,
+  inputs,
   nixos-hardware,
   pkgs,
   ...
@@ -24,9 +25,7 @@
     })
   ];
 
-  lucy.dwlScroll.terminalPackage = pkgs.callPackage ../../pkgs/st-wayland {
-    settings = config.homeEnv.lucy.alacrittySettings;
-  };
+  lucy.dwlScroll.terminalPackage = inputs.meowscroll.lib.stWaylandFor pkgs config.homeEnv.lucy.alacrittySettings;
   environment.systemPackages = [
     config.lucy.dwlScroll.terminalPackage
     pkgs.xdg-terminal-exec

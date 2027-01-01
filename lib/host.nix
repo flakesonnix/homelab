@@ -6,6 +6,7 @@ root:
   pkgs,
   wrappers,
   frameworkLib,
+  inputs,
   systemPackageRegistry,
   ...
 }:
@@ -14,7 +15,17 @@ root:
     inherit lib;
     host = frameworkLib.framework.host.loadHostDirectory {
       inherit lib root;
-      args = { inherit config pkgs wrappers; };
+      # Data files are plain functions of these args (not NixOS
+      # modules), so thread flake inputs through for e.g. the
+      # meowscroll keybinds preset in data/hosts/p53/settings.nix.
+      args = {
+        inherit
+          config
+          pkgs
+          wrappers
+          inputs
+          ;
+      };
     };
     presetRoot = ../data/presets;
     roleRoot = ../data/roles;

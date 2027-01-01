@@ -2,6 +2,7 @@
   pkgs,
   lib,
   self,
+  nixhearth,
 }:
 let
   host = self.nixosConfigurations.mireo.config;
@@ -13,7 +14,7 @@ let
   # The generated Instant CLI is rendered from typed options in the
   # module source; assert the template fragments there and the
   # operational wiring in the derived service/script.
-  moduleText = builtins.readFile ../modules/nixos/ap515.nix;
+  moduleText = builtins.readFile (nixhearth.outPath + "/modules/nixos/ap515.nix");
   ssidsText = builtins.toJSON cfg.ssids;
   checkAll =
     cfg.enable

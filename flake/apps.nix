@@ -88,7 +88,7 @@ in
   ff-bb-build = mkApp "Build lucy's custom Falter firmware for ff-bb" ffBBBuild "ff-bb-build";
   deploy-mireo = mkApp "Deploy mireo via deploy-rs to 10.8.0.1" (deploy "mireo") "deploy-mireo";
   setup-sops =
-    mkApp "Generate sops-nix age key pair" (dotfilesLib.mkSetupSops "setup-sops")
+    mkApp "Generate sops-nix age key pair" (dotfilesLib.mkSetupSops "setup-sops" "p53")
       "setup-sops";
   menu = mkApp "Interactive command launcher (fzf)" menu "menu";
 }

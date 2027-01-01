@@ -1,11 +1,12 @@
 {
   lib,
   pkgs,
+  nixweave,
   ...
 }:
 let
   inherit (lib) mkOption types;
-  inherit (import ../../lib/types.nix { inherit lib; }) checked dataDirectorySpec;
+  inherit (import (nixweave.outPath + "/lib/types.nix") { inherit lib; }) checked dataDirectorySpec;
 in
 rec {
   # TEST FIXTURE ONLY (tests/repository.nix), like data/services:

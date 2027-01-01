@@ -2,9 +2,18 @@
   pkgs,
   lib,
   self,
+  nixweave,
 }:
 let
-  frameworkLib = import ../lib/framework;
+  # nixweave framework, enriched like flake/hosts.nix (modules access
+  # frameworkLib.packageRegistry for registry fallbacks).
+  frameworkLib = nixweave.lib.framework // {
+    packageRegistry =
+      { pkgs, root }:
+      import (nixweave.outPath + "/lib/package-registry.nix") {
+        inherit pkgs root lib;
+      };
+  };
   registry = {
     fixture = {
       description = "Shared registry fixture";
@@ -46,6 +55,7 @@ let
     inherit lib pkgs;
     config.fixture = true;
     wrappers.fixture = true;
+    inputs.fixture = true;
     systemPackageRegistry = registry;
     frameworkLib.framework.host = {
       loadHostDirectory = args: args;
@@ -56,11 +66,16 @@ let
     (import ../hosts/p53/host.nix hostArgs).config
     (import ../hosts/mireo/host.nix hostArgs).config
   ];
-  mkRegistry = import ../lib/package-registry.nix { inherit lib pkgs; };
+  mkRegistry = import (nixweave.outPath + "/lib/package-registry.nix") {
+    inherit lib pkgs;
+    root = ../data/packages;
+  };
   systemRegistry = mkRegistry "system";
   homeRegistry = mkRegistry "home";
-  libraryRegistry = (import ../lib pkgs).mkPackageRegistry "home";
-  ci = import ../lib/ci.nix pkgs;
+  libraryRegistry =
+    (import (nixweave.outPath + "/lib/default.nix") pkgs).mkPackageRegistry ../data/packages
+      "home";
+  ci = (import (nixweave.outPath + "/lib/default.nix") pkgs).ciScripts;
   eagerCheck = ci.mkCheckApp {
     name = "eager-check";
     evalValues = {
@@ -73,7 +88,7 @@ let
     evalValues.broken = throw "Evaluation checks must not be skipped";
   };
   brokenCheck = builtins.tryEval brokenApp.drvPath;
-  data = import ../lib/framework/framework/data.nix;
+  data = import (nixweave.outPath + "/lib/framework/framework/data.nix");
   roleArgs = {
     root = ../data/roles;
     names = [

@@ -2,13 +2,14 @@
   pkgs,
   lib,
   self,
+  nixhearth,
 }:
 let
   host = self.nixosConfigurations.mireo.config;
   guest = host.microvm.vms.uptime-kuma.config.config;
   slug = host.services.uptime-kuma-sync.statusPage.slug;
   apiPython = pkgs.python3.withPackages (ps: [
-    (ps.callPackage ../pkgs/uptime-kuma-api2 { })
+    (ps.callPackage (nixhearth.outPath + "/pkgs/uptime-kuma-api2") { })
   ]);
   setup = pkgs.writeText "kuma-status-fixture.py" ''
     from uptime_kuma_api import MonitorType, UptimeKumaApi

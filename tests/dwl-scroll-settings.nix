@@ -1,33 +1,37 @@
 {
   pkgs,
   lib,
+  meowscroll,
 }:
 let
-  renderer = import ../pkgs/dwl-scroll/config.nix { inherit lib; };
+  dwlDir = meowscroll.outPath + "/pkgs/dwl-scroll";
+  renderer = import (dwlDir + "/config.nix") { inherit lib; };
   inherit (renderer) defaults;
   filled = defaults // {
     commands = {
-      terminal = [ (lib.getExe (pkgs.callPackage ../pkgs/st-wayland { })) ];
+      terminal = [
+        (lib.getExe (pkgs.callPackage (meowscroll.outPath + "/pkgs/st-wayland") { }))
+      ];
       launcher = [ pkgs.fuzzel ];
       locker = [ pkgs.swaylock ];
     };
   };
-  package = pkgs.callPackage ../pkgs/dwl-scroll {
+  package = pkgs.callPackage dwlDir {
     settings = filled;
   };
-  niri = import ../pkgs/dwl-scroll/keybinds.nix { inherit pkgs; };
+  niri = import (dwlDir + "/keybinds.nix") { inherit pkgs; };
   niriSettings = lib.recursiveUpdate defaults niri;
-  bar = import ../pkgs/dwl-scroll/bar.nix {
+  bar = import (dwlDir + "/bar.nix") {
     inherit pkgs;
     settings = niriSettings;
   };
-  tray = import ../pkgs/dwl-scroll/tray.nix {
+  tray = import (dwlDir + "/tray.nix") {
     inherit pkgs;
     settings = lib.recursiveUpdate niriSettings { colors.root = "112233"; };
     timezone = "Etc/UTC";
   };
   rpcTestId = "123456789012345678";
-  niriPackage = pkgs.callPackage ../pkgs/dwl-scroll {
+  niriPackage = pkgs.callPackage dwlDir {
     settings = lib.recursiveUpdate niri {
       discordRpc = {
         enable = true;
@@ -58,7 +62,7 @@ let
       }
     ];
   };
-  borderlessPackage = pkgs.callPackage ../pkgs/dwl-scroll { settings = borderlessSettings; };
+  borderlessPackage = pkgs.callPackage dwlDir { settings = borderlessSettings; };
   bindings = niri.keybinds ++ niri.extraKeybinds;
   signature =
     b:
@@ -164,17 +168,17 @@ pkgs.runCommand "dwl-scroll-settings"
     DWL_TRAY_TEST_BACKGROUND = "112233";
     TZDIR = "${pkgs.tzdata}/share/zoneinfo";
     DWL_TEST_LOCKER = "${
-      import ../pkgs/dwl-scroll/lock-test.nix { inherit pkgs; }
+      import (dwlDir + "/lock-test.nix") { inherit pkgs; }
     }/bin/dwl-scroll-test-locker";
   }
   ''
     export HOME="$TMPDIR"
-    python3 ${../pkgs/dwl-scroll/status_test.py} ${../pkgs/dwl-scroll/status.py}
+    python3 ${dwlDir + "/status_test.py"} ${dwlDir + "/status.py"}
     test "$(fc-match -f '%{family}' Iosevka)" = Iosevka
     fc-match -f '%{family}' 'Iosevka,Symbols Nerd Font Mono:size=10:charset=f2db' | grep -F 'Symbols Nerd Font'
     fc-match -f '%{family}' 'Iosevka,Symbols Nerd Font Mono:size=10:charset=f035b' | grep -F 'Symbols Nerd Font'
-    python3 ${../pkgs/dwl-scroll/smoke.py} ${package}
-    DWL_TEST_DISCORD_RPC="${rpcTestId}" python3 ${../pkgs/dwl-scroll/smoke.py} ${niriPackage} niri ${lib.getExe bar} ${lib.getExe tray}
-    python3 ${../pkgs/dwl-scroll/borderless-smoke.py} ${borderlessPackage}
+    python3 ${dwlDir + "/smoke.py"} ${package}
+    DWL_TEST_DISCORD_RPC="${rpcTestId}" python3 ${dwlDir + "/smoke.py"} ${niriPackage} niri ${lib.getExe bar} ${lib.getExe tray}
+    python3 ${dwlDir + "/borderless-smoke.py"} ${borderlessPackage}
     touch "$out"
   ''

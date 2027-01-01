@@ -1,13 +1,15 @@
 {
   pkgs,
-  terminal ? pkgs.callPackage ../pkgs/st-wayland { },
+  meowscroll,
+  terminal ? pkgs.callPackage (meowscroll.outPath + "/pkgs/st-wayland") { },
 }:
 let
   inherit (pkgs) lib;
-  compositor = pkgs.callPackage ../pkgs/dwl-scroll {
+  dwlDir = meowscroll.outPath + "/pkgs/dwl-scroll";
+  compositor = pkgs.callPackage dwlDir {
     inherit terminal;
     enableXWayland = false;
-    settings = import ../pkgs/dwl-scroll/keybinds.nix {
+    settings = import (dwlDir + "/keybinds.nix") {
       inherit pkgs;
       terminal = null;
     };

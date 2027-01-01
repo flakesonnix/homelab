@@ -1,6 +1,7 @@
 {
   lib,
   config,
+  inputs,
   ...
 }:
 {
@@ -8,7 +9,7 @@
     ./base.nix
     ./lucy-ca.nix
     ./lucy-wildcard.nix
-    ./dwl-scroll.nix
+    inputs.meowscroll.nixosModules.dwl-scroll
     ./packages.nix
     ./dns-adguard.nix
     ./apt-cache.nix
@@ -29,10 +30,10 @@
     ./minecraft.nix
     ./mopidy.nix
     ./tor-relay.nix
-    ./ap515.nix
+    inputs.nixhearth.nixosModules.ap515
     ./ap515-webui.nix
     ./opencode-webui.nix
-    ./fritzbox.nix
+    inputs.nixhearth.nixosModules.fritzbox
     ./tvheadend.nix
   ];
 }

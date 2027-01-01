@@ -7,7 +7,7 @@
   perSystem =
     { pkgs, system, ... }:
     let
-      dotfilesLib = import ../lib pkgs;
+      dotfilesLib = import (inputs.nixweave.outPath + "/lib/default.nix") pkgs;
     in
     {
       topology.modules = [ ../topology.nix ];

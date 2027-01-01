@@ -5,7 +5,7 @@
     ../../profiles/desktop.nix
     ./default.nix
     ../../modules/nixos/audio-stream.nix
-    ../../modules/nixos/epg-refresh.nix # services.epg-refresh: täglicher Jellyfin-XMLTV-Guide
+    inputs.nixhearth.nixosModules.epg-refresh # services.epg-refresh: daily Jellyfin XMLTV guide (nixhearth)
     ../../modules/nixos/fonts.nix
     ../../modules/nixos/gaming.nix
     ../../modules/nixos/sunshine.nix

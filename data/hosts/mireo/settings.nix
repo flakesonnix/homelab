@@ -1457,3 +1457,9 @@ in
     hardware.info = "Mini-PC · 4-port NIC";
   };
 }
+    # TR-064 user on the box + this host's WAN-side serve address and
+    # the WAN interfaces the import file is served on (nixhearth
+    # module requires these explicitly; no homelab defaults there).
+    username = "fritz2272";
+    serveAddress = "192.168.178.25";
+    serveInterfaces = [ "wan0" ];

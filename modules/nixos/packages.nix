@@ -9,8 +9,10 @@ let
   projectLib = frameworkLib;
   packageFramework = projectLib.framework.package;
   packageRegistry =
-    args.systemPackageRegistry
-      or (import ../../lib/package-registry.nix { inherit lib pkgs; } "system");
+    args.systemPackageRegistry or (frameworkLib.packageRegistry {
+      inherit pkgs;
+      root = ../../data/packages;
+    } "system");
 in
 {
   options = with lib; {

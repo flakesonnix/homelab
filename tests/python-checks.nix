@@ -2,14 +2,17 @@
   pkgs,
   lib,
   self,
+  nixhearth,
   ...
 }:
 let
   # Runtime test for the status-page sync: runs the real function against a
   # stubbed api2 client (v2 save is native in the lib — no more backport).
-  kumaSyncPy = pkgs.python3.withPackages (ps: [ (ps.callPackage ../pkgs/uptime-kuma-api2 { }) ]);
+  kumaSyncPy = pkgs.python3.withPackages (ps: [
+    (ps.callPackage (nixhearth.outPath + "/pkgs/uptime-kuma-api2") { })
+  ]);
   kumaSyncSrc = pkgs.runCommand "uptime-kuma-sync-src" { nativeBuildInputs = [ pkgs.python3 ]; } ''
-    python3 - ${../modules/nixos/uptime-kuma-sync.nix} "$out" <<'PY'
+    python3 - ${nixhearth.outPath + "/modules/nixos/uptime-kuma-sync.nix"} "$out" <<'PY'
     import pathlib
     import sys
     import textwrap
@@ -114,6 +117,16 @@ in
       ''
         export PYTHONDONTWRITEBYTECODE=1
         python ${./test_minecraft_idle.py} ${../scripts/minecraft-idle.py}
+        touch "$out"
+      '';
+  meow-unit =
+    pkgs.runCommand "meow-unit"
+      {
+        nativeBuildInputs = [ pkgs.python3 ];
+      }
+      ''
+        export PYTHONDONTWRITEBYTECODE=1
+        python ${./test_meow.py} ${../pkgs/meow/meow.py}
         touch "$out"
       '';
   musicbox-unit =

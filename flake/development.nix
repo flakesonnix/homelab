@@ -1,8 +1,12 @@
 {
+  inputs,
+  ...
+}:
+{
   perSystem =
     { pkgs, ... }:
     {
-      inherit (import ../lib/formatting.nix { inherit pkgs; }) formatter;
+      inherit (import (inputs.nixweave.outPath + "/lib/formatting.nix") { inherit pkgs; }) formatter;
 
       devShells.default = pkgs.mkShell {
         packages = with pkgs; [

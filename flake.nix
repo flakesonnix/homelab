@@ -84,6 +84,25 @@
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.flake-parts.follows = "flake-parts";
     };
+
+    # Extracted own projects (single source; homelab consumes them
+    # here instead of keeping local copies):
+    # - nixweave: lib/framework + declarative helper lib (ex lib/)
+    # - meowscroll: dwl-scroll compositor + st-wayland (ex pkgs/)
+    # - nixhearth: fritzbox/ap515/uptime-kuma-sync/epg-refresh modules
+    nixweave = {
+      url = "github:flakesonnix/nixweave";
+    };
+
+    meowscroll = {
+      url = "github:flakesonnix/meowscroll";
+    };
+
+    nixhearth = {
+      url = "github:flakesonnix/nixhearth";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.nixweave.follows = "nixweave";
+    };
   };
 
   # Custom flake outputs (intentional, used by external tools):
