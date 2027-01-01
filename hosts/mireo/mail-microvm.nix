@@ -6,6 +6,31 @@
 }:
 let
   vmIp = (import ./vm-ips.nix).mail; # 10.8.0.42
+  mkCertSync = import ../../lib/mkCertSync.nix { inherit pkgs lib; };
+  mailCertSync = mkCertSync {
+    name = "mail-certificates";
+    description = "Synchronize mail.gelbetasse.org TLS cert from gelbetasse Caddy";
+    certs = [
+      {
+        domain = "mail.gelbetasse.org";
+        destName = "{ext}.pem";
+      }
+    ];
+    destDir = "/var/lib/mail-tls";
+    path = [
+      pkgs.coreutils
+      pkgs.diffutils
+      pkgs.openssl
+      pkgs.util-linux
+      pkgs.systemd
+    ];
+    # Guest may be down pre-cutover (autostart=false); never fail the
+    # sync because of that (|| true on the remote restart).
+    restartCommand = ''
+      runuser -u lucy -- ${pkgs.openssh}/bin/ssh -o BatchMode=yes -o ConnectTimeout=10 -o StrictHostKeyChecking=yes root@${vmIp} \
+        ${pkgs.systemd}/bin/systemctl restart stalwart.service || true
+    '';
+  };
   vmUla = "fd00:cafe:1::42";
   mailPorts = [
     25
@@ -113,58 +138,13 @@ in
   # 12h (same pattern as xmpp/radius cert sync): validate host/expiry and
   # that cert and key match, install atomically, restart the guest's
   # stalwart on change (staging then re-copies share → volume).
-  systemd.services.mail-certificates = {
-    description = "Synchronize mail.gelbetasse.org TLS cert from gelbetasse Caddy";
-    after = [ "network-online.target" ];
-    wants = [ "network-online.target" ];
-    serviceConfig = {
-      Type = "oneshot";
-      UMask = "0077";
-    };
-    path = [
-      pkgs.coreutils
-      pkgs.diffutils
-      pkgs.openssl
-      pkgs.util-linux
-      pkgs.systemd
-    ];
-    script = ''
-      set -eu
-      install -d -m 0750 /var/lib/mail-tls
-      tmp=$(mktemp -d /var/lib/mail-tls/.certs.XXXXXXXX)
-      trap 'rm -rf "$tmp"' EXIT
-      base="/var/lib/caddy/.local/share/caddy/certificates/acme-v02.api.letsencrypt.org-directory/mail.gelbetasse.org/mail.gelbetasse.org"
-      for ext in crt key; do
-        runuser -u lucy -- ${pkgs.openssh}/bin/ssh -o BatchMode=yes -o ConnectTimeout=15 -o StrictHostKeyChecking=yes root@gelbetasse.org "cat $base.$ext" > "$tmp/mail.$ext"
-      done
-      openssl x509 -in "$tmp/mail.crt" -noout -checkhost mail.gelbetasse.org -checkend 86400 >/dev/null
-      openssl x509 -in "$tmp/mail.crt" -noout -pubkey > "$tmp/cert.pub"
-      openssl pkey -in "$tmp/mail.key" -pubout > "$tmp/key.pub"
-      cmp -s "$tmp/cert.pub" "$tmp/key.pub"
-      changed=0
-      for ext in crt key; do
-        dest="/var/lib/mail-tls/$ext.pem"
-        if ! cmp -s "$tmp/mail.$ext" "$dest" 2>/dev/null; then
-          install -m 0640 "$tmp/mail.$ext" "$dest.new"
-          mv -f "$dest.new" "$dest"
-          changed=1
-        fi
-      done
-      if [ "$changed" = 1 ]; then
-        # Guest may be down pre-cutover (autostart=false); never fail the
-        # sync because of that.
-        runuser -u lucy -- ${pkgs.openssh}/bin/ssh -o BatchMode=yes -o ConnectTimeout=10 -o StrictHostKeyChecking=yes root@${vmIp} \
-          ${pkgs.systemd}/bin/systemctl restart stalwart.service || true
-      fi
-    '';
-  };
-  systemd.timers.mail-certificates = {
-    wantedBy = [ "timers.target" ];
-    timerConfig = {
-      OnBootSec = "1min";
-      OnUnitActiveSec = "12h";
-    };
-  };
+  # Copy the mail.gelbetasse.org cert+key from the VPS Caddy store every
+  # 12h (lib/mkCertSync.nix; same pattern as xmpp/radius cert sync):
+  # validate host/expiry and that cert and key match, install
+  # atomically, restart the guest's stalwart on change (staging then
+  # re-copies share → volume).
+  systemd.services.mail-certificates = mailCertSync.systemd.services.mail-certificates;
+  systemd.timers.mail-certificates = mailCertSync.systemd.timers.mail-certificates;
 
   # All public paths between gelbetasse (front) and this VM in one
   # supervised tunnel (xmpp/rustdesk pattern). Restart=always is the
