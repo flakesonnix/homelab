@@ -53,6 +53,26 @@ pkgs.testers.runNixOSTest {
       pkgs.dnsmasq
       pkgs.python3
     ];
+    # Dynamic country tunnels: wg-quick is stubbed — the "wg-lan-*"
+    # interfaces are pre-created veth ends in the test namespaces, the
+    # stub just link-ups/downs them (dir name mullvad-lan-<id> maps to
+    # iface wg-lan-<id>).
+    environment.etc."lan-vpn-test/wg-quick-stub" = {
+      mode = "0755";
+      text = ''
+        #!/bin/sh
+        d=$(basename "$(dirname "$2")")
+        iface="wg-$${d#mullvad-}"
+        if [ "$1" = up ]; then
+          ip link set "$iface" up 2>/dev/null || true
+        else
+          ip link set "$iface" down 2>/dev/null || true
+        fi
+        exit 0
+      '';
+    };
+    systemd.services.lan-vpn.environment.LAN_VPN_WG_QUICK =
+      pkgs.lib.mkForce "/etc/lan-vpn-test/wg-quick-stub";
   };
 
   testScript = ''
@@ -72,7 +92,7 @@ pkgs.testers.runNixOSTest {
             f"ip -n {name} link set eth0 {mac_option} up",
         )
 
-    for i, name in enumerate(("selected", "ordinary"), 2):
+    for i, name in enumerate(("selected", "ordinary", "c4", "c5", "c6"), 2):
         namespace(name, f"lan{i}", f"02:00:00:00:00:0{i}")
         router.succeed(
             f"ip link set lan{i} master br0",
@@ -82,7 +102,14 @@ pkgs.testers.runNixOSTest {
             f"ip -n {name} -6 route add default via fd00:cafe:1::1",
         )
 
-    for name, link, net in (("vpn", "wg-lan", 1), ("direct", "wan", 2), ("vpnde", "wg-lan-de", 3)):
+    for name, link, net in (
+        ("vpn", "wg-lan", 1),
+        ("direct", "wan", 2),
+        ("vpnde", "wg-lan-de-fra", 3),
+        ("vpnch", "wg-lan-ch-zrh", 4),
+        ("vpnfr", "wg-lan-fr-par", 5),
+        ("vpns", "wg-lan-se-sto", 6),
+    ):
         namespace(name, link)
         router.succeed(
             f"ip addr add 172.16.{net}.1/24 dev {link}",
@@ -97,7 +124,8 @@ pkgs.testers.runNixOSTest {
     router.succeed(
         "ip route replace default via 172.16.2.2 dev wan",
         "ip route add default via 172.16.1.2 dev wg-lan table 808",
-        "ip route add default via 172.16.3.2 dev wg-lan-de table 809",
+        # Dynamic-country routes are added by lan-vpn.py itself
+        # (ip route replace in the exit's table when wg-quick runs).
         "ip addr add 2001:db8:200::1/64 dev wan nodad",
         "ip -n direct addr add 2001:db8:200::2/64 dev eth0 nodad",
         "ip -n direct -6 route add fd00:cafe:1::/64 via 2001:db8:200::1",
@@ -109,6 +137,14 @@ pkgs.testers.runNixOSTest {
         "--listen-address=10.8.0.3,10.8.0.30,fd00:cafe:1::3 --no-resolv --address=/check.example/192.0.2.3",
     )
     router.wait_until_succeeds("curl --unix-socket /run/lan-vpn.sock -fsS http://localhost/ | grep Mullvad")
+
+    # Fake provisioned configs for the dynamic countries used below
+    # (in prod, mullvad-wg.nix provisioners create these at boot).
+    for cid in ("de-fra", "ch-zrh", "fr-par", "se-sto"):
+        router.succeed(
+            f"mkdir -p /var/lib/mullvad-lan-{cid}",
+            f"echo stub > /var/lib/mullvad-lan-{cid}/wg.conf",
+        )
 
     def curl(device):
         return f"ip netns exec {device} curl --max-time 3 -fsS http://203.0.113.1:8080/"
@@ -151,13 +187,14 @@ pkgs.testers.runNixOSTest {
 
     with subtest("api exposes exits, blockers and per-exit tunnels"):
         api = router.succeed("curl --unix-socket /run/lan-vpn.sock -fsS http://localhost/api/state")
-        assert '"id": "de"' in api and '"id": "adguard"' in api and '"iface": "wg-lan-de"' in api, api
+        assert '"id": "de-fra"' in api and '"id": "adguard"' in api and '"iface": "wg-lan-de-fra"' in api, api
+        assert '"id": "ch-zrh"' in api and '"exitsTotal": 92' in api, api
 
-    with subtest("exit country de routes via its own tunnel, blocker stays independent"):
-        assert post("02:00:00:00:00:02", "on", "--data exit=de --data blocker=none") == "303"
+    with subtest("dynamic exit country de-fra routes via its own on-demand tunnel, blocker stays independent"):
+        assert post("02:00:00:00:00:02", "on", "--data exit=de-fra --data blocker=none") == "303"
         router.succeed(curl("selected") + " | grep '^vpnde$'")
         router.succeed(curl("ordinary") + " | grep '^direct$'")
-        assert post("02:00:00:00:00:02", "on", "--data exit=de --data blocker=adguard") == "303"
+        assert post("02:00:00:00:00:02", "on", "--data exit=de-fra --data blocker=adguard") == "303"
         router.succeed(curl("selected") + " | grep '^vpnde$'")
         router.succeed(dns("10.8.0.1", "check.example") + " | grep '^192.0.2.3$'")
 
@@ -195,6 +232,32 @@ pkgs.testers.runNixOSTest {
         # Owner switches their own device back on.
         assert post("02:00:00:00:00:02", "on", "--data exit=nl --data blocker=none", headers=own) == "303"
         router.succeed(curl("selected") + " | grep '^vpn$'")
+
+    with subtest("five clients use five different countries at the same time"):
+        m = {i: f"02:00:00:00:00:0{i}" for i in (2, 3, 4, 5, 6)}
+        plan = [
+            ("selected", m[2], "nl", "vpn"),
+            ("c4", m[4], "de-fra", "vpnde"),
+            ("c5", m[5], "ch-zrh", "vpnch"),
+            ("c6", m[6], "fr-par", "vpnfr"),
+            ("ordinary", m[3], "se-sto", "vpns"),
+        ]
+        for device, mac, exit_id, expect in plan:
+            assert post(mac, "on", f"--data exit={exit_id} --data blocker=none") == "303"
+            router.wait_until_succeeds(curl(device) + f" | grep '^{expect}$'")
+        # All five still egress via their own country simultaneously.
+        for device, mac, exit_id, expect in plan:
+            router.succeed(curl(device) + f" | grep '^{expect}$'")
+        # Switching one client off goes direct again, others unchanged.
+        assert post(m[5], "off") == "303"
+        router.succeed(curl("c5") + " | grep '^direct$'")
+        router.succeed(curl("c4") + " | grep '^vpnde$'")
+        # Cleanup: back to the pre-subtest state (only "selected" on NL).
+        for mac in (m[3], m[4], m[6]):
+            assert post(mac, "off") == "303"
+        router.succeed(curl("ordinary") + " | grep '^direct$'")
+        router.succeed(curl("c4") + " | grep '^direct$'")
+        router.succeed(curl("c6") + " | grep '^direct$'")
 
     with subtest("persisted settings reload and a missing route does not fall back"):
         router.succeed("systemctl reload nftables lan-vpn-rules")
