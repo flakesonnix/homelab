@@ -27,12 +27,13 @@
 #   /var/lib/openclaw/.openclaw/openclaw.json on the volume (the token
 #   file survives) or merging via `openclaw config set` in-guest.
 {
+  vmIps,
   pkgs,
   lib,
   ...
 }:
 let
-  vmIp = (import ./vm-ips.nix).openclaw;
+  vmIp = vmIps.openclaw;
   # Host Ollama models (2026-12-27): qwen3:8b (pulled 2026-12-15) and
   # qwen2.5-coder:7b-instruct-q4_K_M. Default is qwen3:8b (stronger
   # tool caller; the coder model emitted raw tool-call JSON, see

@@ -8,9 +8,8 @@
 # radius-secrets-setup stages them into guest tmpfs for the freeradius
 # credentials. Guests never decrypt sops themselves (no age key in the
 # microVM).
-{ config, ... }:
+{ vmIps, config, ... }:
 let
-  vmIps = import ./vm-ips.nix;
 in
 {
   # RADIUS clients file (AP + localhost secrets) rendered on the host.

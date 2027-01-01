@@ -1,7 +1,12 @@
 # Dashboard microVM (br0, behind Caddy on mireo).
 # Homepage (gethomepage.dev): declarative tiles/widgets as YAML in the store.
 # Reachable at https://dash.home.arpa and https://start.home.arpa (SSO).
-{ config, lib, ... }:
+{
+  vmIps,
+  config,
+  lib,
+  ...
+}:
 let
   matrix = config.microvm.vms.communication.config.config.services.matrix-synapse;
   mumble = config.services.murmur;
@@ -32,7 +37,7 @@ in
   imports = [
     (import ./mk-microvm.nix {
       name = "dash";
-      ip = (import ./vm-ips.nix).dash;
+      ip = vmIps.dash;
       mem = 512; # RAM audit 3 (2026-12-16): guest used 338M, avail 369M of 708M
       vcpu = 1;
       tcpPorts = [
@@ -66,7 +71,7 @@ in
         services.homepage-dashboard = {
           enable = true;
           listenPort = 8082;
-          allowedHosts = "localhost:8082,127.0.0.1:8082,dash.home.arpa,start.home.arpa,${(import ./vm-ips.nix).dash}:8082";
+          allowedHosts = "localhost:8082,127.0.0.1:8082,dash.home.arpa,start.home.arpa,${vmIps.dash}:8082";
           settings = {
             title = "Homelab";
             description = "Services, downloads and LAN inventory";

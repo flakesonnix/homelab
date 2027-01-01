@@ -1,4 +1,5 @@
 {
+  vmIps,
   config,
   lib,
   pkgs,
@@ -10,7 +11,7 @@ let
   lan6 = "fd00:cafe:1::1";
   subnet = "10.8.0.0/24";
   dns = "10.64.0.1"; # Mullvad DNS, reachable inside every tunnel
-  adguardIp = (import ./vm-ips.nix).dns; # filtering resolver (dns guest, 10.8.0.30)
+  adguardIp = vmIps.dns; # filtering resolver (dns guest, 10.8.0.30)
   socket = "/run/lan-vpn.sock";
 
   # Exit countries: static tunnels (lan-vpn-exits.nix, systemd-started,

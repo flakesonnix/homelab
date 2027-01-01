@@ -12,13 +12,14 @@
 # DynamicUser upstream, which fails on a mounted volume (same exit 238
 # trap as uptime-kuma) — static system user + forced off, like there.
 {
+  vmIps,
   config,
   lib,
   pkgs,
   ...
 }:
 let
-  ip = (import ./vm-ips.nix).lldap;
+  ip = vmIps.lldap;
   # Declarative users. email/displayName/firstName are LLDAP-visible;
   # Optional passwordFile is staged from host sops (see lldap-secrets-setup).
   # Omit it to manage the password only in LLDAP, without boot-time resets.

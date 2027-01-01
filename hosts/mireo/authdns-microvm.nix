@@ -14,9 +14,8 @@
 # (INWX API / Cloudflare / Njalla) — enumeration may miss records.
 # LAN resolution is untouched: dnsmasq (host) + AdGuard (.30) keep
 # serving .home.arpa.
-{ ... }:
+{ vmIps, ... }:
 let
-  vmIps = import ./vm-ips.nix;
   zones = import ./authdns-zones.nix;
 in
 {

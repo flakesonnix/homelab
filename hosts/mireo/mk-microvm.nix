@@ -158,7 +158,13 @@ in
   microvm.vms.${s.name} = {
     inherit (s) autostart;
     config =
-      lib.recursiveUpdate (baseConfig // { _module.args.inputs = inputs; }) specConfig
+      lib.recursiveUpdate (
+        baseConfig
+        // {
+          _module.args.inputs = inputs;
+          _module.args.vmIps = import ./vm-ips.nix;
+        }
+      ) specConfig
       // lib.optionalAttrs (specConfig ? imports) {
         imports = baseConfig.imports ++ specConfig.imports;
       };

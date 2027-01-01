@@ -1,5 +1,9 @@
 { inputs, ... }:
 {
+  # Single source for VM IPs: modules use the `vmIps` arg instead of
+  # importing ./vm-ips.nix inline (guests get it via mk-microvm.nix).
+  _module.args.vmIps = import ./vm-ips.nix;
+
   imports = [
     ../../nix-settings.nix
     ../../profiles/base.nix

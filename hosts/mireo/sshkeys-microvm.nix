@@ -1,4 +1,5 @@
 {
+  vmIps,
   lib,
   pkgs,
   ...
@@ -10,7 +11,7 @@ in
   imports = [
     (import ./mk-microvm.nix {
       name = "sshkeys";
-      ip = (import ./vm-ips.nix).sshkeys;
+      ip = vmIps.sshkeys;
       mem = 256;
       vcpu = 1;
       tcpPorts = [

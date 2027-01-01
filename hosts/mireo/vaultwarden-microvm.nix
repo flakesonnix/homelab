@@ -39,12 +39,13 @@
 #    `caddy validate` + reload; then stop+disable the Docker container
 #    (keep /opt/vaultwarden as rollback until clients verify)
 {
+  vmIps,
   config,
   pkgs,
   ...
 }:
 let
-  vmIp = (import ./vm-ips.nix).vaultwarden;
+  vmIp = vmIps.vaultwarden;
 in
 {
   # Explicit path: share source is /run/secrets/rendered/vaultwarden

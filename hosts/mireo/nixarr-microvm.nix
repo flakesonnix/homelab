@@ -8,6 +8,7 @@
 # side (mullvad-wg.nix) generates wg.conf from the sops account number into
 # /var/lib/microvms/nixarr/wg, shared read-only into the guest.
 {
+  vmIps,
   inputs,
   lib,
   pkgs,
@@ -20,7 +21,7 @@ let
     mkdir -p $out
     ln -s /run/secrets/nixarr/wg.conf $out/wg.conf
   '';
-  vmIp = (import ./vm-ips.nix).nixarr;
+  vmIp = vmIps.nixarr;
   # Deterministic tap MAC, same formula as microvm-base.nix. Restrict the
   # guest's LAN network to it: matching Type=ether would also claim the VPN
   # veth and detach it from wg-br, killing all DNATed WebUIs.

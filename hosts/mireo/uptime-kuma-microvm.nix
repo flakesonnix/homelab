@@ -9,11 +9,11 @@
 # Server package comes from nixpkgs. The declarative monitor sync uses
 # uptime-kuma-api2 (pkgs/uptime-kuma-api2); tests exercise the status-page
 # API against the server.
-{ lib, ... }: {
+{ vmIps, lib, ... }: {
   imports = [
     (import ./mk-microvm.nix {
       name = "uptime-kuma";
-      ip = (import ./vm-ips.nix).uptime-kuma;
+      ip = vmIps.uptime-kuma;
       mem = 512;
       vcpu = 1;
       tcpPorts = [

@@ -1,8 +1,8 @@
 # Remote microVM: RustDesk
 # Remote desktop server.
-{ pkgs, ... }:
+{ vmIps, pkgs, ... }:
 let
-  vmIp = (import ./vm-ips.nix).rustdesk;
+  vmIp = vmIps.rustdesk;
 in
 {
   imports = [

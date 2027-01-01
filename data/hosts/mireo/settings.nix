@@ -1,4 +1,5 @@
 {
+  vmIps,
   config,
   lib,
   pkgs,
@@ -371,7 +372,6 @@ in
   services.dnsmasq =
     let
       lanDomain = "intrnl.home.arpa";
-      vmIps = import ../../../hosts/mireo/vm-ips.nix;
       nixarrIp = vmIps.nixarr;
       staticHosts =
         vmIps
@@ -500,7 +500,6 @@ in
         # collisions. (UCS reservation dropped with UCS itself, 2026-09-16.)
         dhcp-host =
           let
-            vmIps = import ../../../hosts/mireo/vm-ips.nix;
             # vm-ips IPs must be unique: dnsmasq rejects two dhcp-host
             # entries with the same IP ("duplicate dhcp-host IP address")
             # and the whole daemon dies — taking LAN DNS down with it.
@@ -740,7 +739,7 @@ in
     interface = "br0";
     subnets = [ "10.8.0.0/24" ];
     ulaPrefix = "fd00:cafe:1::";
-    knownHosts = builtins.removeAttrs (import ../../../hosts/mireo/vm-ips.nix) [ "ntfy" ] // {
+    knownHosts = builtins.removeAttrs vmIps [ "ntfy" ] // {
       mireo = "10.8.0.1";
       ff-bb = "10.8.0.193";
       lexmark = "10.8.0.198";
@@ -774,7 +773,6 @@ in
   # Direct ports (CUPS :631 IPP, …) keep working untouched.
   services.caddy =
     let
-      vmIps = import ../../../hosts/mireo/vm-ips.nix;
       nixarrIp = vmIps.nixarr;
       aptRepo = pkgs.callPackage ../../../pkgs/lucy-ca/apt-repo.nix { };
       web = import ../../network/sso-web.nix;
@@ -788,25 +786,25 @@ in
         # Jellyfin runs directly on the host (services.jellyfin).
         jellyfin = "127.0.0.1:8096";
         # Hydra CI in der DevOps-VM (woodpecker-IP .17, gleicher Gast).
-        hydra = "${(import ../../../hosts/mireo/vm-ips.nix).woodpecker}:3000";
+        hydra = "${vmIps.woodpecker}:3000";
         # LLDAP-UI (Verzeichnis nur fuer smolkitten-POSIX/SSSD).
-        lldap = "${(import ../../../hosts/mireo/vm-ips.nix).lldap}:17170";
+        lldap = "${vmIps.lldap}:17170";
         # Alias vhost (same target as jellyfin; DNS CNAME above).
         media = "127.0.0.1:8096";
         # Homelab dashboard (Homepage) + startpage alias.
-        dash = "${(import ../../../hosts/mireo/vm-ips.nix).dash}:8082";
-        start = "${(import ../../../hosts/mireo/vm-ips.nix).dash}:8082";
+        dash = "${vmIps.dash}:8082";
+        start = "${vmIps.dash}:8082";
         # AdGuard Home (filtering + stats UI; DHCP/DNS authoritative: dnsmasq).
-        adguard = "${(import ../../../hosts/mireo/vm-ips.nix).dns}:3000";
+        adguard = "${vmIps.dns}:3000";
         # Kuma (own login since gateway retirement; status page stays
         # public via the status.helianthus.jetzt vhost below).
-        uptime-kuma = "${(import ../../../hosts/mireo/vm-ips.nix).uptime-kuma}:3001";
+        uptime-kuma = "${vmIps.uptime-kuma}:3001";
         # wiki + paperless are NOT here: their guests trust Remote-*
         # identity headers with local login disabled, so they must sit
         # behind the ldap-guard vhosts below (explicit https + 308).
         vpn = "unix//run/lan-vpn.sock";
         iventoy = "127.0.0.1:26000";
-        ntfy = "${(import ../../../hosts/mireo/vm-ips.nix).matrix}:80";
+        ntfy = "${vmIps.matrix}:80";
         # nixarr VM: one host per app, all on the same guest address.
         prowlarr = "${nixarrIp}:9696";
         sonarr = "${nixarrIp}:8989";
@@ -824,15 +822,15 @@ in
         bazarr = "${nixarrIp}:6767";
         qbittorrent = "${nixarrIp}:5252";
         prometheus = "${vmIps.grafana}:9090";
-        adguard = "${(import ../../../hosts/mireo/vm-ips.nix).dns}:3000";
-        dash = "${(import ../../../hosts/mireo/vm-ips.nix).dash}:8082";
-        start = "${(import ../../../hosts/mireo/vm-ips.nix).dash}:8082";
+        adguard = "${vmIps.dns}:3000";
+        dash = "${vmIps.dash}:8082";
+        start = "${vmIps.dash}:8082";
         vpn = "unix//run/lan-vpn.sock";
         iventoy = "127.0.0.1:26000";
-        uptime-kuma = "${(import ../../../hosts/mireo/vm-ips.nix).uptime-kuma}:3001";
+        uptime-kuma = "${vmIps.uptime-kuma}:3001";
         jellyfin = "127.0.0.1:8096";
         media = "127.0.0.1:8096";
-        hydra = "${(import ../../../hosts/mireo/vm-ips.nix).woodpecker}:3000";
+        hydra = "${vmIps.woodpecker}:3000";
       };
       # Vanity URL for the declarative status page (302 to the real path so
       # the page's relative /api calls keep working — a rewrite would break
@@ -929,12 +927,12 @@ in
           # Logins + GitHub webhooks use the public name below (there is a
           # single WOODPECKER_HOST), so LAN logins redirect to it.
           "http://woodpecker.home.arpa".extraConfig = ''
-            reverse_proxy ${(import ../../../hosts/mireo/vm-ips.nix).woodpecker}:8000
+            reverse_proxy ${vmIps.woodpecker}:8000
           '';
           # gelbetasse VPS terminates TLS and proxies here over Tailscale
           # preserving Host (same pattern as nix2twink.gay below).
           "http://ci.gelbetasse.org".extraConfig = ''
-            reverse_proxy ${(import ../../../hosts/mireo/vm-ips.nix).woodpecker}:8000 {
+            reverse_proxy ${vmIps.woodpecker}:8000 {
               header_up X-Forwarded-Proto https
               header_up X-Forwarded-Host ci.gelbetasse.org
             }
@@ -947,7 +945,7 @@ in
           # caller. No LAN vhost: DOMAIN is the public URL, clients
           # always use vault.gelbetasse.org.
           "http://vault.gelbetasse.org".extraConfig = ''
-            reverse_proxy ${(import ../../../hosts/mireo/vm-ips.nix).vaultwarden}:8222 {
+            reverse_proxy ${vmIps.vaultwarden}:8222 {
               header_up X-Forwarded-Proto https
               header_up X-Forwarded-Host vault.gelbetasse.org
             }
@@ -1020,7 +1018,7 @@ in
                     request_header -Remote-User
                   }
                 }
-                reverse_proxy ${(import ../../../hosts/mireo/vm-ips.nix).musicbox}:8095 {
+                reverse_proxy ${vmIps.musicbox}:8095 {
                   header_up -Authorization
                 }
               }
@@ -1029,7 +1027,7 @@ in
                   uri /auth
                   copy_headers Remote-User
                 }
-                reverse_proxy ${(import ../../../hosts/mireo/vm-ips.nix).musicbox}:8095 {
+                reverse_proxy ${vmIps.musicbox}:8095 {
                   header_up -Authorization
                 }
               }
@@ -1048,7 +1046,7 @@ in
                 uri /auth
                 copy_headers Remote-User
               }
-              reverse_proxy ${(import ../../../hosts/mireo/vm-ips.nix).nanobot}:8765 {
+              reverse_proxy ${vmIps.nanobot}:8765 {
                 header_up -Remote-User
                 header_up -X-Forwarded-User
                 header_up -X-Auth-Request-User
@@ -1238,7 +1236,7 @@ in
             tls ${certs.wildcardCertPath} ${certs.wildcardKeyPath}
             @lan remote_ip 127.0.0.1 ::1 10.8.0.0/24 fd00:cafe:1::/64 100.64.0.0/10
             handle @lan {
-              reverse_proxy ${(import ../../../hosts/mireo/vm-ips.nix).attic}:80
+              reverse_proxy ${vmIps.attic}:80
             }
             handle {
               respond 403
@@ -1258,7 +1256,7 @@ in
             }
             @matrix path /_matrix/* /_synapse/client/*
             handle @matrix {
-              reverse_proxy ${(import ../../../hosts/mireo/vm-ips.nix).matrix}:8008 {
+              reverse_proxy ${vmIps.matrix}:8008 {
                 trusted_proxies 100.112.227.34/32
                 header_up X-Forwarded-Proto https
                 header_up X-Forwarded-Host nix2twink.gay
@@ -1308,7 +1306,7 @@ in
           # such as Mastodon/Grafana); the VPS terminates TLS and proxies
           # here over plain HTTP, mireo forwards to the pocket-id guest.
           "http://id.helianthus.jetzt".extraConfig = ''
-            reverse_proxy ${(import ../../../hosts/mireo/vm-ips.nix).pocket-id}:1411 {
+            reverse_proxy ${vmIps.pocket-id}:1411 {
               header_up X-Forwarded-Proto https
               header_up X-Forwarded-Host id.helianthus.jetzt
               header_up Host id.helianthus.jetzt
@@ -1336,7 +1334,7 @@ in
                 path /status/${slug} /status/${slug}/* /api/status-page/${slug} /api/status-page/${slug}/* /api/status-page/heartbeat/${slug} /assets/* /icon.svg
               }
               handle @status {
-                reverse_proxy ${(import ../../../hosts/mireo/vm-ips.nix).uptime-kuma}:3001 {
+                reverse_proxy ${vmIps.uptime-kuma}:3001 {
                   header_up X-Forwarded-Proto https
                   header_up X-Forwarded-Host status.helianthus.jetzt
                 }
@@ -1348,7 +1346,7 @@ in
           "http://pocket-id.home.arpa".extraConfig = "redir https://pocket-id.home.arpa{uri} 308";
           "https://pocket-id.home.arpa".extraConfig = ''
             tls ${certs.wildcardCertPath} ${certs.wildcardKeyPath}
-            reverse_proxy ${(import ../../../hosts/mireo/vm-ips.nix).pocket-id}:1411
+            reverse_proxy ${vmIps.pocket-id}:1411
           '';
           # Compatibility URLs now offer only the SSO entry points.
           "https://sso.home.arpa".extraConfig = ''
@@ -1365,7 +1363,7 @@ in
             # Check the socket peer, never a caller-supplied forwarded address.
             @lan remote_ip 127.0.0.1 ::1 10.8.0.0/24 fd00:cafe:1::/64
             handle @lan {
-              reverse_proxy ${(import ../../../hosts/mireo/vm-ips.nix).fxsync}:5000
+              reverse_proxy ${vmIps.fxsync}:5000
             }
             handle {
               respond 403

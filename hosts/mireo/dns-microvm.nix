@@ -3,9 +3,8 @@
 # filtering frontend (DHCP advertises .30 first, host .1 as fallback).
 # /etc/hosts records (A+AAAA+aliases, served via hostsfile_enabled) are
 # generated from hosts/mireo/vm-ips.nix (single source stays).
-{ lib, ... }:
+{ vmIps, lib, ... }:
 let
-  vmIps = import ./vm-ips.nix;
   web = import ../../data/network/sso-web.nix;
   loginHosts = lib.genAttrs (map (host: lib.removeSuffix ".home.arpa" host) (
     lib.attrNames (web.gateway // web.native)

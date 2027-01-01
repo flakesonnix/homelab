@@ -1,10 +1,10 @@
 # File-backed homelab wiki; TLS and SSO stay on mireo's existing gateway.
-{ pkgs, ... }:
+{ vmIps, pkgs, ... }:
 {
   imports = [
     (import ./mk-microvm.nix {
       name = "wiki";
-      ip = (import ./vm-ips.nix).wiki;
+      ip = vmIps.wiki;
       mem = 256; # RAM audits 3+4: guest used ~117-120M of 456M/330M
       vcpu = 1;
       tcpPorts = [
