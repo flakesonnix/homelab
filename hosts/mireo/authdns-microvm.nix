@@ -2,7 +2,7 @@
 # zones, declared as record data in ./authdns-zones.nix (imported from
 # live DNS 2026-12-31) and rendered to zone files by the authdns module.
 # The gelbetasse VPS runs the matching secondary
-# (hosts/gelbetasse/knot.conf, AXFR over Tailscale) and serves publicly
+# (hosts/gelbetasse/knot.conf, AXFR over WireGuard) and serves publicly
 # if mireo is down — SOA expire (30d) bounds that fallback.
 #
 # Cutover (NOT done by deploying this): per registrar replace the NS set
