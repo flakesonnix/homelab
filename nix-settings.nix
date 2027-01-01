@@ -58,6 +58,18 @@ _: {
         runTests = false;
       };
 
+      # fastmcp 3.4.7's own test suite fails under the pinned nixpkgs
+      # (2/5794: oauth-proxy storage dict drift, ping-middleware
+      # connection closed) and blocks mcp-nixos (p53 user env). The
+      # library itself is fine; skip its checks for this version only.
+      python3Packages = prev.python3Packages.overrideScope (
+        _: super: {
+          fastmcp = super.fastmcp.overrideAttrs (
+            _: prev.lib.optionalAttrs (super.fastmcp.version == "3.4.7") { doCheck = false; }
+          );
+        }
+      );
+
       # Mastodon Glitch Edition on cuddles.jetzt (same UI/API as upstream,
       # higher post limit via MAX_TOOT_CHARS, native OIDC login).
       mastodon-glitch = prev.callPackage ./pkgs/mastodon-glitch { };
