@@ -81,8 +81,8 @@ let
       chain dns_redirect {
         type nat hook prerouting priority dstnat - 5; policy accept;
         ${lib.concatMapStrings (b: ''
-          iifname "${lan}" ether saddr @dns_${b.id} meta l4proto { tcp, udp } th dport 53 meta nfproto ipv4 dnat ip to ${lan4}:${toString b.port}
-          iifname "${lan}" ether saddr @dns_${b.id} meta l4proto { tcp, udp } th dport 53 meta nfproto ipv6 dnat ip6 to [${lan6}]:${toString b.port}
+          iifname "${lan}" ether saddr @dns_${b.id} meta l4proto { tcp, udp } th dport 53 meta nfproto ipv4 dnat to ${lan4}:${toString b.port}
+          iifname "${lan}" ether saddr @dns_${b.id} meta l4proto { tcp, udp } th dport 53 meta nfproto ipv6 dnat to [${lan6}]:${toString b.port}
         '') blockers}
       }
 
