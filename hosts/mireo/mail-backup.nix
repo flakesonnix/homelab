@@ -24,7 +24,8 @@
   #
   # Restore: `restic -r /var/lib/mail-backup/repo restore <id> --target
   # /restore/path`, then copy var-lib-stalwart-mail/ into the guest
-  # volume at /var/lib/stalwart-mail/, chown stalwart-mail, start the
+  # volume at /var/lib/stalwart-mail/ and opt-stalwart-cert/ onto the
+  # cert volume at /opt/stalwart/cert/, chown stalwart-mail, start the
   # guest. Drill this on a scratch VM before trusting it (see the
   # migration checklist in mail-microvm.nix).
   systemd.services.mail-backup = {
@@ -55,8 +56,8 @@
 
       # Remote cold snapshot in the guest, streamed as tar on stdout.
       # The EXIT trap restarts stalwart even if copying fails midway.
-      # Fails loudly while the guest is not started yet (autostart=false
-      # pre-cutover) — expected until the migration flips it on.
+      # Fails loudly while the guest is unreachable — that is the point:
+      # a silently skipped backup would pretend RPO 0.
       ssh -o BatchMode=yes -o ConnectTimeout=15 -o StrictHostKeyChecking=yes \
           -o ServerAliveInterval=30 -o ServerAliveCountMax=3 \
           root@10.8.0.42 bash -s <<'REMOTE' | tar -xp -C "$staging"
@@ -71,8 +72,9 @@
       }
       trap cleanup EXIT
       systemctl stop stalwart
-      mkdir -p "$snap/var-lib-stalwart-mail" "$snap/meta"
+      mkdir -p "$snap/var-lib-stalwart-mail" "$snap/opt-stalwart-cert" "$snap/meta"
       cp -a /var/lib/stalwart-mail/. "$snap/var-lib-stalwart-mail/"
+      cp -a /opt/stalwart/cert/. "$snap/opt-stalwart-cert/"
       { date -u +%FT%TZ; hostname; /run/current-system/sw/bin/stalwart --version; \
         systemctl cat stalwart; } > "$snap/meta/META.txt" 2>&1 || true
       systemctl start stalwart
@@ -82,7 +84,7 @@
       REMOTE
 
       test -d "$staging/var-lib-stalwart-mail/data"
-      test -s "$staging/var-lib-stalwart-mail/tls/cert.pem"
+      test -s "$staging/opt-stalwart-cert/mail.gelbetasse.org.pem"
       test -s "$staging/meta/META.txt"
       cat "$staging/meta/META.txt"
 
