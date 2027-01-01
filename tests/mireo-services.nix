@@ -94,7 +94,10 @@ assert
 assert
   host.sops.templates."communication/lldap-bind-password".path
   == "/run/secrets/rendered/communication/lldap-bind-password";
-assert !(host.sops.templates ? "communication/matrix-oidc-secret");
+assert host.sops.templates ? "communication/matrix-oidc-secret";
+assert
+  host.sops.templates."communication/matrix-oidc-secret".path
+  == "/run/secrets/rendered/communication/matrix-oidc-secret";
 assert builtins.elem 8008 (vm "communication").networking.firewall.allowedTCPPorts;
 assert !(builtins.elem 8448 (vm "communication").networking.firewall.allowedTCPPorts);
 assert !(builtins.elem 8008 host.networking.firewall.interfaces."tailscale0".allowedTCPPorts);
@@ -255,13 +258,14 @@ assert !(builtins.elem 8095 (vm "musicbox").networking.firewall.allowedTCPPorts)
 assert lib.hasInfix "-s 10.8.0.1 --dport 8095" (vm "musicbox").networking.firewall.extraCommands;
 assert lib.hasInfix "10.8.0.35:8095"
   host.services.caddy.virtualHosts."https://music.home.arpa".extraConfig;
-# musicbox: optional LDAP again (ldap-guard) — LAN guest bypass, off-LAN
-# forward_auth mandatory, /ldap-login triggers the Basic challenge.
-assert lib.hasInfix "forward_auth 127.0.0.1:9099"
+# musicbox: SSO gateway (oauth2-proxy-sso-1 = admins,users set on
+# port 9092) — LAN guest bypass via loginBypassNetworks, off-LAN
+# Pocket-ID login mandatory (/sso/oauth2/sign_in).
+assert lib.hasInfix "forward_auth 127.0.0.1:9092"
   host.services.caddy.virtualHosts."https://music.home.arpa".extraConfig;
 assert lib.hasInfix "remote_ip 127.0.0.1 ::1 10.8.0.0/24 fd00:cafe:1::/64"
   host.services.caddy.virtualHosts."https://music.home.arpa".extraConfig;
-assert lib.hasInfix "/ldap-login"
+assert lib.hasInfix "/sso/oauth2/sign_in"
   host.services.caddy.virtualHosts."https://music.home.arpa".extraConfig;
 assert lib.hasInfix "redir https://music.home.arpa{uri} 308"
   host.services.caddy.virtualHosts."http://music.home.arpa".extraConfig;
@@ -427,8 +431,10 @@ assert (vm "pocket-id").systemd.services ? pocket-id-data-setup;
 assert lib.hasInfix "chown -R pocket-id:pocket-id /var/lib/pocket-id/data"
   (vm "pocket-id").systemd.services.pocket-id-data-setup.script;
 assert lib.elem "pocket-id.service" (vm "pocket-id").systemd.services.pocket-id-data-setup.before;
-assert !(lib.any (name: lib.hasPrefix "oauth2-proxy" name) (lib.attrNames host.systemd.services));
-assert !(host.sops.secrets ? "sso/oauth2-proxy-client-secret");
+# SSO gateway re-enabled 2027-01-01: one oauth2-proxy instance per
+# distinct allowedGroups set (admins-only iventoy + admins,users rest).
+assert lib.any (name: lib.hasPrefix "oauth2-proxy-sso-" name) (lib.attrNames host.systemd.services);
+assert host.sops.secrets ? "sso/oauth2-proxy-client-secret";
 assert host.sops.secrets ? "pocket-id/static-api-key";
 assert host.sops.secrets ? "sso/users/lucy";
 assert host.sops.secrets."sso/users/lucy".key == "lldap/users/lucy";
@@ -439,19 +445,23 @@ assert
   !lib.hasInfix "410" host.services.caddy.virtualHosts."https://pocket-id.home.arpa".extraConfig;
 assert lib.hasInfix "reverse_proxy 10.8.0.13:1411"
   host.services.caddy.virtualHosts."http://id.helianthus.jetzt".extraConfig;
-# Former gateway hosts (SSO retired; protectedHosts kept inert above).
+# Gateway hosts (SSO re-enabled 2027-01-01; paperless stays out for
+# its API-token clients).
 assert host.lucy.services.sso.protectedHosts ? "jellyfin.home.arpa";
+assert !(host.lucy.services.sso.protectedHosts ? "paperless.home.arpa");
 assert host.lucy.services.sso.protectedHosts ? "media.home.arpa";
 assert host.lucy.services.sso.protectedHosts ? "hydra.home.arpa";
 # Jellyfin: host service on mireo since 2026-12-24 (retired microVM at .10).
 assert host.services.jellyfin.enable;
 assert !(host.microvm.vms ? jellyfin);
 assert !(import ../hosts/mireo/vm-ips.nix ? jellyfin);
-assert lib.hasInfix "reverse_proxy 127.0.0.1:8096"
+assert lib.hasInfix "redir https://jellyfin.home.arpa{uri} 308"
   host.services.caddy.virtualHosts."http://jellyfin.home.arpa".extraConfig;
-assert lib.hasInfix "reverse_proxy 127.0.0.1:8096"
+assert lib.hasInfix "reverse_proxy http://127.0.0.1:8096"
   host.services.caddy.virtualHosts."https://jellyfin.home.arpa".extraConfig;
-assert lib.hasInfix "reverse_proxy 127.0.0.1:8096"
+assert lib.hasInfix "/sso/oauth2/auth"
+  host.services.caddy.virtualHosts."https://jellyfin.home.arpa".extraConfig;
+assert lib.hasInfix "redir https://media.home.arpa{uri} 308"
   host.services.caddy.virtualHosts."http://media.home.arpa".extraConfig;
 assert host.services.uptime-kuma-sync.monitors.jellyfin.target == "http://10.8.0.1:8096/";
 assert host.systemd.services.jellyfin.unitConfig.ConditionPathIsMountPoint == "/data";
@@ -722,16 +732,28 @@ assert host.services.caddy.virtualHosts ? "https://sso.home.arpa";
 assert host.environment.etc ? "homelab-portal/index.html";
 assert host.services.caddy.virtualHosts ? "https://uptime-kuma.home.arpa";
 
-# SSO gateway retired 2026-12-23 (Pocket-ID OIDC 410): no oauth2-proxy,
-# apps use native/LDAP logins (Grafana via LLDAP, Kuma local re-enabled).
-assert !host.lucy.services.sso.enable;
+# SSO gateway + native OIDC re-enabled 2027-01-01 (Pocket ID):
+# oauth2-proxy in front of gateway hosts; Grafana/Mastodon/Matrix
+# native OIDC; LLDAP stays for protocol logins (smolkitten/RADIUS/XMPP).
+assert host.lucy.services.sso.enable;
 assert !(host.services.authelia.instances ? ldap);
 assert !(host.systemd.services ? authelia-ldap);
-assert !(lib.any (name: lib.hasPrefix "oauth2-proxy" name) (lib.attrNames host.systemd.services));
-assert !(host.sops.secrets ? "sso/oauth2-proxy-client-secret");
-assert !(host.sops.secrets ? "grafana/oidc-client-secret");
+assert lib.any (name: lib.hasPrefix "oauth2-proxy-sso-" name) (lib.attrNames host.systemd.services);
+assert host.sops.secrets ? "sso/oauth2-proxy-client-secret";
+assert host.sops.secrets ? "grafana/oidc-client-secret";
 assert host.sops.templates ? "grafana/ldap-config";
-assert !((vm "grafana").services.grafana.settings ? "auth.generic_oauth");
+assert host.sops.templates ? "grafana/oidc-client-secret";
+assert (vm "grafana").services.grafana.settings."auth.generic_oauth".enabled;
+assert (vm "grafana").services.grafana.settings."auth.generic_oauth".client_id == "grafana";
+# Mastodon native OIDC (client `cuddles`); secret via rendered env file.
+assert host.services.mastodon.extraConfig.OIDC_ENABLED == "true";
+assert host.services.mastodon.extraConfig.OIDC_CLIENT_ID == "cuddles";
+assert host.sops.secrets ? "mastodon/oidc-client-secret";
+assert host.sops.templates ? "mastodon/oidc-env";
+# Matrix/Synapse native OIDC (client `matrix`) alongside LLDAP provider.
+assert host.sops.secrets ? "matrix/oidc-client-secret";
+assert lib.any (p: p.idp_id == "pocketid")
+  (vm "communication").services.matrix-synapse.settings.oidc_providers;
 assert (vm "grafana").services.grafana.settings."auth.ldap".enabled;
 assert
   (vm "grafana").services.grafana.settings.auth.login_maximum_inactive_lifetime_duration == "30d";

@@ -850,61 +850,18 @@ in
       nixarrIp = vmIps.nixarr;
       aptRepo = pkgs.callPackage ../../../pkgs/lucy-ca/apt-repo.nix { };
       web = import ../../network/sso-web.nix;
-      # SSO gateway retired 2026-12-23: former gateway hosts are plain
-      # http proxies here now; only native (https) names stay excluded.
+      # SSO gateway re-enabled 2027-01-01 (Pocket ID + oauth2-proxy,
+      # lucy.services.sso in services.nix): gateway hosts (sso-web.nix
+      # .gateway minus paperless) get http+https vhosts from sso.nix and
+      # must NOT appear here as plain proxies. Only native (https) names
+      # and non-gateway plain-HTTP UIs stay.
       webUIs = lib.filterAttrs (name: _: !(web.native ? "${name}.home.arpa")) {
         grafana = "${vmIps.grafana}:3000";
-        prometheus = "${vmIps.grafana}:9090";
         cups = "${vmIps.cups}:631";
         sshkeys = "${vmIps.sshkeys}:80";
-        # Jellyfin runs directly on the host (services.jellyfin).
-        jellyfin = "127.0.0.1:8096";
-        # Hydra CI in der DevOps-VM (woodpecker-IP .17, gleicher Gast).
-        hydra = "${(import ../../../hosts/mireo/vm-ips.nix).woodpecker}:3000";
         # LLDAP-UI (Verzeichnis nur fuer smolkitten-POSIX/SSSD).
         lldap = "${(import ../../../hosts/mireo/vm-ips.nix).lldap}:17170";
-        # Alias vhost (same target as jellyfin; DNS CNAME above).
-        media = "127.0.0.1:8096";
-        # Homelab dashboard (Homepage) + startpage alias.
-        dash = "${(import ../../../hosts/mireo/vm-ips.nix).dash}:8082";
-        start = "${(import ../../../hosts/mireo/vm-ips.nix).dash}:8082";
-        # AdGuard Home (filtering + stats UI; DHCP/DNS authoritative: dnsmasq).
-        adguard = "${(import ../../../hosts/mireo/vm-ips.nix).dns}:3000";
-        # Kuma (own login since gateway retirement; status page stays
-        # public via the status.helianthus.jetzt vhost below).
-        uptime-kuma = "${(import ../../../hosts/mireo/vm-ips.nix).uptime-kuma}:3001";
-        # wiki + paperless are NOT here: their guests trust Remote-*
-        # identity headers with local login disabled, so they must sit
-        # behind the ldap-guard vhosts below (explicit https + 308).
-        vpn = "unix//run/lan-vpn.sock";
-        iventoy = "127.0.0.1:26000";
         ntfy = "${(import ../../../hosts/mireo/vm-ips.nix).matrix}:80";
-        # nixarr VM: one host per app, all on the same guest address.
-        prowlarr = "${nixarrIp}:9696";
-        sonarr = "${nixarrIp}:8989";
-        radarr = "${nixarrIp}:7878";
-        bazarr = "${nixarrIp}:6767";
-        qbittorrent = "${nixarrIp}:5252";
-      };
-      # Former SSO-gateway hosts, now plain https proxies (no auth in
-      # front — each app has its own login; TLS kept so existing
-      # https:// bookmarks and dashboard tiles keep working).
-      formerGatewayHttps = {
-        prowlarr = "${nixarrIp}:9696";
-        sonarr = "${nixarrIp}:8989";
-        radarr = "${nixarrIp}:7878";
-        bazarr = "${nixarrIp}:6767";
-        qbittorrent = "${nixarrIp}:5252";
-        prometheus = "${vmIps.grafana}:9090";
-        adguard = "${(import ../../../hosts/mireo/vm-ips.nix).dns}:3000";
-        dash = "${(import ../../../hosts/mireo/vm-ips.nix).dash}:8082";
-        start = "${(import ../../../hosts/mireo/vm-ips.nix).dash}:8082";
-        vpn = "unix//run/lan-vpn.sock";
-        iventoy = "127.0.0.1:26000";
-        uptime-kuma = "${(import ../../../hosts/mireo/vm-ips.nix).uptime-kuma}:3001";
-        jellyfin = "127.0.0.1:8096";
-        media = "127.0.0.1:8096";
-        hydra = "${(import ../../../hosts/mireo/vm-ips.nix).woodpecker}:3000";
       };
       # Vanity URL for the declarative status page (302 to the real path so
       # the page's relative /api calls keep working — a rewrite would break
@@ -958,15 +915,6 @@ in
             '';
           }
         ) web.native
-        // lib.mapAttrs' (
-          host: target:
-          lib.nameValuePair "https://${host}.home.arpa" {
-            extraConfig = ''
-              tls ${certs.wildcardCertPath} ${certs.wildcardKeyPath}
-              reverse_proxy ${target}
-            '';
-          }
-        ) formerGatewayHttps
         // lib.mapAttrs' (
           host: _:
           lib.nameValuePair "http://${host}" {
@@ -1035,98 +983,11 @@ in
               header_up X-Forwarded-Host ap515.gelbetasse.org
             }
           '';
-          # musicbox WebUI: optional LDAP login (ldap-guard on
-          # 127.0.0.1:9099). LAN guests may queue only; a valid Basic
-          # login (triggered via /ldap-login; legacy /sso/ redirects
-          # there) unlocks full control via Remote-User, off-LAN a
-          # login is mandatory. Browser-supplied identity headers are
-          # stripped; the backend only trusts Remote-User from mireo.
-          "http://music.home.arpa".extraConfig = "redir https://music.home.arpa{uri} 308";
-          "https://music.home.arpa".extraConfig = ''
-            tls ${certs.wildcardCertPath} ${certs.wildcardKeyPath}
-            route {
-              request_header -Remote-User
-              request_header -Remote-Groups
-              request_header -Remote-Email
-              request_header -Remote-Name
-              request_header -X-Forwarded-User
-              request_header -X-Auth-Request-User
-              request_header -X-Auth-Request-Email
-              request_header -X-Auth-Request-Preferred-Username
-              request_header -X-Auth-Request-Groups
-              handle /ldap-login {
-                # route{} pins the order: plain handle{} would run
-                # `redir` before `forward_auth` (directive sorting).
-                route {
-                  forward_auth 127.0.0.1:9099 {
-                    uri /auth
-                    copy_headers Remote-User
-                  }
-                  # Back to the Live UI when the login link was clicked
-                  # there; the Standard UI (/) has no EQ and a hard
-                  # redirect home reads like a failed login. The
-                  # ?next=/live query is the reliable signal (musicbox
-                  # pages send Referrer-Policy: no-referrer, so browsers
-                  # suppress Referer); the header matcher is a fallback.
-                  @tolive query next=/live
-                  redir @tolive /live 302
-                  @fromlive header Referer *music.home.arpa/live*
-                  redir @fromlive /live 302
-                  redir * / 302
-                }
-              }
-              handle /sso/* {
-                redir * /ldap-login 302
-              }
-              @local remote_ip 127.0.0.1 ::1 10.8.0.0/24 fd00:cafe:1::/64
-              handle @local {
-                @hasauth header Authorization "Basic *"
-                reverse_proxy @hasauth 127.0.0.1:9099 {
-                  method GET
-                  rewrite /auth
-                  @authenticated status 2xx
-                  handle_response @authenticated {
-                    request_header Remote-User {rp.header.Remote-User}
-                  }
-                  handle_response {
-                    request_header -Remote-User
-                  }
-                }
-                reverse_proxy ${(import ../../../hosts/mireo/vm-ips.nix).musicbox}:8095 {
-                  header_up -Authorization
-                }
-              }
-              handle {
-                forward_auth 127.0.0.1:9099 {
-                  uri /auth
-                  copy_headers Remote-User
-                }
-                reverse_proxy ${(import ../../../hosts/mireo/vm-ips.nix).musicbox}:8095 {
-                  header_up -Authorization
-                }
-              }
-            }
-          '';
-          # nanobot WebUI: LDAP login (ldap-guard on 127.0.0.1:9099)
-          # in front via forward_auth, then the app's own token after.
-          "http://nanobot.home.arpa".extraConfig = "redir https://nanobot.home.arpa{uri} 308";
-          "https://nanobot.home.arpa".extraConfig = ''
-            tls ${certs.wildcardCertPath} ${certs.wildcardKeyPath}
-            route {
-              request_header -Remote-User
-              request_header -X-Forwarded-User
-              request_header -X-Auth-Request-User
-              forward_auth 127.0.0.1:9099 {
-                uri /auth
-                copy_headers Remote-User
-              }
-              reverse_proxy ${(import ../../../hosts/mireo/vm-ips.nix).nanobot}:8765 {
-                header_up -Remote-User
-                header_up -X-Forwarded-User
-                header_up -X-Auth-Request-User
-              }
-            }
-          '';
+          # musicbox WebUI: SSO gateway owns https://music.home.arpa now
+          # (loginBypassNetworks in sso-web.nix keeps the LAN-guest
+          # semantics the ldap-guard vhost had; /sso/* is oauth2-proxy).
+          # nanobot WebUI: SSO gateway owns the vhost; the app's own
+          # token still guards the websocket channel behind it.
           # netwatch LAN inventory: LDAP login (ldap-guard) in front —
           # a live network map (every device + MAC) is not plain-LAN
           # material like Grafana's http vhost. App itself is loopback
@@ -1255,30 +1116,13 @@ in
               }
             }
           '';
-          # wiki (Dokuwiki authgateway) + paperless trust Remote-*
-          # headers with local login disabled — without a guard any LAN
-          # client could spoof Remote-User/Groups (wiki superuser!).
-          # Strip client-supplied identity headers, then let
-          # ldap-guard mint them after a real LDAP bind (nanobot
-          # pattern, plus Remote-Groups for wiki's @admins).
-          "http://wiki.home.arpa".extraConfig = "redir https://wiki.home.arpa{uri} 308";
-          "https://wiki.home.arpa".extraConfig = ''
-            tls ${certs.wildcardCertPath} ${certs.wildcardKeyPath}
-            route {
-              request_header -Remote-User
-              request_header -Remote-Groups
-              request_header -Remote-Email
-              request_header -Remote-Name
-              request_header -X-Forwarded-User
-              request_header -X-Auth-Request-User
-              request_header -X-Auth-Request-Groups
-              forward_auth 127.0.0.1:9099 {
-                uri /auth
-                copy_headers Remote-User Remote-Groups
-              }
-              reverse_proxy ${vmIps.wiki}:8080
-            }
-          '';
+          # wiki (Dokuwiki authgateway) trusts Remote-* headers with
+          # local login disabled: the SSO gateway (oauth2-proxy) strips
+          # client-supplied identity headers and mints them after a real
+          # Pocket-ID login (incl. Remote-Groups for wiki's @admins).
+          # Paperless below stays behind ldap-guard: its API-token
+          # clients (Authorization: Token *) have no browser session and
+          # would be walled by the gateway's forward-auth.
           "http://paperless.home.arpa".extraConfig = "redir https://paperless.home.arpa{uri} 308";
           "https://paperless.home.arpa".extraConfig = ''
             tls ${certs.wildcardCertPath} ${certs.wildcardKeyPath}

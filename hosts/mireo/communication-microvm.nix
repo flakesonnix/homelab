@@ -9,13 +9,19 @@
   ...
 }:
 {
-  # Pocket-ID OIDC retired (410 at id.helianthus.jetzt): Synapse logs
-  # users in via LLDAP directory passwords, no local-password fallback.
+  # Pocket-ID OIDC re-enabled 2027-01-01 (client `matrix`, issuer
+  # https://id.helianthus.jetzt) alongside the LLDAP password provider;
+  # no local-password fallback.
   # Explicit rendered/ paths on every template below: the guest share
   # source is /run/secrets/rendered/communication, and sops-nix's
   # default template path changed across versions (older generations
   # rendered to /run/secrets/<name>, leaving this share empty and
   # Synapse/bridges dead with LoadCredential failures).
+  sops.secrets."matrix/oidc-client-secret" = { };
+  sops.templates."communication/matrix-oidc-secret".content =
+    config.sops.placeholder."matrix/oidc-client-secret";
+  sops.templates."communication/matrix-oidc-secret".path =
+    "/run/secrets/rendered/communication/matrix-oidc-secret";
   sops.templates."communication/lldap-bind-password".content =
     config.sops.placeholder."lldap/admin-password";
   sops.templates."communication/lldap-bind-password".path =
@@ -212,8 +218,27 @@
                 livekit_service_url = "https://rtc.nix2twink.gay/livekit/jwt";
               }
             ];
-            # Only directory passwords; no local-password fallback or SSO.
+            # OIDC (Pocket ID) + LLDAP directory passwords; no
+            # local-password fallback. Synapse 1.165: oidc_providers
+            # entries must carry idp_id/idp_name (list schema), and the
+            # client secret is read from client_secret_path
+            # (LoadCredential file, never the Nix store).
             password_config.localdb_enabled = false;
+            oidc_providers = [
+              {
+                idp_id = "pocketid";
+                idp_name = "Pocket ID";
+                issuer = "https://id.helianthus.jetzt";
+                client_id = "matrix";
+                client_secret_path = "/run/credentials/matrix-synapse.service/matrix-oidc-secret";
+                scopes = [
+                  "openid"
+                  "profile"
+                  "email"
+                ];
+                allow_existing_users = true;
+              }
+            ];
             modules = [
               {
                 module = "ldap_auth_provider.LdapAuthProviderModule";
@@ -237,6 +262,7 @@
           };
         };
         systemd.services.matrix-synapse.serviceConfig.LoadCredential = [
+          "matrix-oidc-secret:/run/secrets/communication/matrix-oidc-secret"
           "ldap-bind-password:/run/secrets/communication/lldap-bind-password"
           "turn.yaml:/run/secrets/communication/turn.yaml"
           "rtc-registration.yaml:/run/secrets/communication/rtc-registration.yaml"
