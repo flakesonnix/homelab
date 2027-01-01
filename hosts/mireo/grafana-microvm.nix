@@ -534,8 +534,10 @@ let
   # microvm-base.nix) + physical LAN devices via blackbox probes.
   # Physical devices have no agent, so reachability/latency/service
   # checks come from blackbox_exporter in this guest; the node jobs
-  # only cover hosts we control (mireo, p53, all microVMs incl. this
-  # grafana guest). ntfy is a DNS alias on the communication guest
+  # only cover hosts we control (mireo, p53, smolkitten, all microVMs
+  # incl. this grafana guest; smolkitten runs Fedora's
+  # prometheus-node-exporter, firewall-restricted to this guest).
+  # ntfy is a DNS alias on the communication guest
   # (.23, see vm-ips.nix) and is not a scrape target of its own.
   vmIps = import ./vm-ips.nix;
   nodeVmIps = builtins.removeAttrs vmIps [ "ntfy" ];
@@ -960,6 +962,24 @@ let
     ];
   };
 
+  percentThresholds = {
+    mode = "absolute";
+    steps = [
+      {
+        color = "green";
+        value = null;
+      }
+      {
+        color = "orange";
+        value = 70;
+      }
+      {
+        color = "red";
+        value = 90;
+      }
+    ];
+  };
+
   icmpUpThresholds = {
     mode = "absolute";
     steps = [
@@ -1023,7 +1043,7 @@ let
       })
       (rowPanel {
         id = 6;
-        title = "Hostmetriken — alle VMs, Router (mireo) & p53 (node_exporter)";
+        title = "Hostmetriken — alle VMs, Router (mireo), p53 & smolkitten (node_exporter)";
         y = 5;
       })
       (tsPanel {
@@ -1266,6 +1286,254 @@ let
       })
     ];
   };
+
+  # Dedicated workstation dashboard for smolkitten (Fedora host,
+  # node_exporter via the "hosts" job below; blackbox probes for
+  # ICMP/TCP/HTTP). The exporter has no ZFS pool metrics, so pool
+  # capacity comes from node_filesystem_* (fstype="zfs").
+  smolkittenDashboard = mkDashboard {
+    uid = "smolkitten";
+    title = "smolkitten";
+    tags = [
+      "smolkitten"
+      "workstation"
+      "hosts"
+    ];
+    panels = [
+      (rowPanel {
+        id = 1;
+        title = "Übersicht";
+        y = 0;
+      })
+      (statPanel {
+        id = 2;
+        title = "node_exporter up";
+        expr = "up{job=\"hosts\",instance=\"smolkitten\"}";
+        x = 0;
+        y = 1;
+        w = 4;
+        thresholds = icmpUpThresholds;
+      })
+      (statPanel {
+        id = 3;
+        title = "ICMP erreichbar";
+        expr = "probe_success{job=\"blackbox-icmp\",instance=\"smolkitten\"}";
+        x = 4;
+        y = 1;
+        w = 4;
+        thresholds = icmpUpThresholds;
+      })
+      (statPanel {
+        id = 4;
+        title = "Cockpit TCP 9090";
+        expr = "probe_success{job=\"blackbox-tcp\",instance=\"smolkitten\",port=\"9090\"}";
+        x = 8;
+        y = 1;
+        w = 4;
+        thresholds = icmpUpThresholds;
+      })
+      (statPanel {
+        id = 5;
+        title = "CPU % belegt";
+        expr = "(1 - avg(rate(node_cpu_seconds_total{instance=\"smolkitten\",mode=\"idle\"}[5m]))) * 100";
+        x = 12;
+        y = 1;
+        w = 4;
+        unit = "percent";
+        thresholds = percentThresholds;
+      })
+      (statPanel {
+        id = 6;
+        title = "RAM % belegt";
+        expr = "(1 - (node_memory_MemAvailable_bytes{instance=\"smolkitten\"} / node_memory_MemTotal_bytes{instance=\"smolkitten\"})) * 100";
+        x = 16;
+        y = 1;
+        w = 4;
+        unit = "percent";
+        thresholds = percentThresholds;
+      })
+      (statPanel {
+        id = 7;
+        title = "Load 5m";
+        expr = "node_load5{instance=\"smolkitten\"}";
+        x = 20;
+        y = 1;
+        w = 4;
+        unit = "short";
+      })
+      (rowPanel {
+        id = 8;
+        title = "System";
+        y = 5;
+      })
+      (tsPanel {
+        id = 9;
+        title = "CPU % nach Modus";
+        unit = "percent";
+        x = 0;
+        y = 6;
+        w = 12;
+        targets = [
+          {
+            expr = "rate(node_cpu_seconds_total{instance=\"smolkitten\",mode=\"user\"}[5m]) * 100";
+            legendFormat = "user";
+          }
+          {
+            expr = "rate(node_cpu_seconds_total{instance=\"smolkitten\",mode=\"system\"}[5m]) * 100";
+            legendFormat = "system";
+          }
+          {
+            expr = "rate(node_cpu_seconds_total{instance=\"smolkitten\",mode=\"iowait\"}[5m]) * 100";
+            legendFormat = "iowait";
+          }
+          {
+            expr = "rate(node_cpu_seconds_total{instance=\"smolkitten\",mode=\"idle\"}[5m]) * 100";
+            legendFormat = "idle";
+          }
+        ];
+      })
+      (tsPanel {
+        id = 10;
+        title = "RAM Bytes";
+        unit = "bytes";
+        x = 12;
+        y = 6;
+        w = 12;
+        targets = [
+          {
+            expr = "node_memory_MemTotal_bytes{instance=\"smolkitten\"}";
+            legendFormat = "gesamt";
+          }
+          {
+            expr = "node_memory_MemTotal_bytes{instance=\"smolkitten\"} - node_memory_MemAvailable_bytes{instance=\"smolkitten\"}";
+            legendFormat = "belegt";
+          }
+          {
+            expr = "node_memory_MemAvailable_bytes{instance=\"smolkitten\"}";
+            legendFormat = "verfügbar";
+          }
+        ];
+      })
+      (tsPanel {
+        id = 11;
+        title = "Load 1m / 5m / 15m";
+        unit = "short";
+        x = 0;
+        y = 14;
+        w = 12;
+        targets = [
+          {
+            expr = "node_load1{instance=\"smolkitten\"}";
+            legendFormat = "1m";
+          }
+          {
+            expr = "node_load5{instance=\"smolkitten\"}";
+            legendFormat = "5m";
+          }
+          {
+            expr = "node_load15{instance=\"smolkitten\"}";
+            legendFormat = "15m";
+          }
+        ];
+      })
+      (tsPanel {
+        id = 12;
+        title = "Netzwerk enp7s0 RX/TX";
+        unit = "Mbps";
+        x = 12;
+        y = 14;
+        w = 12;
+        targets = [
+          {
+            expr = "rate(node_network_receive_bytes_total{instance=\"smolkitten\",device=\"enp7s0\"}[5m]) * 8 / 1000000";
+            legendFormat = "RX";
+          }
+          {
+            expr = "rate(node_network_transmit_bytes_total{instance=\"smolkitten\",device=\"enp7s0\"}[5m]) * 8 / 1000000";
+            legendFormat = "TX";
+          }
+        ];
+      })
+      (rowPanel {
+        id = 13;
+        title = "Speicher";
+        y = 22;
+      })
+      (statPanel {
+        id = 14;
+        title = "Disk / % belegt";
+        expr = "(1 - (node_filesystem_avail_bytes{instance=\"smolkitten\",mountpoint=\"/\",fstype!~\"tmpfs|overlay\"} / node_filesystem_size_bytes{instance=\"smolkitten\",mountpoint=\"/\",fstype!~\"tmpfs|overlay\"})) * 100";
+        x = 0;
+        y = 23;
+        w = 8;
+        unit = "percent";
+        thresholds = percentThresholds;
+      })
+      (statPanel {
+        id = 15;
+        title = "ZFS-Mounts max % belegt";
+        expr = "max((1 - (node_filesystem_avail_bytes{instance=\"smolkitten\",fstype=\"zfs\"} / node_filesystem_size_bytes{instance=\"smolkitten\",fstype=\"zfs\"})) * 100)";
+        x = 8;
+        y = 23;
+        w = 8;
+        unit = "percent";
+        thresholds = percentThresholds;
+      })
+      (statPanel {
+        id = 16;
+        title = "Uptime Tage";
+        expr = "(node_time_seconds{instance=\"smolkitten\"} - node_boot_time_seconds{instance=\"smolkitten\"}) / 86400";
+        x = 16;
+        y = 23;
+        w = 8;
+        unit = "none";
+      })
+      (tsPanel {
+        id = 17;
+        title = "Disk % je Mountpoint";
+        unit = "percent";
+        x = 0;
+        y = 27;
+        w = 24;
+        targets = [
+          {
+            expr = "max by (mountpoint) ((1 - (node_filesystem_avail_bytes{instance=\"smolkitten\",fstype!~\"tmpfs|overlay|virtiofs|ramfs\"} / node_filesystem_size_bytes{instance=\"smolkitten\",fstype!~\"tmpfs|overlay|virtiofs|ramfs\"})) * 100)";
+            legendFormat = "{{mountpoint}}";
+          }
+        ];
+      })
+      (tablePanel {
+        id = 18;
+        title = "Dateisysteme % belegt";
+        x = 0;
+        y = 35;
+        w = 24;
+        expr = "max by (mountpoint) ((1 - (node_filesystem_avail_bytes{instance=\"smolkitten\",fstype!~\"tmpfs|overlay|virtiofs|ramfs\"} / node_filesystem_size_bytes{instance=\"smolkitten\",fstype!~\"tmpfs|overlay|virtiofs|ramfs\"})) * 100)";
+      })
+      (rowPanel {
+        id = 19;
+        title = "Dienste (Blackbox)";
+        y = 45;
+      })
+      (tablePanel {
+        id = 20;
+        title = "TCP probe_success je Dienst";
+        x = 0;
+        y = 46;
+        w = 24;
+        expr = "probe_success{job=\"blackbox-tcp\",instance=\"smolkitten\"}";
+      })
+      (tablePanel {
+        id = 21;
+        title = "HTTP Cockpit Status";
+        x = 0;
+        y = 56;
+        w = 24;
+        h = 6;
+        expr = "probe_http_status_code{job=\"blackbox-http\",instance=\"smolkitten\"}";
+      })
+    ];
+  };
 in
 {
   # Rendered LDAP config (bind password via sops placeholder, never
@@ -1374,12 +1642,16 @@ in
             set -eu
             install -D -o grafana -g grafana -m0400 \
               /run/secrets-src/grafana/ldap-config /run/secrets/grafana/ldap.toml
+            install -D -o grafana -g grafana -m0400 \
+              /run/secrets-src/grafana/oidc-client-secret /run/secrets/grafana/oidc-client-secret
           '';
         };
 
         environment.etc."grafana-dashboards/mireo-router.json".text = dashboard;
         environment.etc."grafana-dashboards-network/hosts.json".text = builtins.toJSON hostsDashboard;
         environment.etc."grafana-dashboards-network/network.json".text = builtins.toJSON networkDashboard;
+        environment.etc."grafana-dashboards-network/smolkitten.json".text =
+          builtins.toJSON smolkittenDashboard;
 
         # 1 GiB TSDB volume (see volumes above): bounded retention so the
         # added per-VM/blackbox series cannot fill it. 30s scrapes keep
@@ -1420,6 +1692,16 @@ in
                   labels = {
                     instance = "p53";
                     host = "p53";
+                  };
+                }
+                {
+                  # smolkitten workstation (DHCP reservation .122):
+                  # Fedora prometheus-node-exporter, firewall accepts
+                  # :9100 only from this grafana guest (.2).
+                  targets = [ "10.8.0.122:9100" ];
+                  labels = {
+                    instance = "smolkitten";
+                    host = "smolkitten";
                   };
                 }
               ];
