@@ -65,6 +65,7 @@ in
 
   {
     domain = "db210.org";
+    ttl = 10800; # matches the Njalla zone records (verified via API 2027-01-01)
     refresh = 21600;
     retry = 7200;
     # mail.db210.org is an explicit A off-wildcard. NOTE: the parent
