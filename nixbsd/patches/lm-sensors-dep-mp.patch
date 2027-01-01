@@ -1,0 +1,29 @@
+--- a/Makefile
++++ b/Makefile
+@@ -261,7 +261,7 @@
+ 	$(CC) $(PROGCPPFLAGS) $(PROGCFLAGS) -c $< -o $@
+ 
+ %.rd: %.c
+-	$(CC) -M -MG $(PROGCPPFLAGS) $(PROGCFLAGS) $< | \
++	$(CC) -M -MG -MP $(PROGCPPFLAGS) $(PROGCFLAGS) $< | \
+ 	$(SED) -e 's@^\(.*\)\.o:@$*.rd $*.ro: Makefile '`dirname $*.rd`/Module.mk' @' > $@
+ 
+ 
+@@ -270,7 +270,7 @@
+ 	$(CC) $(ARCPPFLAGS) $(ARCFLAGS) -c $< -o $@
+ 
+ %.ad: %.c
+-	$(CC) -M -MG $(ARCPPFLAGS) $(ARCFLAGS) $< | \
++	$(CC) -M -MG -MP $(ARCPPFLAGS) $(ARCFLAGS) $< | \
+ 	$(SED) -e 's@^\(.*\)\.o:@$*.ad $*.ao: Makefile '`dirname $*.ad`/Module.mk' @' > $@
+ 
+ 
+@@ -279,7 +279,7 @@
+ 	$(CC) $(LIBCPPFLAGS) $(LIBCFLAGS) -c $< -o $@
+ 
+ %.ld: %.c
+-	$(CC) -M -MG $(LIBCPPFLAGS) $(LIBCFLAGS) $< | \
++	$(CC) -M -MG -MP $(LIBCPPFLAGS) $(LIBCFLAGS) $< | \
+ 	$(SED) -e 's@^\(.*\)\.o:@$*.ld $*.lo: Makefile '`dirname $*.ld`/Module.mk' @' > $@
+ 
+ 
