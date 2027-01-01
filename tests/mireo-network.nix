@@ -68,6 +68,15 @@ assert lib.assertMsg
   )
   "mireo: FritzBox RTP input + TR-064 file serving must match wan0 and pre-reboot enp3s0/enp4s0 (.link rename applies only at boot)";
 assert lib.assertMsg (
+  # Parent rule required: without it tmpfiles creates /var/lib/asterisk/fax
+  # as root, refuses the children ("unsafe path transition") and the fax
+  # spools never exist (mireo, 2027-01-01).
+  lib.elem "d /var/lib/asterisk/fax 0755 asterisk asterisk - -" cfg.systemd.tmpfiles.rules
+  && lib.elem "d /var/lib/asterisk/fax/inbox 0755 asterisk asterisk - -" cfg.systemd.tmpfiles.rules
+  && lib.elem "d /var/lib/asterisk/fax/outbox 0755 asterisk asterisk - -" cfg.systemd.tmpfiles.rules
+  && lib.elem "d /var/lib/asterisk/fax/queued 0755 asterisk asterisk - -" cfg.systemd.tmpfiles.rules
+) "mireo: tmpfiles must create the fax parent dir asterisk-owned before the spool subdirs";
+assert lib.assertMsg (
   (wan.dhcpPrefixDelegationConfig.UplinkInterface or "") == ":self"
   && !((br0.dhcpPrefixDelegationConfig or { }) ? UplinkInterface)
 ) "mireo: PD uplink must be :self on WAN and unset (:auto) on br0 — no pinned interface name";

@@ -32,8 +32,8 @@ Eine gesonderte Prosody-Instanz bedient XMPP für ''nix2twink.gay'' und den MUC-
 
 Minecraft läuft als Hostdienst mit manuellen Daten unter ''/home/lucy/mcserver''; nur die systemd-Unit ist deklarativ. Öffentlicher TCP-Zugang erfolgt über ''gelbetasse.org:25565''. Welt, Plugins und Serverkonfiguration gesondert sichern.
 
-Asterisk und ''services.voip'' sind derzeit deaktiviert. Vorhandene Eventphone-/Fax-Konfiguration und Secrets bedeuten keinen laufenden Telefoniedienst.
+Die Telefonanlage (Asterisk PJSIP, ''services.asteriskLocal'' + ''services.voip'') läuft auf mireo: interne SIP-Nebenstellen (z. B. Durchwahl 1001), Easybell-SIP-Trunk für Sprache und ausgehende Faxe (Rufnummer aus Datenschutzgründen nicht im öffentlichen Repo), Eventphone-Trunks (4309 Stimme, 6983 Faxempfang) und Faxempfang/-versand (T.38, Ablage ''/var/lib/asterisk/fax''). Softphones registrieren sich per SIP an ''phone.home.arpa'' (UDP 5060, LAN). Die WebUI unter [[https://phone.home.arpa/|phone.home.arpa]] (LDAP-Anmeldung) zeigt Endpunkte, Registrierungen, Kanäle und Anruflog, listet das Faxpostfach und nimmt PDFs zum Senden entgegen; der Tab ''WebSIP'' ist ein Softphone im Browser (Passwort wird nur im Browser zur SIP-Anmeldung verwendet). Nach Deploy mit Paketwechsel einmal ''systemctl restart asterisk'' ausführen, damit die Faxmodule laden.
 
 Weiter: [[:hosts:extern|VPS]] · [[:netzwerk:fernzugriff|Tunnel]] · [[:dienste:sync|ntfy]].
 
-Quellen: ''hosts/mireo/communication-microvm.nix'', ''data/hosts/mireo/services.nix'', ''hosts/mireo/soju.nix'', ''hosts/mireo/xmpp.nix''.
+Quellen: ''hosts/mireo/communication-microvm.nix'', ''data/hosts/mireo/services.nix'', ''modules/nixos/asterisk.nix'', ''modules/nixos/voip.nix'', ''modules/nixos/phone-webui.nix'', ''hosts/mireo/soju.nix'', ''hosts/mireo/xmpp.nix''.

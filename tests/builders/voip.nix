@@ -170,7 +170,58 @@ let
     ) "fax: poller is oneshot"
     && forceB (
       faxEnabled.systemd.timers.fax-poller.timerConfig.OnUnitActiveSec == "2min"
-    ) "fax: poller runs every 2min";
+    ) "fax: poller runs every 2min"
+    && forceB (lib.hasInfix "preload => res_fax_spandsp.so"
+      faxEnabled.services.asterisk.confFiles."asterisk.conf"
+    ) "fax: spandsp modules preloaded (autoload=no)"
+    && forceB (
+      !lib.hasInfix "res_fax_spandsp" faxVanilla.services.asterisk.confFiles."asterisk.conf"
+    ) "fax: no fax preloads when disabled";
+
+  # ---- asterisk WebRTC/WebSIP unit tests (eval-time, no calls) ----
+  webRtcEnabled = nixosEval [
+    sopsStub
+    ../../modules/nixos/asterisk.nix
+    {
+      services.asteriskLocal.enable = true;
+      services.asteriskLocal.phones = {
+        browser = {
+          extension = "1009";
+          password = "browserpw";
+          webRtc = true;
+        };
+        desk = {
+          extension = "1003";
+          password = "deskpwx";
+        };
+      };
+    }
+  ];
+  checkWebRtc =
+    forceB (
+      webRtcEnabled.services.asterisk.confFiles ? "http.conf"
+    ) "webrtc: http.conf rendered when a phone is webRtc"
+    && forceB (lib.hasInfix "bindport = 8088"
+      webRtcEnabled.services.asterisk.confFiles."http.conf"
+    ) "webrtc: http server on loopback 8088"
+    && forceB (lib.hasInfix "[transport-websocket]"
+      webRtcEnabled.services.asterisk.confFiles."pjsip.conf"
+    ) "webrtc: websocket transport stanza rendered"
+    && forceB (lib.hasInfix "bind = 127.0.0.1:8088"
+      webRtcEnabled.services.asterisk.confFiles."pjsip.conf"
+    ) "webrtc: websocket transport binds loopback"
+    && forceB (lib.hasInfix "webrtc = yes"
+      webRtcEnabled.services.asterisk.confFiles."pjsip.conf"
+    ) "webrtc: enabled on the webRtc phone endpoint"
+    && forceB (lib.hasInfix "allow = ulaw,alaw,g722,opus"
+      webRtcEnabled.services.asterisk.confFiles."pjsip.conf"
+    ) "webrtc: opus allowed on the webRtc endpoint"
+    && forceB (lib.hasInfix "preload => res_pjsip_transport_websocket.so"
+      webRtcEnabled.services.asterisk.confFiles."asterisk.conf"
+    ) "webrtc: websocket modules preloaded (autoload=no)"
+    && forceB (
+      !(faxVanilla.services.asterisk.confFiles ? "http.conf")
+    ) "webrtc: no http.conf without a webRtc phone";
 in
 {
   inherit
@@ -183,5 +234,7 @@ in
     faxEnabled
     faxVanilla
     checkAsteriskFax
+    webRtcEnabled
+    checkWebRtc
     ;
 }
