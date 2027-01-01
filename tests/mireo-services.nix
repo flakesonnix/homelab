@@ -119,6 +119,12 @@ assert lib.any (volume: volume.image == "mautrix-discord-data.img")
   (vm "communication").microvm.volumes;
 assert (vm "communication").services.ntfy-sh.enable;
 assert (vm "communication").services.ntfy-sh.settings.base-url == "http://ntfy.home.arpa";
+# lucy.services.ntfy.port drives both the listen address and the firewall.
+assert (vm "communication").lucy.services.ntfy.enable;
+assert (vm "communication").lucy.services.ntfy.port == 80;
+assert (vm "communication").services.ntfy-sh.settings.listen-http == "0.0.0.0:80";
+assert builtins.elem (vm "communication").lucy.services.ntfy.port
+  (vm "communication").networking.firewall.allowedTCPPorts;
 # IRC bouncer via Matrix (heisenbridge) + Discord portals (mautrix-discord,
 # bot+relay only). Both are loopback appservices in the guest: no new ports.
 assert (vm "communication").services.heisenbridge.enable;
@@ -166,11 +172,19 @@ assert !(builtins.elem 5000 (vm "artifacts").networking.firewall.allowedTCPPorts
 assert lib.all (volume: volume.image != "registry-data.img") (vm "artifacts").microvm.volumes;
 assert (vm "artifacts").systemd.services.attic-cache-setup.serviceConfig.UMask == "0077";
 assert (vm "artifacts").services.atticd.settings.api-endpoint == "https://attic.home.arpa/";
+# lucy.services.attic.port drives both the listen address and the firewall.
+assert (vm "artifacts").lucy.services.attic.enable;
+assert (vm "artifacts").lucy.services.attic.port == 80;
+assert (vm "artifacts").services.atticd.settings.listen == "0.0.0.0:80";
+assert builtins.elem (vm "artifacts").lucy.services.attic.port
+  (vm "artifacts").networking.firewall.allowedTCPPorts;
 assert !(builtins.elem "postgresql.service" (vm "artifacts").systemd.services.atticd.requires);
 assert (vm "remote").services.rustdesk-server.enable;
 assert builtins.elem 21117 (vm "remote").networking.firewall.allowedTCPPorts;
 assert builtins.elem 21116 (vm "remote").networking.firewall.allowedUDPPorts;
 assert (vm "remote").services.rustdesk-server.signal.relayHosts == [ "gelbetasse.org:21117" ];
+# The module-level default stays available for hosts that do not override.
+assert (vm "remote").lucy.services.rustdesk.relayHost == "10.8.0.25";
 assert
   (vm "remote").services.rustdesk-server.signal.extraArgs == [
     "-k"

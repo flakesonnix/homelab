@@ -1,7 +1,6 @@
 {
   lib,
   config,
-  pkgs,
   ...
 }:
 let
@@ -9,27 +8,31 @@ let
 in
 {
   options.lucy.services.ntfy = {
-    enable = lib.mkOption {
-      type = lib.types.bool;
-      default = false;
+    enable = lib.mkEnableOption "ntfy push notification server";
+    port = lib.mkOption {
+      type = lib.types.port;
+      default = 80;
+      description = "Port ntfy listens on (firewall opens the same port).";
     };
     dataDir = lib.mkOption {
       type = lib.types.path;
       default = "/data/ntfy";
+      description = "Directory holding ntfy's cache/auth/attachment databases.";
     };
     adminTokenSecret = lib.mkOption {
       type = lib.types.nonEmptyStr;
       default = "ntfy/admin-token";
+      description = "sops secret name carrying the ntfy admin token.";
     };
   };
 
   config = lib.mkIf cfg.enable {
-    networking.firewall.allowedTCPPorts = [ 80 ];
+    networking.firewall.allowedTCPPorts = [ cfg.port ];
     services.ntfy-sh = {
       enable = true;
       settings = {
         base-url = "http://ntfy.home.arpa";
-        listen-http = "0.0.0.0:80";
+        listen-http = "0.0.0.0:${toString cfg.port}";
         cache-file = "${cfg.dataDir}/cache.db";
         auth-file = "${cfg.dataDir}/users.db";
         attachment-cache-dir = "${cfg.dataDir}/attachments";

@@ -23,10 +23,7 @@ let
 in
 {
   options.lucy.services.aptCache = {
-    enable = lib.mkOption {
-      type = lib.types.bool;
-      default = false;
-    };
+    enable = lib.mkEnableOption "apt-cacher-ng LAN apt proxy";
     # Bound to the LAN address: br0 is trusted, the WAN is not.
     listen = lib.mkOption {
       type = lib.types.str;
@@ -35,10 +32,12 @@ in
     port = lib.mkOption {
       type = lib.types.port;
       default = 3142;
+      description = "Port apt-cacher-ng listens on (opened on the br0 firewall interface only).";
     };
     dataDir = lib.mkOption {
       type = lib.types.path;
       default = "/var/cache/apt-cacher-ng";
+      description = "apt-cacher-ng cache directory.";
     };
   };
 

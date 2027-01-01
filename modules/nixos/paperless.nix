@@ -8,25 +8,26 @@ let
 in
 {
   options.lucy.services.paperless = {
-    enable = lib.mkOption {
-      type = lib.types.bool;
-      default = false;
-    };
+    enable = lib.mkEnableOption "Paperless-ngx document management";
     dataDir = lib.mkOption {
       type = lib.types.path;
       default = "/data/paperless";
+      description = "Paperless data directory (media, index, sqlite DB — kept on one volume).";
     };
     databaseName = lib.mkOption {
       type = lib.types.nonEmptyStr;
       default = "paperless";
+      description = "Database name (recorded for parity with the Postgres-backed services).";
     };
     databaseUser = lib.mkOption {
       type = lib.types.nonEmptyStr;
       default = "paperless";
+      description = "Database user (recorded for parity with the Postgres-backed services).";
     };
     databasePasswordSecret = lib.mkOption {
       type = lib.types.nonEmptyStr;
       default = "database/paperless";
+      description = "sops secret name for the database password (unused with the sqlite default).";
     };
   };
 
