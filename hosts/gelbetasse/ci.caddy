@@ -1,0 +1,14 @@
+# Public TLS edge for Woodpecker CI; the backend runs on mireo (devops
+# guest, via the host Caddy vhost http://ci.gelbetasse.org). Imported by
+# /etc/caddy/Caddyfile on the Debian VPS as /etc/caddy/conf.d/ci.caddy
+# (add `import /etc/caddy/conf.d/ci.caddy`).
+ci.gelbetasse.org {
+	encode zstd gzip
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+	reverse_proxy mireo.tail8513b8.ts.net:80 {
+		header_up Host {host}
+		header_up X-Real-IP {remote_host}
+		header_up X-Forwarded-Proto https
+		header_up X-Forwarded-Host {host}
+	}
+}

@@ -137,7 +137,7 @@ in
     # listeners (127.0.0.53/54) make that bind fail with EADDRINUSE
     # (same collision as on the Debian VPS). Stub off keeps upstream
     # resolution via the networkd DNS servers (microvm-base).
-    services.resolved.extraConfig = "DNSStubListener=no";
+    services.resolved.settings.Resolve.DNSStubListener = "no";
 
     networking.firewall.allowedTCPPorts = [ 53 ];
     networking.firewall.allowedUDPPorts = [ 53 ];
