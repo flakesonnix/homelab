@@ -3,6 +3,7 @@
 # only, no Discord user-token puppeting), both loopback appservices.
 # The retired matrix-data.img is deliberately never mounted or reused.
 {
+  vmIps,
   config,
   lib,
   pkgs,
@@ -90,7 +91,7 @@
   imports = [
     (import ./mk-microvm.nix {
       name = "communication";
-      ip = (import ./vm-ips.nix).matrix;
+      ip = vmIps.matrix;
       # interface id must stay <=15 chars (Linux IFNAMSIZ)
       interfaceId = "vm-comm";
       mem = 1920; # 768 was Synapse+Postgres+ntfy only (~545M used); two Go bridges + heisenbridge + media conversion need headroom (not 2048: QEMU hangs at exactly 2GiB)
@@ -220,7 +221,7 @@
                 config = {
                   enabled = true;
                   mode = "search";
-                  uri = "ldap://${(import ./vm-ips.nix).lldap}:3890";
+                  uri = "ldap://${vmIps.lldap}:3890";
                   start_tls = false;
                   base = "ou=people,dc=home,dc=arpa";
                   bind_dn = "uid=admin,ou=people,dc=home,dc=arpa";

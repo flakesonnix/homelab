@@ -1,8 +1,8 @@
-{ pkgs, ... }: {
+{ vmIps, pkgs, ... }: {
   imports = [
     (import ./mk-microvm.nix {
       name = "cups";
-      ip = (import ./vm-ips.nix).cups;
+      ip = vmIps.cups;
       mem = 384; # RAM audit 3 kept 384: first-job filter chain (poppler/GS) needs the headroom over the 330M total
       vcpu = 1;
       tcpPorts = [

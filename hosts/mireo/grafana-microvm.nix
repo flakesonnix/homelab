@@ -1,4 +1,5 @@
 {
+  vmIps,
   config,
   lib,
   pkgs,
@@ -537,7 +538,6 @@ let
   # only cover hosts we control (mireo, p53, all microVMs incl. this
   # grafana guest). ntfy is a DNS alias on the communication guest
   # (.23, see vm-ips.nix) and is not a scrape target of its own.
-  vmIps = import ./vm-ips.nix;
   nodeVmIps = builtins.removeAttrs vmIps [ "ntfy" ];
 
   physicalDevices = [
@@ -1272,7 +1272,7 @@ in
   # in the store); staged into /run/secrets/grafana/ldap.toml below.
   sops.templates."grafana/ldap-config".content = ''
     [[servers]]
-    host = "${(import ./vm-ips.nix).lldap}"
+    host = "${vmIps.lldap}"
     port = 3890
     use_ssl = false
     start_tls = false
@@ -1300,7 +1300,7 @@ in
   imports = [
     (import ./mk-microvm.nix {
       name = "grafana";
-      ip = (import ./vm-ips.nix).grafana;
+      ip = vmIps.grafana;
       mem = 768;
       vcpu = 2;
       tcpPorts = [

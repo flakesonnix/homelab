@@ -1,10 +1,10 @@
 # Artifacts microVM: Attic binary cache.
 # The retired registry disk is retained on the host, never deleted here.
-{ ... }: {
+{ vmIps, ... }: {
   imports = [
     (import ./mk-microvm.nix {
       name = "artifacts";
-      ip = (import ./vm-ips.nix).attic;
+      ip = vmIps.attic;
       mem = 384; # RAM audit 4 (2026-12-23): guest used 108M (226M peak at audit 3) of 456M
       vcpu = 2;
       tcpPorts = [

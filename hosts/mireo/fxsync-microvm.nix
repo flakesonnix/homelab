@@ -9,11 +9,17 @@
 # Secrets (SYNC_MASTER_SECRET + metrics hash secret) are generated in-guest
 # on first boot into the data volume — never in the store, no host sops
 # needed (hence "fxsync" in secretlessVMs in tests/default.nix).
-{ pkgs, lib, ... }: {
+{
+  vmIps,
+  pkgs,
+  lib,
+  ...
+}:
+{
   imports = [
     (import ./mk-microvm.nix {
       name = "fxsync";
-      ip = (import ./vm-ips.nix).fxsync;
+      ip = vmIps.fxsync;
       mem = 512; # RAM audit 3 (2026-12-16): guest used 328M, avail 379M of 708M
       vcpu = 1;
       tcpPorts = [ 22 ];

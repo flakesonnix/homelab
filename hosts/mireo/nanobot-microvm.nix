@@ -9,13 +9,14 @@
 # writable config in the data volume.
 # WebUI: http://nanobot.home.arpa:8765 (token via /auth/token flow).
 {
+  vmIps,
   pkgs,
   lib,
   ...
 }:
 let
   nanobot = pkgs.callPackage ../../pkgs/nanobot { };
-  vmIp = (import ./vm-ips.nix).nanobot;
+  vmIp = vmIps.nanobot;
   # Host Ollama models (2026-12-27): qwen3:8b (pulled 2026-12-15) and
   # qwen2.5-coder:7b. The coder model emitted raw tool-call JSON in
   # agent turns (see openclaw-microvm.nix); qwen3:8b is the stronger

@@ -1,11 +1,11 @@
 # DevOps microVM: Woodpecker + Hydra
 # CI/CD build services.
-{ pkgs, ... }:
+{ vmIps, pkgs, ... }:
 {
   imports = [
     (import ./mk-microvm.nix {
       name = "devops";
-      ip = (import ./vm-ips.nix).woodpecker;
+      ip = vmIps.woodpecker;
       mem = 4096;
       vcpu = 4;
       tcpPorts = [

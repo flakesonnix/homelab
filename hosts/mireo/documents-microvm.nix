@@ -1,10 +1,10 @@
 # Documents microVM: Paperless-ngx, behind mireo's HTTPS/SSO gateway.
 # SQLite, search index and documents survive guest restarts on one local volume.
-{ ... }: {
+{ vmIps, ... }: {
   imports = [
     (import ./mk-microvm.nix {
       name = "documents";
-      ip = (import ./vm-ips.nix).paperless;
+      ip = vmIps.paperless;
       mem = 1536; # RAM audit 4 (2026-12-23): guest used 831M of 1714M; NB: never exactly 2048 (QEMU hangs, microvm.nix#171)
       vcpu = 2;
       tcpPorts = [

@@ -23,6 +23,7 @@
 #    are already in sops (sso/oauth2-proxy-client-secret,
 #    grafana/oidc-client-secret, mastodon/oidc-client-secret, etc.).
 {
+  vmIps,
   config,
   pkgs,
   frameworkLib,
@@ -30,7 +31,7 @@
 }:
 let
   inherit (frameworkLib.helpers.secretKeys) mkKeyGenService;
-  vmIp = (import ./vm-ips.nix).pocket-id;
+  vmIp = vmIps.pocket-id;
 in
 {
   # STATIC_API_KEY is only supported as a plain env var in Pocket ID 2.19

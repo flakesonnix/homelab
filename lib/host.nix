@@ -25,6 +25,9 @@ root:
           wrappers
           inputs
           ;
+        # VM IPs (single source hosts/mireo/vm-ips.nix) for data files
+        # that reference mireo guests (e.g. p53's woodpecker/ntp).
+        vmIps = import ../hosts/mireo/vm-ips.nix;
       };
     };
     presetRoot = ../data/presets;

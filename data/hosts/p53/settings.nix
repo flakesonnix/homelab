@@ -1,4 +1,5 @@
 {
+  vmIps,
   inputs,
   lib,
   pkgs,
@@ -102,7 +103,7 @@
   # and microVMs intentionally keep upstream defaults (no guest-boot
   # dependency for the router).
   networking.timeServers = [
-    (import ../../../hosts/mireo/vm-ips.nix).ntp
+    vmIps.ntp
     "0.nixos.pool.ntp.org"
     "1.nixos.pool.ntp.org"
   ];

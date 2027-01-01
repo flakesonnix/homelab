@@ -1,10 +1,10 @@
 # Lightweight web controller and local ALSA player, independent of /data.
-{ pkgs, ... }:
+{ vmIps, pkgs, ... }:
 {
   imports = [
     (import ./mk-microvm.nix {
       name = "musicbox";
-      ip = (import ./vm-ips.nix).musicbox;
+      ip = vmIps.musicbox;
       mem = 1536; # 512 OOM-killed deno (yt-dlp JS runtime, ~250MB RSS) during mpv ytdl_hook bursts on 2026-12-23 — YouTube playback failed outright; host has ample free RAM
       vcpu = 2;
       tcpPorts = [ 22 ];

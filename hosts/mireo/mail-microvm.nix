@@ -1,11 +1,12 @@
 {
+  vmIps,
   config,
   lib,
   pkgs,
   ...
 }:
 let
-  vmIp = (import ./vm-ips.nix).mail; # 10.8.0.42
+  vmIp = vmIps.mail; # 10.8.0.42
   vmUla = "fd00:cafe:1::42";
   mailPorts = [
     25
