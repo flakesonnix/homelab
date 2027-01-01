@@ -103,6 +103,27 @@ in
               /run/secrets/pocket-id/environment /run/pocket-id/environment
           '';
         };
+        # Self-heal UID drift on the data volume: DB files were created
+        # 2026-09-18 as UID 998 (pocket-id at the time); a later sysusers
+        # reallocation gave 998 to nscd and 997 to pocket-id, so SQLite
+        # failed CANTOPEN ("unable to open database file (14)") and the
+        # service crash-looped (found 2027-01-01, DB stranded since
+        # 2026-12-28). Re-chown on every boot; cheap on the 512M volume.
+        systemd.services.pocket-id-data-setup = {
+          description = "Heal Pocket ID data ownership (UID drift self-heal)";
+          before = [ "pocket-id.service" ];
+          requiredBy = [ "pocket-id.service" ];
+          wantedBy = [ "multi-user.target" ];
+          serviceConfig = {
+            Type = "oneshot";
+            RemainAfterExit = true;
+          };
+          script = ''
+            if [ -d /var/lib/pocket-id/data ]; then
+              chown -R pocket-id:pocket-id /var/lib/pocket-id/data
+            fi
+          '';
+        };
         services.pocket-id = {
           enable = true;
           environmentFile = "/run/pocket-id/environment";

@@ -420,6 +420,12 @@ assert !(host.systemd.services ? authelia-ldap);
 assert !(builtins.hasAttr "ldap" (host.services.authelia.instances or { }));
 assert host.microvm.vms ? pocket-id;
 assert (vm "pocket-id").services.pocket-id.enable;
+# UID-drift self-heal: DB files created as UID 998 (pocket-id then, nscd
+# now) stranded SQLite CANTOPEN on 2027-01-01; setup service re-chowns.
+assert (vm "pocket-id").systemd.services ? pocket-id-data-setup;
+assert lib.hasInfix "chown -R pocket-id:pocket-id /var/lib/pocket-id/data"
+  (vm "pocket-id").systemd.services.pocket-id-data-setup.script;
+assert lib.elem "pocket-id.service" (vm "pocket-id").systemd.services.pocket-id-data-setup.before;
 assert !(lib.any (name: lib.hasPrefix "oauth2-proxy" name) (lib.attrNames host.systemd.services));
 assert !(host.sops.secrets ? "sso/oauth2-proxy-client-secret");
 assert host.sops.secrets ? "pocket-id/static-api-key";
