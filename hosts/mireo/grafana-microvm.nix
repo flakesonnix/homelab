@@ -1297,6 +1297,11 @@ in
   # Explicit path (see communication-microvm.nix): share source is
   # /run/secrets/rendered/grafana.
   sops.templates."grafana/ldap-config".path = "/run/secrets/rendered/grafana/ldap-config";
+  # Pocket-ID OIDC client secret (client `grafana`), staged below.
+  sops.templates."grafana/oidc-client-secret".content =
+    config.sops.placeholder."grafana/oidc-client-secret";
+  sops.templates."grafana/oidc-client-secret".path =
+    "/run/secrets/rendered/grafana/oidc-client-secret";
   imports = [
     (import ./mk-microvm.nix {
       name = "grafana";
@@ -1504,14 +1509,29 @@ in
             "auth.anonymous" = {
               enabled = false;
             };
-            # LDAP (LLDAP) login only (Pocket-ID OIDC retired 410).
-            # Keep the login form enabled (no disable_login_form, basic
-            # auth stays on): the local admin account is the break-glass
-            # login if LDAP is unavailable.
+            # LDAP (LLDAP) login + Pocket-ID OIDC (client `grafana`,
+            # re-enabled 2027-01-01). Keep the login form enabled (no
+            # disable_login_form, basic auth stays on): the local admin
+            # account is the break-glass login if LDAP/Pocket ID is
+            # unavailable.
             "auth.ldap" = {
               enabled = true;
               config_file = "/run/secrets/grafana/ldap.toml";
               allow_sign_up = true;
+            };
+            "auth.generic_oauth" = {
+              enabled = true;
+              name = "Pocket ID";
+              icon = "signin";
+              allow_sign_up = true;
+              auto_login = false;
+              scopes = "openid email profile groups";
+              auth_url = "https://id.helianthus.jetzt/authorize";
+              token_url = "https://id.helianthus.jetzt/api/oidc/token";
+              api_url = "https://id.helianthus.jetzt/api/oidc/userinfo";
+              client_id = "grafana";
+              client_secret = "$__file{/run/secrets/grafana/oidc-client-secret}";
+              role_attribute_path = "contains(groups[*], 'admins') && 'Admin' || 'Viewer'";
             };
             auth = {
               # Long-lived sessions: re-login at most every 30 inactive

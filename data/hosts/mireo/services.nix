@@ -568,9 +568,14 @@
   sops.secrets."lldap/admin-password" = { };
   sops.secrets."lldap/users/lucy" = { };
   sops.secrets."lldap/users/test" = { };
-  # SSO/OIDC secrets (gateway retired 2026-12-23; grafana/mastodon
-  # oidc-client-secret decls removed, keys remain unused in the file).
+  # SSO/OIDC secrets (gateway + native OIDC clients re-enabled
+  # 2027-01-01; Pocket-ID client secrets rotated via API, values in
+  # hosts/mireo/secrets.yaml).
+  sops.secrets."sso/oauth2-proxy-client-secret" = { };
   sops.secrets."pocket-id/static-api-key" = { };
+  # Native-OIDC client secrets (clients created in Pocket ID).
+  sops.secrets."grafana/oidc-client-secret" = { };
+  sops.secrets."mastodon/oidc-client-secret" = { };
   # Vaultwarden guest ADMIN_TOKEN (argon2id hash migrated from the
   # gelbetasse Docker compose); rendered into the guest via the
   # vaultwarden-secrets share (hosts/mireo/vaultwarden-microvm.nix).
@@ -581,14 +586,17 @@
   sops.secrets."sso/users/test" = {
     key = "lldap/users/test";
   };
-  # SSO gateway retired 2026-12-23 (Pocket-ID OIDC 410): no oauth2-proxy
-  # in front of the UIs; each app uses its own login (LDAP or local).
-  # Gateway hostnames keep resolving to Caddy via dnsmasq host-records
-  # from sso-web.nix; settings.nix serves them as plain reverse proxies.
+  # SSO gateway re-enabled 2027-01-01 (Pocket ID + oauth2-proxy):
+  # browser UIs without native OIDC sit behind Caddy forward-auth;
+  # apps with native OIDC (Grafana, Mastodon, Matrix) talk to Pocket ID
+  # directly. Paperless stays out: its API-token clients have no
+  # browser session (ldap-guard vhost with @apitoken bypass in
+  # settings.nix).
   lucy.services.sso = {
-    enable = false;
-    # Inert while disabled; kept as documentation of the former groups.
-    protectedHosts = (import ../../network/sso-web.nix).gateway;
+    enable = true;
+    protectedHosts = builtins.removeAttrs (import ../../network/sso-web.nix).gateway [
+      "paperless.home.arpa"
+    ];
   };
 
   # LDAP basic-auth guard for nanobot + musicbox (Caddy forward_auth on
@@ -620,8 +628,8 @@
   #
   # VPS steps (outside this repo):
   #   cuddles.jetzt  -> <mireo tailnet IP>:80   (Host header unchanged)
-  # Local password login only (Pocket-ID OIDC retired 2026-12-23, HTTP
-  # 410). After the first local login, promote the account with:
+  # Pocket-ID OIDC re-enabled 2027-01-01 (client `cuddles`); local
+  # password stays as break-glass. After the first local login, promote:
   #   mastodon-tootctl accounts modify <user> --role Owner
   # (set/rotate the local password via mastodon-tootctl accounts first).
   lucy.tailscale = {
@@ -816,7 +824,7 @@
 
   services.mastodon = {
     enable = true;
-    # Glitch Edition package (OIDC retired 2026-12-23; local login).
+    # Glitch Edition package (native Pocket-ID OIDC since 2027-01-01).
     package = pkgs.mastodon-glitch;
     localDomain = "cuddles.jetzt";
     configureNginx = false; # Caddy on mireo owns :80; VPS terminates TLS
@@ -826,12 +834,19 @@
     webThreads = 5;
     streamingProcesses = 1;
     smtp.fromAddress = "mastodon@cuddles.jetzt";
+    # OIDC_CLIENT_SECRET via sops-rendered env file (template in
+    # modules/nixos/mastodon.nix); never in the Nix store.
+    extraEnvFiles = [ "/run/secrets/rendered/mastodon/oidc-env" ];
     extraConfig = {
       BIND = "0.0.0.0";
       # Glitch Edition: 10k chars instead of Mastodon's 500/5000 default.
       MAX_TOOT_CHARS = "10000";
-      # Pocket-ID OIDC retired (410): local password login only.
-      OMNIAUTH_ONLY = "false";
+      # SSO via Pocket ID OIDC (client `cuddles`, callback
+      # https://cuddles.jetzt/auth/auth/openid_connect/callback).
+      OIDC_ENABLED = "true";
+      OIDC_CLIENT_ID = "cuddles";
+      ONE_CLICK_SSO_LOGIN = "true";
+      OMNIAUTH_ONLY = "false"; # local password form stays as break-glass
       SINGLE_USER_MODE = "true"; # no public signups
     };
   };
