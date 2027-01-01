@@ -32,6 +32,7 @@
 # the mailbox within a minute of tunnel restart.
 #
 # --- /etc/postfix/main.cf.d/99-mail-gelbetasse.cf ---
+inet_interfaces = all
 myhostname = mail.gelbetasse.org
 mydomain = gelbetasse.org
 myorigin = $mydomain
