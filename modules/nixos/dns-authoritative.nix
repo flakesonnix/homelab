@@ -127,8 +127,17 @@ in
       "d /var/lib/knot/zones 0755 knot knot - -"
     ];
     systemd.services.knot.serviceConfig.ExecStartPre = [
-      "${pkgs.coreutils}/bin/install -m 0644 /etc/knot/zones/*.zone /var/lib/knot/zones/"
+      "${pkgs.writeShellScript "knot-zones-install" ''
+        mkdir -p /var/lib/knot/zones
+        install -m 0644 /etc/knot/zones/*.zone /var/lib/knot/zones/
+      ''}"
     ];
+
+    # Knot binds 0.0.0.0@53 + ::@53; the guest's systemd-resolved stub
+    # listeners (127.0.0.53/54) make that bind fail with EADDRINUSE
+    # (same collision as on the Debian VPS). Stub off keeps upstream
+    # resolution via the networkd DNS servers (microvm-base).
+    services.resolved.extraConfig = "DNSStubListener=no";
 
     networking.firewall.allowedTCPPorts = [ 53 ];
     networking.firewall.allowedUDPPorts = [ 53 ];
