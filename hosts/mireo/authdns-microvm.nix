@@ -38,9 +38,9 @@ in
         lucy.services.authdns = {
           enable = true;
           inherit zones;
-          # gelbetasse VPS, Tailscale IP (AXFR + NOTIFY over tailnet;
-          # host DNAT in settings.nix maps tailscale0:53 here).
-          secondaries = [ "100.112.227.34@53" ];
+          # gelbetasse VPS over WireGuard (AXFR + NOTIFY; host DNAT in
+          # settings.nix maps wg-vps:53 here).
+          secondaries = [ "10.99.0.2@53" ];
         };
       };
     })

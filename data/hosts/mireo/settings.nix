@@ -301,9 +301,9 @@ in
   };
 
   # --- authdns DNAT: authoritative DNS guest (.41) reachability ---
-  # (1) gelbetasse VPS (Tailscale 100.112.227.34) pulls AXFR + receives
-  #     NOTIFY via tailscale0 — source-pinned so TS clients keep using
-  #     host dnsmasq on 100.97.199.70:53. (2) WAN side: FritzBox
+  # (1) gelbetasse VPS (WireGuard 10.99.0.2) pulls AXFR + receives
+  #     NOTIFY via wg-vps — source-pinned so the tunnel interface is
+  #     the only AXFR path. (2) WAN side: FritzBox
   #     forwards public 53/tcp+udp to this host (.25); DNAT on to the
   #     guest. The FritzBox Freigabe is a manual UI step (cutover, see
   #     hosts/mireo/authdns-microvm.nix) — dormant until then. Knot is
@@ -313,7 +313,7 @@ in
     content = ''
       chain prerouting {
         type nat hook prerouting priority dstnat; policy accept;
-        iifname "tailscale0" ip saddr 100.112.227.34 { tcp, udp } dport 53 dnat ip to 10.8.0.41
+        iifname "wg-vps" ip saddr 10.99.0.2 { tcp, udp } dport 53 dnat ip to 10.8.0.41
         iifname { "enp3s0", "enp4s0" } { tcp, udp } dport 53 dnat ip to 10.8.0.41
       }
     '';

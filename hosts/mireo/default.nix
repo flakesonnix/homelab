@@ -24,6 +24,7 @@
     ./radius-microvm.nix
     ./dns-microvm.nix
     ./authdns-microvm.nix # Knot authoritative primary (public zones)
+    ./wg-vps.nix # WireGuard to gelbetasse VPS (Caddy/Knot backbone)
     ./artifacts-microvm.nix
     ./communication-microvm.nix
     ./remote-microvm.nix
